@@ -15,8 +15,10 @@ Web-Anwendung zur Verwaltung eines Segelvereins. Sie löst die heutige Excel-Ver
 |---|---|
 | Plattform-Kern | **Gemeinsamer Kern** mit OnlineTraining (Anmeldung, Rollen, SMTP, Rechtstexte, Datenschutz, Einladungen, Vereinsdesign, PDF). Er wird in eine gemeinsame Bibliothek ausgelagert, nicht kopiert. |
 | JVerein | **Saubere Neuentwicklung.** Kein Code aus JVerein (GPLv3) wird übernommen oder übersetzt. Fachliche Begriffe und Abläufe dienen nur als Orientierung. |
-| Ausgangslage | Mitgliederdaten liegen heute in **Excel**. Ein Import ist Teil des ersten Einsatzes. |
+| Ausgangslage | Mitgliederdaten liegen heute in **Excel**. Ein Import ist Teil des ersten Einsatzes; die Beispieldatei steht noch aus. |
 | Größe | Heute **ca. 250 Mitglieder**; die Anwendung muss für **20.000 Mitglieder** tragfähig sein (siehe Abschnitt 4). |
+| Mandanten | **Keine Mandantenfähigkeit:** eine Installation = ein Verein. |
+| Chat | Gehört zum **ersten Einsatz** (MVP). |
 | Rollen im Betrieb | Kasse: **Mitarbeiterin (Kassenwartin)** · Hafen: **Hafenwart** |
 | Module | Fachmodule sind in der Verwaltung **einzeln aktivierbar**. |
 | Kopplung mit OnlineTraining | **SSO** und **Austausch von Chat und Kommentaren** mit OnlineTraining, jeweils **aktivierbar**. |
@@ -147,7 +149,8 @@ Modul *Boote*.
 | Sichtbarkeit je Event: öffentlich, Mitglieder, Gruppe (z. B. Jugend, Vorstand) | P1 |
 | Erinnerung per Mail vor dem Event, Mail bei Absage oder Änderung | P2 |
 | Kalender-Abo (iCal-Feed, persönlich und je Eventart) | P2 |
-| Event-Chat (siehe Chat) und Event-Details aus dem CMS | P2 |
+| Event-Chat (siehe Chat) | P1 |
+| Event-Details aus dem CMS | P2 |
 | Bei Feierabendsegeln: Bootszuteilung (Vereinsboote, Skipper/Crew) | P3 |
 
 ### H. Arbeitsdienst
@@ -173,11 +176,11 @@ Modul *Boote*.
 
 | Feature | Prio |
 |---|---|
-| Kanäle: Verein gesamt, Gruppen (Jugend, Vorstand, Hafen …), je Event, Direktnachrichten | P2 |
-| Moderation: Kanal-Admins, Nachricht melden/löschen, Nutzungsregeln (Rechtstexte aus dem Kern) | P2 |
-| Ungelesen-Zähler, Erwähnungen (@Name) | P2 |
-| Echtzeit über SignalR, Fallback per Polling | P2 |
-| **Benachrichtigung per Mail**, im Profil einstellbar: aus · sofort · gesammelt (täglich), je Kanal; nur Erwähnungen | P2 |
+| Kanäle: Verein gesamt, Gruppen (Jugend, Vorstand, Hafen …), je Event, Direktnachrichten | P1 |
+| Moderation: Kanal-Admins, Nachricht melden/löschen, Nutzungsregeln (Rechtstexte aus dem Kern) | P1 |
+| Ungelesen-Zähler, Erwähnungen (@Name) | P1 |
+| Echtzeit über SignalR, Fallback per Polling | P1 |
+| **Benachrichtigung per Mail**, im Profil einstellbar: aus · sofort · gesammelt (täglich), je Kanal; nur Erwähnungen | P1 |
 | **Austausch mit OnlineTraining** (aktivierbar): Kommentare aus Trainings-Teams (`TeamComment`) erscheinen im Chat und umgekehrt | P3 |
 | Dateianhänge / Bilder | P3 |
 
@@ -256,19 +259,50 @@ Beide Anwendungen melden sich dort an. Die Kontenzusammenführung bestehender On
 3. Beiträge & SEPA (Abrechnungslauf, Mandate, pain.008)
 4. Boote, Liegeplätze mit grafischer Hafenbelegung
 5. Events & Kalender, Arbeitsdienst
-6. Modulverwaltung
+6. Chat mit Mail-Benachrichtigung
+7. Modulverwaltung
 
-Danach: Chat mit Mail-Benachrichtigung, CMS, SSO, Winterlager, Kranen, Vereinsboote.
+Danach: CMS, SSO, Winterlager, Kranen, Vereinsboote.
 
 ---
 
 ## 6. Offene Fragen
 
-1. **20.000 Mitglieder:** ein einzelner (Groß-)Verein oder mehrere Vereine auf einer Installation (Mandantenfähigkeit)?
-   Das ändert das Datenmodell grundlegend.
-2. **Trainingsleiter:** dieselbe Rolle wie „Ausbilder“ in OnlineTraining?
-3. **Chat:** Sollen auch Nicht-Mitglieder (z. B. Teilnehmer aus OnlineTraining, Gastlieger) schreiben dürfen?
-4. **SSO:** führend ist welches Konto, wenn Mitglied und Trainingsteilnehmer dieselbe Person sind, aber
+1. **Trainingsleiter:** dieselbe Rolle wie „Ausbilder“ in OnlineTraining?
+2. **Chat:** Sollen auch Nicht-Mitglieder (z. B. Teilnehmer aus OnlineTraining, Gastlieger) schreiben dürfen?
+3. **SSO:** führend ist welches Konto, wenn Mitglied und Trainingsteilnehmer dieselbe Person sind, aber
    unterschiedliche E-Mail-Adressen haben?
-5. **Excel:** Beispieldatei (anonymisiert) mit allen heutigen Spalten, um den Import zu planen.
-6. **Hafen:** Gibt es einen Lageplan (PDF, Skizze, Luftbild) als Vorlage für die grafische Belegung?
+4. **Excel:** Beispieldatei (anonymisiert) mit allen heutigen Spalten, um den Import zu planen – **steht noch aus**.
+5. **Hafen:** Stegbezeichnungen und Platznummern, wie sie im Verein heute verwendet werden (siehe Abschnitt 7).
+6. **Hafen:** Welche Plätze fallen bei Niedrigwasser trocken, und welche Boote dürfen dort liegen?
+
+---
+
+## 7. Hafen SV „Weser“ – Ausgangslage für die grafische Belegung
+
+Grundlage: Luftbild (Stand 2026) und die Steg-Geometrie aus OpenStreetMap, die OnlineTraining bereits für den
+Segel-Simulator nutzt (`frontend/src/sim/revier/weser-bremen.json`, Eintrag „Segelverein „Weser“ e. V. von 1884“).
+
+**Aufbau (aus dem Luftbild, Zählung geschätzt):**
+
+| Bereich | Beschreibung | Plätze (ca.) |
+|---|---|---|
+| Weststeg | Längssteg an der Stromseite, Boote außen (Jollen, Dingis) und innen | 10 |
+| Nordsteg | Längssteg zum Ufer, Boote an der Innenseite, größere Motorboote | 4 |
+| Mittelsteg | Stichsteg vom Nordsteg nach Süden mit drei Paaren Auslegern | 10 |
+| Oststeg | Längssteg mit kurzen Fingerstegen an der Innenseite, überwiegend Jollen und kleine Kielboote | 13 |
+| Zugang | Brücke von Südost an Land | – |
+| Ponton „Seemann“ | Separater Ponton vor dem Hafen am Strom (Gastlieger / Ablegen, siehe Simulator `mooring.ts`) | 2–4 |
+
+Insgesamt grob **40 Plätze**; die genaue Zahl und Nummerierung muss der Hafenwart bestätigen.
+
+**Folgerungen für das Datenmodell:**
+
+- Plätze an **Längsseite**, an **Auslegern** und an **Fingerstegen** unterscheiden (Platzart); Längsseitsplätze haben
+  eine nutzbare Länge statt fester Boxbreite.
+- **Tide:** Das Luftbild zeigt trockenfallende Flächen im Hafenbecken. Je Platz daher „fällt trocken bei NW“ und eine
+  Wassertiefe bei mittlerem Niedrigwasser speichern; bei der Zuweisung mit dem Tiefgang des Boots abgleichen
+  (Kielboot vs. Jolle). Pegeldaten liefert OnlineTraining (`/api/tide/weserwehr`).
+- **Lageplan:** aus der OSM-Geometrie (ODbL, Quellenangabe nötig) als SVG erzeugen und Plätze darin anlegen.
+  Das Luftbild dient nur als Vorlage beim Einzeichnen und wird **nicht** in die Anwendung übernommen
+  (Bildrechte des Kartenanbieters).
