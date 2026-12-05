@@ -273,7 +273,8 @@ Danach: CMS, SSO, Winterlager, Kranen, Vereinsboote.
 3. **SSO:** führend ist welches Konto, wenn Mitglied und Trainingsteilnehmer dieselbe Person sind, aber
    unterschiedliche E-Mail-Adressen haben?
 4. **Excel:** Beispieldatei (anonymisiert) mit allen heutigen Spalten, um den Import zu planen – **steht noch aus**.
-5. **Hafen:** Stegbezeichnungen und Platznummern, wie sie im Verein heute verwendet werden (siehe Abschnitt 7).
+5. **Hafen:** Nummerierung ab dem Tor links – wie geht es weiter? Am Oststeg entlang nach Norden, dann Nordsteg,
+   Mittelsteg, Weststeg? Werden die Außenseiten (z. B. Weststeg zum Strom) mitgezählt, und haben die Stege Namen?
 6. **Hafen:** Welche Plätze fallen bei Niedrigwasser trocken, und welche Boote dürfen dort liegen?
 
 ---
@@ -291,10 +292,13 @@ Segel-Simulator nutzt (`frontend/src/sim/revier/weser-bremen.json`, Eintrag „S
 | Nordsteg | Längssteg zum Ufer, Boote an der Innenseite, größere Motorboote | 4 |
 | Mittelsteg | Stichsteg vom Nordsteg nach Süden mit drei Paaren Auslegern | 10 |
 | Oststeg | Längssteg mit kurzen Fingerstegen an der Innenseite, überwiegend Jollen und kleine Kielboote | 13 |
-| Zugang | Brücke von Südost an Land | – |
-| Ponton „Seemann“ | Separater Ponton vor dem Hafen am Strom (Gastlieger / Ablegen, siehe Simulator `mooring.ts`) | 2–4 |
+| Zugang | Brücke von Südost an Land, mit **Tor** am Übergang zum Oststeg | – |
+| Ponton „Seemann“ (Süd) | Separater Ponton vor dem Hafen am Strom – **kein Liegeplatz** (Stand Hafenwart-Info 2026-12-05) | 0 |
 
-Insgesamt grob **40 Plätze**; die genaue Zahl und Nummerierung muss der Hafenwart bestätigen.
+Insgesamt grob **37 Plätze**; die genaue Zahl muss der Hafenwart bestätigen.
+
+**Nummerierung:** beginnt **am Tor links**, also am Südende des Oststegs (von Land kommend auf der linken Seite).
+Noch offen: in welcher Richtung und Reihenfolge weitergezählt wird (siehe Offene Fragen).
 
 **Folgerungen für das Datenmodell:**
 

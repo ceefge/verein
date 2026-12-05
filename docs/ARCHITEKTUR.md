@@ -370,6 +370,10 @@ erDiagram
 - **Platzprüfung** in `Verein.Core/Hafen/PlatzPruefung`: Maße, Tiefgang gegen Wassertiefe bzw. „fällt trocken“
   (Kielboot nicht auf trockenfallendem Platz), Überschneidung von Belegungen. Liefert Fehler und Warnungen;
   Warnungen kann der Hafenwart bewusst übergehen (wird protokolliert).
+- **Nummerierung:** `nummer` ist die fachliche Platznummer (Text, frei wählbar), dazu ein Sortierfeld für Listen.
+  Im Hafen SV „Weser“ beginnt die Zählung am Tor links (Südende Oststeg). Der Plan-Editor kann Nummern entlang
+  eines Stegs fortlaufend vergeben.
+- **Stege ohne Liegeplätze** (z. B. Ponton „Seemann“) erscheinen im Lageplan nur als Kontur, ohne Plätze.
 - **Warteliste:** Rangfolge über eine dokumentierte, konfigurierbare Regel (Standard: Eingangsdatum). Jede Vergabe
   und jedes Überspringen wird mit Begründung protokolliert.
 - **Lageplan:** `tools/hafenplan` erzeugt aus der OSM-Geometrie der Stege (wie `tools/revier` in OnlineTraining) eine
