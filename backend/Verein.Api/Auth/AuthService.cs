@@ -29,7 +29,7 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
     {
         var normalized = NormalizeEmail(email);
         var konto = await db.Konten.FirstOrDefaultAsync(k => k.Email == normalized, ct);
-        if (konto is null || !VerifyPassword(password ?? string.Empty, konto.PasswordHash))
+        if (konto is null || konto.Gesperrt || !VerifyPassword(password ?? string.Empty, konto.PasswordHash))
         {
             return null;
         }
@@ -65,7 +65,7 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         }
 
         var konto = await db.Konten.FirstOrDefaultAsync(k => k.Id == token.KontoId, ct);
-        if (konto is null)
+        if (konto is null || konto.Gesperrt)
         {
             return null;
         }
@@ -109,7 +109,7 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         }
 
         var konto = await db.Konten.AsNoTracking().FirstOrDefaultAsync(k => k.Id == kontoId, ct);
-        if (konto is null)
+        if (konto is null || konto.Gesperrt)
         {
             return null;
         }

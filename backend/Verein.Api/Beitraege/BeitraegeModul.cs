@@ -34,6 +34,11 @@ public sealed class BeitraegeModul : IVereinModul
 
     public sealed record LaufRequest(int Jahr, bool Speichern);
 
+    /// <summary>Einzelabrechnung: Beitrag (und Zusatzbeträge) eines Mitglieds; mit Speichern auch gleich der Rechnungsentwurf.</summary>
+    public sealed record EinzelRequest(int Jahr, Guid MitgliedId, bool Speichern);
+
+    public sealed record EinzelErgebnis(BeitragsLauf.Ergebnis Lauf, Rechnungen.EntwurfErgebnis? Entwuerfe);
+
     public sealed record SollRequest(Guid MitgliedId, int Jahr, Herkunft Herkunft, string? Zweck, decimal Betrag, DateOnly? Faellig);
 
     public sealed record ZahlungRequest(decimal Betrag, DateOnly? Datum, Zahlungsquelle Quelle, string? Bemerkung);
@@ -73,6 +78,31 @@ public sealed class BeitraegeModul : IVereinModul
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.Ok(ergebnis);
+        }).RequireRecht(Rechte.BeitraegeBearbeiten);
+        group.MapPost("/einzel", async (EinzelRequest req, ClaimsPrincipal user, VereinDbContext db, BeitragsLauf lauf, Vereinszeit zeit, CancellationToken ct) =>
+        {
+            if (req.Jahr < zeit.Heute.Year - 5 || req.Jahr > zeit.Heute.Year + 1)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["jahr"] = ["Jahr außerhalb des zulässigen Bereichs."] });
+            }
+
+            if (!await db.Mitglieder.AnyAsync(m => m.Id == req.MitgliedId, ct))
+            {
+                return Results.NotFound();
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7311)", ct);
+            var ergebnis = await lauf.AusfuehrenAsync(db, req.Jahr, req.Speichern, user.KontoId(), zeit.Jetzt, zeit.Heute, ct, req.MitgliedId);
+            await db.SaveChangesAsync(ct);
+            Rechnungen.EntwurfErgebnis? entwuerfe = null;
+            if (req.Speichern)
+            {
+                entwuerfe = await Rechnungen.EntwuerfeErzeugenAsync(db, req.Jahr, RechnungArt.Beitrag, user.KontoId(), zeit.Jetzt, ct, req.MitgliedId);
+            }
+
+            await tx.CommitAsync(ct);
+            return Results.Ok(new EinzelErgebnis(ergebnis, entwuerfe));
         }).RequireRecht(Rechte.BeitraegeBearbeiten);
         group.MapPost("/", AnlegenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         group.MapPost("/{id:guid}/zahlungen", ZahlungAsync).RequireRecht(Rechte.BeitraegeBearbeiten);

@@ -1216,6 +1216,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("erstellt_am");
 
+                    b.Property<bool>("Gesperrt")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gesperrt");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

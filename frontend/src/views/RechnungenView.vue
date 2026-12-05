@@ -23,7 +23,7 @@ const laeuft = ref(false);
 const fortschritt = ref('');
 
 const erzeugen = reactive({ jahr: jetzt });
-const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: (route.query.jahr ? Number(route.query.jahr) : jetzt) as number | '', suche: '', seite: 1 });
+const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: (route.query.jahr ? Number(route.query.jahr) : jetzt) as number | '', suche: (route.query.suche as string) ?? '', seite: 1 });
 const seite = ref<RechnungSeite | null>(null);
 const auswahl = ref<Set<string>>(new Set());
 const aktuell = ref<RechnungDetail | null>(null);

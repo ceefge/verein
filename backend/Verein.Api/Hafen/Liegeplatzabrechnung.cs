@@ -36,7 +36,8 @@ public static class Liegeplatzabrechnung
 
     public sealed record AbrechnungDto(int Jahr, Anlage Anlage, IReadOnlyList<Zeile> Zeilen, decimal Summe, int Offen, decimal OffenSumme);
 
-    public sealed record AbrechnenRequest(int Jahr, Anlage Anlage);
+    /// <summary>Ohne Filter alle offenen Belegungen; sonst nur die eines Mitglieds, eines Boots oder eine einzelne Belegung.</summary>
+    public sealed record AbrechnenRequest(int Jahr, Anlage Anlage, Guid? MitgliedId = null, Guid? BootId = null, Guid? BelegungId = null);
 
     public static void Map(RouteGroupBuilder group)
     {
@@ -170,11 +171,16 @@ public static class Liegeplatzabrechnung
         }).ToList();
     }
 
-    private static async Task<IResult> VorschauAsync(int? jahr, Anlage? anlage, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
+    private static List<Zeile> Filtern(List<Zeile> zeilen, Guid? mitgliedId, Guid? bootId, Guid? belegungId) =>
+        zeilen.Where(z => (mitgliedId == null || z.EignerId == mitgliedId) && (bootId == null || z.BootId == bootId)
+            && (belegungId == null || z.BelegungId == belegungId)).ToList();
+
+    private static async Task<IResult> VorschauAsync(int? jahr, Anlage? anlage, Guid? mitgliedId, Guid? bootId, VereinDbContext db, Vereinszeit zeit,
+        IOptions<AppOptions> o, CancellationToken ct)
     {
         var j = jahr ?? zeit.Heute.Year;
         var a = anlage ?? Anlage.Hafen;
-        var zeilen = await ZeilenAsync(db, o.Value, j, a, ct);
+        var zeilen = Filtern(await ZeilenAsync(db, o.Value, j, a, ct), mitgliedId, bootId, null);
         var offen = zeilen.Where(z => z.Berechnet is null).ToList();
         return Results.Ok(new AbrechnungDto(j, a, zeilen, zeilen.Sum(z => z.Berechnet?.Betrag ?? z.Betrag), offen.Count, offen.Sum(z => z.Betrag)));
     }
@@ -192,7 +198,7 @@ public static class Liegeplatzabrechnung
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Gleiche Sperre wie die Entwurfserzeugung: zwei gleichzeitige Läufe legen keine Forderung doppelt an.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7312)", ct);
-        var zeilen = await ZeilenAsync(db, o, req.Jahr, req.Anlage, ct);
+        var zeilen = Filtern(await ZeilenAsync(db, o, req.Jahr, req.Anlage, ct), req.MitgliedId, req.BootId, req.BelegungId);
         var herkunft = req.Anlage == Anlage.Hafen ? Herkunft.Liegeplatz : Herkunft.Winterlager;
         var heute = zeit.Heute;
         var kontoId = user.KontoId();
@@ -211,7 +217,15 @@ public static class Liegeplatzabrechnung
         }
 
         await db.SaveChangesAsync(ct);
-        var entwuerfe = await Rechnungen.EntwuerfeErzeugenAsync(db, req.Jahr, RechnungArt.Liegeplatz, kontoId, zeit.Jetzt, ct);
+        // Einzelabrechnung: nur den Entwurf dieses Eigners anfassen (bei Boot/Belegung ist der Eigner eindeutig).
+        var nur = req.MitgliedId ?? (req.BootId != null || req.BelegungId != null ? zeilen.Select(z => (Guid?)z.EignerId).FirstOrDefault() : null);
+        if ((req.BootId != null || req.BelegungId != null) && nur is null)
+        {
+            await tx.CommitAsync(ct);
+            return Results.Ok(new { Forderungen = 0, Entwuerfe = new Rechnungen.EntwurfErgebnis(0, 0, 0) });
+        }
+
+        var entwuerfe = await Rechnungen.EntwuerfeErzeugenAsync(db, req.Jahr, RechnungArt.Liegeplatz, kontoId, zeit.Jetzt, ct, nur);
         await tx.CommitAsync(ct);
         return Results.Ok(new { Forderungen = neu, Entwuerfe = entwuerfe });
     }

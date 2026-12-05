@@ -135,13 +135,14 @@ public static class Rechnungen
     /// aufrufen). Forderungen, die noch in einem unversendeten Entwurf der anderen Art stecken, werden umgehängt.
     /// </summary>
     public static async Task<EntwurfErgebnis> EntwuerfeErzeugenAsync(VereinDbContext db, int jahr, RechnungArt art, Guid kontoId,
-        DateTimeOffset jetzt, CancellationToken ct)
+        DateTimeOffset jetzt, CancellationToken ct, Guid? nurMitglied = null)
     {
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7312)", ct);
         Herkunft[] herkunft = art == RechnungArt.Liegeplatz
             ? [Herkunft.Liegeplatz, Herkunft.Winterlager]
             : [Herkunft.Beitrag, Herkunft.Arbeitsdienst, Herkunft.Sonstiges];
         var offen = await db.Sollbuchungen.Where(s => s.Jahr == jahr && !s.Storniert && herkunft.Contains(s.Herkunft)
+                && (nurMitglied == null || s.MitgliedId == nurMitglied)
                 && s.Betrag > s.Zahlungen.Sum(z => z.Betrag)
                 && (s.RechnungId == null || db.Rechnungen.Any(r => r.Id == s.RechnungId && r.Status != RechnungStatus.Versendet && r.Art != art)))
             .ToListAsync(ct);

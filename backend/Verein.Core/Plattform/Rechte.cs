@@ -16,10 +16,11 @@ public static class Rechte
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
     public const string SystemModule = "system.module";
     public const string SystemMail = "system.mail";
+    public const string SystemBenutzer = "system.benutzer";
 
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer,
     ];
 }

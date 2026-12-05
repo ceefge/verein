@@ -667,3 +667,32 @@ export interface Abrechnung {
   offen: number;
   offenSumme: number;
 }
+
+// ---------- Einzelabrechnung ----------
+export interface AbrechnungFilter { mitgliedId?: string; bootId?: string; belegungId?: string }
+
+export interface EntwurfErgebnis { neu: number; ergaenzt: number; positionen: number }
+
+// ---------- Benutzer ----------
+export interface RolleZuordnung { rolleId: string; gueltigBis: string | null }
+
+export interface RolleInfo { id: string; name: string; rechte: string[]; benutzer: number }
+
+export interface BenutzerZeile {
+  id: string;
+  email: string;
+  name: string;
+  gesperrt: boolean;
+  erstelltAm: string;
+  zuletztAktiv: string | null;
+  mitglied: { id: string; mitgliedsnummer: number; name: string } | null;
+  rollen: RolleZuordnung[];
+}
+
+export interface BenutzerEingabe {
+  email: string;
+  name: string;
+  mitgliedId: string | null;
+  rollen: RolleZuordnung[];
+  gesperrt: boolean;
+}

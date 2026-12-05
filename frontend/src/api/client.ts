@@ -1,4 +1,9 @@
 import type {
+  AbrechnungFilter,
+  BenutzerEingabe,
+  BenutzerZeile,
+  EntwurfErgebnis,
+  RolleInfo,
   BeitragsgruppeEingabe,
   BeitragsgruppeMitglied,
   Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootEingabe, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
@@ -253,9 +258,17 @@ export const api = {
   // Liegeplatzabrechnung und Bootsliste
   hafenTarif: () => json<Tarif>('GET', '/api/hafen/tarif'),
   hafenTarifSpeichern: (anlage: Anlage, stufen: Tarifstufe[]) => json<void>('PUT', '/api/hafen/tarif', { anlage, stufen }),
-  hafenAbrechnung: (jahr: number, anlage: Anlage) => json<Abrechnung>('GET', `/api/hafen/abrechnung${qs({ jahr, anlage })}`),
-  hafenAbrechnen: (jahr: number, anlage: Anlage) =>
-    json<{ forderungen: number; entwuerfe: { neu: number; ergaenzt: number; positionen: number } }>('POST', '/api/hafen/abrechnung', { jahr, anlage }),
+  hafenAbrechnung: (jahr: number, anlage: Anlage, filter: AbrechnungFilter = {}) =>
+    json<Abrechnung>('GET', `/api/hafen/abrechnung${qs({ jahr, anlage, mitgliedId: filter.mitgliedId, bootId: filter.bootId })}`),
+  hafenAbrechnen: (jahr: number, anlage: Anlage, filter: AbrechnungFilter = {}) =>
+    json<{ forderungen: number; entwuerfe: EntwurfErgebnis }>('POST', '/api/hafen/abrechnung', { jahr, anlage, ...filter }),
+  beitragEinzel: (jahr: number, mitgliedId: string, speichern: boolean) =>
+    json<{ lauf: LaufErgebnis; entwuerfe: EntwurfErgebnis | null }>('POST', '/api/beitraege/einzel', { jahr, mitgliedId, speichern }),
+  benutzer: () => json<BenutzerZeile[]>('GET', '/api/verwaltung/benutzer'),
+  benutzerRollen: () => json<RolleInfo[]>('GET', '/api/verwaltung/benutzer/rollen'),
+  benutzerAnlegen: (b: BenutzerEingabe) => json<{ id: string; kennwort: string }>('POST', '/api/verwaltung/benutzer', b),
+  benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
+  benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
 

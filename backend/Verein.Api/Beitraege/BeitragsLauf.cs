@@ -20,7 +20,8 @@ public sealed class BeitragsLauf(IEnumerable<IZusatzbetragQuelle> quellen, Modul
 
     public sealed record Ergebnis(int Jahr, int Anzahl, decimal Betrag, int Uebersprungen, IReadOnlyList<Summe> JeHerkunft);
 
-    public async Task<Ergebnis> AusfuehrenAsync(VereinDbContext db, int jahr, bool speichern, Guid? von, DateTimeOffset jetzt, DateOnly heute, CancellationToken ct)
+    public async Task<Ergebnis> AusfuehrenAsync(VereinDbContext db, int jahr, bool speichern, Guid? von, DateTimeOffset jetzt, DateOnly heute, CancellationToken ct,
+        Guid? nurMitglied = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         var anfang = new DateOnly(jahr, 1, 1);
@@ -28,6 +29,7 @@ public sealed class BeitragsLauf(IEnumerable<IZusatzbetragQuelle> quellen, Modul
 
         var beitraege = await db.Mitglieder.AsNoTracking()
             .Where(m => m.Eintritt <= ende && (m.Austritt == null || m.Austritt >= anfang) && m.BeitragsgruppeId != null)
+            .Where(m => nurMitglied == null || m.Id == nurMitglied)
             .Join(db.Beitragsgruppen, m => m.BeitragsgruppeId, g => g.Id, (m, g) => new { m.Id, g.Name, g.Jahresbeitrag })
             .Where(x => x.Jahresbeitrag > 0)
             .ToListAsync(ct);
@@ -40,9 +42,14 @@ public sealed class BeitragsLauf(IEnumerable<IZusatzbetragQuelle> quellen, Modul
                 .Select(z => new Position(z.MitgliedId, z.Herkunft, z.HerkunftId, z.Zweck, z.Betrag)));
         }
 
+        if (nurMitglied is { } nm)
+        {
+            positionen.RemoveAll(p => p.MitgliedId != nm);
+        }
+
         // Schon erzeugt? Beitrag je Mitglied und Jahr, alles andere je Herkunft-Bezug und Jahr. Stornierte zählen mit:
         // ein Storno ist eine bewusste Entscheidung; soll doch wieder gefordert werden, wird von Hand angelegt.
-        var vorhanden = (await db.Sollbuchungen.AsNoTracking().Where(s => s.Jahr == jahr)
+        var vorhanden = (await db.Sollbuchungen.AsNoTracking().Where(s => s.Jahr == jahr && (nurMitglied == null || s.MitgliedId == nurMitglied))
                 .Select(s => new { s.MitgliedId, s.Herkunft, s.HerkunftId }).ToListAsync(ct))
             .Select(s => (s.MitgliedId, s.Herkunft, s.HerkunftId)).ToHashSet();
         var neu = positionen.Where(p => !vorhanden.Contains((p.MitgliedId, p.Herkunft, p.HerkunftId))).ToList();

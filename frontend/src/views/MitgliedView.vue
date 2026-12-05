@@ -120,7 +120,7 @@ function gruppeUmschalten(id: string, an: boolean) {
     </nav>
     <KontoEinstellungen v-if="tab === 'einstellungen'" />
     <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
-    <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" :mitgliedsnummer="mitglied?.mitgliedsnummer" />
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef"
       :eigner="mitglied ? { id: mitglied.id, name: `${mitglied.vorname} ${mitglied.nachname}` } : undefined" />

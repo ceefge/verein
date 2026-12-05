@@ -22,6 +22,9 @@ public sealed class Konto
 
     public List<KontoRolle> Rollen { get; set; } = [];
 
+    /// <summary>Gesperrte Konten können sich nicht anmelden; bestehende Sitzungen werden beim Sperren widerrufen.</summary>
+    public bool Gesperrt { get; set; }
+
     /// <summary>Mail-Benachrichtigung bei ungelesenen Chat-Nachrichten (Architektur 4.5).</summary>
     public ChatMail ChatMail { get; set; } = ChatMail.Keine;
 

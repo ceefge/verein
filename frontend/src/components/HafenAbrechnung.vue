@@ -91,6 +91,20 @@ async function abrechnen() {
   }
 }
 
+async function einzelnAbrechnen(z: Abrechnung['zeilen'][number]) {
+  laeuft.value = true;
+  fehler.value = '';
+  try {
+    const r = await api.hafenAbrechnen(auswahl.jahr, auswahl.anlage, { belegungId: z.belegungId });
+    meldung.value = `„${z.boot}“ (${z.eigner}): ${r.forderungen} Forderung angelegt, Rechnungsentwurf ${r.entwuerfe.neu ? 'erzeugt' : 'ergänzt'}.`;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    laeuft.value = false;
+  }
+}
+
 function rechnungText(z: Abrechnung['zeilen'][number]) {
   const b = z.berechnet!;
   if (!b.rechnungStatus) return 'Forderung, ohne Rechnung';
@@ -188,7 +202,11 @@ function rechnungText(z: Abrechnung['zeilen'][number]) {
               </td>
               <td>
                 <span v-if="z.berechnet" class="tag ok">{{ rechnungText(z) }}</span>
-                <span v-else class="tag warn">offen</span>
+                <template v-else>
+                  <span class="tag warn">offen</span>
+                  <button v-if="darfAbrechnen" type="button" class="link small" style="margin-left: .4rem" :disabled="laeuft"
+                    title="Nur dieses Boot abrechnen" @click="einzelnAbrechnen(z)">abrechnen</button>
+                </template>
               </td>
             </tr>
             <tr v-if="zeilen.length === 0"><td colspan="8" class="muted">Keine Saisonbelegungen für {{ auswahl.jahr }}.</td></tr>

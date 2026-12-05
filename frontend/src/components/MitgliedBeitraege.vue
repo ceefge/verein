@@ -2,11 +2,12 @@
 import { computed, ref, watch } from 'vue';
 import { api, herunterladen } from '@/api/client';
 import type { MeineRechnung, Soll } from '@/api/types';
+import MitgliedAbrechnen from '@/components/MitgliedAbrechnen.vue';
 import { useAuthStore } from '@/stores/auth';
 import { fmtEuro, fmtTag, QUELLE_TEXT, STATUS_KLASSE, STATUS_TEXT } from '@/format';
 
 /** Forderungen und Zahlungen eines Mitglieds, je Jahr gruppiert. */
-const props = defineProps<{ mitgliedId: string | 'ich' }>();
+const props = defineProps<{ mitgliedId: string | 'ich'; mitgliedsnummer?: number }>();
 const auth = useAuthStore();
 const liste = ref<Soll[]>([]);
 const rechnungen = ref<MeineRechnung[]>([]);
@@ -24,7 +25,9 @@ const jahre = computed(() => {
 });
 const offen = computed(() => liste.value.filter((s) => s.status !== 'Storniert').reduce((a, s) => a + s.betrag - s.bezahlt, 0));
 
-watch(() => props.mitgliedId, async () => {
+const echteId = computed(() => (props.mitgliedId === 'ich' ? auth.konto?.mitgliedId ?? '' : props.mitgliedId));
+
+async function laden() {
   fehler.value = '';
   try {
     liste.value = await api.beitraegeMitglied(props.mitgliedId);
@@ -33,7 +36,9 @@ watch(() => props.mitgliedId, async () => {
   } catch (e) {
     fehler.value = (e as Error).message;
   }
-}, { immediate: true });
+}
+
+watch(() => props.mitgliedId, laden, { immediate: true });
 
 async function pdf(r: MeineRechnung) {
   try {
@@ -50,6 +55,7 @@ async function pdf(r: MeineRechnung) {
     <div class="kennzahlen">
       <div class="kennzahl"><div class="wert" :class="offen > 0 ? 'bad' : 'ok'">{{ fmtEuro(offen) }}</div><div class="name">offen gesamt</div></div>
     </div>
+    <MitgliedAbrechnen v-if="auth.hat('beitraege.bearbeiten') && echteId" :mitglied-id="echteId" :mitgliedsnummer="mitgliedsnummer" @geaendert="laden" />
     <div v-if="rechnungen.length" class="card" style="margin-bottom: 1rem">
       <h3 style="margin-top: 0">Rechnungen</h3>
       <div class="row" v-for="r in rechnungen" :key="r.id" style="margin-bottom: .3rem">
