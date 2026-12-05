@@ -113,7 +113,7 @@ tr.klickbar:hover td { background: var(--sky); }
 
 /* Kennzahlen */
 .kennzahlen { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 1rem; }
-.kennzahl { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem 1rem; }
+.kennzahl { min-width: 0; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem 1rem; }
 .kennzahl .wert { font-size: 1.4rem; font-weight: 700; color: var(--navy); }
 .kennzahl .wert.bad { color: var(--bad); }
 .kennzahl .wert.ok { color: var(--ok); }
@@ -191,3 +191,32 @@ pre.mailtext { white-space: pre-wrap; font-family: inherit; font-size: .9rem; ba
 tr.gewaehlt td { background: var(--sky); }
 .leiste { position: sticky; bottom: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .6rem 1rem; margin-top: .75rem;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, .06); }
+
+/* ---------- Handy ---------- */
+.nav-toggle { display: none; margin-left: auto; position: relative; background: none; color: #fff; font-size: 1.4rem; line-height: 1;
+  border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; padding: .35rem .65rem; cursor: pointer; }
+.nav-toggle .badge { position: absolute; top: -.45rem; right: -.55rem; }
+@media (max-width: 900px) {
+  .nav-toggle { display: block; }
+  .nav { display: none; width: 100%; margin-left: 0; flex-direction: column; align-items: stretch; gap: 0; font-size: 1rem; }
+  .nav.offen { display: flex; }
+  .nav > a, .nav > .link, .nav-menue > .link { display: block; width: 100%; text-align: left; padding: .65rem .25rem;
+    border-top: 1px solid rgba(255, 255, 255, .12); }
+  .nav-user { max-width: none; }
+  .nav-dropdown { position: static; min-width: 0; background: none; border: 0; box-shadow: none; padding: 0 0 .25rem 1rem; }
+  .nav .nav-dropdown a { color: rgba(255, 255, 255, .8); padding: .5rem .25rem; }
+  .nav .nav-dropdown a:hover { background: none; }
+  .nav .nav-dropdown a.router-link-active { color: #fff; }
+}
+@media (max-width: 640px) {
+  .fc .fc-header-toolbar { flex-wrap: wrap; gap: .5rem; }
+  .fc .fc-toolbar-chunk { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .fc .fc-toolbar-title { font-size: 1.05rem; }
+  .fc .fc-button { padding: .35em .6em; font-size: .85rem; }
+  .fc .fc-list-table td, .fc .fc-list-table th { padding: 6px 8px; }
+  .fc .fc-list-event-time { white-space: normal; width: 4.2rem; font-size: .9em; }
+  .fc .fc-list-event-graphic { padding-left: 2px; padding-right: 2px; }
+  .fc .fc-list-event-title { overflow-wrap: anywhere; }
+  .fc .fc-list-day-cushion { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
+  h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
+}

@@ -12,9 +12,11 @@ const basis = import.meta.env.BASE_URL;
 const route = useRoute();
 const verwaltung = useVerwaltung();
 const menueOffen = ref(false);
+// Handy: Navigation hinter dem Menü-Knopf.
+const navOffen = ref(false);
 const menue = ref<HTMLElement | null>(null);
 
-watch(() => route.fullPath, () => (menueOffen.value = false));
+watch(() => route.fullPath, () => { menueOffen.value = false; navOffen.value = false; });
 function draussen(e: MouseEvent) {
   if (menue.value && !menue.value.contains(e.target as Node)) menueOffen.value = false;
 }
@@ -54,7 +56,10 @@ async function abmelden() {
           <span class="brand-sub">Segelverein »Weser« e.V. · PoC</span>
         </span>
       </RouterLink>
-      <nav v-if="auth.isLoggedIn" class="nav">
+      <button v-if="auth.isLoggedIn" type="button" class="nav-toggle" :aria-expanded="navOffen" aria-label="Menü" @click="navOffen = !navOffen">
+        {{ navOffen ? '✕' : '☰' }}<span v-if="!navOffen && chatAktiv && chat.ungelesen > 0" class="badge">{{ chat.ungelesen > 99 ? '99+' : chat.ungelesen }}</span>
+      </button>
+      <nav v-if="auth.isLoggedIn" class="nav" :class="{ offen: navOffen }">
         <RouterLink to="/" class="start">Übersicht</RouterLink>
         <RouterLink v-if="auth.modulAktiv('events')" to="/termine">Termine</RouterLink>
         <RouterLink v-if="chatAktiv" to="/chat" class="nav-chat">
