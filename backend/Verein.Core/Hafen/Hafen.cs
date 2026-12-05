@@ -1,0 +1,152 @@
+namespace Verein.Core.Hafen;
+
+public enum Anlage
+{
+    Hafen,
+    Winterlager,
+}
+
+public enum Platzart
+{
+    Ausleger,
+    Laengsseits,
+    Fingersteg,
+    Halle,
+    Freiflaeche,
+}
+
+public enum BelegungsArt
+{
+    Saison,
+    Gast,
+    Vertretung,
+}
+
+public enum WarteStatus
+{
+    Wartend,
+    Vergeben,
+    Zurueckgezogen,
+}
+
+/// <summary>Steg oder Fläche einer Anlage (Weststeg, Halle …).</summary>
+public sealed class Bereich
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public required string Name { get; set; }
+
+    public Anlage Anlage { get; set; }
+
+    public int Sortierung { get; set; }
+}
+
+/// <summary>Liege- oder Winterlagerplatz mit den Grenzen für die Platzprüfung.</summary>
+public sealed class Platz
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BereichId { get; set; }
+
+    public Bereich? Bereich { get; set; }
+
+    /// <summary>Fachliche Platznummer (Text, frei wählbar).</summary>
+    public required string Nummer { get; set; }
+
+    public int Sortierung { get; set; }
+
+    public Platzart Platzart { get; set; }
+
+    public decimal MaxLaenge { get; set; }
+
+    public decimal MaxBreite { get; set; }
+
+    /// <summary>Wassertiefe bei mittlerem Niedrigwasser; <c>null</c> an Land.</summary>
+    public decimal? Wassertiefe { get; set; }
+
+    public bool FaelltTrocken { get; set; }
+
+    public bool Strom { get; set; }
+
+    public bool Wasser { get; set; }
+
+    public bool Gesperrt { get; set; }
+
+    public string Bemerkung { get; set; } = string.Empty;
+
+    public uint Version { get; set; }
+}
+
+public sealed class Boot
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public required string Name { get; set; }
+
+    public string Typ { get; set; } = string.Empty;
+
+    /// <summary>Eigner (im PoC eine Person; Eignergemeinschaften folgen).</summary>
+    public Guid EignerId { get; set; }
+
+    public decimal Laenge { get; set; }
+
+    public decimal Breite { get; set; }
+
+    public decimal Tiefgang { get; set; }
+
+    /// <summary>Kielboot – darf nicht auf einen trockenfallenden Platz.</summary>
+    public bool Kiel { get; set; }
+
+    public int? GewichtKg { get; set; }
+
+    public string Kennzeichen { get; set; } = string.Empty;
+
+    public uint Version { get; set; }
+}
+
+public sealed class Belegung
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid PlatzId { get; set; }
+
+    public Guid BootId { get; set; }
+
+    public DateOnly Von { get; set; }
+
+    /// <summary>Letzter Tag (einschließlich); <c>null</c> = unbefristet.</summary>
+    public DateOnly? Bis { get; set; }
+
+    public BelegungsArt Art { get; set; }
+
+    public string Bemerkung { get; set; } = string.Empty;
+
+    /// <summary>Begründung, wenn Warnungen der Platzprüfung bewusst übergangen wurden.</summary>
+    public string Uebergangen { get; set; } = string.Empty;
+
+    public Guid? ErstelltVon { get; set; }
+
+    public bool Ueberschneidet(DateOnly von, DateOnly? bis) =>
+        Von <= (bis ?? DateOnly.MaxValue) && von <= (Bis ?? DateOnly.MaxValue);
+}
+
+public sealed class Wartelisteneintrag
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid MitgliedId { get; set; }
+
+    public Anlage Anlage { get; set; }
+
+    public DateOnly Eingang { get; set; }
+
+    public decimal? WunschLaenge { get; set; }
+
+    public decimal? WunschBreite { get; set; }
+
+    public decimal? WunschTiefgang { get; set; }
+
+    public string Bemerkung { get; set; } = string.Empty;
+
+    public WarteStatus Status { get; set; }
+}

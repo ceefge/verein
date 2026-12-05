@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Gruppe, Mitglied, MitgliedEingabe } from '@/api/types';
+import type { Beitragsgruppe, Gruppe, Mitglied, MitgliedEingabe } from '@/api/types';
+import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
+import MitgliedHafen from '@/components/MitgliedHafen.vue';
+import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
+import MitgliedStunden from '@/components/MitgliedStunden.vue';
+import { fmtEuro } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 const props = defineProps<{ id?: string; ich?: boolean }>();
 const auth = useAuthStore();
 const router = useRouter();
+const route = useRoute();
 const gruppen = ref<Gruppe[]>([]);
+const beitragsgruppen = ref<Beitragsgruppe[]>([]);
 const mitglied = ref<Mitglied | null>(null);
 const fehler = ref('');
 const meldung = ref('');
@@ -20,15 +27,31 @@ const darfBearbeiten = computed(() => neu.value || (mitglied.value?.darfBearbeit
 
 const leer = (): MitgliedEingabe => ({
   vorname: '', nachname: '', geburtsdatum: null, strasse: '', plz: '', ort: '', email: '', telefon: '',
-  eintritt: new Date().toISOString().slice(0, 10), austritt: null, gruppenIds: [], version: 0,
+  eintritt: new Date().toISOString().slice(0, 10), austritt: null, beitragsgruppeId: null, gruppenIds: [], version: 0,
 });
+
+// Reiter: was angezeigt wird, hängt von aktiven Modulen und Rechten ab. Die Historie ist intern (Vorstand).
+const reiter = computed(() => {
+  if (neu.value) return [];
+  const r = [{ key: 'stammdaten', text: 'Stammdaten' }];
+  if (!props.ich && auth.hat('mitglieder.lesen')) r.push({ key: 'historie', text: 'Historie' });
+  if (auth.modulAktiv('beitraege') && (props.ich || auth.hat('beitraege.lesen'))) r.push({ key: 'beitraege', text: 'Beiträge' });
+  if (auth.modulAktiv('arbeitsstunden')) r.push({ key: 'stunden', text: 'Arbeitsstunden' });
+  if (auth.modulAktiv('hafen')) r.push({ key: 'hafen', text: 'Boote & Plätze' });
+  return r;
+});
+const tab = computed({
+  get: () => (typeof route.query.tab === 'string' && reiter.value.some((r) => r.key === route.query.tab) ? route.query.tab : 'stammdaten'),
+  set: (t: string) => void router.replace({ query: { ...route.query, tab: t === 'stammdaten' ? undefined : t } }),
+});
+const mitgliedRef = computed<string>(() => (props.ich ? 'ich' : mitglied.value?.id ?? ''));
 const f = reactive<MitgliedEingabe>(leer());
 
 async function laden() {
   fehler.value = '';
   meldung.value = '';
   try {
-    gruppen.value = await api.gruppen();
+    [gruppen.value, beitragsgruppen.value] = await Promise.all([api.gruppen(), api.beitragsgruppen()]);
     if (neu.value) {
       Object.assign(f, leer());
       mitglied.value = null;
@@ -43,7 +66,8 @@ async function laden() {
     mitglied.value = m;
     Object.assign(f, {
       vorname: m.vorname, nachname: m.nachname, geburtsdatum: m.geburtsdatum, strasse: m.strasse, plz: m.plz, ort: m.ort,
-      email: m.email, telefon: m.telefon, eintritt: m.eintritt, austritt: m.austritt, gruppenIds: [...m.gruppenIds], version: m.version,
+      email: m.email, telefon: m.telefon, eintritt: m.eintritt, austritt: m.austritt, beitragsgruppeId: m.beitragsgruppeId,
+      gruppenIds: [...m.gruppenIds], version: m.version,
     });
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -87,9 +111,16 @@ function gruppeUmschalten(id: string, an: boolean) {
     </h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
-    <form v-if="neu || mitglied" class="card" @submit.prevent="speichern">
+    <nav v-if="reiter.length > 1" class="tabs">
+      <button v-for="r in reiter" :key="r.key" type="button" :class="{ aktiv: tab === r.key }" @click="tab = r.key">{{ r.text }}</button>
+    </nav>
+    <MitgliedHistorie v-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
+    <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <form v-else-if="neu || mitglied" class="card" @submit.prevent="speichern">
       <p v-if="!neu && !allesBearbeiten && darfBearbeiten" class="alert info small">
-        Du kannst deine Kontaktdaten ändern. Name, Eintritt und Gruppen pflegt der Vorstand.
+        Du kannst deine Kontaktdaten ändern. Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.
       </p>
       <fieldset :disabled="!darfBearbeiten" style="border: 0; padding: 0; margin: 0">
         <div class="fields">
@@ -107,6 +138,15 @@ function gruppeUmschalten(id: string, an: boolean) {
         <div class="fields">
           <div class="field"><label for="ein">Eintritt</label><input id="ein" v-model="f.eintritt" type="date" :disabled="!neu && !allesBearbeiten" /></div>
           <div class="field"><label for="aus">Austritt</label><input id="aus" v-model="f.austritt" type="date" :disabled="!neu && !allesBearbeiten" /></div>
+          <div class="field">
+            <label for="bg">Beitragsgruppe</label>
+            <select id="bg" v-model="f.beitragsgruppeId" :disabled="!neu && !allesBearbeiten">
+              <option :value="null">– keine –</option>
+              <option v-for="b in beitragsgruppen" :key="b.id" :value="b.id">
+                {{ b.name }} ({{ fmtEuro(b.jahresbeitrag) }}<template v-if="b.sollstunden">, {{ b.sollstunden }} Std.</template>)
+              </option>
+            </select>
+          </div>
         </div>
         <div class="field">
           <label>Gruppen</label>

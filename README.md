@@ -1,9 +1,20 @@
 # Vereinsverwaltung – Proof of Concept
 
-Erster Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit drei Modulen:
+Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
 
 - **Mitglieder:** Liste mit Suche, Gruppen- und Statusfilter, serverseitigem Paging; Detail und Bearbeiten
-  (Vorstand alles, Mitglied nur die eigenen Kontaktdaten); Gruppen; optimistische Sperre über `xmin`.
+  (Vorstand alles, Mitglied nur die eigenen Kontaktdaten); Beitragsgruppe; optimistische Sperre über `xmin`.
+  **Historie** wie im CRM: Eintritt, Austritt, Änderungen, Gruppenwechsel, Forderungen, Zahlungen, bestätigte
+  Arbeitsstunden und Liegeplatzvergaben werden automatisch eingetragen, Notizen und Kontakte von Hand (nur Vorstand).
+- **Gruppen** als eigene Liste: anlegen, umbenennen (Chat-Kanal zieht mit), Mitglieder zuordnen/entfernen, löschen
+  (gesperrt, solange Termine die Gruppe nutzen).
+- **Liegeplätze & Hafen:** Plätze je Steg bzw. Winterlagerfläche als Kachelplan zum Stichtag, Boote, Vergabe mit
+  Platzprüfung (Maße, Tiefgang, trockenfallend, Überschneidung; Warnungen nur mit Begründung übergehbar),
+  Platzvorschläge, Beenden, Warteliste nach Eingangsdatum. Gebühren je Meter Bootslänge für den Beitragslauf.
+- **Arbeitsstunden:** Mitglieder erfassen, Vorstand/Hafenwart bestätigt oder lehnt mit Begründung ab; Jahreskonto
+  (Soll aus Beitragsgruppe), Übersicht mit Fehlstunden; Ersatz für Fehlstunden fließt in den Beitragslauf des Folgejahres.
+- **Beiträge:** Beitragslauf je Jahr (Beitrag + Zusatzbeträge der aktiven Module, wiederholbar), einzelne
+  Forderungen, Zahlungen von Hand (Teilzahlungen), Storno mit Grund. Bank nur lesend geplant – noch keine Anbindung.
 - **Termine:** Kalender (FullCalendar, Monat/Woche/Liste, auf dem Handy Liste zuerst), Sichtbarkeit für alle oder
   eine Gruppe, wöchentliche Serien (in Vereinszeit, über die Zeitumstellung hinweg), Anmeldung mit Teilnehmerlimit,
   Anmeldeschluss und Warteliste mit automatischem Nachrücken.
@@ -25,8 +36,10 @@ cd frontend && npm install && npm run dev     # Frontend auf http://localhost:51
 Oder alles als Container: `docker compose up -d --build` → http://localhost:5130
 
 **Demo-Konten** (Kennwort für alle: `Demo-Verein-2026`): `admin@verein.local`, `vorstand@verein.local`,
-`trainer@verein.local`, `mitglied@verein.local`. Die Demodaten (300 Mitglieder, 44 Konten, Termine, Chat) werden nur
-eingespielt, wenn `App:DemoDaten` an ist und die Datenbank noch keine Mitglieder enthält.
+`hafenwart@verein.local`, `kasse@verein.local`, `trainer@verein.local`, `mitglied@verein.local`. Die Grunddaten
+(300 Mitglieder, Termine, Chat) werden eingespielt, wenn `App:DemoDaten` an ist und die Datenbank noch keine Mitglieder
+enthält; Historie, Beitragsgruppen, Boote, Plätze, Arbeitsstunden und Beiträge, solange es noch keine Beitragsgruppen
+gibt (läuft also auch auf einer bestehenden PoC-Datenbank nach).
 
 ## Tests
 
@@ -42,3 +55,4 @@ cd frontend && npm run typecheck
 - Audit-Protokoll, Job-Tabelle, Mail-Outbox und Mail-Benachrichtigungen im Chat.
 - Excel-Import, Rollenverwaltung in der Oberfläche, iCal-Feed.
 - Integrationstests (Testcontainers).
+- Grafischer Lageplan, Eignergemeinschaften, Krantermine; Beiträge anteilig bei Eintritt im Jahr; SEPA und CAMT-Import.

@@ -7,8 +7,17 @@ public static class Rechte
     public const string MitgliederBearbeiten = "mitglieder.bearbeiten";
     public const string EventsBearbeiten = "events.bearbeiten";
     public const string ChatModerieren = "chat.moderieren";
+    public const string GruppenBearbeiten = "gruppen.bearbeiten";
+    public const string BeitraegeLesen = "beitraege.lesen";
+    public const string BeitraegeBearbeiten = "beitraege.bearbeiten";
+    public const string ArbeitsstundenBestaetigen = "arbeitsstunden.bestaetigen";
+    public const string HafenLesen = "hafen.lesen";
+    public const string HafenBearbeiten = "hafen.bearbeiten";
     public const string SystemModule = "system.module";
 
     public static readonly IReadOnlyList<string> Alle =
-        [MitgliederLesen, MitgliederBearbeiten, EventsBearbeiten, ChatModerieren, SystemModule];
+    [
+        MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, HafenLesen, HafenBearbeiten, SystemModule,
+    ];
 }

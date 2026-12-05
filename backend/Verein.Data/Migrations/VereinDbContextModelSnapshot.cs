@@ -24,6 +24,75 @@ namespace Verein.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Verein.Core.Arbeitsdienst.Arbeitseinsatz", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Begruendung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("begruendung");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<Guid?>("ErfasstVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erfasst_von");
+
+                    b.Property<DateTimeOffset?>("GeprueftAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geprueft_am");
+
+                    b.Property<Guid?>("GeprueftVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geprueft_von");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Stunden")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("stunden");
+
+                    b.Property<string>("Taetigkeit")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("taetigkeit");
+
+                    b.Property<Guid?>("TerminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("termin_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einsaetze");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_einsaetze_status");
+
+                    b.HasIndex("TerminId")
+                        .HasDatabaseName("ix_einsaetze_termin_id");
+
+                    b.HasIndex("MitgliedId", "Datum")
+                        .HasDatabaseName("ix_einsaetze_mitglied_id_datum");
+
+                    b.ToTable("einsaetze", "arbeitsdienst");
+                });
+
             modelBuilder.Entity("Verein.Core.Chat.Kanal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -263,6 +332,447 @@ namespace Verein.Data.Migrations
                     b.ToTable("termine", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("betrag");
+
+                    b.Property<DateOnly>("Faellig")
+                        .HasColumnType("date")
+                        .HasColumnName("faellig");
+
+                    b.Property<string>("Herkunft")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("herkunft");
+
+                    b.Property<Guid?>("HerkunftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("herkunft_id");
+
+                    b.Property<int>("Jahr")
+                        .HasColumnType("integer")
+                        .HasColumnName("jahr");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<bool>("Storniert")
+                        .HasColumnType("boolean")
+                        .HasColumnName("storniert");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Zweck")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("zweck");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sollbuchungen");
+
+                    b.HasIndex("MitgliedId", "Jahr")
+                        .HasDatabaseName("ix_sollbuchungen_mitglied_id_jahr");
+
+                    b.HasIndex("Herkunft", "HerkunftId", "Jahr")
+                        .HasDatabaseName("ix_sollbuchungen_herkunft_herkunft_id_jahr");
+
+                    b.ToTable("sollbuchungen", "finanzen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Zahlung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("betrag");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<Guid?>("ErfasstVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erfasst_von");
+
+                    b.Property<string>("Quelle")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("quelle");
+
+                    b.Property<Guid>("SollbuchungId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sollbuchung_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_zahlungen");
+
+                    b.HasIndex("ErfasstVon")
+                        .HasDatabaseName("ix_zahlungen_erfasst_von");
+
+                    b.HasIndex("SollbuchungId")
+                        .HasDatabaseName("ix_zahlungen_sollbuchung_id");
+
+                    b.ToTable("zahlungen", "finanzen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Belegung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<DateOnly?>("Bis")
+                        .HasColumnType("date")
+                        .HasColumnName("bis");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<Guid>("PlatzId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platz_id");
+
+                    b.Property<string>("Uebergangen")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("uebergangen");
+
+                    b.Property<DateOnly>("Von")
+                        .HasColumnType("date")
+                        .HasColumnName("von");
+
+                    b.HasKey("Id")
+                        .HasName("pk_belegungen");
+
+                    b.HasIndex("BootId")
+                        .HasDatabaseName("ix_belegungen_boot_id");
+
+                    b.HasIndex("PlatzId", "Von")
+                        .HasDatabaseName("ix_belegungen_platz_id_von");
+
+                    b.ToTable("belegungen", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Bereich", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Anlage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("anlage");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Sortierung")
+                        .HasColumnType("integer")
+                        .HasColumnName("sortierung");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bereiche");
+
+                    b.ToTable("bereiche", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Boot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Breite")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("breite");
+
+                    b.Property<Guid>("EignerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eigner_id");
+
+                    b.Property<int?>("GewichtKg")
+                        .HasColumnType("integer")
+                        .HasColumnName("gewicht_kg");
+
+                    b.Property<string>("Kennzeichen")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("kennzeichen");
+
+                    b.Property<bool>("Kiel")
+                        .HasColumnType("boolean")
+                        .HasColumnName("kiel");
+
+                    b.Property<decimal>("Laenge")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("laenge");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Tiefgang")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("tiefgang");
+
+                    b.Property<string>("Typ")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("typ");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boote");
+
+                    b.HasIndex("EignerId")
+                        .HasDatabaseName("ix_boote_eigner_id");
+
+                    b.ToTable("boote", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<Guid>("BereichId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bereich_id");
+
+                    b.Property<bool>("FaelltTrocken")
+                        .HasColumnType("boolean")
+                        .HasColumnName("faellt_trocken");
+
+                    b.Property<bool>("Gesperrt")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gesperrt");
+
+                    b.Property<decimal>("MaxBreite")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("max_breite");
+
+                    b.Property<decimal>("MaxLaenge")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("max_laenge");
+
+                    b.Property<string>("Nummer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("nummer");
+
+                    b.Property<string>("Platzart")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("platzart");
+
+                    b.Property<int>("Sortierung")
+                        .HasColumnType("integer")
+                        .HasColumnName("sortierung");
+
+                    b.Property<bool>("Strom")
+                        .HasColumnType("boolean")
+                        .HasColumnName("strom");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<bool>("Wasser")
+                        .HasColumnType("boolean")
+                        .HasColumnName("wasser");
+
+                    b.Property<decimal?>("Wassertiefe")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("wassertiefe");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plaetze");
+
+                    b.HasIndex("BereichId", "Nummer")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plaetze_bereich_id_nummer");
+
+                    b.ToTable("plaetze", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Wartelisteneintrag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Anlage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("anlage");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<DateOnly>("Eingang")
+                        .HasColumnType("date")
+                        .HasColumnName("eingang");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal?>("WunschBreite")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("wunsch_breite");
+
+                    b.Property<decimal?>("WunschLaenge")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("wunsch_laenge");
+
+                    b.Property<decimal?>("WunschTiefgang")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("wunsch_tiefgang");
+
+                    b.HasKey("Id")
+                        .HasName("pk_warteliste");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_warteliste_mitglied_id");
+
+                    b.HasIndex("Anlage", "Status", "Eingang")
+                        .HasDatabaseName("ix_warteliste_anlage_status_eingang");
+
+                    b.ToTable("warteliste", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Mitglieder.Beitragsgruppe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Jahresbeitrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("jahresbeitrag");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Sollstunden")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("sollstunden");
+
+                    b.Property<decimal>("Stundensatz")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("stundensatz");
+
+                    b.HasKey("Id")
+                        .HasName("pk_beitragsgruppen");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_beitragsgruppen_name");
+
+                    b.ToTable("beitragsgruppen", "mitglieder");
+                });
+
             modelBuilder.Entity("Verein.Core.Mitglieder.Gruppe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -320,6 +830,10 @@ namespace Verein.Data.Migrations
                     b.Property<DateOnly?>("Austritt")
                         .HasColumnType("date")
                         .HasColumnName("austritt");
+
+                    b.Property<Guid?>("BeitragsgruppeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("beitragsgruppe_id");
 
                     b.Property<DateOnly>("Eintritt")
                         .HasColumnType("date")
@@ -384,6 +898,9 @@ namespace Verein.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_mitglieder");
 
+                    b.HasIndex("BeitragsgruppeId")
+                        .HasDatabaseName("ix_mitglieder_beitragsgruppe_id");
+
                     b.HasIndex("KontoId")
                         .IsUnique()
                         .HasDatabaseName("ix_mitglieder_konto_id")
@@ -400,6 +917,53 @@ namespace Verein.Data.Migrations
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Nachname", "Vorname"), new[] { "gin_trgm_ops", "gin_trgm_ops" });
 
                     b.ToTable("mitglieder", "mitglieder");
+                });
+
+            modelBuilder.Entity("Verein.Core.Mitglieder.MitgliedEreignis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("art");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ereignisse");
+
+                    b.HasIndex("ErstelltVon")
+                        .HasDatabaseName("ix_ereignisse_erstellt_von");
+
+                    b.HasIndex("MitgliedId", "Datum")
+                        .HasDatabaseName("ix_ereignisse_mitglied_id_datum");
+
+                    b.ToTable("ereignisse", "mitglieder");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.AuthToken", b =>
@@ -561,6 +1125,22 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Arbeitsdienst.Arbeitseinsatz", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einsaetze_mitglieder_mitglied_id");
+
+                    b.HasOne("Verein.Core.Events.Termin", null)
+                        .WithMany()
+                        .HasForeignKey("TerminId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_einsaetze_termine_termin_id");
+                });
+
             modelBuilder.Entity("Verein.Core.Chat.KanalMitglied", b =>
                 {
                     b.HasOne("Verein.Core.Chat.Kanal", null)
@@ -621,6 +1201,81 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_termine_gruppen_gruppe_id");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sollbuchungen_mitglieder_mitglied_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Zahlung", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErfasstVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_zahlungen_konten_erfasst_von");
+
+                    b.HasOne("Verein.Core.Finanzen.Sollbuchung", null)
+                        .WithMany("Zahlungen")
+                        .HasForeignKey("SollbuchungId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_zahlungen_sollbuchungen_sollbuchung_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Belegung", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_belegungen_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Hafen.Platz", null)
+                        .WithMany()
+                        .HasForeignKey("PlatzId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_belegungen_plaetze_platz_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Boot", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("EignerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_boote_mitglieder_eigner_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Bereich", "Bereich")
+                        .WithMany()
+                        .HasForeignKey("BereichId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plaetze_bereiche_bereich_id");
+
+                    b.Navigation("Bereich");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Wartelisteneintrag", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_warteliste_mitglieder_mitglied_id");
+                });
+
             modelBuilder.Entity("Verein.Core.Mitglieder.GruppenZugehoerigkeit", b =>
                 {
                     b.HasOne("Verein.Core.Mitglieder.Gruppe", "Gruppe")
@@ -642,11 +1297,33 @@ namespace Verein.Data.Migrations
 
             modelBuilder.Entity("Verein.Core.Mitglieder.Mitglied", b =>
                 {
+                    b.HasOne("Verein.Core.Mitglieder.Beitragsgruppe", null)
+                        .WithMany()
+                        .HasForeignKey("BeitragsgruppeId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_mitglieder_beitragsgruppen_beitragsgruppe_id");
+
                     b.HasOne("Verein.Core.Plattform.Konto", null)
                         .WithMany()
                         .HasForeignKey("KontoId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_mitglieder_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Mitglieder.MitgliedEreignis", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErstelltVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_ereignisse_konten_erstellt_von");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ereignisse_mitglieder_mitglied_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.AuthToken", b =>
@@ -676,6 +1353,11 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_konto_rollen_rollen_rolle_id");
 
                     b.Navigation("Rolle");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
+                {
+                    b.Navigation("Zahlungen");
                 });
 
             modelBuilder.Entity("Verein.Core.Mitglieder.Mitglied", b =>

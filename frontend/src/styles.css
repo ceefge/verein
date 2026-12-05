@@ -97,6 +97,50 @@ tr.klickbar:hover td { background: var(--sky); }
 .liste > li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .liste > li:last-child { border-bottom: 0; }
 
+/* Suche mit Trefferliste */
+.suche { position: relative; }
+.suche-liste { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: .2rem 0 0; padding: 0; list-style: none; background: #fff;
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); max-height: 18rem; overflow-y: auto; }
+.suche-liste li { padding: .45rem .7rem; cursor: pointer; }
+.suche-liste li:hover { background: var(--sky); }
+
+/* Reiter */
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; flex-wrap: wrap; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: .5rem .9rem; font: inherit; color: var(--muted); cursor: pointer; }
+.tabs button.aktiv { color: var(--navy); font-weight: 700; border-bottom-color: var(--red); }
+.tabs .zahl { font-size: .75rem; background: var(--sky); border-radius: 999px; padding: 0 .4rem; margin-left: .3rem; }
+
+/* Kennzahlen */
+.kennzahlen { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 1rem; }
+.kennzahl { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem 1rem; }
+.kennzahl .wert { font-size: 1.4rem; font-weight: 700; color: var(--navy); }
+.kennzahl .wert.bad { color: var(--bad); }
+.kennzahl .wert.ok { color: var(--ok); }
+.kennzahl .name { font-size: .8rem; color: var(--muted); }
+.balken { height: .5rem; background: var(--line); border-radius: 999px; overflow: hidden; }
+.balken > span { display: block; height: 100%; background: var(--ok); }
+td.zahl, th.zahl { text-align: right; white-space: nowrap; }
+
+/* Zeitleiste (Historie) */
+.zeitleiste { list-style: none; margin: 0; padding: 0 0 0 1.1rem; border-left: 2px solid var(--line); }
+.zeitleiste li { position: relative; padding: .35rem 0 .8rem .6rem; }
+.zeitleiste li::before { content: ''; position: absolute; left: -1.55rem; top: .7rem; width: .75rem; height: .75rem; border-radius: 50%;
+  background: var(--punkt, var(--muted)); border: 2px solid #fff; }
+.zeitleiste .kopf { font-size: .8rem; color: var(--muted); }
+
+/* Hafenplan (Kacheln je Steg) */
+.steg { margin-bottom: 1.25rem; }
+.steg h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.plaetze { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.platz { border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 8px; background: #fff; padding: .35rem .5rem;
+  font-size: .78rem; line-height: 1.3; cursor: pointer; text-align: left; font-family: inherit; color: var(--text); }
+.platz:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.platz.belegt { border-left-color: var(--navy); background: var(--sky); }
+.platz.gesperrt { border-left-color: var(--bad); background: var(--bad-bg); }
+.platz .nr { font-weight: 700; color: var(--navy); font-size: .9rem; }
+.legende { display: flex; gap: 1rem; font-size: .8rem; color: var(--muted); flex-wrap: wrap; }
+.legende span::before { content: ''; display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .3rem; vertical-align: -2px; background: var(--c); }
+
 /* FullCalendar in Vereinsfarben */
 .fc { --fc-button-bg-color: var(--navy); --fc-button-border-color: var(--navy); --fc-button-active-bg-color: var(--red);
   --fc-button-active-border-color: var(--red); --fc-today-bg-color: #fdf3e1; --fc-border-color: var(--line); }

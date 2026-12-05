@@ -10,5 +10,11 @@ public sealed class AppOptions
     /// <summary>Vereinszeit für Serientermine und Anzeige.</summary>
     public string Zeitzone { get; set; } = "Europe/Berlin";
 
+    /// <summary>Liegeplatzgebühr je Saison und Meter Bootslänge (PoC; später Gebührenordnung im Hafen-Modul).</summary>
+    public decimal HafenGebuehrJeMeter { get; set; } = 48m;
+
+    /// <summary>Winterlager je Winter und Meter Bootslänge.</summary>
+    public decimal WinterlagerGebuehrJeMeter { get; set; } = 30m;
+
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Zeitzone);
 }

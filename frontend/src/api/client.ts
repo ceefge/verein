@@ -1,11 +1,13 @@
 import type {
-  Gruppe, Kanal, Konto, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht, Person, Seite, Session, Termin,
-  TerminEingabe, TerminListe,
+  Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootEingabe, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
+  Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
+  Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
+  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public daten?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -84,12 +86,14 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
   const res = await raw(method, path, body);
   if (!res.ok) {
     let message = res.status === 403 ? 'Dafür fehlt die Berechtigung.' : `Fehler ${res.status}`;
+    let daten: Record<string, unknown> | undefined;
     try {
       const p = await res.json();
+      daten = p;
       const first = p.errors ? (Object.values(p.errors)[0] as string[] | undefined)?.[0] : undefined;
       message = first ?? p.detail ?? message;
     } catch { /* kein JSON */ }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, daten);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
@@ -134,4 +138,59 @@ export const api = {
   personen: (suche: string) => json<Person[]>('GET', `/api/chat/personen${qs({ suche })}`),
   direkt: (kontoId: string) => json<{ id: string }>('POST', '/api/chat/direkt', { kontoId }),
   terminKanal: (terminId: string) => json<{ id: string }>('POST', `/api/chat/termin/${terminId}`),
+
+  // Gruppen, Historie
+  gruppe: (id: string) => json<GruppeDetail>('GET', `/api/mitglieder/gruppen/${id}`),
+  gruppeAnlegen: (name: string, beschreibung: string) => json<{ id: string }>('POST', '/api/mitglieder/gruppen', { name, beschreibung }),
+  gruppeAendern: (id: string, name: string, beschreibung: string) => json<void>('PUT', `/api/mitglieder/gruppen/${id}`, { name, beschreibung }),
+  gruppeLoeschen: (id: string) => json<void>('DELETE', `/api/mitglieder/gruppen/${id}`),
+  gruppeZuordnen: (id: string, mitgliedIds: string[]) => json<{ anzahl: number }>('POST', `/api/mitglieder/gruppen/${id}/mitglieder`, { mitgliedIds }),
+  gruppeEntfernen: (id: string, mitgliedId: string) => json<void>('DELETE', `/api/mitglieder/gruppen/${id}/mitglieder/${mitgliedId}`),
+  beitragsgruppen: () => json<Beitragsgruppe[]>('GET', '/api/mitglieder/beitragsgruppen'),
+  historie: (id: string, art?: string) => json<Ereignis[]>('GET', `/api/mitglieder/${id}/historie${qs({ art })}`),
+  notiz: (id: string, art: 'Notiz' | 'Kontakt', datum: string, text: string) => json<void>('POST', `/api/mitglieder/${id}/historie`, { art, datum, text }),
+
+  // Beiträge
+  beitraege: (p: { jahr?: number; status?: string; herkunft?: string; suche?: string; seite?: number; groesse?: number }) =>
+    json<SollSeite>('GET', `/api/beitraege${qs(p)}`),
+  beitraegeMitglied: (id: string | 'ich') => json<Soll[]>('GET', id === 'ich' ? '/api/beitraege/ich' : `/api/beitraege/mitglied/${id}`),
+  beitragslauf: (jahr: number, speichern: boolean) => json<LaufErgebnis>('POST', '/api/beitraege/lauf', { jahr, speichern }),
+  forderungAnlegen: (f: { mitgliedId: string; jahr: number; herkunft: Herkunft; zweck: string; betrag: number; faellig: string | null }) =>
+    json<{ id: string }>('POST', '/api/beitraege', f),
+  zahlung: (id: string, z: { betrag: number; datum: string; quelle: Zahlungsquelle; bemerkung: string }) => json<void>('POST', `/api/beitraege/${id}/zahlungen`, z),
+  storno: (id: string, grund: string) => json<void>('POST', `/api/beitraege/${id}/storno`, { grund }),
+
+  // Arbeitsstunden
+  stunden: (id: string | 'ich', jahr: number) =>
+    json<StundenkontoDetail>('GET', id === 'ich' ? `/api/arbeitsstunden/ich${qs({ jahr })}` : `/api/arbeitsstunden/mitglied/${id}${qs({ jahr })}`),
+  stundenKonten: (jahr: number, suche: string, nurFehl: boolean) =>
+    json<KontoZeile[]>('GET', `/api/arbeitsstunden/konten${qs({ jahr, suche, nurFehl: nurFehl ? 'true' : null })}`),
+  stundenOffen: () => json<Einsatz[]>('GET', '/api/arbeitsstunden/offen'),
+  stundenTermine: () => json<{ id: string; titel: string; beginn: string }[]>('GET', '/api/arbeitsstunden/termine'),
+  stundenErfassen: (e: { mitgliedId?: string | null; datum: string; stunden: number; taetigkeit: string; terminId?: string | null }) =>
+    json<{ id: string; status: string }>('POST', '/api/arbeitsstunden', e),
+  stundenPruefen: (id: string, bestaetigt: boolean, begruendung: string) => json<void>('POST', `/api/arbeitsstunden/${id}/pruefen`, { bestaetigt, begruendung }),
+  stundenLoeschen: (id: string) => json<void>('DELETE', `/api/arbeitsstunden/${id}`),
+
+  // Hafen
+  bereiche: () => json<BereichKurz[]>('GET', '/api/hafen/bereiche'),
+  plaetze: (anlage: Anlage, stichtag: string) => json<Bereich[]>('GET', `/api/hafen/plaetze${qs({ anlage, stichtag })}`),
+  platz: (id: string) => json<PlatzDetail>('GET', `/api/hafen/plaetze/${id}`),
+  platzAnlegen: (p: PlatzEingabe) => json<{ id: string }>('POST', '/api/hafen/plaetze', p),
+  platzAendern: (id: string, p: PlatzEingabe) => json<void>('PUT', `/api/hafen/plaetze/${id}`, p),
+  boote: (suche: string) => json<Boot[]>('GET', `/api/hafen/boote${qs({ suche })}`),
+  bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/hafen/boote', b),
+  bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/hafen/boote/${id}`, b),
+  platzPruefen: (platzId: string, bootId: string, von: string, bis: string | null) =>
+    json<Befund[]>('POST', '/api/hafen/pruefen', { platzId, bootId, von, bis }),
+  vorschlaege: (bootId: string, von: string, bis: string | null, anlage: Anlage) =>
+    json<Vorschlag[]>('GET', `/api/hafen/vorschlaege${qs({ bootId, von, bis, anlage })}`),
+  belegen: (b: { platzId: string; bootId: string; von: string; bis: string | null; art: BelegungsArt; bemerkung: string; uebergehen: string }) =>
+    json<{ id: string; befunde: Befund[] }>('POST', '/api/hafen/belegungen', b),
+  belegungBeenden: (id: string, bis: string) => json<void>('POST', `/api/hafen/belegungen/${id}/beenden`, { bis }),
+  warteliste: (anlage?: Anlage) => json<Warteeintrag[]>('GET', `/api/hafen/warteliste${qs({ anlage })}`),
+  warteAnlegen: (w: { mitgliedId: string; anlage: Anlage; eingang: string | null; wunschLaenge: number | null; wunschBreite: number | null; wunschTiefgang: number | null; bemerkung: string }) =>
+    json<{ id: string }>('POST', '/api/hafen/warteliste', w),
+  warteStatus: (id: string, status: WarteStatus) => json<void>('PUT', `/api/hafen/warteliste/${id}/status`, { status }),
+  hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
 };

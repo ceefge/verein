@@ -64,3 +64,54 @@ export const KATEGORIE_FARBEN: Record<string, string> = {
 export function kategorieFarbe(k: string): string {
   return KATEGORIE_FARBEN[k] ?? '#66707a';
 }
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const zahl = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+
+export function fmtEuro(betrag: number): string {
+  return euro.format(betrag);
+}
+
+export function fmtZahl(wert: number | null | undefined, einheit = ''): string {
+  if (wert === null || wert === undefined) return '';
+  return einheit ? `${zahl.format(wert)} ${einheit}` : zahl.format(wert);
+}
+
+/** Heutiges Datum in Vereinszeit als yyyy-mm-dd. */
+export function heuteIso(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(new Date());
+}
+
+export const HERKUNFT_TEXT: Record<string, string> = {
+  Beitrag: 'Beitrag', Liegeplatz: 'Liegeplatz', Winterlager: 'Winterlager', Arbeitsdienst: 'Arbeitsdienst', Sonstiges: 'Sonstiges',
+};
+
+export const STATUS_KLASSE: Record<string, string> = {
+  Offen: 'bad', Teilbezahlt: 'warn', Bezahlt: 'ok', Storniert: '', Erfasst: 'warn', Bestaetigt: 'ok', Abgelehnt: 'bad',
+};
+
+export const STATUS_TEXT: Record<string, string> = {
+  Offen: 'offen', Teilbezahlt: 'teilweise bezahlt', Bezahlt: 'bezahlt', Storniert: 'storniert',
+  Erfasst: 'zu prüfen', Bestaetigt: 'bestätigt', Abgelehnt: 'abgelehnt',
+  Wartend: 'wartend', Vergeben: 'vergeben', Zurueckgezogen: 'zurückgezogen',
+};
+
+export const QUELLE_TEXT: Record<string, string> = { Ueberweisung: 'Überweisung', Lastschrift: 'Lastschrift', Bar: 'bar' };
+
+export const PLATZART_TEXT: Record<string, string> = {
+  Ausleger: 'Ausleger', Laengsseits: 'längsseits', Fingersteg: 'Fingersteg', Halle: 'Halle', Freiflaeche: 'Freifläche',
+};
+
+export const EREIGNIS: Record<string, { text: string; farbe: string }> = {
+  Eintritt: { text: 'Eintritt', farbe: '#1f8a4c' },
+  Austritt: { text: 'Austritt', farbe: '#c0392b' },
+  Aenderung: { text: 'Änderung', farbe: '#66707a' },
+  GruppeBeigetreten: { text: 'Gruppe', farbe: '#2b6cb0' },
+  GruppeVerlassen: { text: 'Gruppe', farbe: '#2b6cb0' },
+  Notiz: { text: 'Notiz', farbe: '#b7791f' },
+  Kontakt: { text: 'Kontakt', farbe: '#b7791f' },
+  Beitrag: { text: 'Forderung', farbe: '#a42327' },
+  Zahlung: { text: 'Zahlung', farbe: '#1f8a4c' },
+  Arbeitsstunden: { text: 'Arbeitsstunden', farbe: '#6b4f2a' },
+  Liegeplatz: { text: 'Hafen', farbe: '#012a3f' },
+};

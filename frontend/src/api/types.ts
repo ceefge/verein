@@ -61,6 +61,7 @@ export interface Mitglied {
   telefon: string;
   eintritt: string;
   austritt: string | null;
+  beitragsgruppeId: string | null;
   hatKonto: boolean;
   gruppenIds: string[];
   version: number;
@@ -164,4 +165,267 @@ export interface Nachricht {
 export interface Person {
   kontoId: string;
   name: string;
+}
+
+// ---------- Gruppen, Historie ----------
+
+export interface GruppeMitglied {
+  id: string;
+  mitgliedsnummer: number;
+  vorname: string;
+  nachname: string;
+  ort: string;
+  aktiv: boolean;
+}
+
+export interface GruppeDetail {
+  id: string;
+  name: string;
+  beschreibung: string;
+  termine: number;
+  mitglieder: GruppeMitglied[];
+}
+
+export interface Beitragsgruppe {
+  id: string;
+  name: string;
+  jahresbeitrag: number;
+  sollstunden: number;
+  stundensatz: number;
+}
+
+export type EreignisArt =
+  | 'Eintritt' | 'Austritt' | 'Aenderung' | 'GruppeBeigetreten' | 'GruppeVerlassen' | 'Notiz' | 'Kontakt'
+  | 'Beitrag' | 'Zahlung' | 'Arbeitsstunden' | 'Liegeplatz';
+
+export interface Ereignis {
+  id: string;
+  datum: string;
+  art: EreignisArt;
+  text: string;
+  von: string | null;
+  erstellt: string;
+}
+
+// ---------- Beiträge ----------
+
+export type Herkunft = 'Beitrag' | 'Liegeplatz' | 'Winterlager' | 'Arbeitsdienst' | 'Sonstiges';
+export type SollStatus = 'Offen' | 'Teilbezahlt' | 'Bezahlt' | 'Storniert';
+export type Zahlungsquelle = 'Ueberweisung' | 'Lastschrift' | 'Bar';
+
+export interface SollListe {
+  id: string;
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  jahr: number;
+  herkunft: Herkunft;
+  zweck: string;
+  betrag: number;
+  bezahlt: number;
+  status: SollStatus;
+  faellig: string;
+}
+
+export interface SollSeite {
+  eintraege: SollListe[];
+  gesamt: number;
+  summeSoll: number;
+  summeBezahlt: number;
+  seiteNr: number;
+  groesse: number;
+}
+
+export interface ZahlungInfo {
+  id: string;
+  betrag: number;
+  datum: string;
+  quelle: Zahlungsquelle;
+  bemerkung: string;
+}
+
+export interface Soll {
+  id: string;
+  jahr: number;
+  herkunft: Herkunft;
+  zweck: string;
+  betrag: number;
+  bezahlt: number;
+  status: SollStatus;
+  faellig: string;
+  zahlungen: ZahlungInfo[];
+}
+
+export interface LaufErgebnis {
+  jahr: number;
+  anzahl: number;
+  betrag: number;
+  uebersprungen: number;
+  jeHerkunft: { herkunft: Herkunft; anzahl: number; betrag: number }[];
+}
+
+// ---------- Arbeitsstunden ----------
+
+export type EinsatzStatus = 'Erfasst' | 'Bestaetigt' | 'Abgelehnt';
+
+export interface Einsatz {
+  id: string;
+  mitgliedId: string;
+  name: string;
+  datum: string;
+  stunden: number;
+  taetigkeit: string;
+  terminId: string | null;
+  termin: string | null;
+  status: EinsatzStatus;
+  begruendung: string;
+  darfLoeschen: boolean;
+}
+
+export interface Stundenkonto {
+  soll: number;
+  bestaetigt: number;
+  offen: number;
+  fehlstunden: number;
+  ersatzbetrag: number;
+}
+
+export interface StundenkontoDetail {
+  jahr: number;
+  beitragsgruppe: string | null;
+  konto: Stundenkonto;
+  einsaetze: Einsatz[];
+}
+
+export interface KontoZeile extends Stundenkonto {
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  beitragsgruppe: string | null;
+}
+
+// ---------- Hafen ----------
+
+export type Anlage = 'Hafen' | 'Winterlager';
+export type Platzart = 'Ausleger' | 'Laengsseits' | 'Fingersteg' | 'Halle' | 'Freiflaeche';
+export type BelegungsArt = 'Saison' | 'Gast' | 'Vertretung';
+export type WarteStatus = 'Wartend' | 'Vergeben' | 'Zurueckgezogen';
+
+export interface BelegungKurz {
+  id: string;
+  bootId: string;
+  boot: string;
+  laenge: number;
+  eignerId: string;
+  eigner: string;
+  von: string;
+  bis: string | null;
+  art: BelegungsArt;
+  uebergangen: string;
+}
+
+export interface Platz {
+  id: string;
+  bereichId: string;
+  nummer: string;
+  platzart: Platzart;
+  maxLaenge: number;
+  maxBreite: number;
+  wassertiefe: number | null;
+  faelltTrocken: boolean;
+  strom: boolean;
+  wasser: boolean;
+  gesperrt: boolean;
+  bemerkung: string;
+  belegung: BelegungKurz | null;
+}
+
+export interface Bereich {
+  id: string;
+  name: string;
+  anlage: Anlage;
+  plaetze: Platz[];
+}
+
+export interface BereichKurz {
+  id: string;
+  name: string;
+  anlage: Anlage;
+}
+
+export interface PlatzDetail {
+  platz: Platz;
+  bereich: string;
+  anlage: Anlage;
+  version: number;
+  belegungen: BelegungKurz[];
+}
+
+export interface PlatzEingabe {
+  bereichId: string;
+  nummer: string;
+  platzart: Platzart;
+  maxLaenge: number;
+  maxBreite: number;
+  wassertiefe: number | null;
+  faelltTrocken: boolean;
+  strom: boolean;
+  wasser: boolean;
+  gesperrt: boolean;
+  bemerkung: string;
+  version: number;
+}
+
+export interface Boot {
+  id: string;
+  name: string;
+  typ: string;
+  eignerId: string;
+  eigner: string;
+  laenge: number;
+  breite: number;
+  tiefgang: number;
+  kiel: boolean;
+  gewichtKg: number | null;
+  kennzeichen: string;
+  version: number;
+  plaetze: string[];
+}
+
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze'>;
+
+export interface Befund {
+  schwere: 'Warnung' | 'Fehler';
+  text: string;
+}
+
+export interface Vorschlag {
+  platzId: string;
+  bereich: string;
+  nummer: string;
+  maxLaenge: number;
+  maxBreite: number;
+  warnungen: Befund[];
+}
+
+export interface Warteeintrag {
+  id: string;
+  rang: number;
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  anlage: Anlage;
+  eingang: string;
+  wunschLaenge: number | null;
+  wunschBreite: number | null;
+  wunschTiefgang: number | null;
+  bemerkung: string;
+  status: WarteStatus;
+  boote: number;
+}
+
+export interface MeinHafen {
+  boote: Boot[];
+  belegungen: { id: string; bereich: string; anlage: Anlage; platz: string; boot: string; von: string; bis: string | null; art: BelegungsArt }[];
+  warteliste: Warteeintrag[];
 }

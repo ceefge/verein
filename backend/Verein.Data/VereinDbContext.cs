@@ -1,13 +1,17 @@
 using Microsoft.EntityFrameworkCore;
+using Verein.Core.Arbeitsdienst;
 using Verein.Core.Chat;
 using Verein.Core.Events;
+using Verein.Core.Finanzen;
+using Verein.Core.Hafen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
 
 namespace Verein.Data;
 
 /// <summary>
-/// Eine Datenbank, ein Schema je Modul (<c>platform</c>, <c>mitglieder</c>, <c>events</c>, <c>chat</c>).
+/// Eine Datenbank, ein Schema je Modul (<c>platform</c>, <c>mitglieder</c>, <c>events</c>, <c>chat</c>, <c>finanzen</c>,
+/// <c>arbeitsdienst</c>, <c>hafen</c>).
 /// Tabellen und Spalten in <c>snake_case</c>.
 /// </summary>
 public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) : DbContext(options)
@@ -21,6 +25,19 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Mitglied> Mitglieder => Set<Mitglied>();
     public DbSet<Gruppe> Gruppen => Set<Gruppe>();
     public DbSet<GruppenZugehoerigkeit> GruppenZugehoerigkeiten => Set<GruppenZugehoerigkeit>();
+    public DbSet<MitgliedEreignis> Ereignisse => Set<MitgliedEreignis>();
+    public DbSet<Beitragsgruppe> Beitragsgruppen => Set<Beitragsgruppe>();
+
+    public DbSet<Sollbuchung> Sollbuchungen => Set<Sollbuchung>();
+    public DbSet<Zahlung> Zahlungen => Set<Zahlung>();
+
+    public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
+
+    public DbSet<Bereich> Bereiche => Set<Bereich>();
+    public DbSet<Platz> Plaetze => Set<Platz>();
+    public DbSet<Boot> Boote => Set<Boot>();
+    public DbSet<Belegung> Belegungen => Set<Belegung>();
+    public DbSet<Wartelisteneintrag> Warteliste => Set<Wartelisteneintrag>();
 
     public DbSet<Termin> Termine => Set<Termin>();
     public DbSet<Anmeldung> Anmeldungen => Set<Anmeldung>();
@@ -34,6 +51,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+        configurationBuilder.Properties<decimal>().HavePrecision(12, 2);
     }
 
     private sealed class UtcConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, DateTimeOffset>(
@@ -48,6 +66,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         MitgliederModell(modelBuilder);
         EventsModell(modelBuilder);
         ChatModell(modelBuilder);
+        FinanzenModell(modelBuilder);
+        ArbeitsdienstModell(modelBuilder);
+        HafenModell(modelBuilder);
     }
 
     private static void Plattform(ModelBuilder b)
@@ -103,6 +124,22 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => new { x.Nachname, x.Vorname }).HasMethod("gin").HasOperators("gin_trgm_ops", "gin_trgm_ops");
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Gruppen).WithOne().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Beitragsgruppe>().WithMany().HasForeignKey(x => x.BeitragsgruppeId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<MitgliedEreignis>(e =>
+        {
+            e.ToTable("ereignisse", "mitglieder");
+            e.HasIndex(x => new { x.MitgliedId, x.Datum });
+            e.Property(x => x.Text).HasMaxLength(MitgliedEreignis.MaxLaenge);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(30);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErstelltVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Beitragsgruppe>(e =>
+        {
+            e.ToTable("beitragsgruppen", "mitglieder");
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(100);
         });
         b.Entity<Gruppe>(e =>
         {
@@ -165,6 +202,96 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Text).HasMaxLength(Nachricht.MaxLaenge);
             e.HasOne<Kanal>().WithMany().HasForeignKey(x => x.KanalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void FinanzenModell(ModelBuilder b)
+    {
+        b.Entity<Sollbuchung>(e =>
+        {
+            e.ToTable("sollbuchungen", "finanzen");
+            e.HasIndex(x => new { x.MitgliedId, x.Jahr });
+            e.HasIndex(x => new { x.Herkunft, x.HerkunftId, x.Jahr });
+            e.Property(x => x.Zweck).HasMaxLength(200);
+            e.Property(x => x.Herkunft).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Version).IsRowVersion();
+            e.Ignore(x => x.Bezahlt);
+            e.Ignore(x => x.Status);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Zahlungen).WithOne().HasForeignKey(x => x.SollbuchungId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Zahlung>(e =>
+        {
+            e.ToTable("zahlungen", "finanzen");
+            e.Property(x => x.Quelle).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Bemerkung).HasMaxLength(500);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ArbeitsdienstModell(ModelBuilder b)
+    {
+        b.Entity<Arbeitseinsatz>(e =>
+        {
+            e.ToTable("einsaetze", "arbeitsdienst");
+            e.HasIndex(x => new { x.MitgliedId, x.Datum });
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.Stunden).HasPrecision(5, 2);
+            e.Property(x => x.Taetigkeit).HasMaxLength(300);
+            e.Property(x => x.Begruendung).HasMaxLength(500);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Termin>().WithMany().HasForeignKey(x => x.TerminId).OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void HafenModell(ModelBuilder b)
+    {
+        b.Entity<Bereich>(e =>
+        {
+            e.ToTable("bereiche", "hafen");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Anlage).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<Platz>(e =>
+        {
+            e.ToTable("plaetze", "hafen");
+            e.HasIndex(x => new { x.BereichId, x.Nummer }).IsUnique();
+            e.Property(x => x.Nummer).HasMaxLength(20);
+            e.Property(x => x.Bemerkung).HasMaxLength(500);
+            e.Property(x => x.Platzart).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne(x => x.Bereich).WithMany().HasForeignKey(x => x.BereichId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Boot>(e =>
+        {
+            e.ToTable("boote", "hafen");
+            e.HasIndex(x => x.EignerId);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Typ).HasMaxLength(100);
+            e.Property(x => x.Kennzeichen).HasMaxLength(50);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EignerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Belegung>(e =>
+        {
+            e.ToTable("belegungen", "hafen");
+            e.HasIndex(x => new { x.PlatzId, x.Von });
+            e.HasIndex(x => x.BootId);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Bemerkung).HasMaxLength(500);
+            e.Property(x => x.Uebergangen).HasMaxLength(500);
+            e.HasOne<Platz>().WithMany().HasForeignKey(x => x.PlatzId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Wartelisteneintrag>(e =>
+        {
+            e.ToTable("warteliste", "hafen");
+            e.HasIndex(x => new { x.Anlage, x.Status, x.Eingang });
+            e.Property(x => x.Anlage).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Bemerkung).HasMaxLength(500);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

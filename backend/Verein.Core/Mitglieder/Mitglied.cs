@@ -32,6 +32,8 @@ public sealed class Mitglied
     /// <summary>Verknüpftes Konto; <c>null</c> = ohne Anmeldung.</summary>
     public Guid? KontoId { get; set; }
 
+    public Guid? BeitragsgruppeId { get; set; }
+
     public List<GruppenZugehoerigkeit> Gruppen { get; set; } = [];
 
     /// <summary>Optimistische Nebenläufigkeit (PostgreSQL <c>xmin</c>).</summary>

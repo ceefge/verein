@@ -5,9 +5,12 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api;
+using Verein.Api.Arbeitsstunden;
 using Verein.Api.Auth;
+using Verein.Api.Beitraege;
 using Verein.Api.Chat;
 using Verein.Api.Events;
+using Verein.Api.Hafen;
 using Verein.Api.Mitglieder;
 using Verein.Api.Modulsystem;
 using Verein.Api.Seed;
@@ -17,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptions.Section));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Vereinszeit>();
 
 var connection = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection fehlt.");
@@ -28,7 +32,8 @@ builder.Services.AddAuthentication(TokenAuthenticationHandler.SchemeName)
 builder.Services.AddRechte();
 
 // Module: Reihenfolge = Reihenfolge im Menü. „mitglieder“ ist immer aktiv.
-builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul());
+builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul(), new HafenModul(), new ArbeitsstundenModul(),
+    new BeitraegeModul());
 builder.Services.AddSignalR();
 
 var authLimit = builder.Configuration.GetValue("App:AuthRequestsPerMinute", 20);
@@ -73,6 +78,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
     if (options.DemoDaten)
     {
         await DemoDaten.SeedAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+        await DemoDaten.SeedErweiterungAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
     }
 }
 

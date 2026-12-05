@@ -13,9 +13,11 @@ const laeuft = ref(false);
 
 const demo = [
   { email: 'admin@verein.local', rolle: 'Admin – alles, auch Module' },
-  { email: 'vorstand@verein.local', rolle: 'Vorstand – Mitglieder und Termine bearbeiten' },
+  { email: 'vorstand@verein.local', rolle: 'Vorstand – Mitglieder, Gruppen, Termine, Historie, Stunden bestätigen' },
+  { email: 'hafenwart@verein.local', rolle: 'Hafenwart – Liegeplätze, Boote, Warteliste' },
+  { email: 'kasse@verein.local', rolle: 'Kassenwart – Beiträge, Zahlungen, Beitragslauf' },
   { email: 'trainer@verein.local', rolle: 'Trainingsleiter – Termine bearbeiten, Mitglieder lesen' },
-  { email: 'mitglied@verein.local', rolle: 'Mitglied – Kalender, Anmeldung, Chat, eigenes Profil' },
+  { email: 'mitglied@verein.local', rolle: 'Mitglied – Kalender, Chat, eigenes Profil, Stunden erfassen' },
 ];
 
 async function anmelden() {
