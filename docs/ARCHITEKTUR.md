@@ -532,11 +532,35 @@ innerhalb einer Anwendung. Für SSO braucht es einen Standard.
   `TrainingKopplung`). Sie ist führend, weil sie die Mitglieder kennt.
 - OnlineTraining wird **OIDC-Client** (Authorization Code + PKCE). Nach der Anmeldung über die Vereinsverwaltung
   stellt OnlineTraining wie bisher seine eigenen Tokens aus – der Rest von OnlineTraining bleibt unverändert.
-- Eigene Konten in OnlineTraining (Teilnehmer ohne Vereinsbezug, z. B. Kursteilnehmer von außen) bleiben möglich.
+- **Lokale Anmeldung in OnlineTraining bleibt vollwertig und dauerhaft erhalten.** OnlineTraining wird auch
+  Nichtmitgliedern angeboten (z. B. Kursteilnehmer von außen). Diese haben kein Konto in der Vereinsverwaltung und
+  sollen auch keins bekommen – sie melden sich lokal in OnlineTraining an (Registrierung, Einladung, Kennwort
+  vergessen, Profil, Datenexport, Konto löschen). SSO ist ein **zusätzlicher** Anmeldeweg für Mitglieder, kein Ersatz.
 - **Kontenzusammenführung:** Beim ersten SSO-Login wird per E-Mail-Adresse ein vorhandenes OnlineTraining-Konto
   gesucht und nach Bestätigung (Kennwort des alten Kontos) verknüpft. Unterschiedliche Adressen: manuelle
   Verknüpfung im Profil.
 - Abschaltbar auf beiden Seiten; ohne SSO arbeiten beide Anwendungen wie bisher.
+
+### 7.3 Folgen der lokalen Anmeldung für Nichtmitglieder
+
+- **Kern:** Die lokale Anmeldung (Kennwort, Token-Rotation, Einladungen, Kennwort-Reset, TOTP) bleibt vollständig im
+  Kern und wird von beiden Anwendungen genutzt. OIDC ist ein optionaler Zusatz, kein Umbau der Anmeldung.
+- **Anmeldeseite in OnlineTraining:** E-Mail/Kennwort wie bisher, darunter „Mit Vereinskonto anmelden“, wenn SSO aktiv
+  ist.
+- **Kontoart in OnlineTraining:** `lokal` oder `verknüpft` (mit `external_subject` der Vereinsverwaltung). Ein
+  verknüpftes Konto kann zusätzlich ein lokales Kennwort behalten, damit Mitglieder auch bei Ausfall der
+  Vereinsverwaltung weiterarbeiten können (vorgeschlagen, abschaltbar).
+- **Keine Abhängigkeit im Betrieb:** Fällt die Vereinsverwaltung aus oder wird SSO abgeschaltet, funktioniert
+  OnlineTraining für lokale Konten unverändert weiter.
+- **Austritt aus dem Verein:** Das verknüpfte Konto in OnlineTraining wird nicht gelöscht, sondern verliert nur die
+  Verknüpfung bzw. vereinsgebundene Rollen; die Person kann OnlineTraining als Nichtmitglied mit lokalem Kennwort
+  weiter nutzen.
+- **Datenschutz:** Daten von Nichtmitgliedern bleiben ausschließlich in der Datenbank von OnlineTraining und werden
+  nicht an die Vereinsverwaltung übertragen. Datenexport und Löschung laufen für sie allein über OnlineTraining.
+- **Löschfristen:** Die automatische Löschung inaktiver Konten (24 Monate) bleibt in OnlineTraining für lokale Konten
+  aktiv – im Gegensatz zur Vereinsverwaltung (E15).
+
+### 7.4 Alternative
 
 Alternative: ein dritter Dienst nur für Identität (z. B. Keycloak). Mehr Trennung, aber ein weiterer Container,
 eine weitere Datenbank und deutlich mehr Betriebsaufwand – für einen Verein nicht gerechtfertigt.
@@ -554,6 +578,10 @@ OnlineTraining hat Team-Kommentare (`TeamComment`: Team, Inhalt `bereich:kennung
 - Übertragung per Webhook (OnlineTraining → Verein) und API-Aufruf (Verein → OnlineTraining), mit Wiederholung über
   die Outbox. Duplikate werden über die ID des Ursprungs verhindert.
 - Sichtbarkeit bleibt wie in OnlineTraining: nur Teammitglieder. Anonyme Teams werden nicht verbunden.
+- **Nichtmitglieder im Team:** Ihre Kommentare erscheinen im Chat nur mit Anzeigename und Kennzeichnung „Gast“;
+  es wird kein Konto in der Vereinsverwaltung angelegt. Antworten aus dem Chat sehen sie weiterhin in OnlineTraining.
+  Ob Teams mit Nichtmitgliedern überhaupt verbunden werden dürfen, entscheidet der Teamleiter (Zustimmung der
+  Teilnehmer im Team-Hinweis).
 
 Dafür braucht OnlineTraining neue Endpunkte und Webhooks – das ist eine Änderung im Repo OnlineTraining.
 
@@ -647,6 +675,7 @@ Für PostgreSQL ist das eine kleine Datenmenge. Engpässe entstehen eher im Code
 | E13 | Keine Buchhaltung, nur Sollbuchungen/Zahlungen/OP + Export | vorgeschlagen |
 | E14 | Hafenplan aus OSM-Geometrie, nicht aus Luftbildern | vorgeschlagen |
 | E15 | Automatische Löschung inaktiver Konten in der Vereinsverwaltung aus | vorgeschlagen |
+| E16 | OnlineTraining behält vollwertige lokale Anmeldung für Nichtmitglieder; SSO nur zusätzlich | **beschlossen** |
 
 ---
 
