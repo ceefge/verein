@@ -48,7 +48,12 @@ async function einladen() {
       teilnehmerlimit: f.limit || null, gruppeId: f.gruppeId || null,
       anmeldeschluss: f.schluss ? new Date(`${f.schluss}T23:59`).toISOString() : null,
     });
-    await router.push(`/arbeitsstunden/dienst/${r.id}?neu=1`);
+    // Formular sofort schließen und leeren: auch wenn der Seitenwechsel scheitert, kann es nicht erneut abgeschickt werden.
+    formOffen.value = false;
+    f.titel = '';
+    f.beschreibung = '';
+    const ziel = `/arbeitsstunden/dienst/${r.id}?neu=1`;
+    await router.push(ziel).catch(() => window.location.assign(router.resolve(ziel).href));
   } catch (e) {
     fehler.value = (e as Error).message;
   } finally {

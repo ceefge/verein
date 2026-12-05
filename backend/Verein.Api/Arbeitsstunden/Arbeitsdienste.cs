@@ -172,6 +172,17 @@ public static class Arbeitsdienste
         }
 
         var kontoId = user.KontoId();
+
+        // Doppelt abgeschickt (zweiter Klick, Zurück-Taste, Wiederholung nach Netzfehler)? Gleicher Einladender, Titel und
+        // Zeitraum → den vorhandenen Dienst zurückgeben statt einen zweiten anzulegen und erneut im Chat einzuladen.
+        var vorhanden = await db.Termine.Where(x => x.Kategorie == Kategorie && x.ErstelltVon == kontoId && !x.Abgesagt
+                && x.Titel == titel && x.Beginn == req.Beginn && x.Ende == req.Ende)
+            .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        if (vorhanden is { } schonDa)
+        {
+            return Results.Ok(new { Id = schonDa, Vorhanden = true });
+        }
+
         var t = new Termin
         {
             Titel = titel, Beschreibung = (req.Beschreibung ?? "").Trim(), Ort = (req.Ort ?? "").Trim(), Beginn = req.Beginn, Ende = req.Ende,
@@ -198,7 +209,7 @@ public static class Arbeitsdienste
 
             var terminKanal = await chat.TerminKanalAsync(t, kontoId, zone, ct);
             await chat.SendenAsync(terminKanal, kontoId,
-                $"Hier stimmen wir uns zum Arbeitsdienst ab. Nach dem Dienst bitte die Stunden einreichen: {link}", ct);
+                $"Hier stimmen wir uns zum Arbeitsdienst ab. Die Stunden bitte hier einreichen: {link}", ct);
         }
 
         return Results.Created($"/api/arbeitsstunden/dienste/{t.Id}", new { t.Id });
@@ -269,12 +280,6 @@ public static class Arbeitsdienste
         if (t.Abgesagt)
         {
             return Results.Problem("Der Arbeitsdienst wurde abgesagt.", statusCode: StatusCodes.Status409Conflict);
-        }
-
-        if (t.Ende > zeit.Jetzt)
-        {
-            return Results.Problem($"Stunden können nach dem Arbeitsdienst eingereicht werden (ab {TimeZoneInfo.ConvertTime(t.Ende, options.Value.Zone):dd.MM. HH:mm} Uhr).",
-                statusCode: StatusCodes.Status409Conflict);
         }
 
         if (!await db.Anmeldungen.AnyAsync(a => a.TerminId == id && a.KontoId == kontoId && a.Status == AnmeldeStatus.Angemeldet, ct))

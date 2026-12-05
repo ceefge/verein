@@ -39,6 +39,14 @@ export const router = createRouter({
   ],
 });
 
+// Ein Seitenbaustein ließ sich nicht laden (Funkloch, oder nach einem Update gibt es die alte Datei nicht mehr):
+// Zielseite komplett neu laden statt stehen zu bleiben.
+router.onError((err, to) => {
+  if (/dynamically imported module|Importing a module script failed|Loading chunk/i.test(String(err?.message ?? err))) {
+    window.location.assign(to.fullPath ? router.resolve(to.fullPath).href : import.meta.env.BASE_URL);
+  }
+});
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   if (to.meta.oeffentlich) return true;
