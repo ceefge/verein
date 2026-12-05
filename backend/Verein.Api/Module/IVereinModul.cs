@@ -1,4 +1,4 @@
-namespace Verein.Api.Module;
+namespace Verein.Api.Modulsystem;
 
 /// <summary>
 /// Ein abschaltbares Fachmodul der Vereinsverwaltung (Architektur, Abschnitt 4.1). Endpunkte liegen unter

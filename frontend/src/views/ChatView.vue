@@ -1,0 +1,261 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { api } from '@/api/client';
+import type { Nachricht, Person } from '@/api/types';
+import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
+import { useAuthStore } from '@/stores/auth';
+import { useChatStore } from '@/stores/chat';
+
+const props = defineProps<{ kanalId?: string }>();
+const auth = useAuthStore();
+const chat = useChatStore();
+const router = useRouter();
+
+const nachrichten = ref<Nachricht[]>([]);
+const text = ref('');
+const fehler = ref('');
+const aeltereVorhanden = ref(true);
+const laedt = ref(false);
+const verlauf = ref<HTMLElement | null>(null);
+const mitglieder = ref<Person[]>([]);
+const zeigeMitglieder = ref(false);
+
+const suche = ref('');
+const treffer = ref<Person[]>([]);
+const zeigeSuche = ref(false);
+
+const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
+const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt' };
+
+function amEnde(): boolean {
+  const el = verlauf.value;
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+
+async function nachUnten() {
+  await nextTick();
+  if (verlauf.value) verlauf.value.scrollTop = verlauf.value.scrollHeight;
+}
+
+function gelesen() {
+  const letzte = nachrichten.value.at(-1);
+  if (props.kanalId && letzte) chat.alsGelesen(props.kanalId, letzte.id);
+}
+
+async function oeffnen() {
+  chat.aktiverKanal = props.kanalId ?? null;
+  nachrichten.value = [];
+  mitglieder.value = [];
+  zeigeMitglieder.value = false;
+  fehler.value = '';
+  if (!props.kanalId) return;
+  try {
+    nachrichten.value = await api.nachrichten(props.kanalId);
+    aeltereVorhanden.value = nachrichten.value.length >= 50;
+    await nachUnten();
+    gelesen();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+async function aeltereLaden() {
+  const erste = nachrichten.value[0];
+  if (!props.kanalId || !erste || laedt.value || !aeltereVorhanden.value) return;
+  laedt.value = true;
+  const el = verlauf.value;
+  const hoeheVorher = el?.scrollHeight ?? 0;
+  try {
+    const aeltere = await api.nachrichten(props.kanalId, erste.id);
+    aeltereVorhanden.value = aeltere.length >= 50;
+    nachrichten.value = [...aeltere, ...nachrichten.value];
+    await nextTick();
+    if (el) el.scrollTop = el.scrollHeight - hoeheVorher;
+  } finally {
+    laedt.value = false;
+  }
+}
+
+function beimScrollen() {
+  if (verlauf.value && verlauf.value.scrollTop < 60) void aeltereLaden();
+}
+
+async function senden() {
+  const t = text.value.trim();
+  if (!t || !props.kanalId) return;
+  fehler.value = '';
+  try {
+    text.value = '';
+    const n = await api.senden(props.kanalId, t);
+    // Die eigene Nachricht kommt auch über den Hub; doppelte vermeiden.
+    if (!nachrichten.value.some((x) => x.id === n.id)) nachrichten.value.push(n);
+    await nachUnten();
+  } catch (e) {
+    text.value = t;
+    fehler.value = (e as Error).message;
+  }
+}
+
+function tastatur(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    void senden();
+  }
+}
+
+async function loeschen(n: Nachricht) {
+  if (!window.confirm('Nachricht löschen?')) return;
+  await api.nachrichtLoeschen(n.id).catch((e) => (fehler.value = (e as Error).message));
+}
+
+async function mitgliederZeigen() {
+  zeigeMitglieder.value = !zeigeMitglieder.value;
+  if (zeigeMitglieder.value && props.kanalId) mitglieder.value = await api.kanalMitglieder(props.kanalId);
+}
+
+let suchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(suche, (s) => {
+  clearTimeout(suchTimer);
+  suchTimer = setTimeout(async () => (treffer.value = await api.personen(s).catch(() => [])), 200);
+});
+
+async function direkt(p: Person) {
+  const k = await api.direkt(p.kontoId);
+  zeigeSuche.value = false;
+  suche.value = '';
+  await chat.ladeKanaele();
+  await router.push(`/chat/${k.id}`);
+}
+
+// Neuer Tag im Verlauf → Datumszeile.
+function neuerTag(i: number): boolean {
+  const a = nachrichten.value[i - 1];
+  const b = nachrichten.value[i];
+  return !!b && (!a || fmtDatum(a.erstellt) !== fmtDatum(b.erstellt));
+}
+
+const abmelden: Array<() => void> = [];
+onMounted(() => {
+  abmelden.push(chat.onNachricht(async (n) => {
+    if (n.kanalId !== props.kanalId || nachrichten.value.some((x) => x.id === n.id)) return;
+    const unten = amEnde();
+    nachrichten.value.push(n);
+    if (unten || n.kontoId === auth.konto?.id) await nachUnten();
+    if (document.visibilityState === 'visible') gelesen();
+  }));
+  abmelden.push(chat.onGeloescht((x) => {
+    const n = nachrichten.value.find((m) => m.id === x.id);
+    if (n) {
+      n.geloescht = true;
+      n.text = '';
+    }
+  }));
+  void chat.ladeKanaele();
+});
+onUnmounted(() => {
+  abmelden.forEach((f) => f());
+  chat.aktiverKanal = null;
+});
+
+watch(() => props.kanalId, oeffnen, { immediate: true });
+</script>
+
+<template>
+  <div class="container chat" :class="{ 'kanal-offen': !!kanalId }">
+    <aside class="kanaele card">
+      <div class="row" style="margin-bottom: .5rem">
+        <h2 style="margin: 0">Chat</h2>
+        <span class="spacer"></span>
+        <button class="btn small secondary" type="button" @click="zeigeSuche = !zeigeSuche">+ Direkt</button>
+      </div>
+      <div v-if="zeigeSuche" class="field">
+        <input v-model="suche" placeholder="Person suchen …" autofocus />
+        <ul class="liste small">
+          <li v-for="p in treffer" :key="p.kontoId"><button class="link" type="button" @click="direkt(p)">{{ p.name }}</button></li>
+        </ul>
+      </div>
+      <p v-if="!chat.verbunden" class="small muted">⚠ Keine Live-Verbindung – Nachrichten werden beim Öffnen geladen.</p>
+      <ul class="liste">
+        <li v-for="k in chat.kanaele" :key="k.id" :class="{ aktiv: k.id === kanalId }">
+          <RouterLink :to="`/chat/${k.id}`" class="kanal-link">
+            <span class="row" style="gap: .4rem">
+              <strong>{{ k.name }}</strong>
+              <span class="tag" style="margin: 0">{{ ARTEN[k.art] }}</span>
+              <span class="spacer"></span>
+              <span v-if="k.ungelesen" class="badge">{{ k.ungelesen }}</span>
+            </span>
+            <span v-if="k.letzteNachricht" class="small muted vorschau">
+              {{ k.letzteZeit ? fmtRelativ(k.letzteZeit) : '' }} · {{ k.letzterAutor }}: {{ k.letzteNachricht }}
+            </span>
+          </RouterLink>
+        </li>
+      </ul>
+    </aside>
+
+    <section class="verlauf-box card">
+      <template v-if="kanal">
+        <header class="row verlauf-kopf">
+          <RouterLink to="/chat" class="zurueck">←</RouterLink>
+          <strong>{{ kanal.name }}</strong>
+          <span class="spacer"></span>
+          <RouterLink v-if="kanal.art === 'Event' && kanal.bezugId" :to="`/termine/${kanal.bezugId}`" class="small">Zum Termin</RouterLink>
+          <button class="link small" type="button" @click="mitgliederZeigen">Mitglieder</button>
+        </header>
+        <p v-if="zeigeMitglieder" class="small muted">{{ mitglieder.map((m) => m.name).join(', ') }}</p>
+        <div ref="verlauf" class="verlauf" @scroll="beimScrollen">
+          <p v-if="!aeltereVorhanden && nachrichten.length" class="small muted" style="text-align: center">Anfang des Kanals</p>
+          <template v-for="(n, i) in nachrichten" :key="n.id">
+            <div v-if="neuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(n.erstellt) }}</div>
+            <div class="nachricht" :class="{ eigene: n.kontoId === auth.konto?.id }">
+              <div class="kopf small">
+                <strong>{{ n.autor }}</strong> <span class="muted">{{ fmtZeit(n.erstellt) }}</span>
+                <button v-if="!n.geloescht && (n.kontoId === auth.konto?.id || auth.hat('chat.moderieren'))" class="link loeschen"
+                  type="button" title="Löschen" @click="loeschen(n)">×</button>
+              </div>
+              <div v-if="n.geloescht" class="text muted"><em>Nachricht gelöscht</em></div>
+              <div v-else class="text">{{ n.text }}</div>
+            </div>
+          </template>
+          <p v-if="nachrichten.length === 0" class="muted" style="text-align: center">Noch keine Nachrichten.</p>
+        </div>
+        <div v-if="fehler" class="alert error">{{ fehler }}</div>
+        <form class="eingabe" @submit.prevent="senden">
+          <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
+          <button class="btn" type="submit" :disabled="!text.trim()">Senden</button>
+        </form>
+      </template>
+      <p v-else class="muted">Wähle links einen Kanal.</p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.chat { display: grid; grid-template-columns: 320px 1fr; gap: 1rem; height: calc(100vh - 90px); padding-bottom: 1rem; }
+.kanaele { overflow-y: auto; }
+.kanaele .card + .card { margin: 0; }
+.kanal-link { display: block; text-decoration: none; color: inherit; padding: .1rem .25rem; border-radius: 6px; }
+.liste > li.aktiv .kanal-link { background: var(--sky); }
+.vorschau { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verlauf-box { display: flex; flex-direction: column; min-height: 0; margin-top: 0 !important; }
+.verlauf-kopf { border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
+.zurueck { display: none; text-decoration: none; font-size: 1.3rem; }
+.verlauf { flex: 1; overflow-y: auto; padding: .75rem 0; min-height: 0; }
+.nachricht { max-width: 75%; margin: .35rem 0; padding: .45rem .7rem; border-radius: 10px; background: var(--sky); }
+.nachricht.eigene { margin-left: auto; background: #fdf3e1; }
+.nachricht .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kopf { display: flex; gap: .4rem; align-items: baseline; }
+.loeschen { margin-left: auto; text-decoration: none; color: var(--muted); visibility: hidden; }
+.nachricht:hover .loeschen { visibility: visible; }
+.tag-trenner { text-align: center; margin: .75rem 0 .25rem; }
+.eingabe { display: flex; gap: .5rem; align-items: flex-end; border-top: 1px solid var(--line); padding-top: .6rem; }
+.eingabe textarea { resize: vertical; }
+@media (max-width: 760px) {
+  .chat { grid-template-columns: 1fr; height: calc(100vh - 80px); }
+  .chat.kanal-offen .kanaele { display: none; }
+  .chat:not(.kanal-offen) .verlauf-box { display: none; }
+  .zurueck { display: inline; }
+  .nachricht { max-width: 90%; }
+  .loeschen { visibility: visible; }
+}
+</style>

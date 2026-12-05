@@ -3,7 +3,7 @@ using Verein.Api.Auth;
 using Verein.Core.Plattform;
 using Verein.Data;
 
-namespace Verein.Api.Module;
+namespace Verein.Api.Modulsystem;
 
 public static class ModulEndpoints
 {

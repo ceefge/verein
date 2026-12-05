@@ -1,4 +1,4 @@
-using Verein.Api.Module;
+using Verein.Api.Modulsystem;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Verein.Api.Auth;

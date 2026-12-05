@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Verein.Data;
 
-namespace Verein.Api.Module;
+namespace Verein.Api.Modulsystem;
 
 /// <summary>Welche Module aktiv sind – beim Start aus der DB geladen, im Speicher gehalten.</summary>
 public sealed class ModulStatus(IEnumerable<IVereinModul> module)

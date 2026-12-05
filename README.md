@@ -1,0 +1,44 @@
+# Vereinsverwaltung – Proof of Concept
+
+Erster Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit drei Modulen:
+
+- **Mitglieder:** Liste mit Suche, Gruppen- und Statusfilter, serverseitigem Paging; Detail und Bearbeiten
+  (Vorstand alles, Mitglied nur die eigenen Kontaktdaten); Gruppen; optimistische Sperre über `xmin`.
+- **Termine:** Kalender (FullCalendar, Monat/Woche/Liste, auf dem Handy Liste zuerst), Sichtbarkeit für alle oder
+  eine Gruppe, wöchentliche Serien (in Vereinszeit, über die Zeitumstellung hinweg), Anmeldung mit Teilnehmerlimit,
+  Anmeldeschluss und Warteliste mit automatischem Nachrücken.
+- **Chat:** Vereinskanal, Gruppenkanäle (Mitglieder automatisch abgeglichen), Kanal je Termin, Direktnachrichten;
+  live über SignalR, Ungelesen-Zähler, Löschen eigener Nachrichten bzw. Moderation.
+
+Dazu das Grundgerüst: Module an/aus (`/verwaltung/module`), Rechte über Rollen statt Flags, ein DB-Schema je Modul.
+
+## Starten (Entwicklung)
+
+Voraussetzungen: .NET SDK 10, Node 22, Docker.
+
+```bash
+docker compose up -d db                       # PostgreSQL auf Port 5535
+cd backend/Verein.Api && dotnet run           # API auf http://localhost:5130 (migriert und spielt Demodaten ein)
+cd frontend && npm install && npm run dev     # Frontend auf http://localhost:5174
+```
+
+Oder alles als Container: `docker compose up -d --build` → http://localhost:5130
+
+**Demo-Konten** (Kennwort für alle: `Demo-Verein-2026`): `admin@verein.local`, `vorstand@verein.local`,
+`trainer@verein.local`, `mitglied@verein.local`. Die Demodaten (300 Mitglieder, 44 Konten, Termine, Chat) werden nur
+eingespielt, wenn `App:DemoDaten` an ist und die Datenbank noch keine Mitglieder enthält.
+
+## Tests
+
+```bash
+dotnet test Verein.slnx
+cd frontend && npm run typecheck
+```
+
+## Bewusst noch nicht im PoC
+
+- Gemeinsamer Kern mit OnlineTraining: Die Anmeldung ist eine verkürzte Kopie (`Auth/AuthService.cs`); kein
+  Registrieren, kein Kennwort-Reset, keine Zwei-Faktor-Anmeldung, keine Nutzungsbedingungen.
+- Audit-Protokoll, Job-Tabelle, Mail-Outbox und Mail-Benachrichtigungen im Chat.
+- Excel-Import, Rollenverwaltung in der Oberfläche, iCal-Feed.
+- Integrationstests (Testcontainers).

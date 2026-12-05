@@ -9,7 +9,7 @@ using Verein.Api.Auth;
 using Verein.Api.Chat;
 using Verein.Api.Events;
 using Verein.Api.Mitglieder;
-using Verein.Api.Module;
+using Verein.Api.Modulsystem;
 using Verein.Api.Seed;
 using Verein.Data;
 

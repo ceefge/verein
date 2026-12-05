@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
 using Verein.Api.Events;
-using Verein.Api.Module;
+using Verein.Api.Modulsystem;
 using Verein.Core.Chat;
 using Verein.Core.Plattform;
 using Verein.Data;

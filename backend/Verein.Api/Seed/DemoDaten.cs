@@ -12,7 +12,7 @@ namespace Verein.Api.Seed;
 /// Demodaten für den PoC: Rollen, Gruppen, 300 Mitglieder, Demo-Konten, Termine und Chat. Läuft nur, wenn
 /// <c>App:DemoDaten</c> an ist und noch keine Mitglieder existieren. Alle Demo-Konten haben dasselbe Kennwort.
 /// </summary>
-public static class DemoDaten
+public static partial class DemoDaten
 {
     public const string Kennwort = "Demo-Verein-2026";
 
@@ -45,7 +45,7 @@ public static class DemoDaten
             return;
         }
 
-        logger.LogInformation("Spiele Demodaten ein …");
+        LogStart(logger);
         var rnd = new Random(42);
         var heute = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
         var hash = AuthService.HashPassword(Kennwort);
@@ -255,9 +255,15 @@ public static class DemoDaten
         Schreiben(regatta, kTrainer, "Liegen schon im Motorboot.");
 
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Demodaten: {Mitglieder} Mitglieder, {Konten} Konten, {Termine} Termine. Kennwort für alle Demo-Konten: {Kennwort}",
-            mitglieder.Count, alleKonten.Count, termine.Count, Kennwort);
+        LogFertig(logger, mitglieder.Count, alleKonten.Count, termine.Count, Kennwort);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Spiele Demodaten ein …")]
+    private static partial void LogStart(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Demodaten: {Mitglieder} Mitglieder, {Konten} Konten, {Termine} Termine. Kennwort für alle Demo-Konten: {Kennwort}")]
+    private static partial void LogFertig(ILogger logger, int mitglieder, int konten, int termine, string kennwort);
 
     private static string Ascii(string s) => s.ToLowerInvariant()
         .Replace("ä", "ae", StringComparison.Ordinal).Replace("ö", "oe", StringComparison.Ordinal)

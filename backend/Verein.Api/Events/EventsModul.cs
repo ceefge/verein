@@ -2,7 +2,8 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
-using Verein.Api.Module;
+using Verein.Api.Modulsystem;
+using Verein.Core.Chat;
 using Verein.Core.Events;
 using Verein.Core.Plattform;
 using Verein.Data;
@@ -232,9 +233,16 @@ public sealed class EventsModul : IVereinModul
             return Results.NotFound();
         }
 
-        var anzahl = folgende == true && t.SerieId is { } serie
-            ? await db.Termine.Where(x => x.SerieId == serie && x.Beginn >= t.Beginn).ExecuteDeleteAsync(ct)
-            : await db.Termine.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        var betroffen = folgende == true && t.SerieId is { } serie
+            ? db.Termine.Where(x => x.SerieId == serie && x.Beginn >= t.Beginn)
+            : db.Termine.Where(x => x.Id == id);
+        var ids = await betroffen.Select(x => x.Id).ToListAsync(ct);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Termin-Kanäle im Chat mit löschen (kein Fremdschlüssel, weil der Bezug je nach Kanalart wechselt).
+        await db.Kanaele.Where(k => k.Art == KanalArt.Event && k.BezugId != null && ids.Contains(k.BezugId.Value)).ExecuteDeleteAsync(ct);
+        var anzahl = await db.Termine.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
         return Results.Ok(new { Anzahl = anzahl });
     }
 
