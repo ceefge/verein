@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
+import { useVerwaltung } from '@/verwaltung';
 
 const auth = useAuthStore();
 const chat = useChatStore();
 const router = useRouter();
+const route = useRoute();
+const verwaltung = useVerwaltung();
+const menueOffen = ref(false);
+const menue = ref<HTMLElement | null>(null);
+
+watch(() => route.fullPath, () => (menueOffen.value = false));
+function draussen(e: MouseEvent) {
+  if (menue.value && !menue.value.contains(e.target as Node)) menueOffen.value = false;
+}
+onMounted(() => document.addEventListener('click', draussen));
+onBeforeUnmount(() => document.removeEventListener('click', draussen));
 
 const chatAktiv = computed(() => auth.modulAktiv('chat'));
 
@@ -48,11 +60,15 @@ async function abmelden() {
           Chat<span v-if="chat.ungelesen > 0" class="badge">{{ chat.ungelesen > 99 ? '99+' : chat.ungelesen }}</span>
         </RouterLink>
         <RouterLink v-if="auth.hat('mitglieder.lesen')" to="/mitglieder">Mitglieder</RouterLink>
-        <RouterLink v-if="auth.hat('mitglieder.lesen')" to="/gruppen">Gruppen</RouterLink>
         <RouterLink v-if="auth.modulAktiv('hafen') && auth.hat('hafen.lesen')" to="/hafen">Hafen</RouterLink>
         <RouterLink v-if="auth.modulAktiv('arbeitsstunden')" to="/arbeitsstunden">Arbeitsstunden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('beitraege') && auth.hat('beitraege.lesen')" to="/beitraege">Beiträge</RouterLink>
-        <RouterLink v-if="auth.hat('system.module')" to="/verwaltung/module">Module</RouterLink>
+        <div v-if="verwaltung.length" ref="menue" class="nav-menue" :class="{ aktiv: route.path.startsWith('/verwaltung') }">
+          <button type="button" class="link" :aria-expanded="menueOffen" @click="menueOffen = !menueOffen">Verwaltung ▾</button>
+          <div v-if="menueOffen" class="nav-dropdown">
+            <RouterLink v-for="e in verwaltung" :key="e.pfad" :to="e.pfad">{{ e.titel }}</RouterLink>
+          </div>
+        </div>
         <RouterLink to="/profil" class="nav-user" :title="auth.konto?.email">{{ auth.konto?.name }}</RouterLink>
         <button class="link" type="button" @click="abmelden">Abmelden</button>
       </nav>

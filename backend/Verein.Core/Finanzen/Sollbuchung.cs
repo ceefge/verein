@@ -49,6 +49,9 @@ public sealed class Sollbuchung
 
     public bool Storniert { get; set; }
 
+    /// <summary>Rechnung, auf der die Forderung steht (Entwurf oder versendet).</summary>
+    public Guid? RechnungId { get; set; }
+
     public List<Zahlung> Zahlungen { get; set; } = [];
 
     public uint Version { get; set; }

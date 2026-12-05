@@ -21,6 +21,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<KontoRolle> KontoRollen => Set<KontoRolle>();
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
     public DbSet<ModulEinstellung> ModulEinstellungen => Set<ModulEinstellung>();
+    public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
+    public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
 
     public DbSet<Mitglied> Mitglieder => Set<Mitglied>();
     public DbSet<Gruppe> Gruppen => Set<Gruppe>();
@@ -30,6 +32,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
 
     public DbSet<Sollbuchung> Sollbuchungen => Set<Sollbuchung>();
     public DbSet<Zahlung> Zahlungen => Set<Zahlung>();
+    public DbSet<Rechnung> Rechnungen => Set<Rechnung>();
+    public DbSet<Nummernkreis> Nummernkreise => Set<Nummernkreis>();
 
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
 
@@ -80,6 +84,26 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Email).HasMaxLength(320);
             e.Property(x => x.Name).HasMaxLength(200);
             e.HasMany(x => x.Rollen).WithOne().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.ChatMail).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<MailAusgang>(e =>
+        {
+            e.ToTable("mail_ausgang", "platform");
+            e.HasIndex(x => new { x.Status, x.NaechsterVersuch });
+            e.HasIndex(x => x.BezugId);
+            e.Property(x => x.An).HasMaxLength(320);
+            e.Property(x => x.AnName).HasMaxLength(200);
+            e.Property(x => x.Betreff).HasMaxLength(300);
+            e.Property(x => x.Anlass).HasMaxLength(30);
+            e.Property(x => x.Fehler).HasMaxLength(1000);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Anhaenge).WithOne().HasForeignKey(x => x.MailId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MailAnhang>(e =>
+        {
+            e.ToTable("mail_anhaenge", "platform");
+            e.Property(x => x.Dateiname).HasMaxLength(200);
+            e.Property(x => x.MimeTyp).HasMaxLength(100);
         });
         b.Entity<Rolle>(e =>
         {
@@ -219,6 +243,27 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Ignore(x => x.Status);
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Zahlungen).WithOne().HasForeignKey(x => x.SollbuchungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.RechnungId);
+            e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Rechnung>(e =>
+        {
+            e.ToTable("rechnungen", "finanzen");
+            e.HasIndex(x => x.Nummer).IsUnique();
+            e.HasIndex(x => new { x.Jahr, x.Status });
+            e.HasIndex(x => x.MitgliedId);
+            e.Property(x => x.Nummer).HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Versandweg).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Inhalt).HasColumnType("jsonb");
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Nummernkreis>(e =>
+        {
+            e.ToTable("nummernkreise", "finanzen");
+            e.HasKey(x => x.Jahr);
+            e.Property(x => x.Jahr).ValueGeneratedNever();
         });
         b.Entity<Zahlung>(e =>
         {

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Einsatz, KontoZeile } from '@/api/types';
+import DiensteListe from '@/components/DiensteListe.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
 import { fmtEuro, fmtTag, fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -11,14 +12,18 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const pruefer = computed(() => auth.hat('arbeitsstunden.bestaetigen'));
+// Wer einlädt, prüft die Stunden zu seinen Arbeitsdiensten.
+const einlader = computed(() => pruefer.value || auth.hat('arbeitsdienst.einladen'));
 const fehler = ref('');
 const meldung = ref('');
 
 const tab = computed({
   get: () => {
     const t = route.query.tab as string;
-    if (pruefer.value && (t === 'pruefen' || t === 'uebersicht')) return t;
-    return auth.konto?.mitgliedId ? 'mein' : pruefer.value ? 'pruefen' : 'mein';
+    if (pruefer.value && t === 'uebersicht') return t;
+    if (einlader.value && t === 'pruefen') return t;
+    if (t === 'mein' && auth.konto?.mitgliedId) return t;
+    return 'dienste';
   },
   set: (t: string) => void router.replace({ query: { tab: t } }),
 });
@@ -28,7 +33,7 @@ const offen = ref<Einsatz[]>([]);
 const ablehnen = reactive({ id: '', grund: '' });
 
 async function ladeOffen() {
-  if (!pruefer.value) return;
+  if (!einlader.value) return;
   offen.value = await api.stundenOffen().catch(() => []);
 }
 
@@ -90,18 +95,22 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
   <div class="container">
     <h1>Arbeitsstunden</h1>
     <nav class="tabs">
+      <button type="button" :class="{ aktiv: tab === 'dienste' }" @click="tab = 'dienste'">Arbeitsdienste</button>
       <button v-if="auth.konto?.mitgliedId" type="button" :class="{ aktiv: tab === 'mein' }" @click="tab = 'mein'">Meine Stunden</button>
-      <button v-if="pruefer" type="button" :class="{ aktiv: tab === 'pruefen' }" @click="tab = 'pruefen'">Zu prüfen<span class="zahl">{{ offen.length }}</span></button>
+      <button v-if="einlader" type="button" :class="{ aktiv: tab === 'pruefen' }" @click="tab = 'pruefen'">Zu prüfen<span class="zahl">{{ offen.length }}</span></button>
       <button v-if="pruefer" type="button" :class="{ aktiv: tab === 'uebersicht' }" @click="tab = 'uebersicht'">Übersicht</button>
     </nav>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
 
+    <DiensteListe v-if="tab === 'dienste'" />
     <MitgliedStunden v-if="tab === 'mein'" mitglied-id="ich" />
 
     <template v-if="tab === 'pruefen'">
       <div class="row" style="margin-bottom: .75rem">
-        <p class="small muted" style="margin: 0">Von Mitgliedern erfasste Stunden. Erst bestätigte Stunden zählen fürs Jahreskonto.</p>
+        <p class="small muted" style="margin: 0">
+          Eingereichte Stunden{{ pruefer ? '' : ' zu deinen Arbeitsdiensten' }}. Erst bestätigte Stunden zählen fürs Jahreskonto.
+        </p>
         <span class="spacer"></span>
         <button v-if="offen.length > 1" class="btn secondary small" type="button" @click="alleBestaetigen">Alle bestätigen</button>
       </div>
@@ -113,7 +122,7 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
               <tr>
                 <td>{{ fmtTag(e.datum) }}</td>
                 <td><RouterLink :to="`/mitglieder/${e.mitgliedId}?tab=stunden`">{{ e.name }}</RouterLink></td>
-                <td>{{ e.taetigkeit }}<div v-if="e.termin" class="small muted">{{ e.termin }}</div></td>
+                <td>{{ e.taetigkeit }}<div v-if="e.termin" class="small"><RouterLink :to="`/arbeitsstunden/dienst/${e.terminId}`">{{ e.termin }}</RouterLink></div></td>
                 <td class="zahl">{{ fmtZahl(e.stunden) }}</td>
                 <td class="zahl" style="white-space: nowrap">
                   <button class="btn small" type="button" @click="pruefen(e, true)">Bestätigen</button>

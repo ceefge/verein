@@ -13,6 +13,7 @@ using Verein.Api.Events;
 using Verein.Api.Hafen;
 using Verein.Api.Mitglieder;
 using Verein.Api.Modulsystem;
+using Verein.Api.Plattform;
 using Verein.Api.Seed;
 using Verein.Data;
 
@@ -35,6 +36,9 @@ builder.Services.AddRechte();
 builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul(), new HafenModul(), new ArbeitsstundenModul(),
     new BeitraegeModul());
 builder.Services.AddSignalR();
+builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();
+builder.Services.AddHostedService<ChatMailDienst>();
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var authLimit = builder.Configuration.GetValue("App:AuthRequestsPerMinute", 20);
 builder.Services.AddRateLimiter(options =>
@@ -79,6 +83,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
     {
         await DemoDaten.SeedAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedErweiterungAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+        await DemoDaten.SeedArbeitsdienstAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
     }
 }
 
@@ -105,6 +110,7 @@ app.MapVereinModule();
 app.MapHub<ChatHub>(ChatHub.Pfad);
 
 app.MapFallback("/api/{**rest}", () => Results.NotFound());
+app.MapPlattform();
 app.MapFallbackToFile("index.html", new StaticFileOptions
 {
     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",

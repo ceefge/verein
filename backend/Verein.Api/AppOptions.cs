@@ -16,5 +16,65 @@ public sealed class AppOptions
     /// <summary>Winterlager je Winter und Meter Bootslänge.</summary>
     public decimal WinterlagerGebuehrJeMeter { get; set; } = 30m;
 
+    /// <summary>Öffentliche Adresse der Anwendung für Links in Mails.</summary>
+    public string BasisUrl { get; set; } = "http://localhost:5130";
+
+    /// <summary>Zahlungsziel auf Rechnungen in Tagen.</summary>
+    public int ZahlungszielTage { get; set; } = 14;
+
+    /// <summary>„Sofort“-Benachrichtigung im Chat so lange verzögern und bündeln.</summary>
+    public int ChatMailVerzoegerungMinuten { get; set; } = 5;
+
+    public MailOptions Mail { get; set; } = new();
+
+    public VereinsDaten Verein { get; set; } = new();
+
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Zeitzone);
+}
+
+/// <summary>SMTP-Versand. Ohne <see cref="Host"/> landen die Mails als .eml-Dateien in <see cref="Ablage"/> (Entwicklung, PoC).</summary>
+public sealed class MailOptions
+{
+    public string Host { get; set; } = string.Empty;
+
+    public int Port { get; set; } = 587;
+
+    public bool StartTls { get; set; } = true;
+
+    public string Benutzer { get; set; } = string.Empty;
+
+    public string Kennwort { get; set; } = string.Empty;
+
+    public string Von { get; set; } = "verwaltung@verein.local";
+
+    public string VonName { get; set; } = "Segelverein »Weser« e.V.";
+
+    public string Ablage { get; set; } = "mail-ablage";
+
+    /// <summary>Höchstens so viele Mails je Minute (Schutz vor Sperre beim Provider).</summary>
+    public int JeMinute { get; set; } = 60;
+}
+
+/// <summary>Angaben des Vereins für Rechnungen (Briefkopf, Bankverbindung, Fußzeile).</summary>
+public sealed class VereinsDaten
+{
+    public string Name { get; set; } = "Segelverein »Weser« e.V.";
+
+    public string Strasse { get; set; } = "Am Yachthafen 1";
+
+    public string PlzOrt { get; set; } = "28197 Bremen";
+
+    public string Email { get; set; } = "kasse@verein.local";
+
+    public string Iban { get; set; } = "DE02 1203 0000 0000 2020 51";
+
+    public string Bic { get; set; } = "BYLADEM1001";
+
+    public string Bank { get; set; } = "Deutsche Kreditbank";
+
+    public string Register { get; set; } = "Amtsgericht Bremen VR 0000 (Demo)";
+
+    public string Vorstand { get; set; } = "Vorstand nach § 26 BGB: Dörte Bruns, Hauke Fischer";
+
+    public string Hinweis { get; set; } = "Mitgliedsbeiträge sind nicht umsatzsteuerbar.";
 }

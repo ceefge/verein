@@ -77,6 +77,7 @@ public sealed class BeitraegeModul : IVereinModul
         group.MapPost("/", AnlegenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         group.MapPost("/{id:guid}/zahlungen", ZahlungAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         group.MapPost("/{id:guid}/storno", StornoAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
+        Rechnungen.Map(group);
     }
 
     private static async Task<IResult> ListeAsync(VereinDbContext db, int? jahr, string? status, Herkunft? herkunft, string? suche,

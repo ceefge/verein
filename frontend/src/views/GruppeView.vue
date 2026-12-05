@@ -66,7 +66,7 @@ async function loeschen() {
   fehler.value = '';
   try {
     await api.gruppeLoeschen(props.id);
-    await router.replace('/gruppen');
+    await router.replace('/verwaltung/gruppen');
   } catch (e) {
     fehler.value = (e as Error).message;
     loeschenFragen.value = false;
@@ -76,7 +76,7 @@ async function loeschen() {
 
 <template>
   <div class="container medium">
-    <RouterLink to="/gruppen" class="small">← Alle Gruppen</RouterLink>
+    <RouterLink to="/verwaltung/gruppen" class="small">← Alle Gruppen</RouterLink>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="gruppe">

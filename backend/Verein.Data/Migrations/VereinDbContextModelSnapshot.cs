@@ -332,6 +332,116 @@ namespace Verein.Data.Migrations
                     b.ToTable("termine", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Nummernkreis", b =>
+                {
+                    b.Property<int>("Jahr")
+                        .HasColumnType("integer")
+                        .HasColumnName("jahr");
+
+                    b.Property<int>("Letzte")
+                        .HasColumnType("integer")
+                        .HasColumnName("letzte");
+
+                    b.HasKey("Jahr")
+                        .HasName("pk_nummernkreise");
+
+                    b.ToTable("nummernkreise", "finanzen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Rechnung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("betrag");
+
+                    b.Property<DateOnly?>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<DateOnly?>("Faellig")
+                        .HasColumnType("date")
+                        .HasColumnName("faellig");
+
+                    b.Property<DateTimeOffset?>("GeprueftAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geprueft_am");
+
+                    b.Property<Guid?>("GeprueftVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geprueft_von");
+
+                    b.Property<string>("Inhalt")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("inhalt");
+
+                    b.Property<int>("Jahr")
+                        .HasColumnType("integer")
+                        .HasColumnName("jahr");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Nummer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("nummer");
+
+                    b.Property<byte[]>("Pdf")
+                        .HasColumnType("bytea")
+                        .HasColumnName("pdf");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Versandweg")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("versandweg");
+
+                    b.Property<DateTimeOffset?>("VersendetAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("versendet_am");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rechnungen");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_rechnungen_mitglied_id");
+
+                    b.HasIndex("Nummer")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rechnungen_nummer");
+
+                    b.HasIndex("Jahr", "Status")
+                        .HasDatabaseName("ix_rechnungen_jahr_status");
+
+                    b.ToTable("rechnungen", "finanzen");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
                 {
                     b.Property<Guid>("Id")
@@ -366,6 +476,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("mitglied_id");
 
+                    b.Property<Guid?>("RechnungId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rechnung_id");
+
                     b.Property<bool>("Storniert")
                         .HasColumnType("boolean")
                         .HasColumnName("storniert");
@@ -384,6 +498,9 @@ namespace Verein.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_sollbuchungen");
+
+                    b.HasIndex("RechnungId")
+                        .HasDatabaseName("ix_sollbuchungen_rechnung_id");
 
                     b.HasIndex("MitgliedId", "Jahr")
                         .HasDatabaseName("ix_sollbuchungen_mitglied_id_jahr");
@@ -1022,6 +1139,24 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ChatMail")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("chat_mail");
+
+                    b.Property<Guid?>("ChatMailGemeldetBis")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chat_mail_gemeldet_bis");
+
+                    b.Property<DateOnly?>("ChatMailLetzterTag")
+                        .HasColumnType("date")
+                        .HasColumnName("chat_mail_letzter_tag");
+
+                    b.Property<TimeOnly>("ChatMailUhrzeit")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("chat_mail_uhrzeit");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -1078,6 +1213,123 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_konto_rollen_rolle_id");
 
                     b.ToTable("konto_rollen", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.MailAnhang", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Inhalt")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("inhalt");
+
+                    b.Property<Guid>("MailId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mail_id");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("mime_typ");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mail_anhaenge");
+
+                    b.HasIndex("MailId")
+                        .HasDatabaseName("ix_mail_anhaenge_mail_id");
+
+                    b.ToTable("mail_anhaenge", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.MailAusgang", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("An")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("an");
+
+                    b.Property<string>("AnName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("an_name");
+
+                    b.Property<string>("Anlass")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("anlass");
+
+                    b.Property<string>("Betreff")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("betreff");
+
+                    b.Property<Guid?>("BezugId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bezug_id");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<string>("Fehler")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("fehler");
+
+                    b.Property<DateTimeOffset?>("Gesendet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gesendet");
+
+                    b.Property<DateTimeOffset>("NaechsterVersuch")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("naechster_versuch");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<int>("Versuche")
+                        .HasColumnType("integer")
+                        .HasColumnName("versuche");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mail_ausgang");
+
+                    b.HasIndex("BezugId")
+                        .HasDatabaseName("ix_mail_ausgang_bezug_id");
+
+                    b.HasIndex("Status", "NaechsterVersuch")
+                        .HasDatabaseName("ix_mail_ausgang_status_naechster_versuch");
+
+                    b.ToTable("mail_ausgang", "platform");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.ModulEinstellung", b =>
@@ -1201,6 +1453,16 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_termine_gruppen_gruppe_id");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Rechnung", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rechnungen_mitglieder_mitglied_id");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
                 {
                     b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
@@ -1209,6 +1471,12 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sollbuchungen_mitglieder_mitglied_id");
+
+                    b.HasOne("Verein.Core.Finanzen.Rechnung", null)
+                        .WithMany()
+                        .HasForeignKey("RechnungId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_sollbuchungen_rechnungen_rechnung_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Zahlung", b =>
@@ -1355,6 +1623,16 @@ namespace Verein.Data.Migrations
                     b.Navigation("Rolle");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.MailAnhang", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.MailAusgang", null)
+                        .WithMany("Anhaenge")
+                        .HasForeignKey("MailId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mail_anhaenge_mail_ausgang_mail_id");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Sollbuchung", b =>
                 {
                     b.Navigation("Zahlungen");
@@ -1368,6 +1646,11 @@ namespace Verein.Data.Migrations
             modelBuilder.Entity("Verein.Core.Plattform.Konto", b =>
                 {
                     b.Navigation("Rollen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.MailAusgang", b =>
+                {
+                    b.Navigation("Anhaenge");
                 });
 #pragma warning restore 612, 618
         }

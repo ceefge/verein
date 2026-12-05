@@ -2,7 +2,8 @@ import type {
   Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootEingabe, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
-  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle,
+  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
+  MeineRechnung, RechnungDetail, RechnungSeite,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -96,6 +97,23 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new ApiError(res.status, message, daten);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Datei (z. B. PDF) mit Anmeldung laden – für Vorschau per Object-URL oder Download. */
+async function blob(path: string): Promise<Blob> {
+  const res = await raw('GET', path);
+  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? 'Nicht gefunden.' : `Fehler ${res.status}`);
+  return res.blob();
+}
+
+/** Blob als Datei speichern. */
+export function herunterladen(b: Blob, dateiname: string) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = dateiname;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function qs(params: Record<string, string | number | undefined | null>): string {
@@ -192,5 +210,37 @@ export const api = {
   warteAnlegen: (w: { mitgliedId: string; anlage: Anlage; eingang: string | null; wunschLaenge: number | null; wunschBreite: number | null; wunschTiefgang: number | null; bemerkung: string }) =>
     json<{ id: string }>('POST', '/api/hafen/warteliste', w),
   warteStatus: (id: string, status: WarteStatus) => json<void>('PUT', `/api/hafen/warteliste/${id}/status`, { status }),
+  // Arbeitsdienste
+  dienste: (zeitraum: 'kommend' | 'vergangen') => json<DienstZeile[]>('GET', `/api/arbeitsstunden/dienste${qs({ zeitraum })}`),
+  dienst: (id: string) => json<Dienst>('GET', `/api/arbeitsstunden/dienste/${id}`),
+  dienstEinladen: (d: DienstEinladung) => json<{ id: string }>('POST', '/api/arbeitsstunden/dienste', d),
+  dienstAbsagen: (id: string) => json<void>('POST', `/api/arbeitsstunden/dienste/${id}/absagen`),
+  dienstStunden: (id: string, stunden: number, taetigkeit: string) =>
+    json<{ id: string }>('POST', `/api/arbeitsstunden/dienste/${id}/stunden`, { stunden, taetigkeit }),
+  dienstErfassen: (id: string, mitgliedId: string, stunden: number, taetigkeit: string) =>
+    json<{ id: string }>('POST', `/api/arbeitsstunden/dienste/${id}/erfassen`, { mitgliedId, stunden, taetigkeit }),
+
+  // Konto, Postausgang
+  einstellungen: () => json<Einstellungen>('GET', '/api/konto/einstellungen'),
+  einstellungenSpeichern: (e: { chatMail: string; chatMailUhrzeit: string }) => json<void>('PUT', '/api/konto/einstellungen', e),
+  mails: (p: { status?: string; anlass?: string; suche?: string; seite?: number }) => json<MailSeite>('GET', `/api/verwaltung/mails${qs(p)}`),
+  mail: (id: string) => json<MailDetail>('GET', `/api/verwaltung/mails/${id}`),
+  mailAnhang: (id: string, anhangId: string) => blob(`/api/verwaltung/mails/${id}/anhaenge/${anhangId}`),
+  mailWiederholen: (id: string) => json<void>('POST', `/api/verwaltung/mails/${id}/wiederholen`),
+
+  // Rechnungen
+  rechnungen: (p: { status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),
+  rechnung: (id: string) => json<RechnungDetail>('GET', `/api/beitraege/rechnungen/${id}`),
+  rechnungPdf: (id: string) => blob(`/api/beitraege/rechnungen/${id}/pdf`),
+  rechnungLoeschen: (id: string) => json<void>('DELETE', `/api/beitraege/rechnungen/${id}`),
+  rechnungsEntwuerfe: (jahr: number, herkunft: Herkunft | null) =>
+    json<{ neu: number; ergaenzt: number; positionen: number }>('POST', '/api/beitraege/rechnungen/entwuerfe', { jahr, herkunft }),
+  rechnungenPruefen: (ids: string[], geprueft: boolean) => json<{ anzahl: number }>('POST', '/api/beitraege/rechnungen/pruefen', { ids, geprueft }),
+  rechnungenVersenden: (p: { ids?: string[]; alleGeprueften?: boolean; max?: number }) =>
+    json<{ perMail: number; perPost: number; entfallen: number; post: string[] }>('POST', '/api/beitraege/rechnungen/versenden', p),
+  rechnungenDruck: (p: { ids?: string[]; jahr?: number }) =>
+    blob(`/api/beitraege/rechnungen/druck${p.ids?.length ? '?' + p.ids.map((i) => `ids=${i}`).join('&') : qs({ jahr: p.jahr })}`),
+  rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
+
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
 };

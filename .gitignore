@@ -18,3 +18,4 @@ backend/Verein.Api/wwwroot/
 
 # Lokales Startskript für Claude
 startclaude_vereinApp.bat
+backend/Verein.Api/mail-ablage/

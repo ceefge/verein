@@ -6,15 +6,25 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
   (Vorstand alles, Mitglied nur die eigenen Kontaktdaten); Beitragsgruppe; optimistische Sperre über `xmin`.
   **Historie** wie im CRM: Eintritt, Austritt, Änderungen, Gruppenwechsel, Forderungen, Zahlungen, bestätigte
   Arbeitsstunden und Liegeplatzvergaben werden automatisch eingetragen, Notizen und Kontakte von Hand (nur Vorstand).
+- **Verwaltung** (Menü je nach Rechten): Gruppen, Module, Postausgang.
 - **Gruppen** als eigene Liste: anlegen, umbenennen (Chat-Kanal zieht mit), Mitglieder zuordnen/entfernen, löschen
   (gesperrt, solange Termine die Gruppe nutzen).
 - **Liegeplätze & Hafen:** Plätze je Steg bzw. Winterlagerfläche als Kachelplan zum Stichtag, Boote, Vergabe mit
   Platzprüfung (Maße, Tiefgang, trockenfallend, Überschneidung; Warnungen nur mit Begründung übergehbar),
   Platzvorschläge, Beenden, Warteliste nach Eingangsdatum. Gebühren je Meter Bootslänge für den Beitragslauf.
+- **Arbeitsdienste:** Funktionsträger (Recht `arbeitsdienst.einladen`) laden ein – Kalendereintrag mit Zusage, Einladung
+  im Vereins- bzw. Gruppenkanal, eigener Chat-Kanal. Wer zugesagt hat, reicht nach dem Dienst seine Stunden ein; der
+  Einladende bestätigt oder weist mit Begründung zurück (Direktnachricht), dann kann neu eingereicht werden.
 - **Arbeitsstunden:** Mitglieder erfassen, Vorstand/Hafenwart bestätigt oder lehnt mit Begründung ab; Jahreskonto
   (Soll aus Beitragsgruppe), Übersicht mit Fehlstunden; Ersatz für Fehlstunden fließt in den Beitragslauf des Folgejahres.
 - **Beiträge:** Beitragslauf je Jahr (Beitrag + Zusatzbeträge der aktiven Module, wiederholbar), einzelne
   Forderungen, Zahlungen von Hand (Teilzahlungen), Storno mit Grund. Bank nur lesend geplant – noch keine Anbindung.
+- **Rechnungen:** Entwürfe je Mitglied aus offenen Forderungen, Prüfung mit PDF-Vorschau („geprüft & weiter“),
+  Massenversand in Paketen: lückenlose Nummer je Jahr erst beim Versand, Inhalt und PDF werden eingefroren; Mail mit
+  PDF über den Postausgang, ohne Mailadresse Sammeldruck für die Post. Mitglieder sehen ihre Rechnungen im Profil.
+- **Mail:** Postausgang mit Rate-Limit und Wiederholung (Architektur 4.4). Ohne SMTP (`App:Mail:Host`) landen Mails als
+  .eml in `backend/Verein.Api/mail-ablage/`. Chat-Benachrichtigung je Profil: keine, sofort (gebündelt nach 5 Minuten)
+  oder täglich zur gewählten Uhrzeit.
 - **Termine:** Kalender (FullCalendar, Monat/Woche/Liste, auf dem Handy Liste zuerst), Sichtbarkeit für alle oder
   eine Gruppe, wöchentliche Serien (in Vereinszeit, über die Zeitumstellung hinweg), Anmeldung mit Teilnehmerlimit,
   Anmeldeschluss und Warteliste mit automatischem Nachrücken.

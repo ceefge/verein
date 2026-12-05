@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Beitragsgruppe, Gruppe, Mitglied, MitgliedEingabe } from '@/api/types';
+import KontoEinstellungen from '@/components/KontoEinstellungen.vue';
 import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
 import MitgliedHafen from '@/components/MitgliedHafen.vue';
 import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
@@ -33,15 +34,18 @@ const leer = (): MitgliedEingabe => ({
 // Reiter: was angezeigt wird, hängt von aktiven Modulen und Rechten ab. Die Historie ist intern (Vorstand).
 const reiter = computed(() => {
   if (neu.value) return [];
+  // Konto ohne Mitgliedsdatensatz (z. B. Admin): nur die Einstellungen.
+  if (props.ich && !auth.konto?.mitgliedId) return [{ key: 'einstellungen', text: 'Einstellungen' }];
   const r = [{ key: 'stammdaten', text: 'Stammdaten' }];
   if (!props.ich && auth.hat('mitglieder.lesen')) r.push({ key: 'historie', text: 'Historie' });
   if (auth.modulAktiv('beitraege') && (props.ich || auth.hat('beitraege.lesen'))) r.push({ key: 'beitraege', text: 'Beiträge' });
   if (auth.modulAktiv('arbeitsstunden')) r.push({ key: 'stunden', text: 'Arbeitsstunden' });
   if (auth.modulAktiv('hafen')) r.push({ key: 'hafen', text: 'Boote & Plätze' });
+  if (props.ich) r.push({ key: 'einstellungen', text: 'Einstellungen' });
   return r;
 });
 const tab = computed({
-  get: () => (typeof route.query.tab === 'string' && reiter.value.some((r) => r.key === route.query.tab) ? route.query.tab : 'stammdaten'),
+  get: () => (typeof route.query.tab === 'string' && reiter.value.some((r) => r.key === route.query.tab) ? route.query.tab : reiter.value[0]?.key ?? 'stammdaten'),
   set: (t: string) => void router.replace({ query: { ...route.query, tab: t === 'stammdaten' ? undefined : t } }),
 });
 const mitgliedRef = computed<string>(() => (props.ich ? 'ich' : mitglied.value?.id ?? ''));
@@ -59,7 +63,7 @@ async function laden() {
     }
     const id = props.ich ? auth.konto?.mitgliedId : props.id;
     if (!id) {
-      fehler.value = 'Mit diesem Konto ist kein Mitgliedsdatensatz verknüpft.';
+      if (!props.ich) fehler.value = 'Mit diesem Konto ist kein Mitgliedsdatensatz verknüpft.';
       return;
     }
     const m = await api.mitglied(id);
@@ -111,10 +115,11 @@ function gruppeUmschalten(id: string, an: boolean) {
     </h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
-    <nav v-if="reiter.length > 1" class="tabs">
+    <nav v-if="reiter.length > 1 || props.ich" class="tabs">
       <button v-for="r in reiter" :key="r.key" type="button" :class="{ aktiv: tab === r.key }" @click="tab = r.key">{{ r.text }}</button>
     </nav>
-    <MitgliedHistorie v-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
+    <KontoEinstellungen v-if="tab === 'einstellungen'" />
+    <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
     <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef" />

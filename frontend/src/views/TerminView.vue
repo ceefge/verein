@@ -96,6 +96,9 @@ async function loeschen(folgende: boolean) {
         <p v-if="termin.beschreibung" style="white-space: pre-line">{{ termin.beschreibung }}</p>
 
         <div class="row">
+          <RouterLink v-if="termin.kategorie === 'Arbeitsdienst' && auth.modulAktiv('arbeitsstunden')" :to="`/arbeitsstunden/dienst/${termin.id}`" class="btn">
+            Arbeitsdienst: Zusage &amp; Stunden
+          </RouterLink>
           <button v-if="auth.modulAktiv('chat')" class="btn secondary" type="button" @click="zumChat">Chat zum Termin</button>
           <template v-if="termin.darfBearbeiten">
             <RouterLink :to="`/termine/${termin.id}/bearbeiten`" class="btn secondary">Bearbeiten</RouterLink>

@@ -22,6 +22,8 @@ public sealed class ArbeitsstundenModul : IVereinModul
 
     public string Name => "Arbeitsstunden";
 
+    public IReadOnlyList<string> DependsOn => ["mitglieder", "events"];
+
     public void AddServices(IServiceCollection services) => services.AddSingleton<IZusatzbetragQuelle, Ersatzquelle>();
 
     public sealed record EinsatzDto(Guid Id, Guid MitgliedId, string Name, DateOnly Datum, decimal Stunden, string Taetigkeit,
@@ -58,9 +60,18 @@ public sealed class ArbeitsstundenModul : IVereinModul
             return Results.Ok(await KontoAsync(db, id, jahr ?? zeit.Heute.Year, user, ct));
         });
         group.MapGet("/konten", KontenAsync).RequireRecht(Rechte.ArbeitsstundenBestaetigen);
+        // Zu prüfen: mit Bestätigungsrecht alles, sonst die Einreichungen zu selbst eingeladenen Arbeitsdiensten.
         group.MapGet("/offen", async (VereinDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
-            Results.Ok(await EinsaetzeAsync(db.Arbeitseinsaetze.Where(e => e.Status == EinsatzStatus.Erfasst), db, user, ct)))
-            .RequireRecht(Rechte.ArbeitsstundenBestaetigen);
+        {
+            var kontoId = user.KontoId();
+            var q = db.Arbeitseinsaetze.Where(e => e.Status == EinsatzStatus.Erfasst);
+            if (!user.HatRecht(Rechte.ArbeitsstundenBestaetigen))
+            {
+                q = q.Where(e => db.Termine.Any(t => t.Id == e.TerminId && t.ErstelltVon == kontoId));
+            }
+
+            return Results.Ok(await EinsaetzeAsync(q, db, user, ct));
+        });
         group.MapGet("/termine", async (VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
         {
             var von = zeit.Jetzt.AddDays(-400);
@@ -69,7 +80,8 @@ public sealed class ArbeitsstundenModul : IVereinModul
                 .OrderByDescending(t => t.Beginn).Select(t => new TerminAuswahl(t.Id, t.Titel, t.Beginn)).ToListAsync(ct));
         });
         group.MapPost("/", ErfassenAsync);
-        group.MapPost("/{id:guid}/pruefen", PruefenAsync).RequireRecht(Rechte.ArbeitsstundenBestaetigen);
+        group.MapPost("/{id:guid}/pruefen", PruefenAsync);
+        Arbeitsdienste.Map(group);
         group.MapDelete("/{id:guid}", LoeschenAsync);
     }
 
@@ -177,12 +189,19 @@ public sealed class ArbeitsstundenModul : IVereinModul
         return Results.Created($"/api/arbeitsstunden/{e.Id}", new { e.Id, e.Status });
     }
 
-    private static async Task<IResult> PruefenAsync(Guid id, PruefRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    private static async Task<IResult> PruefenAsync(Guid id, PruefRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        ModulStatus module, IServiceProvider services, CancellationToken ct)
     {
         var e = await db.Arbeitseinsaetze.FindAsync([id], ct);
         if (e is null)
         {
             return Results.NotFound();
+        }
+
+        var termin = e.TerminId is { } tid ? await db.Termine.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tid, ct) : null;
+        if (!Arbeitsdienste.DarfPruefen(user, termin))
+        {
+            return Results.Forbid();
         }
 
         var begruendung = (req.Begruendung ?? "").Trim();
@@ -204,6 +223,19 @@ public sealed class ArbeitsstundenModul : IVereinModul
         }
 
         await db.SaveChangesAsync(ct);
+
+        // Zurückweisung per Direktnachricht mitteilen, damit das Mitglied korrigieren und neu einreichen kann.
+        var empfaenger = await db.Mitglieder.Where(m => m.Id == e.MitgliedId).Select(m => m.KontoId).FirstOrDefaultAsync(ct);
+        if (!req.Bestaetigt && module.IstAktiv("chat") && empfaenger is { } konto && konto != user.KontoId())
+        {
+            var chat = services.GetRequiredService<Chat.ChatService>();
+            var kanal = await chat.DirektKanalAsync(user.KontoId(), konto, ct);
+            var bezug = termin is null ? "" : $" beim Arbeitsdienst „{termin.Titel}“";
+            var link = termin is null ? "/arbeitsstunden" : $"/arbeitsstunden/dienst/{termin.Id}";
+            await chat.SendenAsync(kanal, user.KontoId(),
+                $"Deine {Std(e.Stunden)} Std.{bezug} habe ich zurückgewiesen: {begruendung}\nBitte korrigieren und neu einreichen: {link}", ct);
+        }
+
         return Results.NoContent();
     }
 

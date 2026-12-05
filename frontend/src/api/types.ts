@@ -429,3 +429,177 @@ export interface MeinHafen {
   belegungen: { id: string; bereich: string; anlage: Anlage; platz: string; boot: string; von: string; bis: string | null; art: BelegungsArt }[];
   warteliste: Warteeintrag[];
 }
+
+// ---------- Arbeitsdienste ----------
+export type AnmeldeStatusT = 'Angemeldet' | 'Warteliste';
+
+export interface DienstZeile {
+  id: string;
+  titel: string;
+  beginn: string;
+  ende: string;
+  ort: string;
+  einladender: string;
+  angemeldet: number;
+  teilnehmerlimit: number | null;
+  meinStatus: AnmeldeStatusT | null;
+  meineStunden: EinsatzStatus | null;
+  zuPruefen: number;
+  abgesagt: boolean;
+  vorbei: boolean;
+}
+
+export interface EinsatzKurz {
+  id: string;
+  stunden: number;
+  taetigkeit: string;
+  status: EinsatzStatus;
+  begruendung: string;
+}
+
+export interface DienstTeilnehmer {
+  kontoId: string;
+  name: string;
+  mitgliedId: string | null;
+  status: AnmeldeStatusT;
+  kommentar: string;
+  einsatz: EinsatzKurz | null;
+}
+
+export interface Dienst {
+  id: string;
+  titel: string;
+  beschreibung: string;
+  ort: string;
+  beginn: string;
+  ende: string;
+  einladenderId: string;
+  einladender: string;
+  gruppe: string | null;
+  teilnehmerlimit: number | null;
+  anmeldeschluss: string | null;
+  abgesagt: boolean;
+  vorbei: boolean;
+  dauer: number;
+  darfPruefen: boolean;
+  meinStatus: AnmeldeStatusT | null;
+  meinEinsatz: EinsatzKurz | null;
+  binMitglied: boolean;
+  teilnehmer: DienstTeilnehmer[];
+}
+
+export interface DienstEinladung {
+  titel: string;
+  beschreibung: string;
+  ort: string;
+  beginn: string;
+  ende: string;
+  teilnehmerlimit: number | null;
+  gruppeId: string | null;
+  anmeldeschluss: string | null;
+}
+
+// ---------- Konto, Postausgang ----------
+export type ChatMailModus = 'Keine' | 'Sofort' | 'Taeglich';
+
+export interface Einstellungen {
+  chatMail: ChatMailModus;
+  chatMailUhrzeit: string;
+  email: string;
+}
+
+export type MailStatusT = 'Wartend' | 'Gesendet' | 'Fehler';
+
+export interface MailZeile {
+  id: string;
+  an: string;
+  anName: string;
+  betreff: string;
+  anlass: string;
+  status: MailStatusT;
+  versuche: number;
+  fehler: string;
+  erstellt: string;
+  gesendet: string | null;
+  anhaenge: number;
+}
+
+export interface MailDetail {
+  id: string;
+  an: string;
+  anName: string;
+  betreff: string;
+  text: string;
+  anlass: string;
+  status: MailStatusT;
+  fehler: string;
+  erstellt: string;
+  gesendet: string | null;
+  anhaenge: { id: string; dateiname: string; groesse: number }[];
+}
+
+export interface MailSeite {
+  gesamt: number;
+  seite: number;
+  seiten: number;
+  eintraege: MailZeile[];
+  zahlen: Record<string, number>;
+}
+
+// ---------- Rechnungen ----------
+export type RechnungStatus = 'Entwurf' | 'Geprueft' | 'Versendet';
+export type Versandweg = 'Mail' | 'Post';
+
+export interface RechnungZeile {
+  id: string;
+  nummer: string | null;
+  jahr: number;
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  email: string;
+  status: RechnungStatus;
+  versandweg: Versandweg;
+  positionen: number;
+  betrag: number;
+  versendetAm: string | null;
+  mailStatus: MailStatusT | null;
+}
+
+export interface RechnungSeite {
+  eintraege: RechnungZeile[];
+  gesamt: number;
+  seite: number;
+  seiten: number;
+  zahlen: Record<string, number>;
+}
+
+export interface RechnungDetail {
+  id: string;
+  nummer: string | null;
+  jahr: number;
+  mitgliedId: string;
+  status: RechnungStatus;
+  versandweg: Versandweg;
+  inhalt: {
+    nummer: string | null; datum: string; faellig: string; mitgliedsnummer: number; name: string; strasse: string; plzOrt: string; email: string;
+    positionen: { zweck: string; herkunft: Herkunft; betrag: number; bezahlt: number }[];
+  };
+  summe: number;
+  bezahlt: number;
+  offen: number;
+  geprueftVon: string | null;
+  geprueftAm: string | null;
+  versendetAm: string | null;
+  mailStatus: MailStatusT | null;
+  mailFehler: string | null;
+}
+
+export interface MeineRechnung {
+  id: string;
+  nummer: string;
+  jahr: number;
+  datum: string | null;
+  betrag: number;
+  versandweg: Versandweg | null;
+}

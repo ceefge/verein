@@ -1,0 +1,26 @@
+import { computed } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+
+export interface VerwaltungsEintrag {
+  pfad: string;
+  titel: string;
+  text: string;
+}
+
+/** Einträge unter „Verwaltung“ – je nach Rechten und aktiven Modulen, nicht fest verdrahtet. */
+export function useVerwaltung() {
+  const auth = useAuthStore();
+  return computed<VerwaltungsEintrag[]>(() => {
+    const e: VerwaltungsEintrag[] = [];
+    if (auth.hat('mitglieder.lesen')) {
+      e.push({ pfad: '/verwaltung/gruppen', titel: 'Gruppen', text: 'Gruppen anlegen, umbenennen, Mitglieder zuordnen. Jede Gruppe hat ihren Chat-Kanal.' });
+    }
+    if (auth.hat('system.module')) {
+      e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
+    }
+    if (auth.hat('system.mail')) {
+      e.push({ pfad: '/verwaltung/postausgang', titel: 'Postausgang', text: 'Versendete und wartende Mails (Rechnungen, Chat-Benachrichtigungen), Fehler, erneut senden.' });
+    }
+    return e;
+  });
+}

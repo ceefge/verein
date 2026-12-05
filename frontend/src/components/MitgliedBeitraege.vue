@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { api } from '@/api/client';
-import type { Soll } from '@/api/types';
+import { api, herunterladen } from '@/api/client';
+import type { MeineRechnung, Soll } from '@/api/types';
+import { useAuthStore } from '@/stores/auth';
 import { fmtEuro, fmtTag, QUELLE_TEXT, STATUS_KLASSE, STATUS_TEXT } from '@/format';
 
 /** Forderungen und Zahlungen eines Mitglieds, je Jahr gruppiert. */
 const props = defineProps<{ mitgliedId: string | 'ich' }>();
+const auth = useAuthStore();
 const liste = ref<Soll[]>([]);
+const rechnungen = ref<MeineRechnung[]>([]);
 const fehler = ref('');
 
 const jahre = computed(() => {
@@ -25,10 +28,20 @@ watch(() => props.mitgliedId, async () => {
   fehler.value = '';
   try {
     liste.value = await api.beitraegeMitglied(props.mitgliedId);
+    const id = props.mitgliedId === 'ich' ? auth.konto?.mitgliedId : props.mitgliedId;
+    rechnungen.value = id ? await api.rechnungenMitglied(id).catch(() => []) : [];
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }, { immediate: true });
+
+async function pdf(r: MeineRechnung) {
+  try {
+    herunterladen(await api.rechnungPdf(r.id), `Rechnung-${r.nummer}.pdf`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
 </script>
 
 <template>
@@ -36,6 +49,13 @@ watch(() => props.mitgliedId, async () => {
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div class="kennzahlen">
       <div class="kennzahl"><div class="wert" :class="offen > 0 ? 'bad' : 'ok'">{{ fmtEuro(offen) }}</div><div class="name">offen gesamt</div></div>
+    </div>
+    <div v-if="rechnungen.length" class="card" style="margin-bottom: 1rem">
+      <h3 style="margin-top: 0">Rechnungen</h3>
+      <div class="row" v-for="r in rechnungen" :key="r.id" style="margin-bottom: .3rem">
+        <span>Nr. {{ r.nummer }} · {{ fmtTag(r.datum) }} · {{ fmtEuro(r.betrag) }} <span class="small muted">({{ r.versandweg === 'Post' ? 'per Post' : 'per E-Mail' }})</span></span>
+        <button class="btn secondary small" type="button" @click="pdf(r)">PDF</button>
+      </div>
     </div>
     <p v-if="liste.length === 0" class="muted">Keine Forderungen.</p>
     <div v-for="j in jahre" :key="j.jahr" style="margin-bottom: 1rem">

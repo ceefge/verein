@@ -30,7 +30,7 @@ async function anlegen() {
   fehler.value = '';
   try {
     const r = await api.gruppeAnlegen(neu.name, neu.beschreibung);
-    await router.push(`/gruppen/${r.id}`);
+    await router.push(`/verwaltung/gruppen/${r.id}`);
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -62,7 +62,7 @@ onMounted(laden);
       <table>
         <thead><tr><th>Gruppe</th><th>Beschreibung</th><th class="zahl">Mitglieder (aktiv)</th></tr></thead>
         <tbody>
-          <tr v-for="g in gefiltert" :key="g.id" class="klickbar" @click="router.push(`/gruppen/${g.id}`)">
+          <tr v-for="g in gefiltert" :key="g.id" class="klickbar" @click="router.push(`/verwaltung/gruppen/${g.id}`)">
             <td><strong>{{ g.name }}</strong></td>
             <td class="small">{{ g.beschreibung }}</td>
             <td class="zahl">{{ g.anzahl }}</td>

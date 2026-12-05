@@ -21,6 +21,25 @@ public sealed class Konto
     public DateTimeOffset? ZuletztAktiv { get; set; }
 
     public List<KontoRolle> Rollen { get; set; } = [];
+
+    /// <summary>Mail-Benachrichtigung bei ungelesenen Chat-Nachrichten (Architektur 4.5).</summary>
+    public ChatMail ChatMail { get; set; } = ChatMail.Keine;
+
+    /// <summary>Uhrzeit (Vereinszeit) für die tägliche Zusammenfassung.</summary>
+    public TimeOnly ChatMailUhrzeit { get; set; } = new(18, 0);
+
+    /// <summary>Bis zu dieser Nachricht (UUIDv7) wurde schon per Mail benachrichtigt.</summary>
+    public Guid? ChatMailGemeldetBis { get; set; }
+
+    /// <summary>Tag der letzten täglichen Zusammenfassung.</summary>
+    public DateOnly? ChatMailLetzterTag { get; set; }
+}
+
+public enum ChatMail
+{
+    Keine,
+    Sofort,
+    Taeglich,
 }
 
 /// <summary>Rolle mit einer Menge von Rechten (<see cref="Rechte"/>), in der Verwaltung pflegbar.</summary>

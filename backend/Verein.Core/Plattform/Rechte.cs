@@ -13,11 +13,13 @@ public static class Rechte
     public const string ArbeitsstundenBestaetigen = "arbeitsstunden.bestaetigen";
     public const string HafenLesen = "hafen.lesen";
     public const string HafenBearbeiten = "hafen.bearbeiten";
+    public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
     public const string SystemModule = "system.module";
+    public const string SystemMail = "system.mail";
 
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, HafenLesen, HafenBearbeiten, SystemModule,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail,
     ];
 }

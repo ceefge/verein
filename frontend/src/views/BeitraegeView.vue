@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Herkunft, LaufErgebnis, MitgliedListe, SollListe, SollSeite, Zahlungsquelle } from '@/api/types';
+import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtEuro, fmtTag, heuteIso, HERKUNFT_TEXT, QUELLE_TEXT, STATUS_KLASSE, STATUS_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -102,6 +103,7 @@ onMounted(laden);
       <span class="spacer"></span>
       <button v-if="darf" class="btn secondary small" type="button" @click="ef.offen = !ef.offen">Einzelne Forderung</button>
     </div>
+    <BeitraegeTabs />
     <p class="small muted">
       Zahlungen werden vorerst von Hand erfasst. Die Bankanbindung ist nur lesend geplant (Kontoauszüge abrufen), SEPA-Lastschriften folgen.
     </p>
