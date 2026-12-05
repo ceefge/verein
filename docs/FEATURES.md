@@ -1,6 +1,6 @@
 # Vereinsverwaltung – Feature-Liste
 
-Stand: 2026-12-05 · Status: Entwurf zur Abstimmung
+Stand: 2026-12-05 · Status: Entwurf zur Abstimmung · Technik: [ARCHITEKTUR.md](ARCHITEKTUR.md)
 
 Web-Anwendung zur Verwaltung eines Segelvereins. Sie löst die heutige Excel-Verwaltung ab und läuft neben
 [OnlineTraining](https://github.com/ceefge/OnlineTraining) auf demselben Server.
