@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / Vite
+node_modules/
+frontend/dist/
+backend/Verein.Api/wwwroot/
+
+# Umgebung
+.env
+*.log
+.idea/
+.vscode/
+
+# Lokales Startskript für Claude
+startclaude_vereinApp.bat

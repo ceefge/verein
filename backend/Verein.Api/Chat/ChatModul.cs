@@ -1,0 +1,164 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Verein.Api.Auth;
+using Verein.Api.Events;
+using Verein.Api.Module;
+using Verein.Core.Chat;
+using Verein.Core.Plattform;
+using Verein.Data;
+
+namespace Verein.Api.Chat;
+
+/// <summary>Chat mit Vereins-, Gruppen-, Termin- und Direktkanälen. Hängt am Konto, nicht am Mitglied.</summary>
+public sealed class ChatModul : IVereinModul
+{
+    public string Key => "chat";
+
+    public string Name => "Chat";
+
+    public IReadOnlyList<string> DependsOn => ["mitglieder"];
+
+    public sealed record KanalDto(Guid Id, KanalArt Art, string Name, Guid? BezugId, int Ungelesen, string? LetzteNachricht,
+        string? LetzterAutor, DateTimeOffset? LetzteZeit);
+
+    public sealed record SendenRequest(string? Text);
+
+    public sealed record GelesenRequest(Guid NachrichtId);
+
+    public sealed record DirektRequest(Guid KontoId);
+
+    public sealed record PersonDto(Guid KontoId, string Name);
+
+    public void AddServices(IServiceCollection services) => services.AddScoped<ChatService>();
+
+    public void MapEndpoints(RouteGroupBuilder group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        group.MapGet("/kanaele", KanaeleAsync);
+        group.MapGet("/kanaele/{id:guid}/nachrichten", NachrichtenAsync);
+        group.MapPost("/kanaele/{id:guid}/nachrichten", SendenAsync);
+        group.MapPost("/kanaele/{id:guid}/gelesen", GelesenAsync);
+        group.MapGet("/kanaele/{id:guid}/mitglieder", async (Guid id, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
+            await chat.IstMitgliedAsync(id, user.KontoId(), ct)
+                ? Results.Ok(await db.Konten.Where(k => db.KanalMitglieder.Any(m => m.KanalId == id && m.KontoId == k.Id))
+                    .OrderBy(k => k.Name).Select(k => new PersonDto(k.Id, k.Name)).ToListAsync(ct))
+                : Results.NotFound());
+        group.MapDelete("/nachrichten/{id:guid}", async (Guid id, ClaimsPrincipal user, ChatService chat, CancellationToken ct) =>
+            await chat.LoeschenAsync(id, user.KontoId(), user.HatRecht(Rechte.ChatModerieren), ct) ? Results.NoContent() : Results.NotFound());
+        group.MapPost("/direkt", async (DirektRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
+        {
+            var ich = user.KontoId();
+            if (req.KontoId == ich || !await db.Konten.AnyAsync(k => k.Id == req.KontoId, ct))
+            {
+                return Results.NotFound();
+            }
+
+            return Results.Ok(new { Id = await chat.DirektKanalAsync(ich, req.KontoId, ct) });
+        });
+        group.MapPost("/termin/{terminId:guid}", async (Guid terminId, ClaimsPrincipal user, ChatService chat, VereinDbContext db,
+            IOptions<AppOptions> options, CancellationToken ct) =>
+        {
+            var termin = await (await EventsModul.SichtbarAsync(db, user, ct)).FirstOrDefaultAsync(t => t.Id == terminId, ct);
+            return termin is null ? Results.NotFound() : Results.Ok(new { Id = await chat.TerminKanalAsync(termin, user.KontoId(), options.Value.Zone, ct) });
+        });
+        group.MapGet("/personen", async (string? suche, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        {
+            var ich = user.KontoId();
+            var q = db.Konten.AsNoTracking().Where(k => k.Id != ich);
+            if (!string.IsNullOrWhiteSpace(suche))
+            {
+                q = q.Where(k => EF.Functions.ILike(k.Name, $"%{suche.Trim()}%"));
+            }
+
+            return Results.Ok(await q.OrderBy(k => k.Name).Take(20).Select(k => new PersonDto(k.Id, k.Name)).ToListAsync(ct));
+        });
+    }
+
+    private static async Task<IResult> KanaeleAsync(ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        await chat.SyncAsync(ich, ct);
+
+        var liste = await db.KanalMitglieder.AsNoTracking().Where(m => m.KontoId == ich)
+            .Join(db.Kanaele, m => m.KanalId, k => k.Id, (m, k) => new { m, k })
+            .Where(x => !x.k.Archiviert)
+            .Select(x => new
+            {
+                x.k.Id, x.k.Art, x.k.Name, x.k.BezugId,
+                // Ungelesen = Nachrichten anderer mit ID > zuletzt gelesen (UUIDv7 ist zeitlich sortiert).
+                Ungelesen = db.Nachrichten.Count(n => n.KanalId == x.k.Id && n.KontoId != ich && n.Geloescht == null
+                    && (x.m.ZuletztGelesen == null || n.Id.CompareTo(x.m.ZuletztGelesen.Value) > 0)),
+                Letzte = db.Nachrichten.Where(n => n.KanalId == x.k.Id && n.Geloescht == null).OrderByDescending(n => n.Id)
+                    .Select(n => new { n.Text, n.Erstellt, Autor = db.Konten.Where(k => k.Id == n.KontoId).Select(k => k.Name).FirstOrDefault() })
+                    .FirstOrDefault(),
+                // Direktkanal: Name der anderen Person.
+                Partner = x.k.Art == KanalArt.Direkt
+                    ? db.KanalMitglieder.Where(o => o.KanalId == x.k.Id && o.KontoId != ich)
+                        .Join(db.Konten, o => o.KontoId, k => k.Id, (o, k) => k.Name).FirstOrDefault()
+                    : null,
+            })
+            .ToListAsync(ct);
+
+        return Results.Ok(liste
+            .Select(x => new KanalDto(x.Id, x.Art, x.Partner ?? x.Name, x.BezugId, x.Ungelesen, x.Letzte?.Text, x.Letzte?.Autor, x.Letzte?.Erstellt))
+            .OrderBy(k => k.Art == KanalArt.Verein ? 0 : 1)
+            .ThenByDescending(k => k.LetzteZeit ?? DateTimeOffset.MinValue)
+            .ThenBy(k => k.Name));
+    }
+
+    private static async Task<IResult> NachrichtenAsync(Guid id, Guid? vor, int? anzahl, ClaimsPrincipal user, ChatService chat,
+        VereinDbContext db, CancellationToken ct)
+    {
+        if (!await chat.IstMitgliedAsync(id, user.KontoId(), ct))
+        {
+            return Results.NotFound();
+        }
+
+        var n = Math.Clamp(anzahl ?? 50, 1, 200);
+        var q = db.Nachrichten.AsNoTracking().Where(x => x.KanalId == id);
+        if (vor is { } v)
+        {
+            q = q.Where(x => x.Id.CompareTo(v) < 0);
+        }
+
+        var seite = await q.OrderByDescending(x => x.Id).Take(n)
+            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null))
+            .ToListAsync(ct);
+        seite.Reverse();
+        return Results.Ok(seite);
+    }
+
+    private static async Task<IResult> SendenAsync(Guid id, SendenRequest req, ClaimsPrincipal user, ChatService chat, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        var text = (req.Text ?? "").Trim();
+        if (text.Length == 0)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = ["Die Nachricht ist leer."] });
+        }
+
+        if (text.Length > Nachricht.MaxLaenge)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = [$"Höchstens {Nachricht.MaxLaenge} Zeichen."] });
+        }
+
+        if (!await chat.IstMitgliedAsync(id, ich, ct))
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(await chat.SendenAsync(id, ich, text, ct));
+    }
+
+    private static async Task<IResult> GelesenAsync(Guid id, GelesenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        // Nur vorwärts: ein älteres „gelesen“ (z. B. aus einem zweiten Tab) setzt nicht zurück.
+        var n = await db.KanalMitglieder
+            .Where(m => m.KanalId == id && m.KontoId == ich && (m.ZuletztGelesen == null || m.ZuletztGelesen.Value.CompareTo(req.NachrichtId) < 0))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.ZuletztGelesen, req.NachrichtId), ct);
+        return n >= 0 ? Results.NoContent() : Results.NotFound();
+    }
+}

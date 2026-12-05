@@ -1,0 +1,80 @@
+namespace Verein.Core.Plattform;
+
+/// <summary>
+/// Anmeldung an der Vereinsverwaltung. Ein Konto kann mit einem <see cref="Mitglieder.Mitglied"/> verknüpft sein,
+/// muss aber nicht (Leitlinie „Person ≠ Konto“).
+/// </summary>
+public sealed class Konto
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>Normalisiert (getrimmt, Kleinbuchstaben); eindeutig.</summary>
+    public required string Email { get; set; }
+
+    /// <summary>Anzeigename (im Chat, bei Anmeldungen).</summary>
+    public required string Name { get; set; }
+
+    public required string PasswordHash { get; set; }
+
+    public DateTimeOffset ErstelltAm { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset? ZuletztAktiv { get; set; }
+
+    public List<KontoRolle> Rollen { get; set; } = [];
+}
+
+/// <summary>Rolle mit einer Menge von Rechten (<see cref="Rechte"/>), in der Verwaltung pflegbar.</summary>
+public sealed class Rolle
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public required string Name { get; set; }
+
+    public List<string> Rechte { get; set; } = [];
+}
+
+/// <summary>Zuordnung Konto ↔ Rolle, optional befristet (z. B. Amtszeit).</summary>
+public sealed class KontoRolle
+{
+    public Guid KontoId { get; set; }
+
+    public Guid RolleId { get; set; }
+
+    public Rolle? Rolle { get; set; }
+
+    public DateOnly? GueltigBis { get; set; }
+}
+
+/// <summary>Ausgegebenes Token: in der DB liegt nur der SHA-256-Hash des Klartexts (wie OnlineTraining).</summary>
+public sealed class AuthToken
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid KontoId { get; set; }
+
+    public AuthTokenArt Art { get; set; }
+
+    public required string TokenHash { get; set; }
+
+    public Guid FamilyId { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? RevokedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum AuthTokenArt
+{
+    Access = 0,
+    Refresh = 1,
+}
+
+/// <summary>Modul an/aus (Tabelle <c>module_einstellungen</c>).</summary>
+public sealed class ModulEinstellung
+{
+    public required string Key { get; set; }
+
+    public bool Aktiv { get; set; } = true;
+}

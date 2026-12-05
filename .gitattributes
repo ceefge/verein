@@ -1,0 +1,30 @@
+# Zeilenenden normalisieren: im Repo immer LF, im Arbeitsverzeichnis OS-abhaengig
+* text=auto
+
+# Explizit textbasierte Dateien
+*.md       text
+*.txt      text
+*.json     text
+*.yml      text
+*.yaml     text
+
+# Windows-spezifische Skripte brauchen CRLF
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+
+# Shell-Skripte brauchen LF
+*.sh       text eol=lf
+
+# Binaerdateien nicht anfassen
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.gif      binary
+*.pdf      binary
+*.zip      binary
+*.ico      binary
+*.xlsx     binary
+*.xlsm     binary
+*.docx     binary
+*.pptx     binary
+*.vsdx     binary

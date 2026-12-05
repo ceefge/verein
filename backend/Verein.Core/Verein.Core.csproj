@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fachlicher Kern: Domänenmodell und Fachlogik (Anmeldung zu Events, Serientermine). Keine Abhängigkeiten. -->
+</Project>

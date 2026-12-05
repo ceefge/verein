@@ -1,0 +1,102 @@
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Verein.Api;
+using Verein.Api.Auth;
+using Verein.Api.Chat;
+using Verein.Api.Events;
+using Verein.Api.Mitglieder;
+using Verein.Api.Module;
+using Verein.Api.Seed;
+using Verein.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptions.Section));
+builder.Services.AddSingleton(TimeProvider.System);
+
+var connection = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection fehlt.");
+builder.Services.AddDbContext<VereinDbContext>(o => o.UseNpgsql(connection).UseSnakeCaseNamingConvention());
+
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddAuthentication(TokenAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, TokenAuthenticationHandler>(TokenAuthenticationHandler.SchemeName, null);
+builder.Services.AddRechte();
+
+// Module: Reihenfolge = Reihenfolge im Menü. „mitglieder“ ist immer aktiv.
+builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul());
+builder.Services.AddSignalR();
+
+var authLimit = builder.Configuration.GetValue("App:AuthRequestsPerMinute", 20);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authLimit, Window = TimeSpan.FromMinutes(1) }));
+});
+
+var trustProxy = builder.Configuration.GetValue("App:TrustForwardedHeaders", false);
+if (trustProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNameCaseInsensitive = true;
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+builder.Services.AddProblemDetails();
+
+var app = builder.Build();
+
+if (!app.Configuration.GetValue("Database:SkipMigrate", false))
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<VereinDbContext>();
+        await db.Database.MigrateAsync();
+        await app.Services.GetRequiredService<ModulStatus>().LadenAsync(db, CancellationToken.None);
+    }
+
+    var options = app.Services.GetRequiredService<IOptions<AppOptions>>().Value;
+    if (options.DemoDaten)
+    {
+        await DemoDaten.SeedAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+    }
+}
+
+if (trustProxy)
+{
+    app.UseForwardedHeaders();
+}
+
+app.UseExceptionHandler();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version = typeof(Program).Assembly.GetName().Version?.ToString(3) }));
+app.MapAuthEndpoints();
+app.MapVereinModule();
+app.MapHub<ChatHub>(ChatHub.Pfad);
+
+app.MapFallback("/api/{**rest}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
+
+await app.RunAsync();
+
+/// <summary>Für WebApplicationFactory in künftigen Integrationstests.</summary>
+public partial class Program;

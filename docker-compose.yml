@@ -1,0 +1,38 @@
+# Lokale Entwicklung und einfacher Betrieb (wie OnlineTraining). Nur die DB: `docker compose up -d db`.
+name: verein
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-5535}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-verein}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-devpassword}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-verein}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-5130}:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB:-verein};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-devpassword}
+      - App__DemoDaten=${DEMO_DATEN:-true}
+    volumes:
+      - dp_keys:/keys
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  dp_keys:

@@ -1,0 +1,16 @@
+<Project>
+  <!-- Gemeinsame Build-Einstellungen für alle .NET-Projekte unter backend/ (wie OnlineTraining).
+       Zentrale Versions-Quelle: /VERSION im Repo-Root. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <_VersionFile>$(MSBuildThisFileDirectory)VERSION</_VersionFile>
+    <Version Condition="Exists('$(_VersionFile)')">$([System.IO.File]::ReadAllText('$(_VersionFile)').Trim())</Version>
+  </PropertyGroup>
+</Project>
