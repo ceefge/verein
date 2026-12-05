@@ -40,6 +40,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
     public DbSet<Boot> Boote => Set<Boot>();
+
+    public DbSet<Tarifstufe> Tarifstufen => Set<Tarifstufe>();
     public DbSet<Belegung> Belegungen => Set<Belegung>();
     public DbSet<Wartelisteneintrag> Warteliste => Set<Wartelisteneintrag>();
 
@@ -250,9 +252,10 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("rechnungen", "finanzen");
             e.HasIndex(x => x.Nummer).IsUnique();
-            e.HasIndex(x => new { x.Jahr, x.Status });
+            e.HasIndex(x => new { x.Jahr, x.Art, x.Status });
             e.HasIndex(x => x.MitgliedId);
             e.Property(x => x.Nummer).HasMaxLength(20);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Versandweg).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Inhalt).HasColumnType("jsonb");
@@ -328,6 +331,15 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Uebergangen).HasMaxLength(500);
             e.HasOne<Platz>().WithMany().HasForeignKey(x => x.PlatzId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Tarifstufe>(e =>
+        {
+            e.ToTable("tarife", "hafen");
+            e.HasIndex(x => new { x.Anlage, x.BisLaenge });
+            e.Property(x => x.Anlage).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.BisLaenge).HasPrecision(6, 2);
+            e.Property(x => x.Pauschale).HasPrecision(10, 2);
+            e.Property(x => x.JeMeter).HasPrecision(10, 2);
         });
         b.Entity<Wartelisteneintrag>(e =>
         {

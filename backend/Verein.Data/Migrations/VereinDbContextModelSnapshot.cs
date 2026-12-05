@@ -355,6 +355,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
                     b.Property<decimal>("Betrag")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -436,8 +442,8 @@ namespace Verein.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_rechnungen_nummer");
 
-                    b.HasIndex("Jahr", "Status")
-                        .HasDatabaseName("ix_rechnungen_jahr_status");
+                    b.HasIndex("Jahr", "Art", "Status")
+                        .HasDatabaseName("ix_rechnungen_jahr_art_status");
 
                     b.ToTable("rechnungen", "finanzen");
                 });
@@ -790,6 +796,43 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_plaetze_bereich_id_nummer");
 
                     b.ToTable("plaetze", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Tarifstufe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Anlage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("anlage");
+
+                    b.Property<decimal?>("BisLaenge")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("bis_laenge");
+
+                    b.Property<decimal>("JeMeter")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("je_meter");
+
+                    b.Property<decimal>("Pauschale")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("pauschale");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tarife");
+
+                    b.HasIndex("Anlage", "BisLaenge")
+                        .HasDatabaseName("ix_tarife_anlage_bis_laenge");
+
+                    b.ToTable("tarife", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Wartelisteneintrag", b =>

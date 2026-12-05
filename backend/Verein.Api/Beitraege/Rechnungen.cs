@@ -23,20 +23,22 @@ public static class Rechnungen
 {
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
-    public sealed record Zeile(Guid Id, string? Nummer, int Jahr, Guid MitgliedId, int Mitgliedsnummer, string Name, string Email,
+    public sealed record Zeile(Guid Id, string? Nummer, int Jahr, RechnungArt Art, Guid MitgliedId, int Mitgliedsnummer, string Name, string Email,
         RechnungStatus Status, Versandweg Versandweg, int Positionen, decimal Betrag, DateTimeOffset? VersendetAm, MailStatus? MailStatus);
 
-    public sealed record DetailDto(Guid Id, string? Nummer, int Jahr, Guid MitgliedId, RechnungStatus Status, Versandweg Versandweg,
+    public sealed record DetailDto(Guid Id, string? Nummer, int Jahr, RechnungArt Art, Guid MitgliedId, RechnungStatus Status, Versandweg Versandweg,
         RechnungInhalt Inhalt, decimal Summe, decimal Bezahlt, decimal Offen, string? GeprueftVon, DateTimeOffset? GeprueftAm,
         DateTimeOffset? VersendetAm, MailStatus? MailStatus, string? MailFehler);
 
-    public sealed record EntwurfRequest(int Jahr, Herkunft? Herkunft);
+    public sealed record EntwurfRequest(int Jahr, RechnungArt Art = RechnungArt.Beitrag);
+
+    public sealed record EntwurfErgebnis(int Neu, int Ergaenzt, int Positionen);
 
     public sealed record PruefRequest(IReadOnlyList<Guid> Ids, bool Geprueft);
 
     public sealed record VersandRequest(IReadOnlyList<Guid>? Ids, bool AlleGeprueften, int? Max);
 
-    public sealed record MeineRechnung(Guid Id, string Nummer, int Jahr, DateOnly? Datum, decimal Betrag, Versandweg? Versandweg);
+    public sealed record MeineRechnung(Guid Id, string Nummer, int Jahr, RechnungArt Art, DateOnly? Datum, decimal Betrag, Versandweg? Versandweg);
 
     public static void Map(RouteGroupBuilder group)
     {
@@ -53,7 +55,7 @@ public static class Rechnungen
             user.HatRecht(Rechte.BeitraegeLesen) || await db.Mitglieder.AnyAsync(m => m.Id == id && m.KontoId == user.KontoId(), ct)
                 ? Results.Ok(await db.Rechnungen.AsNoTracking().Where(x => x.MitgliedId == id && x.Status == RechnungStatus.Versendet)
                     .OrderByDescending(x => x.VersendetAm)
-                    .Select(x => new MeineRechnung(x.Id, x.Nummer!, x.Jahr, x.Datum, x.Betrag, x.Versandweg)).ToListAsync(ct))
+                    .Select(x => new MeineRechnung(x.Id, x.Nummer!, x.Jahr, x.Art, x.Datum, x.Betrag, x.Versandweg)).ToListAsync(ct))
                 : Results.NotFound());
     }
 
@@ -74,12 +76,13 @@ public static class Rechnungen
             .ToListAsync(ct);
         var datum = r.Datum ?? heute;
         return new RechnungInhalt(r.Nummer, datum, r.Faellig ?? datum.AddDays(zahlungsziel), m.Mitgliedsnummer, m.AnzeigeName,
-            m.Strasse, $"{m.Plz} {m.Ort}".Trim(), m.Email.Trim(), positionen);
+            m.Strasse, $"{m.Plz} {m.Ort}".Trim(), m.Email.Trim(), positionen, r.Art);
     }
 
-    private static async Task<IResult> ListeAsync(string? status, int? jahr, string? suche, int? seite, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListeAsync(string? status, int? jahr, string? suche, int? seite, RechnungArt? art, VereinDbContext db, CancellationToken ct)
     {
-        var q = db.Rechnungen.AsNoTracking();
+        var a = art ?? RechnungArt.Beitrag;
+        var q = db.Rechnungen.AsNoTracking().Where(x => x.Art == a);
         if (jahr is { } j)
         {
             q = q.Where(x => x.Jahr == j);
@@ -100,7 +103,7 @@ public static class Rechnungen
             .Skip((p - 1) * 50).Take(50)
             .Select(y => new
             {
-                y.x.Id, y.x.Nummer, y.x.Jahr, MitgliedId = y.m.Id, y.m.Mitgliedsnummer, Name = y.m.Nachname + ", " + y.m.Vorname, y.m.Email,
+                y.x.Id, y.x.Nummer, y.x.Jahr, y.x.Art, MitgliedId = y.m.Id, y.m.Mitgliedsnummer, Name = y.m.Nachname + ", " + y.m.Vorname, y.m.Email,
                 y.x.Status, y.x.Versandweg, y.x.VersendetAm, y.x.Betrag,
                 Positionen = db.Sollbuchungen.Count(b => b.RechnungId == y.x.Id && !b.Storniert),
                 Offen = db.Sollbuchungen.Where(b => b.RechnungId == y.x.Id && !b.Storniert).Sum(b => b.Betrag)
@@ -108,7 +111,7 @@ public static class Rechnungen
                 Mail = db.MailAusgang.Where(a => a.BezugId == y.x.Id).OrderByDescending(a => a.Id).Select(a => (MailStatus?)a.Status).FirstOrDefault(),
             })
             .ToListAsync(ct);
-        var liste = roh.Select(y => new Zeile(y.Id, y.Nummer, y.Jahr, y.MitgliedId, y.Mitgliedsnummer, y.Name, y.Email, y.Status,
+        var liste = roh.Select(y => new Zeile(y.Id, y.Nummer, y.Jahr, y.Art, y.MitgliedId, y.Mitgliedsnummer, y.Name, y.Email, y.Status,
                 y.Versandweg ?? (MailOk(y.Email) ? Versandweg.Mail : Versandweg.Post), y.Positionen,
                 y.Status == RechnungStatus.Versendet ? y.Betrag : y.Offen, y.VersendetAm, y.Mail))
             .ToList();
@@ -122,17 +125,29 @@ public static class Rechnungen
     private static async Task<IResult> EntwuerfeAsync(EntwurfRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7312)", ct);
-        var q = db.Sollbuchungen.Where(s => s.Jahr == req.Jahr && !s.Storniert && s.RechnungId == null
-            && s.Betrag > s.Zahlungen.Sum(z => z.Betrag));
-        if (req.Herkunft is { } h)
-        {
-            q = q.Where(s => s.Herkunft == h);
-        }
+        var e = await EntwuerfeErzeugenAsync(db, req.Jahr, req.Art, user.KontoId(), zeit.Jetzt, ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(e);
+    }
 
-        var offen = await q.ToListAsync(ct);
+    /// <summary>
+    /// Entwürfe einer Rechnungsart je Mitglied aus den offenen Forderungen des Jahres (in einer offenen Transaktion
+    /// aufrufen). Forderungen, die noch in einem unversendeten Entwurf der anderen Art stecken, werden umgehängt.
+    /// </summary>
+    public static async Task<EntwurfErgebnis> EntwuerfeErzeugenAsync(VereinDbContext db, int jahr, RechnungArt art, Guid kontoId,
+        DateTimeOffset jetzt, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7312)", ct);
+        Herkunft[] herkunft = art == RechnungArt.Liegeplatz
+            ? [Herkunft.Liegeplatz, Herkunft.Winterlager]
+            : [Herkunft.Beitrag, Herkunft.Arbeitsdienst, Herkunft.Sonstiges];
+        var offen = await db.Sollbuchungen.Where(s => s.Jahr == jahr && !s.Storniert && herkunft.Contains(s.Herkunft)
+                && s.Betrag > s.Zahlungen.Sum(z => z.Betrag)
+                && (s.RechnungId == null || db.Rechnungen.Any(r => r.Id == s.RechnungId && r.Status != RechnungStatus.Versendet && r.Art != art)))
+            .ToListAsync(ct);
+        var alteEntwuerfe = offen.Where(s => s.RechnungId != null).Select(s => s.RechnungId!.Value).Distinct().ToList();
         var mitglieder = offen.Select(s => s.MitgliedId).Distinct().ToList();
-        var vorhandene = await db.Rechnungen.Where(r => r.Jahr == req.Jahr && r.Status != RechnungStatus.Versendet && mitglieder.Contains(r.MitgliedId))
+        var vorhandene = await db.Rechnungen.Where(r => r.Jahr == jahr && r.Art == art && r.Status != RechnungStatus.Versendet && mitglieder.Contains(r.MitgliedId))
             .ToDictionaryAsync(r => r.MitgliedId, ct);
         int neu = 0, ergaenzt = 0;
         foreach (var gruppe in offen.GroupBy(s => s.MitgliedId))
@@ -147,7 +162,7 @@ public static class Rechnungen
             }
             else
             {
-                r = new Rechnung { Jahr = req.Jahr, MitgliedId = gruppe.Key, Status = RechnungStatus.Entwurf, Erstellt = zeit.Jetzt, ErstelltVon = user.KontoId() };
+                r = new Rechnung { Jahr = jahr, Art = art, MitgliedId = gruppe.Key, Status = RechnungStatus.Entwurf, Erstellt = jetzt, ErstelltVon = kontoId };
                 db.Rechnungen.Add(r);
                 neu++;
             }
@@ -159,8 +174,15 @@ public static class Rechnungen
         }
 
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return Results.Ok(new { Neu = neu, Ergaenzt = ergaenzt, Positionen = offen.Count });
+        if (alteEntwuerfe.Count > 0)
+        {
+            // Entwürfe der anderen Art, die dadurch leer geworden sind, entfallen.
+            await db.Rechnungen.Where(r => alteEntwuerfe.Contains(r.Id) && r.Status != RechnungStatus.Versendet
+                    && !db.Sollbuchungen.Any(s => s.RechnungId == r.Id))
+                .ExecuteDeleteAsync(ct);
+        }
+
+        return new EntwurfErgebnis(neu, ergaenzt, offen.Count);
     }
 
     private static async Task<IResult> DetailAsync(Guid id, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> options, CancellationToken ct)
@@ -175,7 +197,7 @@ public static class Rechnungen
         var pruefer = r.GeprueftVon is { } g ? await db.Konten.Where(k => k.Id == g).Select(k => k.Name).FirstOrDefaultAsync(ct) : null;
         var mail = await db.MailAusgang.AsNoTracking().Where(a => a.BezugId == id).OrderByDescending(a => a.Id)
             .Select(a => new { a.Status, a.Fehler }).FirstOrDefaultAsync(ct);
-        return Results.Ok(new DetailDto(r.Id, r.Nummer, r.Jahr, r.MitgliedId, r.Status,
+        return Results.Ok(new DetailDto(r.Id, r.Nummer, r.Jahr, r.Art, r.MitgliedId, r.Status,
             r.Versandweg ?? (MailOk(inhalt.Email) ? Versandweg.Mail : Versandweg.Post), inhalt, inhalt.Summe, inhalt.Bezahlt, inhalt.Offen,
             pruefer, r.GeprueftAm, r.VersendetAm, mail?.Status, mail?.Fehler));
     }
@@ -284,7 +306,7 @@ public static class Rechnungen
             r.Versandweg = MailOk(inhalt.Email) ? Versandweg.Mail : Versandweg.Post;
             if (r.Versandweg == Versandweg.Mail)
             {
-                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"Beitragsrechnung {r.Jahr} – Nr. {r.Nummer}", MailText(inhalt, r.Jahr, o),
+                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"{inhalt.Titel(r.Jahr)} – Nr. {r.Nummer}", MailText(inhalt, r.Jahr, o),
                     "rechnung", zeit.Jetzt, r.Id, new MailAnhang { Dateiname = $"Rechnung-{r.Nummer}.pdf", Inhalt = r.Pdf });
                 perMail++;
             }
@@ -294,8 +316,8 @@ public static class Rechnungen
                 perPost++;
             }
 
-            Historie.Eintragen(db, r.MitgliedId, heute, EreignisArt.Beitrag,
-                $"Rechnung {r.Nummer} über {Historie.Euro(inhalt.Offen)} {(r.Versandweg == Versandweg.Mail ? "per E-Mail" : "per Post")} versendet.",
+            Historie.Eintragen(db, r.MitgliedId, heute, r.Art == RechnungArt.Liegeplatz ? EreignisArt.Liegeplatz : EreignisArt.Beitrag,
+                $"{inhalt.Titel(r.Jahr)} {r.Nummer} über {Historie.Euro(inhalt.Offen)} {(r.Versandweg == Versandweg.Mail ? "per E-Mail" : "per Post")} versendet.",
                 user.KontoId(), zeit.Jetzt);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -308,7 +330,7 @@ public static class Rechnungen
         $"""
         Hallo {r.Name},
 
-        anbei erhältst du die Beitragsrechnung {jahr} (Nr. {r.Nummer}) über {r.Offen.ToString("#,##0.00 €", De)}, zahlbar bis zum {r.Faellig.ToString("dd.MM.yyyy", De)}.
+        anbei erhältst du die {r.Titel(jahr)} (Nr. {r.Nummer}) über {r.Offen.ToString("#,##0.00 €", De)}, zahlbar bis zum {r.Faellig.ToString("dd.MM.yyyy", De)}.
 
         Bankverbindung: IBAN {o.Verein.Iban}, BIC {o.Verein.Bic} ({o.Verein.Bank})
         Verwendungszweck: {r.Nummer} / Mitglied {r.Mitgliedsnummer}
@@ -321,11 +343,11 @@ public static class Rechnungen
         """;
 
     /// <summary>Sammeldruck der per Post zu versendenden Rechnungen (aus dem eingefrorenen Inhalt).</summary>
-    private static async Task<IResult> DruckAsync([Microsoft.AspNetCore.Mvc.FromQuery] Guid[]? ids, int? jahr, VereinDbContext db,
+    private static async Task<IResult> DruckAsync([Microsoft.AspNetCore.Mvc.FromQuery] Guid[]? ids, int? jahr, RechnungArt? art, VereinDbContext db,
         IOptions<AppOptions> options, CancellationToken ct)
     {
         var q = db.Rechnungen.AsNoTracking().Where(r => r.Status == RechnungStatus.Versendet && r.Versandweg == Versandweg.Post && r.Inhalt != null);
-        q = ids is { Length: > 0 } ? q.Where(r => ids.Contains(r.Id)) : jahr is { } j ? q.Where(r => r.Jahr == j) : q;
+        q = ids is { Length: > 0 } ? q.Where(r => ids.Contains(r.Id)) : jahr is { } j ? q.Where(r => r.Jahr == j && r.Art == (art ?? RechnungArt.Beitrag)) : q;
         var liste = await q.OrderBy(r => r.Nummer).Select(r => new { r.Jahr, r.Inhalt }).Take(1000).ToListAsync(ct);
         if (liste.Count == 0)
         {

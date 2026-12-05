@@ -13,7 +13,7 @@ public static class RechnungPdf
     private const string Navy = "#012A3F";
     private const string Accent = "#A42327";
 
-    private static readonly Lazy<byte[]?> Stander = new(() =>
+    internal static readonly Lazy<byte[]?> Stander = new(() =>
     {
         using var stream = typeof(RechnungPdf).Assembly.GetManifestResourceStream("Verein.Api.Brand.stander.png");
         if (stream is null)
@@ -105,10 +105,12 @@ public static class RechnungPdf
                     });
                 });
 
-                col.Item().PaddingTop(6).Text(entwurf ? $"Beitragsrechnung {jahr}" : $"Beitragsrechnung {jahr} – Nr. {r.Nummer}")
+                col.Item().PaddingTop(6).Text(entwurf ? r.Titel(jahr) : $"{r.Titel(jahr)} – Nr. {r.Nummer}")
                     .FontSize(16).Bold().FontColor(Navy);
                 col.Item().PaddingTop(4).Text($"Hallo {r.Name},");
-                col.Item().Text($"für das Jahr {jahr} stellen wir dir die folgenden Beträge in Rechnung:");
+                col.Item().Text(r.Art == RechnungArt.Liegeplatz
+                    ? $"für deinen Liegeplatz bzw. Winterlagerplatz {jahr} berechnen wir nach der Gebührenordnung (Bootslänge):"
+                    : $"für das Jahr {jahr} stellen wir dir die folgenden Beträge in Rechnung:");
 
                 col.Item().PaddingTop(8).Table(t =>
                 {

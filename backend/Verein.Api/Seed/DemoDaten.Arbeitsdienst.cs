@@ -4,6 +4,7 @@ using Verein.Core.Arbeitsdienst;
 using Verein.Core.Chat;
 using Verein.Core.Events;
 using Verein.Core.Plattform;
+using Verein.Core.Hafen;
 using Verein.Data;
 
 namespace Verein.Api.Seed;
@@ -44,6 +45,19 @@ public static partial class DemoDaten
         }
 
         await db.SaveChangesAsync(ct);
+
+        // Demo-Gebührenordnung nach Bootslänge (einmalig, solange keine eigene gespeichert ist).
+        if (!await db.Tarifstufen.AnyAsync(ct))
+        {
+            db.Tarifstufen.AddRange(
+                new Tarifstufe { Anlage = Anlage.Hafen, BisLaenge = 7m, JeMeter = 38m },
+                new Tarifstufe { Anlage = Anlage.Hafen, BisLaenge = 9m, JeMeter = 44m },
+                new Tarifstufe { Anlage = Anlage.Hafen, BisLaenge = 11m, JeMeter = 50m },
+                new Tarifstufe { Anlage = Anlage.Hafen, BisLaenge = null, Pauschale = 120m, JeMeter = 52m },
+                new Tarifstufe { Anlage = Anlage.Winterlager, BisLaenge = 8m, Pauschale = 90m, JeMeter = 22m },
+                new Tarifstufe { Anlage = Anlage.Winterlager, BisLaenge = null, Pauschale = 140m, JeMeter = 26m });
+            await db.SaveChangesAsync(ct);
+        }
 
         const string Marker = "Steganlage winterfest machen";
         if (await db.Termine.AnyAsync(t => t.Titel == Marker, ct))

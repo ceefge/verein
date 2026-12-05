@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { Herkunft, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile } from '@/api/types';
+import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile } from '@/api/types';
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
 import { fmtDatum, fmtEuro, fmtTag, HERKUNFT_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -11,6 +12,9 @@ import { useAuthStore } from '@/stores/auth';
  * Postausgang, ohne Mailadresse Sammeldruck für die Post). Nummern werden erst beim Versand vergeben.
  */
 const auth = useAuthStore();
+const route = useRoute();
+// Beitrags- und Liegeplatzrechnungen sind getrennte Läufe (eigene Entwürfe, gleiche Prüfung und gleicher Versand).
+const art = computed<RechnungArt>(() => (route.query.art === 'Liegeplatz' ? 'Liegeplatz' : 'Beitrag'));
 const darf = computed(() => auth.hat('beitraege.bearbeiten'));
 const jetzt = new Date().getFullYear();
 const fehler = ref('');
@@ -18,8 +22,8 @@ const meldung = ref('');
 const laeuft = ref(false);
 const fortschritt = ref('');
 
-const erzeugen = reactive({ jahr: jetzt, herkunft: '' as Herkunft | '' });
-const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: jetzt as number | '', suche: '', seite: 1 });
+const erzeugen = reactive({ jahr: jetzt });
+const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: (route.query.jahr ? Number(route.query.jahr) : jetzt) as number | '', suche: '', seite: 1 });
 const seite = ref<RechnungSeite | null>(null);
 const auswahl = ref<Set<string>>(new Set());
 const aktuell = ref<RechnungDetail | null>(null);
@@ -38,14 +42,14 @@ const anzahl = (s: RechnungStatus) => seite.value?.zahlen[s] ?? 0;
 async function laden() {
   fehler.value = '';
   try {
-    seite.value = await api.rechnungen({ status: filter.status, jahr: filter.jahr || undefined, suche: filter.suche, seite: filter.seite });
+    seite.value = await api.rechnungen({ art: art.value, status: filter.status, jahr: filter.jahr || undefined, suche: filter.suche, seite: filter.seite });
     auswahl.value = new Set([...auswahl.value].filter((id) => zeilen.value.some((z) => z.id === id)));
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
 
-watch(() => [filter.status, filter.jahr], () => { filter.seite = 1; schliessen(); void laden(); });
+watch(() => [filter.status, filter.jahr, art.value], () => { filter.seite = 1; schliessen(); auswahl.value = new Set(); postIds.value = []; meldung.value = ''; void laden(); });
 watch(() => filter.seite, laden);
 watch(() => filter.suche, () => { clearTimeout(timer); timer = setTimeout(() => { filter.seite = 1; void laden(); }, 250); });
 onMounted(laden);
@@ -90,7 +94,7 @@ async function entwuerfe() {
   fehler.value = '';
   meldung.value = '';
   try {
-    const r = await api.rechnungsEntwuerfe(erzeugen.jahr, erzeugen.herkunft || null);
+    const r = await api.rechnungsEntwuerfe(erzeugen.jahr, art.value);
     meldung.value = r.positionen === 0
       ? 'Keine offenen, noch nicht abgerechneten Forderungen gefunden.'
       : `${r.neu} Entwürfe erzeugt${r.ergaenzt ? `, ${r.ergaenzt} ergänzt` : ''} (${r.positionen} Positionen). Bitte prüfen.`;
@@ -176,7 +180,7 @@ async function versenden(ids: string[] | 'geprueft') {
 
 async function druck(p: { ids?: string[]; jahr?: number }) {
   try {
-    herunterladen(await api.rechnungenDruck(p), `Rechnungen-Postversand.pdf`);
+    herunterladen(await api.rechnungenDruck({ ...p, art: art.value }), `Rechnungen-Postversand.pdf`);
   } catch (e) {
     fehler.value = (e as Error).message === 'Nicht gefunden.' ? 'Keine Rechnungen für den Postversand.' : (e as Error).message;
   }
@@ -204,19 +208,19 @@ function versandText(z: RechnungZeile) {
     </div>
 
     <div v-if="darf" class="card" style="margin-bottom: 1rem">
-      <h2 style="margin-top: 0">Rechnungen erzeugen</h2>
-      <p class="small muted" style="margin-top: 0">
-        Je Mitglied ein Entwurf über alle offenen, noch nicht abgerechneten Forderungen des Jahres. Entwürfe zeigen den aktuellen Stand;
-        beim Versand werden Nummer, Datum und Inhalt festgeschrieben und das PDF archiviert.
+      <h2 style="margin-top: 0">{{ art === 'Liegeplatz' ? 'Liegeplatzrechnungen erzeugen' : 'Beitragsrechnungen erzeugen' }}</h2>
+      <p v-if="art === 'Liegeplatz'" class="small muted" style="margin-top: 0">
+        Die Gebühren nach Bootslänge werden unter <RouterLink to="/hafen?tab=abrechnung">Hafen → Abrechnung</RouterLink> berechnet; dort entstehen
+        Forderungen und Entwürfe. Hier werden sie geprüft und versendet. „Entwürfe erzeugen“ nimmt zusätzlich offene Liegeplatz- und
+        Winterlager-Forderungen auf, die noch auf keiner Rechnung stehen.
+      </p>
+      <p v-else class="small muted" style="margin-top: 0">
+        Je Mitglied ein Entwurf über alle offenen, noch nicht abgerechneten Beitragsforderungen des Jahres (inkl. Arbeitsdienst-Ersatz).
+        Entwürfe zeigen den aktuellen Stand; beim Versand werden Nummer, Datum und Inhalt festgeschrieben und das PDF archiviert.
       </p>
       <div class="row">
         <label for="ej" class="small">Jahr</label>
         <select id="ej" v-model.number="erzeugen.jahr" style="width: auto"><option v-for="j in [jetzt + 1, jetzt, jetzt - 1]" :key="j" :value="j">{{ j }}</option></select>
-        <label for="eh" class="small">Art</label>
-        <select id="eh" v-model="erzeugen.herkunft" style="width: auto">
-          <option value="">alle Forderungen</option>
-          <option v-for="(t, k) in HERKUNFT_TEXT" :key="k" :value="k">nur {{ t }}</option>
-        </select>
         <button class="btn" type="button" :disabled="laeuft" @click="entwuerfe">Entwürfe erzeugen</button>
       </div>
     </div>

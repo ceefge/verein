@@ -324,6 +324,7 @@ export interface BelegungKurz {
   bis: string | null;
   art: BelegungsArt;
   uebergangen: string;
+  breite: number;
 }
 
 export interface Platz {
@@ -552,10 +553,13 @@ export interface MailSeite {
 export type RechnungStatus = 'Entwurf' | 'Geprueft' | 'Versendet';
 export type Versandweg = 'Mail' | 'Post';
 
+export type RechnungArt = 'Beitrag' | 'Liegeplatz';
+
 export interface RechnungZeile {
   id: string;
   nummer: string | null;
   jahr: number;
+  art: RechnungArt;
   mitgliedId: string;
   mitgliedsnummer: number;
   name: string;
@@ -580,6 +584,7 @@ export interface RechnungDetail {
   id: string;
   nummer: string | null;
   jahr: number;
+  art: RechnungArt;
   mitgliedId: string;
   status: RechnungStatus;
   versandweg: Versandweg;
@@ -601,7 +606,47 @@ export interface MeineRechnung {
   id: string;
   nummer: string;
   jahr: number;
+  art: RechnungArt;
   datum: string | null;
   betrag: number;
   versandweg: Versandweg | null;
+}
+
+// ---------- Liegeplatzabrechnung ----------
+export interface Tarifstufe {
+  bisLaenge: number | null;
+  pauschale: number;
+  jeMeter: number;
+}
+
+export interface Tarif {
+  hafen: Tarifstufe[];
+  winterlager: Tarifstufe[];
+  standard: boolean;
+}
+
+export interface AbrechnungZeile {
+  belegungId: string;
+  bereich: string;
+  platz: string;
+  bootId: string;
+  boot: string;
+  laenge: number;
+  eignerId: string;
+  mitgliedsnummer: number;
+  eigner: string;
+  von: string;
+  bis: string | null;
+  stufe: string;
+  betrag: number;
+  berechnet: { sollbuchungId: string; betrag: number; rechnung: string | null; rechnungStatus: RechnungStatus | null } | null;
+}
+
+export interface Abrechnung {
+  jahr: number;
+  anlage: Anlage;
+  zeilen: AbrechnungZeile[];
+  summe: number;
+  offen: number;
+  offenSumme: number;
 }

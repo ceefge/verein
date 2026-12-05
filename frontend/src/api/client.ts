@@ -3,7 +3,7 @@ import type {
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
-  MeineRechnung, RechnungDetail, RechnungSeite,
+  MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -233,17 +233,24 @@ export const api = {
   mailWiederholen: (id: string) => json<void>('POST', `/api/verwaltung/mails/${id}/wiederholen`),
 
   // Rechnungen
-  rechnungen: (p: { status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),
+  rechnungen: (p: { art?: RechnungArt; status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),
   rechnung: (id: string) => json<RechnungDetail>('GET', `/api/beitraege/rechnungen/${id}`),
   rechnungPdf: (id: string) => blob(`/api/beitraege/rechnungen/${id}/pdf`),
   rechnungLoeschen: (id: string) => json<void>('DELETE', `/api/beitraege/rechnungen/${id}`),
-  rechnungsEntwuerfe: (jahr: number, herkunft: Herkunft | null) =>
-    json<{ neu: number; ergaenzt: number; positionen: number }>('POST', '/api/beitraege/rechnungen/entwuerfe', { jahr, herkunft }),
+  rechnungsEntwuerfe: (jahr: number, art: RechnungArt) =>
+    json<{ neu: number; ergaenzt: number; positionen: number }>('POST', '/api/beitraege/rechnungen/entwuerfe', { jahr, art }),
   rechnungenPruefen: (ids: string[], geprueft: boolean) => json<{ anzahl: number }>('POST', '/api/beitraege/rechnungen/pruefen', { ids, geprueft }),
   rechnungenVersenden: (p: { ids?: string[]; alleGeprueften?: boolean; max?: number }) =>
     json<{ perMail: number; perPost: number; entfallen: number; post: string[] }>('POST', '/api/beitraege/rechnungen/versenden', p),
-  rechnungenDruck: (p: { ids?: string[]; jahr?: number }) =>
-    blob(`/api/beitraege/rechnungen/druck${p.ids?.length ? '?' + p.ids.map((i) => `ids=${i}`).join('&') : qs({ jahr: p.jahr })}`),
+  rechnungenDruck: (p: { ids?: string[]; jahr?: number; art?: RechnungArt }) =>
+    blob(`/api/beitraege/rechnungen/druck${p.ids?.length ? '?' + p.ids.map((i) => `ids=${i}`).join('&') : qs({ jahr: p.jahr, art: p.art })}`),
+  // Liegeplatzabrechnung und Bootsliste
+  hafenTarif: () => json<Tarif>('GET', '/api/hafen/tarif'),
+  hafenTarifSpeichern: (anlage: Anlage, stufen: Tarifstufe[]) => json<void>('PUT', '/api/hafen/tarif', { anlage, stufen }),
+  hafenAbrechnung: (jahr: number, anlage: Anlage) => json<Abrechnung>('GET', `/api/hafen/abrechnung${qs({ jahr, anlage })}`),
+  hafenAbrechnen: (jahr: number, anlage: Anlage) =>
+    json<{ forderungen: number; entwuerfe: { neu: number; ergaenzt: number; positionen: number } }>('POST', '/api/hafen/abrechnung', { jahr, anlage }),
+  bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
 
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),

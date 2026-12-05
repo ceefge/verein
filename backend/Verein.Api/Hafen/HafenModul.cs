@@ -13,8 +13,8 @@ using Verein.Data;
 namespace Verein.Api.Hafen;
 
 /// <summary>
-/// Liegeplätze und Winterlager (Architektur 5.3, PoC ohne grafischen Lageplan): Plätze je Steg/Fläche, Boote,
-/// Belegungen mit Platzprüfung, Warteliste nach Eingangsdatum, Gebühren für den Beitragslauf.
+/// Liegeplätze und Winterlager (Architektur 5.3): Plätze je Steg/Fläche mit Lageplan, Boote, Belegungen mit
+/// Platzprüfung, Warteliste nach Eingangsdatum, Liegeplatzabrechnung nach Bootslänge (<see cref="Liegeplatzabrechnung"/>).
 /// </summary>
 public sealed class HafenModul : IVereinModul
 {
@@ -22,10 +22,13 @@ public sealed class HafenModul : IVereinModul
 
     public string Name => "Liegeplätze & Hafen";
 
-    public void AddServices(IServiceCollection services) => services.AddSingleton<IZusatzbetragQuelle, Gebuehren>();
+    // Liegeplatz- und Winterlagergebühren laufen über die eigene Liegeplatzabrechnung, nicht mehr über den Beitragslauf.
+    public void AddServices(IServiceCollection services)
+    {
+    }
 
     public sealed record BelegungKurz(Guid Id, Guid BootId, string Boot, decimal Laenge, Guid EignerId, string Eigner,
-        DateOnly Von, DateOnly? Bis, BelegungsArt Art, string Uebergangen);
+        DateOnly Von, DateOnly? Bis, BelegungsArt Art, string Uebergangen, decimal Breite = 0);
 
     public sealed record PlatzDto(Guid Id, Guid BereichId, string Nummer, Platzart Platzart, decimal MaxLaenge, decimal MaxBreite,
         decimal? Wassertiefe, bool FaelltTrocken, bool Strom, bool Wasser, bool Gesperrt, string Bemerkung, BelegungKurz? Belegung);
@@ -66,6 +69,7 @@ public sealed class HafenModul : IVereinModul
     public void MapEndpoints(RouteGroupBuilder group)
     {
         ArgumentNullException.ThrowIfNull(group);
+        Liegeplatzabrechnung.Map(group);
         group.MapGet("/bereiche", async (VereinDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Bereiche.AsNoTracking().OrderBy(b => b.Anlage).ThenBy(b => b.Sortierung)
                 .Select(b => new { b.Id, b.Name, b.Anlage }).ToListAsync(ct))).RequireRecht(Rechte.HafenLesen);
@@ -125,7 +129,7 @@ public sealed class HafenModul : IVereinModul
         join boot in db.Boote on b.BootId equals boot.Id
         join m in db.Mitglieder on boot.EignerId equals m.Id
         select new BelegungMitPlatz(b.PlatzId,
-            new BelegungKurz(b.Id, boot.Id, boot.Name, boot.Laenge, m.Id, m.Vorname + " " + m.Nachname, b.Von, b.Bis, b.Art, b.Uebergangen));
+            new BelegungKurz(b.Id, boot.Id, boot.Name, boot.Laenge, m.Id, m.Vorname + " " + m.Nachname, b.Von, b.Bis, b.Art, b.Uebergangen, boot.Breite));
 
     private static async Task<IResult> PlaetzeAsync(VereinDbContext db, Vereinszeit zeit, Anlage? anlage, DateOnly? stichtag, CancellationToken ct)
     {
@@ -527,37 +531,5 @@ public sealed class HafenModul : IVereinModul
                                 select new MeineBelegung(bl.Id, be.Name, be.Anlage, p.Nummer, b.Name, bl.Von, bl.Bis, bl.Art)).ToListAsync(ct);
         var warte = await WarteAsync(db, db.Warteliste.Where(w => w.MitgliedId == mitgliedId), ct);
         return new MeinHafen(boote, belegungen, warte);
-    }
-
-    /// <summary>
-    /// Gebühren für den Beitragslauf: Hafen je Saisonbelegung, die das Jahr berührt; Winterlager je Winter, der im
-    /// Jahr beginnt. Betrag = Bootslänge × Satz (vereinfachte Gebührenordnung, Architektur 5.3).
-    /// </summary>
-    private sealed class Gebuehren(IOptions<AppOptions> options) : IZusatzbetragQuelle
-    {
-        public string ModulKey => "hafen";
-
-        public async Task<IReadOnlyList<Zusatzbetrag>> BetraegeAsync(VereinDbContext db, int jahr, CancellationToken ct)
-        {
-            var anfang = new DateOnly(jahr, 1, 1);
-            var ende = new DateOnly(jahr, 12, 31);
-            var o = options.Value;
-            var liste = await (from bl in db.Belegungen
-                               join b in db.Boote on bl.BootId equals b.Id
-                               join p in db.Plaetze on bl.PlatzId equals p.Id
-                               join be in db.Bereiche on p.BereichId equals be.Id
-                               where bl.Art == BelegungsArt.Saison
-                                   && ((be.Anlage == Anlage.Hafen && bl.Von <= ende && (bl.Bis == null || bl.Bis >= anfang))
-                                       || (be.Anlage == Anlage.Winterlager && bl.Von >= anfang && bl.Von <= ende))
-                               select new { bl.Id, b.EignerId, Boot = b.Name, b.Laenge, be.Anlage, Platz = be.Name + " " + p.Nummer })
-                .AsNoTracking().ToListAsync(ct);
-            var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
-            return liste.Select(x => x.Anlage == Anlage.Hafen
-                    ? new Zusatzbetrag(x.EignerId, Herkunft.Liegeplatz, x.Id,
-                        $"Liegeplatz {jahr} {x.Platz} („{x.Boot}“, {x.Laenge.ToString("0.00", de)} m)", Math.Round(x.Laenge * o.HafenGebuehrJeMeter, 2))
-                    : new Zusatzbetrag(x.EignerId, Herkunft.Winterlager, x.Id,
-                        $"Winterlager {jahr}/{(jahr + 1) % 100:00} {x.Platz} („{x.Boot}“)", Math.Round(x.Laenge * o.WinterlagerGebuehrJeMeter, 2)))
-                .ToList();
-        }
     }
 }

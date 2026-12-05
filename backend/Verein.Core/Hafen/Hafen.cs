@@ -130,6 +130,30 @@ public sealed class Belegung
         Von <= (bis ?? DateOnly.MaxValue) && von <= (Bis ?? DateOnly.MaxValue);
 }
 
+/// <summary>
+/// Gebührenordnung nach Bootslänge: je Anlage Stufen „bis Länge“ (aufsteigend, letzte Stufe ohne Grenze);
+/// Gebühr = Pauschale + Länge × Satz je Meter. Für reine Klassenpreise Satz 0, für reinen Meterpreis Pauschale 0.
+/// </summary>
+public sealed class Tarifstufe
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Anlage Anlage { get; set; }
+
+    /// <summary>Obergrenze der Bootslänge in Metern (einschließlich); <c>null</c> = darüber.</summary>
+    public decimal? BisLaenge { get; set; }
+
+    public decimal Pauschale { get; set; }
+
+    public decimal JeMeter { get; set; }
+
+    public decimal Betrag(decimal laenge) => Math.Round(Pauschale + (laenge * JeMeter), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>Passende Stufe für eine Bootslänge (Stufen einer Anlage).</summary>
+    public static Tarifstufe? Fuer(IEnumerable<Tarifstufe> stufen, decimal laenge) =>
+        stufen.OrderBy(s => s.BisLaenge ?? decimal.MaxValue).FirstOrDefault(s => s.BisLaenge is null || laenge <= s.BisLaenge);
+}
+
 public sealed class Wartelisteneintrag
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

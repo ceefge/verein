@@ -53,7 +53,7 @@ async function pdf(r: MeineRechnung) {
     <div v-if="rechnungen.length" class="card" style="margin-bottom: 1rem">
       <h3 style="margin-top: 0">Rechnungen</h3>
       <div class="row" v-for="r in rechnungen" :key="r.id" style="margin-bottom: .3rem">
-        <span>Nr. {{ r.nummer }} · {{ fmtTag(r.datum) }} · {{ fmtEuro(r.betrag) }} <span class="small muted">({{ r.versandweg === 'Post' ? 'per Post' : 'per E-Mail' }})</span></span>
+        <span>{{ r.art === 'Liegeplatz' ? 'Liegeplatzrechnung' : 'Beitragsrechnung' }} {{ r.jahr }} · Nr. {{ r.nummer }} · {{ fmtTag(r.datum) }} · {{ fmtEuro(r.betrag) }} <span class="small muted">({{ r.versandweg === 'Post' ? 'per Post' : 'per E-Mail' }})</span></span>
         <button class="btn secondary small" type="button" @click="pdf(r)">PDF</button>
       </div>
     </div>

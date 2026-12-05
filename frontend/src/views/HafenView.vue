@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '@/api/client';
+import { api, herunterladen } from '@/api/client';
 import type { Anlage, Bereich, BereichKurz, Boot, BootEingabe, MitgliedListe, Platz, Platzart, Warteeintrag } from '@/api/types';
+import HafenAbrechnung from '@/components/HafenAbrechnung.vue';
+import HafenLageplan from '@/components/HafenLageplan.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtTag, fmtZahl, heuteIso, PLATZART_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -14,13 +16,20 @@ const darf = computed(() => auth.hat('hafen.bearbeiten'));
 const fehler = ref('');
 const meldung = ref('');
 
+const darfAbrechnung = computed(() => auth.hat('beitraege.lesen'));
 const tab = computed({
-  get: () => (['boote', 'warteliste'].includes(route.query.tab as string) ? (route.query.tab as string) : 'plaetze'),
+  get: () => {
+    const t = route.query.tab as string;
+    if (t === 'abrechnung') return darfAbrechnung.value ? t : 'plaetze';
+    return ['boote', 'warteliste'].includes(t) ? t : 'plaetze';
+  },
   set: (t: string) => void router.replace({ query: { tab: t === 'plaetze' ? undefined : t } }),
 });
 
 // ---------- Plätze ----------
 const anlage = ref<Anlage>('Hafen');
+const ansicht = ref<'plan' | 'kacheln'>((localStorage.getItem('verein.hafen.ansicht') as 'plan' | 'kacheln') ?? 'plan');
+watch(ansicht, (a) => localStorage.setItem('verein.hafen.ansicht', a));
 const stichtag = ref(heuteIso());
 const bereiche = ref<Bereich[]>([]);
 const bereichListe = ref<BereichKurz[]>([]);
@@ -75,6 +84,28 @@ async function platzAnlegen() {
 // ---------- Boote ----------
 const bootSuche = ref('');
 const boote = ref<Boot[]>([]);
+const bootSortierung = ref<'eigner' | 'boot'>('eigner');
+const nurOhnePlatz = ref(false);
+const deVergleich = new Intl.Collator('de').compare;
+/** Sortiert nach Eigner (gruppiert) oder Bootsname; „ersterDesEigners“ für die Gruppenanzeige. */
+const bootListe = computed(() => {
+  const liste = boote.value.filter((b) => !nurOhnePlatz.value || b.plaetze.length === 0);
+  const nachname = (n: string) => n.split(' ').slice(-1)[0] ?? n;
+  liste.sort((a, b) => bootSortierung.value === 'boot'
+    ? deVergleich(a.name, b.name)
+    : deVergleich(nachname(a.eigner), nachname(b.eigner)) || deVergleich(a.eigner, b.eigner) || deVergleich(a.name, b.name));
+  return liste.map((b, i) => ({ ...b, ersterDesEigners: bootSortierung.value === 'boot' || i === 0 || liste[i - 1]!.eignerId !== b.eignerId,
+    anzahlDesEigners: liste.filter((x) => x.eignerId === b.eignerId).length }));
+});
+const eignerAnzahl = computed(() => new Set(boote.value.map((b) => b.eignerId)).size);
+
+async function bootslistePdf() {
+  try {
+    herunterladen(await api.bootslistePdf(bootSortierung.value), 'Bootsliste.pdf');
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
 const bootForm = reactive<BootEingabe & { offen: boolean; id: string | null; eignerName: string }>({
   offen: false, id: null, eignerName: '', name: '', typ: '', eignerId: '', laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null,
   kennzeichen: '', version: 0,
@@ -168,6 +199,7 @@ onMounted(async () => {
       <button type="button" :class="{ aktiv: tab === 'plaetze' }" @click="tab = 'plaetze'">Plätze</button>
       <button type="button" :class="{ aktiv: tab === 'boote' }" @click="tab = 'boote'">Boote<span class="zahl">{{ boote.length }}</span></button>
       <button type="button" :class="{ aktiv: tab === 'warteliste' }" @click="tab = 'warteliste'">Warteliste<span class="zahl">{{ warteliste.length }}</span></button>
+      <button v-if="darfAbrechnung" type="button" :class="{ aktiv: tab === 'abrechnung' }" @click="tab = 'abrechnung'">Abrechnung</button>
     </nav>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
@@ -207,11 +239,17 @@ onMounted(async () => {
         <div class="kennzahl"><div class="wert ok">{{ zahlen.frei }}</div><div class="name">frei</div></div>
         <div class="kennzahl"><div class="wert bad">{{ zahlen.gesperrt }}</div><div class="name">gesperrt</div></div>
       </div>
-      <div class="legende" style="margin-bottom: .75rem">
+      <div v-if="ansicht === 'kacheln'" class="legende" style="margin-bottom: .75rem">
         <span style="--c: var(--ok)">frei</span><span style="--c: var(--navy)">belegt</span><span style="--c: var(--bad)">gesperrt</span>
-        <span>Grafischer Lageplan folgt (Architektur 5.3).</span>
+        <span class="spacer"></span>
       </div>
-      <section v-for="b in bereiche" :key="b.id" class="steg">
+      <div class="row" style="margin-bottom: .75rem">
+        <button type="button" class="btn small" :class="{ secondary: ansicht !== 'plan' }" @click="ansicht = 'plan'">Lageplan</button>
+        <button type="button" class="btn small" :class="{ secondary: ansicht !== 'kacheln' }" @click="ansicht = 'kacheln'">Liste</button>
+        <span class="small muted">Klick auf einen Platz öffnet Belegung und Details.</span>
+      </div>
+      <HafenLageplan v-if="ansicht === 'plan'" :bereiche="bereiche" :anlage="anlage" @waehlen="(id) => router.push(`/hafen/platz/${id}`)" />
+      <section v-for="b in (ansicht === 'kacheln' ? bereiche : [])" :key="b.id" class="steg">
         <h3>{{ b.name }} <span class="small muted">· {{ b.plaetze.filter((p) => p.belegung).length }}/{{ b.plaetze.length }} belegt</span></h3>
         <p v-if="b.plaetze.length === 0" class="small muted">Keine Plätze.</p>
         <div class="plaetze">
@@ -231,8 +269,14 @@ onMounted(async () => {
     <!-- Boote -->
     <template v-if="tab === 'boote'">
       <div class="row" style="margin-bottom: .75rem">
-        <input v-model="bootSuche" placeholder="Boot, Typ oder Eigner suchen" style="max-width: 24rem" />
+        <input v-model="bootSuche" placeholder="Boot, Typ oder Eigner suchen" style="max-width: 20rem" />
+        <select v-model="bootSortierung" style="width: auto" aria-label="Sortierung">
+          <option value="eigner">nach Eigner</option><option value="boot">nach Bootsname</option>
+        </select>
+        <label class="check"><input v-model="nurOhnePlatz" type="checkbox" /> nur ohne Platz</label>
+        <span class="small muted">{{ boote.length }} Boote · {{ eignerAnzahl }} Eigner</span>
         <span class="spacer"></span>
+        <button type="button" class="btn secondary small" @click="bootslistePdf">Bootsliste (PDF)</button>
         <button v-if="darf" type="button" class="btn small" @click="bootBearbeiten(null)">Neues Boot</button>
       </div>
       <form v-if="bootForm.offen" class="card" style="margin-bottom: 1rem" @submit.prevent="bootSpeichern">
@@ -260,16 +304,25 @@ onMounted(async () => {
       </form>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Eigner</th><th>Plätze</th></tr></thead>
+          <thead>
+            <tr v-if="bootSortierung === 'eigner'"><th>Eigner</th><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Plätze</th></tr>
+            <tr v-else><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Eigner</th><th>Plätze</th></tr>
+          </thead>
           <tbody>
-            <tr v-for="b in boote" :key="b.id" :class="{ klickbar: darf }" @click="darf && bootBearbeiten(b)">
+            <tr v-for="b in bootListe" :key="b.id" :class="{ klickbar: darf, 'gruppe-start': bootSortierung === 'eigner' && b.ersterDesEigners }" @click="darf && bootBearbeiten(b)">
+              <td v-if="bootSortierung === 'eigner'">
+                <template v-if="b.ersterDesEigners">
+                  <RouterLink :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop><strong>{{ b.eigner }}</strong></RouterLink>
+                  <div v-if="b.anzahlDesEigners > 1" class="small muted">{{ b.anzahlDesEigners }} Boote</div>
+                </template>
+              </td>
               <td><strong>{{ b.name }}</strong><div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div></td>
               <td>{{ b.typ }}<span v-if="!b.kiel" class="tag" style="margin-left: .3rem">ohne Kiel</span></td>
               <td class="zahl">{{ fmtZahl(b.laenge) }} × {{ fmtZahl(b.breite) }} × {{ fmtZahl(b.tiefgang) }}</td>
-              <td><RouterLink :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop>{{ b.eigner }}</RouterLink></td>
+              <td v-if="bootSortierung === 'boot'"><RouterLink :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop>{{ b.eigner }}</RouterLink></td>
               <td><span v-for="p in b.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="b.plaetze.length === 0" class="tag warn">ohne Platz</span></td>
             </tr>
-            <tr v-if="boote.length === 0"><td colspan="5" class="muted">Keine Boote gefunden.</td></tr>
+            <tr v-if="bootListe.length === 0"><td colspan="5" class="muted">Keine Boote gefunden.</td></tr>
           </tbody>
         </table>
       </div>
@@ -318,5 +371,7 @@ onMounted(async () => {
         </table>
       </div>
     </template>
+    <!-- Abrechnung -->
+    <HafenAbrechnung v-if="tab === 'abrechnung'" />
   </div>
 </template>

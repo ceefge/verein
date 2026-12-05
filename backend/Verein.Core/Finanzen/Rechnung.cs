@@ -12,6 +12,13 @@ public enum RechnungStatus
     Versendet,
 }
 
+/// <summary>Getrennte Rechnungsläufe: Vereinsbeitrag (inkl. Arbeitsdienst-Ersatz) und Liegeplatz/Winterlager.</summary>
+public enum RechnungArt
+{
+    Beitrag,
+    Liegeplatz,
+}
+
 public enum Versandweg
 {
     Mail,
@@ -29,6 +36,8 @@ public sealed class Rechnung
     public string? Nummer { get; set; }
 
     public int Jahr { get; set; }
+
+    public RechnungArt Art { get; set; }
 
     public Guid MitgliedId { get; set; }
 
@@ -80,8 +89,14 @@ public sealed record RechnungInhalt(
     string Strasse,
     string PlzOrt,
     string Email,
-    IReadOnlyList<RechnungPosition> Positionen)
+    IReadOnlyList<RechnungPosition> Positionen,
+    RechnungArt Art = RechnungArt.Beitrag)
 {
+    /// <summary>Welche Forderungen in welche Rechnungsart gehören.</summary>
+    public static RechnungArt ArtFuer(Herkunft h) => h is Herkunft.Liegeplatz or Herkunft.Winterlager ? RechnungArt.Liegeplatz : RechnungArt.Beitrag;
+
+    public string Titel(int jahr) => Art == RechnungArt.Liegeplatz ? $"Liegeplatzrechnung {jahr}" : $"Beitragsrechnung {jahr}";
+
     public decimal Summe => Positionen.Sum(p => p.Betrag);
 
     public decimal Bezahlt => Positionen.Sum(p => p.Bezahlt);
