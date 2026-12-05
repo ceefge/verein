@@ -280,6 +280,8 @@ export interface Einsatz {
   status: EinsatzStatus;
   begruendung: string;
   darfLoeschen: boolean;
+  /** Dauer des Arbeitsdienstes in Stunden (nur bei Einsätzen zu einem Dienst). */
+  geplant?: number | null;
 }
 
 export interface Stundenkonto {

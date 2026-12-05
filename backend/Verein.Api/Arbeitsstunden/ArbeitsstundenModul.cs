@@ -27,7 +27,7 @@ public sealed class ArbeitsstundenModul : IVereinModul
     public void AddServices(IServiceCollection services) => services.AddSingleton<IZusatzbetragQuelle, Ersatzquelle>();
 
     public sealed record EinsatzDto(Guid Id, Guid MitgliedId, string Name, DateOnly Datum, decimal Stunden, string Taetigkeit,
-        Guid? TerminId, string? Termin, EinsatzStatus Status, string Begruendung, bool DarfLoeschen);
+        Guid? TerminId, string? Termin, EinsatzStatus Status, string Begruendung, bool DarfLoeschen, decimal? Geplant = null);
 
     public sealed record KontoDto(int Jahr, string? Beitragsgruppe, Stundenkonto Konto, IReadOnlyList<EinsatzDto> Einsaetze);
 
@@ -101,12 +101,20 @@ public sealed class ArbeitsstundenModul : IVereinModul
     {
         var kontoId = user.KontoId();
         var darfAlles = user.HatRecht(Rechte.ArbeitsstundenBestaetigen);
-        return await q.AsNoTracking().OrderByDescending(e => e.Datum).ThenByDescending(e => e.Id)
+        var zeilen = await q.AsNoTracking().OrderByDescending(e => e.Datum).ThenByDescending(e => e.Id)
             .Join(db.Mitglieder, e => e.MitgliedId, m => m.Id, (e, m) => new { e, m })
-            .Select(x => new EinsatzDto(x.e.Id, x.m.Id, x.m.Vorname + " " + x.m.Nachname, x.e.Datum, x.e.Stunden, x.e.Taetigkeit, x.e.TerminId,
-                db.Termine.Where(t => t.Id == x.e.TerminId).Select(t => t.Titel).FirstOrDefault(), x.e.Status, x.e.Begruendung,
-                darfAlles || (x.e.Status == EinsatzStatus.Erfasst && x.m.KontoId == kontoId)))
+            .Select(x => new
+            {
+                x.e, x.m.Vorname, x.m.Nachname, x.m.KontoId,
+                Termin = db.Termine.Where(t => t.Id == x.e.TerminId).Select(t => new { t.Titel, t.Beginn, t.Ende }).FirstOrDefault(),
+            })
             .ToListAsync(ct);
+        // Geplant = Dauer des Arbeitsdienstes (Viertelstunden), damit „mehr als geplant“ beim Prüfen auffällt.
+        return zeilen.Select(x => new EinsatzDto(x.e.Id, x.e.MitgliedId, x.Vorname + " " + x.Nachname, x.e.Datum, x.e.Stunden, x.e.Taetigkeit,
+                x.e.TerminId, x.Termin?.Titel, x.e.Status, x.e.Begruendung,
+                darfAlles || (x.e.Status == EinsatzStatus.Erfasst && x.KontoId == kontoId),
+                x.Termin is null ? null : Math.Round((decimal)(x.Termin.Ende - x.Termin.Beginn).TotalHours * 4, MidpointRounding.AwayFromZero) / 4))
+            .ToList();
     }
 
     private static async Task<IResult> KontenAsync(VereinDbContext db, Vereinszeit zeit, int? jahr, string? suche, bool nurFehl = false, CancellationToken ct = default)

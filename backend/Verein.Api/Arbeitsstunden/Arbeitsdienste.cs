@@ -253,17 +253,11 @@ public static class Arbeitsdienste
         return Results.NoContent();
     }
 
-    private static Dictionary<string, string[]>? Pruefe(decimal stunden, Termin t)
-    {
-        if (stunden < 0.25m || stunden > Arbeitseinsatz.MaxStundenJeEinsatz)
-        {
-            return new() { ["stunden"] = [$"Zwischen 0,25 und {Arbeitseinsatz.MaxStundenJeEinsatz} Stunden."] };
-        }
-
-        return stunden > Dauer(t) + 1
-            ? new() { ["stunden"] = [$"Mehr als die Dauer des Arbeitsdienstes ({ArbeitsstundenModul.Std(Dauer(t))} Std.)."] }
+    /// <summary>Mehr als geplant ist erlaubt (die Oberfläche warnt, der Einladende sieht es beim Prüfen); nur die Obergrenze je Einsatz gilt.</summary>
+    private static Dictionary<string, string[]>? Pruefe(decimal stunden) =>
+        stunden < 0.25m || stunden > Arbeitseinsatz.MaxStundenJeEinsatz
+            ? new() { ["stunden"] = [$"Zwischen 0,25 und {Arbeitseinsatz.MaxStundenJeEinsatz} Stunden."] }
             : null;
-    }
 
     /// <summary>Stunden nach dem Dienst einreichen; zurückgewiesene oder noch offene Einreichungen werden ersetzt.</summary>
     private static async Task<IResult> EinreichenAsync(Guid id, StundenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
@@ -287,7 +281,7 @@ public static class Arbeitsdienste
             return Results.Problem("Nur wer zugesagt hat, kann Stunden einreichen. Bitte beim Einladenden melden.", statusCode: StatusCodes.Status409Conflict);
         }
 
-        if (Pruefe(req.Stunden, t) is { } fehler)
+        if (Pruefe(req.Stunden) is { } fehler)
         {
             return Results.ValidationProblem(fehler);
         }
@@ -334,7 +328,7 @@ public static class Arbeitsdienste
             return Results.Forbid();
         }
 
-        if (Pruefe(req.Stunden, t) is { } fehler)
+        if (Pruefe(req.Stunden) is { } fehler)
         {
             return Results.ValidationProblem(fehler);
         }

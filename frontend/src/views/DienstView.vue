@@ -147,10 +147,13 @@ function absagen() {
           </div>
           <form v-if="darfEinreichen" class="row" @submit.prevent="aktion(() => api.dienstStunden(d!.id, eingabe.stunden, eingabe.taetigkeit), 'Stunden eingereicht – ' + d!.einladender + ' bestätigt sie.')">
             <label for="st" class="small">Stunden</label>
-            <input id="st" v-model.number="eingabe.stunden" type="number" min="0.25" step="0.25" :max="d.dauer + 1" required style="width: 6rem" />
+            <input id="st" v-model.number="eingabe.stunden" type="number" min="0.25" step="0.25" max="16" required style="width: 6rem" />
             <input v-model="eingabe.taetigkeit" maxlength="300" placeholder="Was hast du gemacht? (optional)" style="flex: 1; min-width: 200px" />
             <button class="btn" type="submit" :disabled="laeuft">{{ d.meinEinsatz ? 'Neu einreichen' : 'Stunden einreichen' }}</button>
           </form>
+          <div v-if="darfEinreichen && eingabe.stunden > d.dauer" class="alert warn small" style="margin-top: .5rem">
+            Mehr als geplant ({{ fmtZahl(d.dauer) }} Std.). Das geht – bitte kurz unter „Was hast du gemacht?“ begründen; {{ d.einladender }} sieht den Hinweis beim Prüfen.
+          </div>
         </template>
       </div>
 
@@ -176,6 +179,7 @@ function absagen() {
                     <td class="zahl">
                       <template v-if="t.einsatz">
                         {{ fmtZahl(t.einsatz.stunden) }}
+                        <div v-if="t.einsatz.stunden > d.dauer" class="tag warn small" :title="`geplant: ${fmtZahl(d.dauer)} Std.`">+{{ fmtZahl(t.einsatz.stunden - d.dauer) }} über Plan</div>
                         <div class="small muted">{{ t.einsatz.taetigkeit }}</div>
                       </template>
                       <span v-else class="muted small">nicht eingereicht</span>
@@ -204,7 +208,8 @@ function absagen() {
                   <td colspan="4">
                     <form class="row" @submit.prevent="aktion(() => api.dienstErfassen(d!.id, t.mitgliedId!, erfassen.stunden, ''), `${fmtZahl(erfassen.stunden)} Std. für ${t.name} eingetragen und bestätigt.`).then(() => (erfassen.mitgliedId = ''))">
                       <span class="small">Stunden für {{ t.name }}:</span>
-                      <input v-model.number="erfassen.stunden" type="number" min="0.25" step="0.25" :max="d.dauer + 1" required style="width: 6rem" />
+                      <input v-model.number="erfassen.stunden" type="number" min="0.25" step="0.25" max="16" required style="width: 6rem" />
+                      <span v-if="erfassen.stunden > d.dauer" class="tag warn small">mehr als geplant ({{ fmtZahl(d.dauer) }} Std.)</span>
                       <button class="btn small" type="submit">Eintragen (bestätigt)</button>
                       <button class="btn secondary small" type="button" @click="erfassen.mitgliedId = ''">Abbrechen</button>
                     </form>

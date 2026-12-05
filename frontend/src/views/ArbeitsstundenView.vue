@@ -123,7 +123,7 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
                 <td>{{ fmtTag(e.datum) }}</td>
                 <td><RouterLink :to="`/mitglieder/${e.mitgliedId}?tab=stunden`">{{ e.name }}</RouterLink></td>
                 <td>{{ e.taetigkeit }}<div v-if="e.termin" class="small"><RouterLink :to="`/arbeitsstunden/dienst/${e.terminId}`">{{ e.termin }}</RouterLink></div></td>
-                <td class="zahl">{{ fmtZahl(e.stunden) }}</td>
+                <td class="zahl">{{ fmtZahl(e.stunden) }}<div v-if="e.geplant && e.stunden > e.geplant" class="tag warn small" :title="`geplant: ${fmtZahl(e.geplant)} Std.`">+{{ fmtZahl(e.stunden - e.geplant) }} über Plan</div></td>
                 <td class="zahl" style="white-space: nowrap">
                   <button class="btn small" type="button" @click="pruefen(e, true)">Bestätigen</button>
                   <button class="btn secondary small" type="button" style="margin-left: .3rem" @click="ablehnen.id = e.id">Ablehnen</button>
