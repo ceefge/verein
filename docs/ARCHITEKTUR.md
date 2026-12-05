@@ -3,8 +3,8 @@
 Stand: 2026-12-05 · Status: Entwurf zur Abstimmung · Fachliche Grundlage: [FEATURES.md](FEATURES.md)
 
 Dieses Dokument beschreibt, wie die Vereinsverwaltung technisch aufgebaut wird, wie sie den Kern mit
-[OnlineTraining](https://github.com/ceefge/OnlineTraining) teilt und wie das Datenmodell aussieht. Entscheidungen,
-die noch bestätigt werden müssen, sind in Abschnitt 12 als **vorgeschlagen** markiert.
+[OnlineTraining](https://github.com/ceefge/OnlineTraining) teilt und wie das Datenmodell aussieht. Die
+getroffenen Entscheidungen stehen in Abschnitt 12.
 
 ---
 
@@ -665,16 +665,16 @@ Für PostgreSQL ist das eine kleine Datenmenge. Engpässe entstehen eher im Code
 | E3 | Keine Mandantenfähigkeit | **beschlossen** |
 | E4 | Chat im ersten Einsatz | **beschlossen** |
 | E5 | Modularer Monolith, Module abschaltbar | **beschlossen** |
-| E6 | Kern als eigenes Repo `plattform`, verteilt über GitHub Packages (NuGet + npm) | vorgeschlagen |
-| E7 | Rechte (Permissions + Rollen) statt Flags im Kern; OnlineTraining wird migriert | vorgeschlagen |
-| E8 | Eine DB, ein Schema je Modul | vorgeschlagen |
-| E9 | Hintergrundaufträge und Mail-Outbox in PostgreSQL, keine weitere Infrastruktur | vorgeschlagen |
-| E10 | Chat über SignalR in der App, ohne Backplane | vorgeschlagen |
-| E11 | Vereinsverwaltung als OIDC-Anbieter (OpenIddict), OnlineTraining als Client | vorgeschlagen |
-| E12 | IBAN mit Data Protection verschlüsselt, HMAC für Dubletten | vorgeschlagen |
-| E13 | Keine Buchhaltung, nur Sollbuchungen/Zahlungen/OP + Export | vorgeschlagen |
-| E14 | Hafenplan aus OSM-Geometrie, nicht aus Luftbildern | vorgeschlagen |
-| E15 | Automatische Löschung inaktiver Konten in der Vereinsverwaltung aus | vorgeschlagen |
+| E6 | Kern als eigenes Repo `plattform`, verteilt über GitHub Packages (NuGet + npm) | **beschlossen** |
+| E7 | Rechte (Permissions + Rollen) statt Flags im Kern; OnlineTraining wird migriert | **beschlossen** |
+| E8 | Eine DB, ein Schema je Modul | **beschlossen** |
+| E9 | Hintergrundaufträge und Mail-Outbox in PostgreSQL, keine weitere Infrastruktur | **beschlossen** |
+| E10 | Chat über SignalR in der App, ohne Backplane | **beschlossen** |
+| E11 | Vereinsverwaltung als OIDC-Anbieter (OpenIddict), OnlineTraining als Client | **beschlossen** |
+| E12 | IBAN mit Data Protection verschlüsselt, HMAC für Dubletten | **beschlossen** |
+| E13 | Keine Buchhaltung, nur Sollbuchungen/Zahlungen/OP + Export | **beschlossen** |
+| E14 | Hafenplan aus OSM-Geometrie, nicht aus Luftbildern | **beschlossen** |
+| E15 | Automatische Löschung inaktiver Konten in der Vereinsverwaltung aus | **beschlossen** |
 | E16 | OnlineTraining behält vollwertige lokale Anmeldung für Nichtmitglieder; SSO nur zusätzlich | **beschlossen** |
 
 ---
@@ -708,4 +708,3 @@ aber mit festem Termin für die Zusammenführung.
 3. Wer übernimmt die Rolle Admin im Betrieb (Updates, Backups, Wiederherstellung)?
 4. Speicherort für Backups außer Haus.
 5. Löschfristen nach Austritt (Vorstandsbeschluss / Datenschutzkonzept).
-6. E6–E15 bestätigen oder ändern.
