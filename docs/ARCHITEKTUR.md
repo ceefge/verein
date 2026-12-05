@@ -549,7 +549,7 @@ innerhalb einer Anwendung. Für SSO braucht es einen Standard.
   ist.
 - **Kontoart in OnlineTraining:** `lokal` oder `verknüpft` (mit `external_subject` der Vereinsverwaltung). Ein
   verknüpftes Konto kann zusätzlich ein lokales Kennwort behalten, damit Mitglieder auch bei Ausfall der
-  Vereinsverwaltung weiterarbeiten können (vorgeschlagen, abschaltbar).
+  Vereinsverwaltung weiterarbeiten können (beschlossen, abschaltbar).
 - **Keine Abhängigkeit im Betrieb:** Fällt die Vereinsverwaltung aus oder wird SSO abgeschaltet, funktioniert
   OnlineTraining für lokale Konten unverändert weiter.
 - **Austritt aus dem Verein:** Das verknüpfte Konto in OnlineTraining wird nicht gelöscht, sondern verliert nur die
@@ -704,7 +704,9 @@ aber mit festem Termin für die Zusammenführung.
 ## 14. Offene Punkte
 
 1. Domain bzw. Subdomain der Vereinsverwaltung.
-2. Hausbank und deren SEPA-Spezifikation (Format-Version, EBICS oder Datei-Upload im Online-Banking).
+2. Hausbank und deren SEPA-Spezifikation (Format-Version, EBICS oder Datei-Upload im Online-Banking) – Bankdaten
+   noch unbekannt, wird später geklärt. **Beschlossen:** Bankanbindung nur lesend (Kontoauszüge abrufen bzw.
+   importieren); die Anwendung erteilt keine Zahlungsaufträge an die Bank.
 3. Wer übernimmt die Rolle Admin im Betrieb (Updates, Backups, Wiederherstellung)?
 4. Speicherort für Backups außer Haus.
 5. Löschfristen nach Austritt (Vorstandsbeschluss / Datenschutzkonzept).
