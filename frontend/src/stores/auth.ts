@@ -19,8 +19,15 @@ export const useAuthStore = defineStore('auth', () => {
     return module.value.some((m) => m.key === key && m.aktiv);
   }
 
+  /** Module laden und Konto/Rechte auffrischen – Rechte können sich seit der Anmeldung geändert haben. */
   async function ladeModule() {
-    module.value = isLoggedIn.value ? await api.module() : [];
+    if (!isLoggedIn.value) {
+      module.value = [];
+      return;
+    }
+    const [m, k] = await Promise.all([api.module(), api.ich().catch(() => null)]);
+    module.value = m;
+    if (k && session.value) setSession({ ...session.value, konto: k });
   }
 
   async function login(email: string, password: string) {
