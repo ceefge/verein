@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { Beitragsgruppe, Gruppe, Mitglied, MitgliedEingabe } from '@/api/types';
 import KontoEinstellungen from '@/components/KontoEinstellungen.vue';
 import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
+import MitgliedBenutzer from '@/components/MitgliedBenutzer.vue';
 import MitgliedHafen from '@/components/MitgliedHafen.vue';
 import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
@@ -124,7 +125,8 @@ function gruppeUmschalten(id: string, an: boolean) {
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef"
       :eigner="mitglied ? { id: mitglied.id, name: `${mitglied.vorname} ${mitglied.nachname}` } : undefined" />
-    <form v-else-if="neu || mitglied" class="card" @submit.prevent="speichern">
+    <template v-else-if="neu || mitglied">
+    <form class="card" @submit.prevent="speichern">
       <p v-if="!neu && !allesBearbeiten && darfBearbeiten" class="alert info small">
         Du kannst deine Kontaktdaten ändern. Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.
       </p>
@@ -171,5 +173,8 @@ function gruppeUmschalten(id: string, an: boolean) {
         <RouterLink v-if="auth.hat('mitglieder.lesen')" to="/mitglieder" class="btn secondary">Zur Liste</RouterLink>
       </div>
     </form>
+    <MitgliedBenutzer v-if="mitglied && !neu && auth.hat('system.benutzer')" :mitglied-id="mitglied.id"
+      :name="`${mitglied.vorname} ${mitglied.nachname}`" :email="mitglied.email" @geaendert="laden" />
+    </template>
   </div>
 </template>
