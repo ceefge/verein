@@ -1,0 +1,274 @@
+# Vereinsverwaltung – Feature-Liste
+
+Stand: 2026-12-05 · Status: Entwurf zur Abstimmung
+
+Web-Anwendung zur Verwaltung eines Segelvereins. Sie löst die heutige Excel-Verwaltung ab und läuft neben
+[OnlineTraining](https://github.com/ceefge/OnlineTraining) auf demselben Server.
+
+**Prioritäten:** **P1** = erster Einsatz · **P2** = sinnvoll, zeitnah · **P3** = später / optional
+
+---
+
+## 1. Getroffene Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Plattform-Kern | **Gemeinsamer Kern** mit OnlineTraining (Anmeldung, Rollen, SMTP, Rechtstexte, Datenschutz, Einladungen, Vereinsdesign, PDF). Er wird in eine gemeinsame Bibliothek ausgelagert, nicht kopiert. |
+| JVerein | **Saubere Neuentwicklung.** Kein Code aus JVerein (GPLv3) wird übernommen oder übersetzt. Fachliche Begriffe und Abläufe dienen nur als Orientierung. |
+| Ausgangslage | Mitgliederdaten liegen heute in **Excel**. Ein Import ist Teil des ersten Einsatzes. |
+| Größe | Heute **ca. 250 Mitglieder**; die Anwendung muss für **20.000 Mitglieder** tragfähig sein (siehe Abschnitt 4). |
+| Rollen im Betrieb | Kasse: **Mitarbeiterin (Kassenwartin)** · Hafen: **Hafenwart** |
+| Module | Fachmodule sind in der Verwaltung **einzeln aktivierbar**. |
+| Kopplung mit OnlineTraining | **SSO** und **Austausch von Chat und Kommentaren** mit OnlineTraining, jeweils **aktivierbar**. |
+
+## 2. Technik und Betrieb
+
+Aufbau wie OnlineTraining:
+
+- .NET 10 / ASP.NET Core Minimal APIs, EF Core + PostgreSQL, Vue 3 + Vite + TypeScript + Pinia,
+  xUnit + Testcontainers, PDFs mit QuestPDF.
+- Ein Docker-Image; das Frontend wird über `wwwroot` von der API ausgeliefert.
+- Eigenes Compose-Projekt `verein` mit **eigenem Datenbank-Container**, ohne veröffentlichte Ports, am
+  gemeinsamen Proxy-Netz hinter dem vorhandenen Caddy (eigene Subdomain).
+- Lokale Ports ohne Kollision: App **5130**, DB **5535** (Däsk 5110/5533, OnlineTraining 5120/5534).
+- CI und Auto-Deploy wie in OnlineTraining (`deploy/deploy.sh`, GitHub Environment `production`).
+
+### Gemeinsamer Kern
+
+| Baustein | Herkunft in OnlineTraining |
+|---|---|
+| Konten, Anmeldung, Token, Kennwort-Rücksetzung | `Auth/*` |
+| Rollen und Freigabe neuer Konten | `Auth/*`, `Admin/*` |
+| Nutzungsbedingungen mit Zustimmungspflicht | `Auth/TermsGate.cs` |
+| SMTP-Einstellungen in der Verwaltung (verschlüsselt) | `Platform/SmtpSettings.cs` |
+| Datenexport, Konto löschen, Löschfristen | `Platform/DataExportService.cs`, `AccountService.cs`, `RetentionService.cs` |
+| Einladungen | `Invitations/*` |
+| Vereinsdesign, PDF-Grundlayout | `Brand/*`, `Documents/*` |
+
+Ziel: Bibliothek (z. B. `Platform.Core` / `Platform.Web`) als NuGet-Paket oder gemeinsames Repository, das beide
+Anwendungen nutzen. Sicherheitsfixes wirken dann in beiden.
+
+---
+
+## 3. Fachmodule
+
+Jedes Modul lässt sich unter **Verwaltung → Module** ein- und ausschalten. Ein abgeschaltetes Modul verschwindet aus
+Menü und API; seine Daten bleiben erhalten. Abhängigkeiten werden geprüft: Das Modul *Liegeplätze* braucht z. B. das
+Modul *Boote*.
+
+| Modul | Hängt ab von |
+|---|---|
+| Mitglieder | – (immer aktiv) |
+| Beiträge & SEPA | Mitglieder |
+| Boote | Mitglieder |
+| Liegeplätze & Hafen | Boote |
+| Winterlager | Boote |
+| Kranen & Slippen | Boote, Events |
+| Arbeitsdienst | Mitglieder, Events |
+| Events & Kalender | Mitglieder |
+| Vereinsboote | Boote, Events |
+| Chat | Mitglieder |
+| CMS | – |
+| Schlüssel & Spinde | Mitglieder |
+| Kopplung OnlineTraining | Mitglieder |
+
+### A. Mitgliederverwaltung
+
+| Feature | Prio |
+|---|---|
+| Stammdaten: Person, Adresse, Kontakt, Geburtsdatum, Eintritt/Austritt, Kündigungsgrund | P1 |
+| Mitgliedsart und Beitragsgruppe (aktiv, passiv, Jugend, Familie, Ehrenmitglied), Wechsel mit Stichtag und Verlauf | P1 |
+| Familienverbund: ein Zahler für mehrere Mitglieder | P1 |
+| **Excel-Import** mit Vorschau, Feldzuordnung, Dublettenprüfung und Fehlerliste | P1 |
+| Mitgliederlisten, Filter, Exporte (CSV/PDF), Serienbriefe und Serienmails | P1 |
+| Zusatzfelder und Eigenschaften, frei definierbar (z. B. „Jugendwart“, „Schlüssel Bootshalle“) | P2 |
+| Abteilungen und Funktionen (Vorstand, Hafenwart, Takelmeister …) mit Amtszeiten | P2 |
+| Mitgliederportal: eigene Daten und Bankverbindung selbst pflegen, Änderungen gibt der Vorstand frei | P2 |
+| Aufnahmeantrag online mit Freigabe | P2 |
+| Bestandsmeldung an Landessportbund/DSV (Statistik nach Alter und Geschlecht) | P2 |
+| Jubiläen, Geburtstage, Wiedervorlagen | P3 |
+
+### B. Beiträge & SEPA
+
+| Feature | Prio |
+|---|---|
+| Abrechnungslauf: Sollbuchungen aus Beitragsgruppe, Aufnahmegebühr und Zusatzbeträgen (Liegeplatz, Winterlager, Arbeitsstunden-Ersatz …) | P1 |
+| SEPA-Mandate (Mandatsreferenz, Datum, Erst- und Folgelastschrift) | P1 |
+| SEPA-Lastschriftdatei (pain.008) erzeugen, Vorabankündigung per Mail | P1 |
+| Kontoauszug-Import (CAMT.053), automatische Zuordnung der Zahlungen zu Sollbuchungen | P2 |
+| Offene Posten, Mahnwesen, Rücklastschriften | P2 |
+| Zuwendungsbestätigungen nach amtlichem Muster (Spenden, Mitgliedsbeiträge) | P2 |
+| Export für Steuerberater (DATEV-CSV) | P3 |
+| Kassenbuch / Buchhaltung nach Sphären der Gemeinnützigkeit | **bewusst nicht geplant** – bleibt bei Kassenwartin bzw. Steuerberater (GoBD), versorgt über den Export |
+
+### C. Boote der Mitglieder
+
+| Feature | Prio |
+|---|---|
+| Boot: Name, Typ, Länge, Breite, Tiefgang, Gewicht, Kennzeichen, Eigner (auch Eignergemeinschaft) | P1 |
+| Versicherungsnachweis mit Ablaufdatum und Erinnerung | P1 |
+| Fotos und Dokumente zum Boot | P3 |
+
+### D. Liegeplätze & Hafen (Hafenwart)
+
+| Feature | Prio |
+|---|---|
+| Steganlage → Steg → Platz mit Maximalmaßen (Länge, Breite, Tiefgang), Strom/Wasser | P1 |
+| Belegung je Saison, Zuordnung Boot ↔ Platz, Plausibilitätsprüfung der Maße | P1 |
+| **Hafenbelegung grafisch:** Lageplan (SVG) mit Plätzen, farbig nach Status (belegt, frei, Gast, abwesend, gesperrt); Platz anklicken → Details; Zuweisen per Auswahl | P1 |
+| Warteliste mit nachvollziehbarer Rangfolge (Datum, Kriterien) und Vergabeprotokoll | P1 |
+| Liegeplatzgebühren nach Bootslänge oder Fläche → Zusatzbetrag im Abrechnungslauf | P1 |
+| Plan-Editor: Stege und Plätze im Lageplan anlegen und verschieben | P2 |
+| Abwesenheitsmeldung durch den Eigner → Platz für Gastlieger frei | P2 |
+| Gastlieger: Belegung, Hafengeld, Quittung | P2 |
+| Strom-Zählerstände am Steg und Abrechnung | P3 |
+
+### E. Winterlager
+
+| Feature | Prio |
+|---|---|
+| Hallen- und Freiplätze, Bootsböcke, Trailer; grafischer Belegungsplan analog zum Hafen | P2 |
+| Gebühren → Zusatzbetrag im Abrechnungslauf | P2 |
+
+### F. Kranen & Slippen
+
+| Feature | Prio |
+|---|---|
+| Krantage als Event; Mitglieder buchen Zeitfenster | P2 |
+| Reihenfolge, Gewichtsgrenze des Krans, Kranliste als PDF | P2 |
+
+### G. Events & Kalender
+
+| Feature | Prio |
+|---|---|
+| Vereinskalender (Monat/Woche/Liste) mit Eventarten: Arbeitsdienst, Feierabendsegeln, Krantag, Regatta, Versammlung, Training, Feier … | P1 |
+| Event: Titel, Beschreibung, Ort, Zeit, Serientermine (z. B. jeden Mittwoch Feierabendsegeln), Verantwortliche | P1 |
+| Anmeldung mit Teilnehmerlimit, Warteliste, Abmeldung bis Frist | P1 |
+| Sichtbarkeit je Event: öffentlich, Mitglieder, Gruppe (z. B. Jugend, Vorstand) | P1 |
+| Erinnerung per Mail vor dem Event, Mail bei Absage oder Änderung | P2 |
+| Kalender-Abo (iCal-Feed, persönlich und je Eventart) | P2 |
+| Event-Chat (siehe Chat) und Event-Details aus dem CMS | P2 |
+| Bei Feierabendsegeln: Bootszuteilung (Vereinsboote, Skipper/Crew) | P3 |
+
+### H. Arbeitsdienst
+
+| Feature | Prio |
+|---|---|
+| Sollstunden je Mitglied und Jahr (nach Beitragsgruppe, Befreiungen) | P1 |
+| Arbeitsdienst-Termine als Events mit Aufgaben und Plätzen | P1 |
+| Stunden erfassen, Bestätigung durch Verantwortliche | P1 |
+| Ersatzzahlung für fehlende Stunden automatisch in den Abrechnungslauf | P1 |
+| Übersicht für Mitglieder: geleistet / offen | P1 |
+
+### I. Vereinsboote
+
+| Feature | Prio |
+|---|---|
+| Buchungskalender je Boot | P2 |
+| Befähigung als Voraussetzung (SBF, vereinsinterne Freigabe; optional Zertifikat aus OnlineTraining) | P2 |
+| Fahrtenbuch, Schadensmeldung mit Foto, Status und Zuständigkeit, Wartungsplan | P2 |
+| Ausfahrtsmeldung mit Rückmeldung (Sicherheit, vor allem Jugend) | P3 |
+
+### J. Chat
+
+| Feature | Prio |
+|---|---|
+| Kanäle: Verein gesamt, Gruppen (Jugend, Vorstand, Hafen …), je Event, Direktnachrichten | P2 |
+| Moderation: Kanal-Admins, Nachricht melden/löschen, Nutzungsregeln (Rechtstexte aus dem Kern) | P2 |
+| Ungelesen-Zähler, Erwähnungen (@Name) | P2 |
+| Echtzeit über SignalR, Fallback per Polling | P2 |
+| **Benachrichtigung per Mail**, im Profil einstellbar: aus · sofort · gesammelt (täglich), je Kanal; nur Erwähnungen | P2 |
+| **Austausch mit OnlineTraining** (aktivierbar): Kommentare aus Trainings-Teams (`TeamComment`) erscheinen im Chat und umgekehrt | P3 |
+| Dateianhänge / Bilder | P3 |
+
+### K. CMS für Trainingsleiter
+
+| Feature | Prio |
+|---|---|
+| Seiten und Abschnitte pflegen: Event-Details, Regeln (Hafenordnung, Bootsnutzung, Sicherheitsregeln), Infos für Neumitglieder | P2 |
+| Editor (Markdown oder WYSIWYG) mit Bildern; Entwurf / veröffentlicht; Versionen | P2 |
+| Rechte: Trainingsleiter pflegen ihre Bereiche, Vorstand alles | P2 |
+| Sichtbarkeit: öffentlich (Vereinswebsite), Mitglieder, Gruppe | P2 |
+| Einbindung in Events (Detailseite) und Vereinsboote (Regeln vor der Buchung bestätigen) | P3 |
+
+### L. Schlüssel & Spinde
+
+| Feature | Prio |
+|---|---|
+| Schlüssel/Transponder: Ausgabe, Rückgabe, Pfand, Protokoll | P2 |
+| Spinde: Belegung, Gebühr → Abrechnungslauf | P3 |
+
+### M. Kopplung mit OnlineTraining (aktivierbar)
+
+| Feature | Prio |
+|---|---|
+| **SSO:** ein Konto für beide Anwendungen | P2 |
+| Chat-/Kommentar-Austausch (siehe Chat) | P3 |
+| Zertifikate aus OnlineTraining als Befähigungsnachweis (Prüfcode `/verify/<code>`) | P3 |
+| Wetter- und Pegeldaten aus OnlineTraining (z. B. im Kran- oder Eventkalender) | P3 |
+
+**Hinweis zum SSO:** OnlineTraining nutzt heute eigene Bearer-Tokens aus seiner Datenbank. Für echtes SSO braucht
+es einen gemeinsamen Identitätsdienst, z. B. OpenID Connect (OpenIddict im gemeinsamen Kern oder ein eigener Dienst).
+Beide Anwendungen melden sich dort an. Die Kontenzusammenführung bestehender OnlineTraining-Konten wird geplant
+(Abgleich per E-Mail mit Bestätigung).
+
+---
+
+## 4. Nicht-funktionale Anforderungen
+
+### Skalierung (Ziel 20.000 Mitglieder)
+
+- Listen nur mit serverseitigem Paging, Filtern und Sortieren; Indizes für alle Such- und Filterfelder.
+- Abrechnungslauf, SEPA-Datei, Serienmails und Importe als **Hintergrundaufträge** mit Fortschritt und Protokoll.
+- Mailversand über eine Warteschlange mit Rate-Limit (Provider-Grenzen), Bounces erfassen.
+- SEPA-Dateien bei Bedarf nach Anzahl/Betrag aufteilen (Bankgrenzen).
+- Chat: Nachrichten paginiert laden, Archiv, Aufbewahrungsfrist.
+- Lasttest mit 20.000 Mitgliedern, 2.000 Booten und 500 Liegeplätzen als Testdaten.
+
+### Datenschutz und Sicherheit
+
+- Höherer Schutzbedarf als OnlineTraining (IBAN, Mandate, Geburtsdaten, Rückstände): eigene Datenbank,
+  verschlüsselte Backups an einem zweiten Ort, Wiederherstellung regelmäßig testen.
+- **Rechte je Funktion:** Hafenwart sieht Boote und Liegeplätze, aber keine Bankdaten; Kassenwartin sieht Finanzen;
+  Trainingsleiter sehen Events/CMS und ihre Gruppen.
+- Zwei-Faktor-Anmeldung für Admin, Vorstand und Kasse.
+- Änderungsprotokoll (wer hat wann was geändert) für Mitglieder-, Bank- und Finanzdaten.
+- Verzeichnis der Verarbeitungstätigkeiten, Löschkonzept (z. B. Aufbewahrungsfristen nach Austritt), Auskunft nach
+  Art. 15 DSGVO über den Datenexport des Kerns.
+
+### Rollen (Vorschlag)
+
+| Rolle | Rechte |
+|---|---|
+| Admin | Technik, Module, alle Daten |
+| Vorstand | Mitglieder, Freigaben, Berichte |
+| Kassenwartin | Beiträge, SEPA, offene Posten, Zuwendungsbestätigungen |
+| Hafenwart | Boote, Liegeplätze, Winterlager, Kranen, Gastlieger |
+| Trainingsleiter | Events, CMS-Bereiche, Gruppen, Vereinsboote |
+| Mitglied | Eigene Daten, Kalender, Anmeldungen, Chat, Arbeitsstunden |
+
+---
+
+## 5. Vorschlag für den ersten Einsatz (MVP)
+
+1. Gemeinsamer Kern ausgelagert, OnlineTraining nutzt ihn
+2. Mitglieder inkl. Excel-Import und Rollen
+3. Beiträge & SEPA (Abrechnungslauf, Mandate, pain.008)
+4. Boote, Liegeplätze mit grafischer Hafenbelegung
+5. Events & Kalender, Arbeitsdienst
+6. Modulverwaltung
+
+Danach: Chat mit Mail-Benachrichtigung, CMS, SSO, Winterlager, Kranen, Vereinsboote.
+
+---
+
+## 6. Offene Fragen
+
+1. **20.000 Mitglieder:** ein einzelner (Groß-)Verein oder mehrere Vereine auf einer Installation (Mandantenfähigkeit)?
+   Das ändert das Datenmodell grundlegend.
+2. **Trainingsleiter:** dieselbe Rolle wie „Ausbilder“ in OnlineTraining?
+3. **Chat:** Sollen auch Nicht-Mitglieder (z. B. Teilnehmer aus OnlineTraining, Gastlieger) schreiben dürfen?
+4. **SSO:** führend ist welches Konto, wenn Mitglied und Trainingsteilnehmer dieselbe Person sind, aber
+   unterschiedliche E-Mail-Adressen haben?
+5. **Excel:** Beispieldatei (anonymisiert) mit allen heutigen Spalten, um den Import zu planen.
+6. **Hafen:** Gibt es einen Lageplan (PDF, Skizze, Luftbild) als Vorlage für die grafische Belegung?
