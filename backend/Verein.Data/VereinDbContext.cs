@@ -23,6 +23,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<ModulEinstellung> ModulEinstellungen => Set<ModulEinstellung>();
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
+    public DbSet<Kommentar> Kommentare => Set<Kommentar>();
 
     public DbSet<Mitglied> Mitglieder => Set<Mitglied>();
     public DbSet<Gruppe> Gruppen => Set<Gruppe>();
@@ -100,6 +101,15 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Fehler).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.HasMany(x => x.Anhaenge).WithOne().HasForeignKey(x => x.MailId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Kommentar>(e =>
+        {
+            e.ToTable("kommentare", "platform");
+            e.HasIndex(x => new { x.Thema, x.ErstelltAm });
+            e.Property(x => x.Thema).HasMaxLength(Kommentar.MaxThema);
+            e.Property(x => x.Text).HasMaxLength(Kommentar.MaxText);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Kommentar>().WithMany().HasForeignKey(x => x.ElternId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<MailAnhang>(e =>
         {

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Gruppe, TerminEingabe } from '@/api/types';
 import { fromLocalInput, KATEGORIE_FARBEN, toLocalInput } from '@/format';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id?: string }>();
 const router = useRouter();
@@ -84,7 +85,7 @@ async function speichern() {
 
 <template>
   <div class="container medium">
-    <h1>{{ props.id ? 'Termin bearbeiten' : 'Neuer Termin' }}</h1>
+    <h1>{{ props.id ? 'Termin bearbeiten' : 'Neuer Termin' }}<SeitenKnoepfe /></h1>
     <form class="card" @submit.prevent="speichern">
       <div class="field">
         <label for="titel">Titel</label>

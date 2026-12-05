@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { api } from '@/api/client';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const fehler = ref('');
@@ -19,7 +20,7 @@ async function schalten(key: string, aktiv: boolean) {
 
 <template>
   <div class="container medium">
-    <h1>Module</h1>
+    <h1>Module<SeitenKnoepfe /></h1>
     <p class="muted">Abgeschaltete Module verschwinden aus dem Menü und ihre Schnittstellen antworten nicht mehr. Daten bleiben erhalten.</p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div class="card">

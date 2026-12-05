@@ -7,6 +7,7 @@ import DiensteListe from '@/components/DiensteListe.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
 import { fmtEuro, fmtTag, fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -93,7 +94,7 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
 
 <template>
   <div class="container">
-    <h1>Arbeitsstunden</h1>
+    <h1>Arbeitsstunden<SeitenKnoepfe /></h1>
     <nav class="tabs">
       <button type="button" :class="{ aktiv: tab === 'dienste' }" @click="tab = 'dienste'">Arbeitsdienste</button>
       <button v-if="auth.konto?.mitgliedId" type="button" :class="{ aktiv: tab === 'mein' }" @click="tab = 'mein'">Meine Stunden</button>

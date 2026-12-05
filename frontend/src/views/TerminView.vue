@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { Termin } from '@/api/types';
 import { fmtDatum, fmtZeit, fmtZeitraum, kategorieFarbe } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
@@ -88,7 +89,7 @@ async function loeschen(folgende: boolean) {
           <span v-if="termin.gruppeName" class="tag">nur {{ termin.gruppeName }}</span>
           <span v-if="termin.abgesagt" class="tag bad">abgesagt</span>
         </div>
-        <h1 style="margin-top: .5rem">{{ termin.titel }}</h1>
+        <h1 style="margin-top: .5rem">{{ termin.titel }}<SeitenKnoepfe /></h1>
         <p>
           <strong>{{ fmtZeitraum(termin.beginn, termin.ende, termin.ganztags) }}</strong>
           <template v-if="termin.ort"><br />{{ termin.ort }}</template>

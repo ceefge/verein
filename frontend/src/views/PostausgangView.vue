@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue';
 import { api, herunterladen } from '@/api/client';
 import type { MailDetail, MailSeite } from '@/api/types';
 import { fmtDatum, fmtZeit } from '@/format';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /** Postausgang: alle Mails gehen zuerst hierhin und werden mit Rate-Limit verschickt (ohne SMTP als .eml-Datei abgelegt). */
 const seite = ref<MailSeite | null>(null);
@@ -50,7 +51,7 @@ async function wiederholen(id: string) {
 
 <template>
   <div class="container">
-    <h1>Postausgang</h1>
+    <h1>Postausgang<SeitenKnoepfe /></h1>
     <p class="small muted">
       Jede Mail landet zuerst hier und wird dann mit Begrenzung (Mails je Minute) verschickt; Fehlversuche werden wiederholt.
       Ist kein SMTP-Server eingerichtet (<code>App:Mail:Host</code>), legt der Server die Mails als .eml-Dateien ab.

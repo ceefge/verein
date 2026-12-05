@@ -5,6 +5,7 @@ import type { MeinHafen, Soll, StundenkontoDetail, TerminListe } from '@/api/typ
 import { fmtEuro, fmtRelativ, fmtTag, fmtZahl, fmtZeitraum, heuteIso, kategorieFarbe } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -40,7 +41,7 @@ onMounted(async () => {
 
 <template>
   <div class="container">
-    <h1>Moin, {{ auth.konto?.name.split(' ')[0] }}!</h1>
+    <h1>Moin, {{ auth.konto?.name.split(' ')[0] }}!<SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div class="grid">
       <section v-if="auth.modulAktiv('events')" class="card">

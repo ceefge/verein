@@ -5,6 +5,7 @@ import type { BenutzerEingabe, BenutzerZeile, MitgliedListe, RolleInfo } from '@
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtRelativ, fmtTag } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /** Benutzer (Anmeldekonten): Mitglied zuordnen, Berechtigungsgruppen zuweisen (optional befristet), sperren, Kennwort neu vergeben. */
 const auth = useAuthStore();
@@ -112,7 +113,7 @@ async function kopieren() {
 <template>
   <div class="container">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Benutzer</h1>
+      <h1 style="margin: 0; border: 0">Benutzer<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <button class="btn" type="button" @click="neu">Neuer Benutzer</button>
     </div>

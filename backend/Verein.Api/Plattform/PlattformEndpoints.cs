@@ -56,6 +56,7 @@ public static class PlattformEndpoints
         });
 
         Benutzer.Map(app.MapGroup("/api/verwaltung/benutzer").RequireRecht(Rechte.SystemBenutzer));
+        Kommentare.Map(app.MapGroup("/api/kommentare").RequireAuthorization());
 
         var mails = app.MapGroup("/api/verwaltung/mails").RequireRecht(Rechte.SystemMail);
         mails.MapGet("/", async (string? status, string? anlass, string? suche, int? seite, VereinDbContext db, CancellationToken ct) =>

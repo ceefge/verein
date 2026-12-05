@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { GruppeDetail, MitgliedListe } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
@@ -80,7 +81,7 @@ async function loeschen() {
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="gruppe">
-      <h1>{{ gruppe.name }}</h1>
+      <h1>{{ gruppe.name }}<SeitenKnoepfe /></h1>
       <div class="card">
         <template v-if="!form.bearbeiten">
           <p style="margin-top: 0">{{ gruppe.beschreibung || 'Keine Beschreibung.' }}</p>

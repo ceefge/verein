@@ -2,6 +2,8 @@ import type {
   AbrechnungFilter,
   BenutzerEingabe,
   BenutzerZeile,
+  KommentarFeed,
+  KommentarThema,
   EntwurfErgebnis,
   RolleInfo,
   BeitragsgruppeEingabe,
@@ -271,6 +273,13 @@ export const api = {
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
+  kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
+  kommentarAnzahl: (themen: string[]) =>
+    json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),
+  kommentareAlle: () => json<KommentarFeed[]>('GET', '/api/kommentare/alle'),
+  kommentarSchreiben: (thema: string, text: string, elternId?: string) => json<KommentarThema>('POST', '/api/kommentare', { thema, text, elternId: elternId ?? null }),
+  kommentarAendern: (id: string, text: string) => json<KommentarThema>('PUT', `/api/kommentare/${id}`, { text }),
+  kommentarLoeschen: (id: string) => json<KommentarThema>('DELETE', `/api/kommentare/${id}`),
 
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
 };

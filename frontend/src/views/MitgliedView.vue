@@ -11,6 +11,7 @@ import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
 import { fmtEuro } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id?: string; ich?: boolean }>();
 const auth = useAuthStore();
@@ -113,7 +114,7 @@ function gruppeUmschalten(id: string, an: boolean) {
       <template v-if="neu">Neues Mitglied</template>
       <template v-else-if="mitglied">{{ mitglied.vorname }} {{ mitglied.nachname }} <span class="muted small">Nr. {{ mitglied.mitgliedsnummer }}</span></template>
       <template v-else>Profil</template>
-    </h1>
+    <SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <nav v-if="reiter.length > 1 || props.ich" class="tabs">

@@ -12,6 +12,7 @@ import type { CalendarOptions, EventInput, EventSourceFuncArg } from '@fullcalen
 import { api } from '@/api/client';
 import { kategorieFarbe, KATEGORIE_FARBEN } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -81,7 +82,7 @@ onUnmounted(() => mobil.removeEventListener('change', aufWechsel));
 <template>
   <div class="container">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Termine</h1>
+      <h1 style="margin: 0; border: 0">Termine<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <label class="check"><input v-model="nurMeine" type="checkbox" @change="neuLaden" /> nur meine Anmeldungen</label>
       <RouterLink v-if="auth.hat('events.bearbeiten')" to="/termine/neu" class="btn">Neuer Termin</RouterLink>

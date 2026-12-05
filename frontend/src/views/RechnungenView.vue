@@ -6,6 +6,7 @@ import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, Rechnu
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
 import { fmtDatum, fmtEuro, fmtTag, HERKUNFT_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /**
  * Rechnungen: Entwürfe je Mitglied aus offenen Forderungen erzeugen, mit PDF-Vorschau prüfen, versenden (Mail über den
@@ -197,7 +198,7 @@ function versandText(z: RechnungZeile) {
 
 <template>
   <div class="container wide">
-    <h1 style="margin-bottom: .5rem">Beiträge</h1>
+    <h1 style="margin-bottom: .5rem">Beiträge<SeitenKnoepfe /></h1>
     <BeitraegeTabs />
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">

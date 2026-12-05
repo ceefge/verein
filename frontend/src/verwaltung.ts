@@ -21,6 +21,9 @@ export function useVerwaltung() {
     if (auth.hat('system.benutzer')) {
       e.push({ pfad: '/verwaltung/benutzer', titel: 'Benutzer', text: 'Anmeldekonten anlegen, Mitglied zuordnen, Berechtigungsgruppen zuweisen, sperren, Kennwort neu vergeben.' });
     }
+    if (auth.hat('chat.moderieren')) {
+      e.push({ pfad: '/kommentare', titel: 'Kommentare', text: 'Alle [K]-Kommentare zu den Menüpunkten, neueste zuerst; beantworten und moderieren.' });
+    }
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
     }

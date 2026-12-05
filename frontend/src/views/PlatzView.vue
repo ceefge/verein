@@ -4,6 +4,7 @@ import { ApiError, api } from '@/api/client';
 import type { Befund, BelegungsArt, Boot, PlatzDetail, PlatzEingabe, Vorschlag } from '@/api/types';
 import { fmtTag, fmtZahl, heuteIso, PLATZART_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
@@ -121,7 +122,7 @@ const offen = (b: { bis: string | null }) => !b.bis || b.bis >= heute;
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="daten">
-      <h1>{{ daten.bereich }} {{ daten.platz.nummer }} <span class="small muted">{{ daten.anlage }}</span></h1>
+      <h1>{{ daten.bereich }} {{ daten.platz.nummer }} <span class="small muted">{{ daten.anlage }}</span><SeitenKnoepfe /></h1>
       <div class="card">
         <template v-if="!bearbeiten">
           <div class="kennzahlen" style="margin-bottom: .5rem">

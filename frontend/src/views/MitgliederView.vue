@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { Gruppe, MitgliedListe, Seite } from '@/api/types';
 import { fmtTag } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -47,7 +48,7 @@ onMounted(async () => {
 <template>
   <div class="container">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Mitglieder</h1>
+      <h1 style="margin: 0; border: 0">Mitglieder<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <RouterLink v-if="auth.hat('mitglieder.bearbeiten')" to="/mitglieder/neu" class="btn">Neues Mitglied</RouterLink>
     </div>

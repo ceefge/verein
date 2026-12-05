@@ -6,6 +6,7 @@ import type { Nachricht, Person } from '@/api/types';
 import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ kanalId?: string }>();
 const auth = useAuthStore();
@@ -165,7 +166,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
   <div class="container chat" :class="{ 'kanal-offen': !!kanalId }">
     <aside class="kanaele card">
       <div class="row" style="margin-bottom: .5rem">
-        <h2 style="margin: 0">Chat</h2>
+        <h2 style="margin: 0">Chat<SeitenKnoepfe /></h2>
         <span class="spacer"></span>
         <button class="btn small secondary" type="button" @click="zeigeSuche = !zeigeSuche">+ Direkt</button>
       </div>

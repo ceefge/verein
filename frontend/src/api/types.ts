@@ -696,3 +696,31 @@ export interface BenutzerEingabe {
   rollen: RolleZuordnung[];
   gesperrt: boolean;
 }
+
+export interface KommentarEintrag {
+  id: string;
+  autor: string;
+  eigener: boolean;
+  darfLoeschen: boolean;
+  text: string;
+  erstelltAm: string;
+  bearbeitetAm: string | null;
+  antworten: KommentarEintrag[];
+}
+
+export interface KommentarThema {
+  thema: string;
+  gespraeche: KommentarEintrag[];
+  anzahl: number;
+}
+
+export interface KommentarFeed {
+  id: string;
+  thema: string;
+  autor: string;
+  eigener: boolean;
+  antwort: boolean;
+  text: string;
+  erstelltAm: string;
+  bearbeitetAm: string | null;
+}

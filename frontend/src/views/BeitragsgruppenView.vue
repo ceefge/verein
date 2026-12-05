@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { Beitragsgruppe, BeitragsgruppeEingabe, BeitragsgruppeMitglied } from '@/api/types';
 import { fmtEuro, fmtTag, fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /** Beitragsgruppen (Verwaltung): Liste, neue Gruppe, Bearbeiten/Inaktivsetzen und die zugeordneten Mitglieder einer Gruppe. */
 const props = defineProps<{ id?: string }>();
@@ -103,7 +104,7 @@ function inaktivSetzen() {
 <template>
   <div class="container">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Beitragsgruppen</h1>
+      <h1 style="margin: 0; border: 0">Beitragsgruppen<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <button v-if="darf" class="btn" type="button" @click="neuOffen = !neuOffen">Neue Beitragsgruppe</button>
     </div>

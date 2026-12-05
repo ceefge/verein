@@ -75,6 +75,7 @@ async function abmelden() {
             <RouterLink v-for="e in verwaltung" :key="e.pfad" :to="e.pfad">{{ e.titel }}</RouterLink>
           </div>
         </div>
+        <RouterLink to="/hilfe" title="Hilfe zu allen Menüpunkten">Hilfe</RouterLink>
         <RouterLink to="/profil" class="nav-user" :title="auth.konto?.email">{{ auth.konto?.name }}</RouterLink>
         <button class="link" type="button" @click="abmelden">Abmelden</button>
       </nav>

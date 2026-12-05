@@ -1,0 +1,258 @@
+import type { HilfeAbschnitt } from './suche';
+
+/**
+ * Onlinehilfe je Menüpunkt. Die `id` eines Abschnitts entspricht `meta.seite` der Routen – das [?] auf einer Seite
+ * zeigt genau diesen Abschnitt, die Seite „Hilfe“ alle mit Suche.
+ */
+export const hilfe: HilfeAbschnitt[] = [
+  {
+    id: 'start',
+    titel: 'Übersicht',
+    artikel: [
+      {
+        id: 'start-ueberblick', titel: 'Was zeigt die Übersicht?', stichworte: ['startseite', 'dashboard', 'moin'],
+        text: [
+          'Die Übersicht ist deine Startseite nach der Anmeldung. Sie zeigt die nächsten Termine, deine Anmeldungen, ungelesene Chat-Nachrichten, deinen Stand bei den Arbeitsstunden, offene Beiträge und – wenn du ein Boot hast – deinen Liegeplatz bzw. deinen Platz auf der Warteliste.',
+          'Welche Kacheln erscheinen, hängt von den eingeschalteten Modulen und deinen Rechten ab. Über die Links in den Kacheln („Zum Kalender →“, „Stunden erfassen →“ …) geht es direkt weiter.',
+        ],
+      },
+      {
+        id: 'start-k-und-hilfe', titel: '[K] Kommentare und [?] Hilfe', stichworte: ['kommentar', 'feedback', 'frage', 'hilfe', 'fragezeichen'],
+        text: [
+          'Neben jeder Seitenüberschrift stehen zwei Symbole: [K] öffnet die Kommentare zu diesem Menüpunkt, [?] die Hilfe dazu. Eine Zahl am [K] zeigt, wie viele Kommentare es schon gibt.',
+          'Kommentare sehen alle angemeldeten Vereinsmitglieder. Du kannst antworten und deine eigenen Kommentare bearbeiten oder löschen; Moderatoren (Vorstand) können jeden Kommentar löschen. Die gesamte Hilfe mit Suche erreichst du über „Hilfe“ oben im Menü.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'termine',
+    titel: 'Termine',
+    artikel: [
+      {
+        id: 'termine-kalender', titel: 'Kalender und Anmeldung', stichworte: ['kalender', 'veranstaltung', 'anmelden', 'abmelden', 'warteliste', 'teilnehmer'],
+        text: [
+          'Unter „Termine“ siehst du alle Vereinstermine im Kalender (Monat oder Liste; auf dem Handy zuerst die Liste). Ein Klick auf einen Termin öffnet die Details mit Ort, Zeit, Beschreibung und Teilnehmern.',
+          'Mit „Anmelden“ meldest du dich an, optional mit einem Kommentar. Ist der Termin voll, landest du auf der Warteliste und rückst automatisch nach, wenn jemand absagt. „Abmelden“ nimmt die Anmeldung zurück.',
+          'Über „Chat zum Termin“ geht es in den Chat-Kanal der Teilnehmer.',
+        ],
+      },
+      {
+        id: 'termine-anlegen', titel: 'Termine anlegen und bearbeiten', stichworte: ['neuer termin', 'serie', 'serientermin', 'löschen', 'absagen'],
+        text: [
+          'Wer Termine bearbeiten darf (z. B. Vorstand, Trainingsleiter), sieht „Neuer Termin“. Titel, Beginn, Ende, Ort, Kategorie, Beschreibung und optional eine Teilnehmergrenze eintragen; ganztägige Termine sind möglich. Beim Anlegen kann ein wöchentlicher Serientermin (alle n Wochen bis zu einem Datum) erzeugt werden.',
+          '„Bearbeiten“ und „Löschen“ stehen in den Termindetails; jeder Termin einer Serie wird einzeln bearbeitet.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'chat',
+    titel: 'Chat',
+    artikel: [
+      {
+        id: 'chat-kanaele', titel: 'Kanäle und Nachrichten', stichworte: ['nachricht', 'kanal', 'gruppe', 'ungelesen', 'benachrichtigung', 'mail'],
+        text: [
+          'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
+          'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
+          'Per Mail benachrichtigt werden – sofort oder einmal täglich zu einer Uhrzeit – stellst du unter deinem Namen → „Einstellungen“ ein.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mitglieder',
+    titel: 'Mitglieder',
+    artikel: [
+      {
+        id: 'mitglieder-liste', titel: 'Mitgliederliste und Suche', stichworte: ['suche', 'filter', 'status', 'ausgetreten', 'mitgliedsnummer'],
+        text: [
+          'Die Liste zeigt alle Mitglieder mit Nummer, Name, Kontakt und Beitragsgruppe. Mit „Suche“ findest du Name, Nummer, E-Mail oder Ort; „Gruppe“ und „Status“ (aktiv, ausgetreten, alle) grenzen die Liste ein. Ein Klick öffnet das Mitglied.',
+          '„Neues Mitglied“ legt einen Datensatz an (Recht „Mitglieder bearbeiten“). Die Mitgliedsnummer wird automatisch vergeben.',
+        ],
+      },
+      {
+        id: 'mitglieder-detail', titel: 'Ein Mitglied: Stammdaten, Historie, Beiträge, Stunden, Boote', stichworte: ['stammdaten', 'historie', 'eintritt', 'austritt', 'beitragsgruppe', 'boot anlegen', 'einzeln abrechnen'],
+        text: [
+          'Stammdaten: Name, Anschrift, Kontakt, Eintritt/Austritt, Beitragsgruppe und Gruppen. Jede Änderung wird in der „Historie“ protokolliert; dort kann der Vorstand auch Notizen hinterlegen.',
+          '„Beiträge“ zeigt Forderungen, Zahlungen und Rechnungen. Mit „Einzeln abrechnen“ wird der Vereinsbeitrag oder ein Liegeplatz/Winterlager nur für dieses Mitglied bzw. Boot abgerechnet.',
+          '„Arbeitsstunden“ zeigt Soll und Ist des Jahres. Unter „Boote & Plätze“ stehen die Boote des Mitglieds mit Liegeplatz; „Boot anlegen“ legt direkt ein neues Boot für das Mitglied an, ein Klick auf ein Boot bearbeitet es.',
+        ],
+      },
+      {
+        id: 'mitglieder-benutzer', titel: 'Mitglied als Benutzer freischalten', stichworte: ['benutzer', 'konto', 'anmeldung', 'kennwort', 'rolle', 'berechtigung'],
+        text: [
+          'Wer Benutzer verwalten darf, sieht in den Stammdaten die Karte „Benutzerkonto“. „ist Benutzer“ anhaken, Berechtigungsgruppen wählen (optional mit „gültig bis“) und „Benutzer anlegen & Kennwort erzeugen“ klicken. Das Startkennwort wird nur einmal angezeigt – bitte sicher weitergeben.',
+          'Bei bestehenden Konten lassen sich Gruppen ändern, das Konto sperren oder ein neues Kennwort erzeugen. Neue Rechte wirken nach erneuter Anmeldung des Benutzers.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'hafen',
+    titel: 'Hafen',
+    artikel: [
+      {
+        id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'stichtag', 'belegung', 'frei', 'gesperrt'],
+        text: [
+          'Unter „Plätze“ siehst du Hafen und Winterlager als Lageplan oder Liste. Der Lageplan zeigt die Stege wie im Luftbild (abschaltbar über „wie Luftbild gedreht“); Boote erscheinen in Originallänge, rot umrandet, wenn ein Boot länger als der Platz ist. Mit − / + / „Einpassen“ zoomst du.',
+          'Der „Stichtag“ bestimmt, welche Belegung angezeigt wird – so lässt sich auch die nächste Saison planen. Ein Klick auf einen Platz öffnet Details, Belegungshistorie und „Platz vergeben“.',
+          '„Neuer Platz“ legt einen Platz mit Steg/Bereich, Nummer, Platzart, Maßen, Wassertiefe, Strom und Wasser an (Recht „Hafen bearbeiten“).',
+        ],
+      },
+      {
+        id: 'hafen-boote', titel: 'Boote, Warteliste und Bootsliste', stichworte: ['boot', 'eigner', 'warteliste', 'pdf', 'bootsliste'],
+        text: [
+          '„Boote“ listet alle Boote mit Eigner und Platz; „Neues Boot“ legt eines an. „Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname.',
+          'In der „Warteliste“ stehen Mitglieder, die einen Platz suchen, mit Eingangsdatum und gewünschten Maßen. „Eintrag hinzufügen“ → Mitglied und Wunschmaße eintragen → „Aufnehmen“ setzt jemanden auf die Warteliste.',
+        ],
+      },
+      {
+        id: 'hafen-abrechnung', titel: 'Liegeplatz- und Winterlagerabrechnung', stichworte: ['abrechnung', 'tarif', 'liegegeld', 'rechnung', 'entwurf'],
+        text: [
+          'Unter „Abrechnung“ wählst du Jahr und Anlage (Hafen/Winterlager). Die Vorschau berechnet für jede Belegung den Betrag nach Tarif (Bootslänge, Zeitraum). Mit „Abrechnen“ entstehen Forderungen und Rechnungsentwürfe für alle offenen Zeilen, mit „abrechnen“ in einer Zeile nur für dieses Boot.',
+          'Die Entwürfe prüfst und versendest du anschließend unter „Beiträge → Rechnungen“.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'arbeitsstunden',
+    titel: 'Arbeitsstunden',
+    artikel: [
+      {
+        id: 'stunden-meine', titel: 'Meine Stunden erfassen', stichworte: ['stunden', 'erfassen', 'soll', 'ist', 'nachweis'],
+        text: [
+          'Unter „Meine Stunden“ siehst du dein Soll (aus der Beitragsgruppe) und die geleisteten Stunden des Jahres. Stunden trägst du selbst mit Datum, Dauer und Tätigkeit ein; sie zählen, sobald sie bestätigt sind. Der Vorstand kann Stunden auch für andere erfassen (dann sofort bestätigt).',
+          'Nicht geleistete Stunden werden am Jahresende mit dem Stundensatz der Beitragsgruppe abgerechnet.',
+        ],
+      },
+      {
+        id: 'stunden-dienste', titel: 'Arbeitsdienste', stichworte: ['arbeitsdienst', 'zusagen', 'absagen', 'einladen', 'teilnehmer'],
+        text: [
+          '„Arbeitsdienste“ sind geplante Einsätze (z. B. Slipptermin, Stegpflege). Mit „Zusagen“ trägst du dich ein, „Zusage zurückziehen“ nimmt das zurück. Nach dem Dienst werden die Stunden eingetragen und bestätigt.',
+          'Wer einladen darf, legt Dienste an und lädt Mitglieder oder Gruppen ein; zu jedem Dienst gibt es einen Chat.',
+        ],
+      },
+      {
+        id: 'stunden-bestaetigen', titel: 'Stunden bestätigen', stichworte: ['bestätigen', 'ablehnen', 'übersicht', 'prüfen'],
+        text: [
+          'Mit dem Recht „Arbeitsstunden bestätigen“ siehst du offene Einträge und bestätigst oder lehnst sie ab („Alle bestätigen“ für alle sichtbaren). Die „Übersicht“ zeigt Soll und Ist aller Mitglieder.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'beitraege',
+    titel: 'Beiträge',
+    artikel: [
+      {
+        id: 'beitraege-lauf', titel: 'Beitragslauf und Forderungen', stichworte: ['beitragslauf', 'jahresbeitrag', 'forderung', 'sollbuchung', 'stornieren', 'zahlung'],
+        text: [
+          'Der „Beitragslauf“ erzeugt für ein Jahr die Beitragsforderungen aller Mitglieder nach ihrer Beitragsgruppe. Erst „Vorschau“ ansehen, dann „Anlegen“. Mehrfaches Ausführen erzeugt keine doppelten Forderungen.',
+          '„Einzelne Forderung“ erfasst eine sonstige Forderung für ein Mitglied (Zweck, Betrag). Zahlungen werden je Forderung erfasst; „Stornieren“ hebt eine Forderung auf.',
+          'Für einzelne Mitglieder geht es auch direkt am Mitglied unter „Beiträge → Einzeln abrechnen“.',
+        ],
+      },
+      {
+        id: 'beitraege-rechnungen', titel: 'Rechnungen prüfen und versenden', stichworte: ['rechnung', 'entwurf', 'geprüft', 'versenden', 'pdf', 'mail'],
+        text: [
+          'Unter „Rechnungen“ stehen die Rechnungen nach Status: Entwürfe, Geprüft, Versendet. „Entwürfe erzeugen“ fasst offene Forderungen je Mitglied zu Rechnungen zusammen.',
+          'Jede Rechnung als PDF prüfen, dann „Als geprüft markieren“. „Ausgewählte versenden“ verschickt die Rechnungen per Mail mit PDF-Anhang; den Versand siehst du unter „Verwaltung → Postausgang“.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'verwaltung',
+    titel: 'Verwaltung',
+    artikel: [
+      {
+        id: 'verwaltung-ueberblick', titel: 'Was gibt es unter Verwaltung?', stichworte: ['einstellungen', 'admin'],
+        text: [
+          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module und Postausgang. Welche Einträge du siehst, hängt von deinen Rechten ab.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'gruppen',
+    titel: 'Gruppen',
+    artikel: [
+      {
+        id: 'gruppen-verwalten', titel: 'Gruppen anlegen und Mitglieder zuordnen', stichworte: ['gruppe', 'jugend', 'regatta', 'chat-kanal'],
+        text: [
+          '„Neue Gruppe“ legt eine Gruppe mit Name und Beschreibung an. Ein Klick auf eine Gruppe zeigt die Mitglieder; dort lassen sich Mitglieder hinzufügen und entfernen.',
+          'Jede Gruppe hat automatisch einen Chat-Kanal mit ihren Mitgliedern. Gruppen dienen auch als Filter in der Mitgliederliste und beim Einladen zu Arbeitsdiensten.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'beitragsgruppen',
+    titel: 'Beitragsgruppen',
+    artikel: [
+      {
+        id: 'beitragsgruppen-verwalten', titel: 'Beitragsgruppen pflegen', stichworte: ['jahresbeitrag', 'sollstunden', 'stundensatz', 'inaktiv', 'neue beitragsgruppe'],
+        text: [
+          'Jede Beitragsgruppe hat einen Jahresbeitrag, Soll-Arbeitsstunden und einen Stundensatz für nicht geleistete Stunden. „Neue Beitragsgruppe“ legt eine an, ein Klick bearbeitet sie.',
+          '„Inaktiv setzen“ verhindert neue Zuordnungen; bisherige Mitglieder behalten die Gruppe. Unter jeder Gruppe stehen die zugeordneten Mitglieder (mit „auch ausgetretene“ inklusive ehemaliger).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'benutzer',
+    titel: 'Benutzer',
+    artikel: [
+      {
+        id: 'benutzer-verwalten', titel: 'Benutzerkonten und Berechtigungsgruppen', stichworte: ['konto', 'rolle', 'recht', 'sperren', 'kennwort', 'admin', 'vorstand', 'kassenwart', 'hafenwart'],
+        text: [
+          'Ein Benutzer ist ein Anmeldekonto (E-Mail + Kennwort), das einem Mitglied zugeordnet wird. Berechtigungsgruppen (Admin, Vorstand, Kassenwart, Hafenwart, Trainingsleiter, Mitglied) bestimmen, was der Benutzer sehen und tun darf; eine Gruppe kann befristet werden (z. B. Amtszeit).',
+          '„Neuer Benutzer“ erzeugt ein Startkennwort, das nur einmal angezeigt wird. „gesperrt“ beendet sofort alle Sitzungen und verhindert die Anmeldung; „Neues Kennwort“ ersetzt das bisherige. Dein eigenes Konto kannst du nicht sperren.',
+          'Dasselbe geht auch direkt am Mitglied in den Stammdaten (Karte „Benutzerkonto“).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'module',
+    titel: 'Module',
+    artikel: [
+      {
+        id: 'module-schalten', titel: 'Module an- und abschalten', stichworte: ['modul', 'funktion', 'aktivieren'],
+        text: [
+          'Termine, Chat, Arbeitsstunden, Beiträge und Hafen sind Module. Ein abgeschaltetes Modul verschwindet für alle aus Menü und Übersicht; die Daten bleiben erhalten und sind nach dem Einschalten wieder da.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'postausgang',
+    titel: 'Postausgang',
+    artikel: [
+      {
+        id: 'postausgang-mails', titel: 'Versendete und wartende Mails', stichworte: ['mail', 'e-mail', 'fehler', 'erneut senden', 'versand'],
+        text: [
+          'Der Postausgang zeigt alle Mails der Vereinsverwaltung (Rechnungen, Chat-Benachrichtigungen) mit Status „wartet“, „gesendet“ oder „Fehler“. Fehlgeschlagene Mails werden automatisch mehrfach erneut versucht.',
+          'Ein Klick zeigt Text und Anhänge; „Erneut senden“ stößt den Versand sofort wieder an.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'profil',
+    titel: 'Mein Profil',
+    artikel: [
+      {
+        id: 'profil-daten', titel: 'Eigene Daten und Einstellungen', stichworte: ['profil', 'adresse', 'telefon', 'benachrichtigung', 'einstellungen'],
+        text: [
+          'Unter deinem Namen oben rechts findest du deine Stammdaten. Kontaktdaten (Anschrift, E-Mail, Telefon) kannst du selbst ändern; Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.',
+          'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst.',
+        ],
+      },
+    ],
+  },
+];
+
+export const hilfeAbschnitt = (id: string | undefined) => hilfe.find((h) => h.id === id);

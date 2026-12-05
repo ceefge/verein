@@ -7,6 +7,7 @@ import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtEuro, fmtTag, heuteIso, HERKUNFT_TEXT, QUELLE_TEXT, STATUS_KLASSE, STATUS_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -99,7 +100,7 @@ onMounted(laden);
 <template>
   <div class="container">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Beiträge</h1>
+      <h1 style="margin: 0; border: 0">Beiträge<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <button v-if="darf" class="btn secondary small" type="button" @click="ef.offen = !ef.offen">Einzelne Forderung</button>
     </div>

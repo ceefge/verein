@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Gruppe } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -42,7 +43,7 @@ onMounted(laden);
 <template>
   <div class="container medium">
     <div class="row" style="margin-bottom: .75rem">
-      <h1 style="margin: 0; border: 0">Gruppen</h1>
+      <h1 style="margin: 0; border: 0">Gruppen<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <button v-if="darf" class="btn" type="button" @click="neu.offen = !neu.offen">Neue Gruppe</button>
     </div>

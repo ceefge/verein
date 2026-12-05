@@ -5,6 +5,7 @@ import { api } from '@/api/client';
 import type { Dienst, DienstTeilnehmer } from '@/api/types';
 import { fmtDatum, fmtZahl, fmtZeit, fmtZeitraum } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /** Ein Arbeitsdienst: zusagen, Stunden einreichen (vor dem Ende mit Hinweis); der Einladende bestätigt oder weist zurück. */
 const props = defineProps<{ id: string }>();
@@ -101,7 +102,7 @@ function absagen() {
           <span v-if="d.abgesagt" class="tag bad">abgesagt</span>
           <span v-else-if="d.vorbei" class="tag">vorbei</span>
         </div>
-        <h1 style="margin-top: .5rem">{{ d.titel }}</h1>
+        <h1 style="margin-top: .5rem">{{ d.titel }}<SeitenKnoepfe /></h1>
         <p>
           <strong>{{ fmtZeitraum(d.beginn, d.ende, false) }}</strong> ({{ fmtZahl(d.dauer) }} Std.)
           <template v-if="d.ort"><br />{{ d.ort }}</template>

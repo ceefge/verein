@@ -1181,6 +1181,56 @@ namespace Verein.Data.Migrations
                     b.ToTable("auth_tokens", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.Kommentar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("BearbeitetAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bearbeitet_am");
+
+                    b.Property<Guid?>("ElternId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eltern_id");
+
+                    b.Property<DateTimeOffset>("ErstelltAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt_am");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Thema")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("thema");
+
+                    b.HasKey("Id")
+                        .HasName("pk_kommentare");
+
+                    b.HasIndex("ElternId")
+                        .HasDatabaseName("ix_kommentare_eltern_id");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_kommentare_konto_id");
+
+                    b.HasIndex("Thema", "ErstelltAm")
+                        .HasDatabaseName("ix_kommentare_thema_erstellt_am");
+
+                    b.ToTable("kommentare", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.Konto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1655,6 +1705,22 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_auth_tokens_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.Kommentar", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Kommentar", null)
+                        .WithMany()
+                        .HasForeignKey("ElternId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_kommentare_kommentare_eltern_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_kommentare_konten_konto_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.KontoRolle", b =>

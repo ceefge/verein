@@ -9,6 +9,7 @@ import HafenLageplan from '@/components/HafenLageplan.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtTag, fmtZahl, heuteIso, PLATZART_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -182,7 +183,7 @@ onMounted(async () => {
 
 <template>
   <div class="container">
-    <h1>Liegeplätze &amp; Hafen</h1>
+    <h1>Liegeplätze &amp; Hafen<SeitenKnoepfe /></h1>
     <nav class="tabs">
       <button type="button" :class="{ aktiv: tab === 'plaetze' }" @click="tab = 'plaetze'">Plätze</button>
       <button type="button" :class="{ aktiv: tab === 'boote' }" @click="tab = 'boote'">Boote<span class="zahl">{{ boote.length }}</span></button>
