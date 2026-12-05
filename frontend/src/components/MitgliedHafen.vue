@@ -1,25 +1,38 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '@/api/client';
-import type { MeinHafen } from '@/api/types';
+import type { Boot, MeinHafen } from '@/api/types';
+import BootFormular from '@/components/BootFormular.vue';
 import { fmtTag, fmtZahl, heuteIso } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /** Boote, Liege- und Winterlagerplätze sowie Wartelisteneinträge eines Mitglieds. */
-const props = defineProps<{ mitgliedId: string | 'ich' }>();
+const props = defineProps<{ mitgliedId: string | 'ich'; eigner?: { id: string; name: string } }>();
 const auth = useAuthStore();
 const daten = ref<MeinHafen | null>(null);
 const fehler = ref('');
 const heute = heuteIso();
 
-watch(() => props.mitgliedId, async () => {
+const meldung = ref('');
+const darf = computed(() => auth.hat('hafen.bearbeiten') && !!props.eigner);
+const formular = ref<{ boot: Boot | null } | null>(null);
+
+async function laden() {
   fehler.value = '';
   try {
     daten.value = await api.hafenMitglied(props.mitgliedId);
   } catch (e) {
     fehler.value = (e as Error).message;
   }
-}, { immediate: true });
+}
+
+watch(() => props.mitgliedId, laden, { immediate: true });
+
+async function gespeichert(name: string) {
+  meldung.value = `Boot „${name}“ gespeichert.`;
+  formular.value = null;
+  await laden();
+}
 
 const aktuell = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
 </script>
@@ -28,10 +41,17 @@ const aktuell = (b: { von: string; bis: string | null }) => b.von <= heute && (!
   <div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <template v-if="daten">
-      <h3 style="margin-top: 0">Boote</h3>
-      <p v-if="daten.boote.length === 0" class="muted">Kein Boot eingetragen.</p>
+      <div v-if="meldung" class="alert ok">{{ meldung }}</div>
+      <div class="row" style="justify-content: space-between">
+        <h3 style="margin-top: 0">Boote</h3>
+        <button v-if="darf && !formular" type="button" class="btn small" @click="formular = { boot: null }">Boot anlegen</button>
+      </div>
+      <BootFormular v-if="formular && eigner" :key="formular.boot?.id ?? 'neu'" :boot="formular.boot" :eigner="eigner"
+        @gespeichert="gespeichert" @abbrechen="formular = null" />
+      <p v-if="daten.boote.length === 0 && !formular" class="muted">Kein Boot eingetragen.</p>
       <div class="grid">
-        <div v-for="b in daten.boote" :key="b.id" class="card">
+        <div v-for="b in daten.boote" :key="b.id" class="card" :class="{ klickbar: darf }" :title="darf ? 'Bearbeiten' : undefined"
+          @click="darf && (formular = { boot: { ...b, eigner: eigner!.name } })">
           <strong>{{ b.name }}</strong> <span class="muted">{{ b.typ }}</span>
           <div class="small">{{ fmtZahl(b.laenge, 'm') }} × {{ fmtZahl(b.breite, 'm') }}, Tiefgang {{ fmtZahl(b.tiefgang, 'm') }}{{ b.kiel ? ', Kiel' : '' }}
             <template v-if="b.gewichtKg">, {{ fmtZahl(b.gewichtKg, 'kg') }}</template></div>

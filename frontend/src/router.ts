@@ -34,6 +34,8 @@ export const router = createRouter({
     { path: '/verwaltung/module', name: 'module', component: () => import('@/views/ModuleView.vue'), meta: { recht: 'system.module' } },
     { path: '/verwaltung/gruppen', name: 'gruppen', component: () => import('@/views/GruppenView.vue'), meta: { recht: 'mitglieder.lesen' } },
     { path: '/verwaltung/gruppen/:id', name: 'gruppe', component: () => import('@/views/GruppeView.vue'), meta: { recht: 'mitglieder.lesen' }, props: true },
+    { path: '/verwaltung/beitragsgruppen', name: 'beitragsgruppen', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { recht: 'mitglieder.lesen' } },
+    { path: '/verwaltung/beitragsgruppen/:id', name: 'beitragsgruppe', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { recht: 'mitglieder.lesen' }, props: true },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { recht: 'system.mail' } },
     { path: '/:rest(.*)*', redirect: '/' },
   ],

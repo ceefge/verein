@@ -53,4 +53,9 @@ public sealed class Beitragsgruppe
 
     /// <summary>Ersatz je nicht geleisteter Arbeitsstunde.</summary>
     public decimal Stundensatz { get; set; }
+
+    /// <summary>Inaktive Gruppen sind für neue Zuordnungen gesperrt; bestehende Zuordnungen bleiben (und werden weiter berechnet).</summary>
+    public bool Aktiv { get; set; } = true;
+
+    public const int MaxName = 100;
 }

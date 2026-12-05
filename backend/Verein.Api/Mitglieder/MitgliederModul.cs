@@ -28,7 +28,6 @@ public sealed class MitgliederModul : IVereinModul
 
     public sealed record ZuordnenRequest(IReadOnlyList<Guid> MitgliedIds);
 
-    public sealed record BeitragsgruppeDto(Guid Id, string Name, decimal Jahresbeitrag, decimal Sollstunden, decimal Stundensatz);
 
     public sealed record ListeEintrag(Guid Id, int Mitgliedsnummer, string Vorname, string Nachname, string Ort, string Email,
         DateOnly Eintritt, DateOnly? Austritt, bool HatKonto, IReadOnlyList<string> Gruppen);
@@ -52,9 +51,7 @@ public sealed class MitgliederModul : IVereinModul
         ArgumentNullException.ThrowIfNull(group);
 
         group.MapGet("/", ListeAsync).RequireRecht(Rechte.MitgliederLesen);
-        group.MapGet("/beitragsgruppen", async (VereinDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Beitragsgruppen.AsNoTracking().OrderByDescending(b => b.Jahresbeitrag).ThenBy(b => b.Name)
-                .Select(b => new BeitragsgruppeDto(b.Id, b.Name, b.Jahresbeitrag, b.Sollstunden, b.Stundensatz)).ToListAsync(ct)));
+        Beitragsgruppen.Map(group);
         group.MapGet("/ich", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var id = user.KontoId();
@@ -141,7 +138,7 @@ public sealed class MitgliederModul : IVereinModul
 
     private static async Task<IResult> AnlegenAsync(MitgliedRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
-        if (Pruefen(req) is { } fehler)
+        if ((Pruefen(req) ?? await Beitragsgruppen.PruefeZuordnungAsync(db, req.BeitragsgruppeId, null, ct)) is { } fehler)
         {
             return Results.ValidationProblem(fehler);
         }
@@ -171,7 +168,7 @@ public sealed class MitgliederModul : IVereinModul
             return Results.Forbid();
         }
 
-        if (Pruefen(req) is { } fehler)
+        if ((Pruefen(req) ?? await Beitragsgruppen.PruefeZuordnungAsync(db, req.BeitragsgruppeId, m.BeitragsgruppeId, ct)) is { } fehler)
         {
             return Results.ValidationProblem(fehler);
         }

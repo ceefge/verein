@@ -122,7 +122,8 @@ function gruppeUmschalten(id: string, an: boolean) {
     <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
     <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
-    <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef"
+      :eigner="mitglied ? { id: mitglied.id, name: `${mitglied.vorname} ${mitglied.nachname}` } : undefined" />
     <form v-else-if="neu || mitglied" class="card" @submit.prevent="speichern">
       <p v-if="!neu && !allesBearbeiten && darfBearbeiten" class="alert info small">
         Du kannst deine Kontaktdaten ändern. Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.
@@ -147,8 +148,8 @@ function gruppeUmschalten(id: string, an: boolean) {
             <label for="bg">Beitragsgruppe</label>
             <select id="bg" v-model="f.beitragsgruppeId" :disabled="!neu && !allesBearbeiten">
               <option :value="null">– keine –</option>
-              <option v-for="b in beitragsgruppen" :key="b.id" :value="b.id">
-                {{ b.name }} ({{ fmtEuro(b.jahresbeitrag) }}<template v-if="b.sollstunden">, {{ b.sollstunden }} Std.</template>)
+              <option v-for="b in beitragsgruppen.filter((x) => x.aktiv || x.id === mitglied?.beitragsgruppeId)" :key="b.id" :value="b.id">
+                {{ b.name }}{{ b.aktiv ? '' : ' – inaktiv' }} ({{ fmtEuro(b.jahresbeitrag) }}<template v-if="b.sollstunden">, {{ b.sollstunden }} Std.</template>)
               </option>
             </select>
           </div>

@@ -902,6 +902,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Aktiv")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("aktiv");
+
                     b.Property<decimal>("Jahresbeitrag")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")

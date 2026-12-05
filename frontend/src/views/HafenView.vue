@@ -2,8 +2,9 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { Anlage, Bereich, BereichKurz, Boot, BootEingabe, MitgliedListe, Platz, Platzart, Warteeintrag } from '@/api/types';
+import type { Anlage, Bereich, BereichKurz, Boot, MitgliedListe, Platz, Platzart, Warteeintrag } from '@/api/types';
 import HafenAbrechnung from '@/components/HafenAbrechnung.vue';
+import BootFormular from '@/components/BootFormular.vue';
 import HafenLageplan from '@/components/HafenLageplan.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtTag, fmtZahl, heuteIso, PLATZART_TEXT } from '@/format';
@@ -106,10 +107,7 @@ async function bootslistePdf() {
     fehler.value = (e as Error).message;
   }
 }
-const bootForm = reactive<BootEingabe & { offen: boolean; id: string | null; eignerName: string }>({
-  offen: false, id: null, eignerName: '', name: '', typ: '', eignerId: '', laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null,
-  kennzeichen: '', version: 0,
-});
+const bootForm = reactive<{ offen: boolean; id: string | null; boot: Boot | null }>({ offen: false, id: null, boot: null });
 let bootTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function ladeBoote() {
@@ -126,24 +124,14 @@ watch(bootSuche, () => {
 });
 
 function bootBearbeiten(b: Boot | null) {
-  Object.assign(bootForm, b
-    ? { ...b, offen: true, id: b.id, eignerName: b.eigner }
-    : { offen: true, id: null, eignerName: '', name: '', typ: '', eignerId: '', laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', version: 0 });
+  Object.assign(bootForm, { offen: true, id: b?.id ?? null, boot: b });
 }
 
-async function bootSpeichern() {
+async function bootGespeichert(name: string) {
   fehler.value = '';
-  meldung.value = '';
-  const { offen: _o, id, eignerName: _e, ...daten } = bootForm;
-  try {
-    if (id) await api.bootAendern(id, daten);
-    else await api.bootAnlegen(daten);
-    meldung.value = `Boot „${daten.name}“ gespeichert.`;
-    bootForm.offen = false;
-    await ladeBoote();
-  } catch (e) {
-    fehler.value = (e as Error).message;
-  }
+  meldung.value = `Boot „${name}“ gespeichert.`;
+  bootForm.offen = false;
+  await ladeBoote();
 }
 
 // ---------- Warteliste ----------
@@ -279,29 +267,8 @@ onMounted(async () => {
         <button type="button" class="btn secondary small" @click="bootslistePdf">Bootsliste (PDF)</button>
         <button v-if="darf" type="button" class="btn small" @click="bootBearbeiten(null)">Neues Boot</button>
       </div>
-      <form v-if="bootForm.offen" class="card" style="margin-bottom: 1rem" @submit.prevent="bootSpeichern">
-        <h3 style="margin-top: 0">{{ bootForm.id ? `Boot „${bootForm.name}“ bearbeiten` : 'Neues Boot' }}</h3>
-        <div class="field">
-          <label>Eigner</label>
-          <div v-if="bootForm.eignerId" class="row"><strong>{{ bootForm.eignerName }}</strong>
-            <button class="link small" type="button" @click="bootForm.eignerId = ''">ändern</button></div>
-          <MitgliedSuche v-else @waehlen="(m) => { bootForm.eignerId = m.id; bootForm.eignerName = `${m.vorname} ${m.nachname}`; }" />
-        </div>
-        <div class="fields">
-          <div class="field"><label for="bn">Name</label><input id="bn" v-model="bootForm.name" required maxlength="100" /></div>
-          <div class="field"><label for="bt">Typ</label><input id="bt" v-model="bootForm.typ" maxlength="100" /></div>
-          <div class="field"><label for="bl">Länge (m)</label><input id="bl" v-model.number="bootForm.laenge" type="number" step="0.01" min="1" required /></div>
-          <div class="field"><label for="bb">Breite (m)</label><input id="bb" v-model.number="bootForm.breite" type="number" step="0.01" min="0.5" required /></div>
-          <div class="field"><label for="btg">Tiefgang (m)</label><input id="btg" v-model.number="bootForm.tiefgang" type="number" step="0.01" min="0" required /></div>
-          <div class="field"><label for="bg">Gewicht (kg)</label><input id="bg" v-model.number="bootForm.gewichtKg" type="number" min="0" /></div>
-          <div class="field"><label for="bk">Kennzeichen</label><input id="bk" v-model="bootForm.kennzeichen" maxlength="50" /></div>
-        </div>
-        <label class="check" style="margin-bottom: .75rem"><input v-model="bootForm.kiel" type="checkbox" /> Kielboot (darf nicht trockenfallen)</label>
-        <div class="row">
-          <button class="btn small" type="submit" :disabled="!bootForm.eignerId">Speichern</button>
-          <button class="btn secondary small" type="button" @click="bootForm.offen = false">Abbrechen</button>
-        </div>
-      </form>
+      <BootFormular v-if="bootForm.offen" :key="bootForm.id ?? 'neu'" :boot="bootForm.boot"
+        @gespeichert="bootGespeichert" @abbrechen="bootForm.offen = false" />
       <div class="table-wrap">
         <table>
           <thead>

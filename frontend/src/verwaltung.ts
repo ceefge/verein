@@ -15,6 +15,9 @@ export function useVerwaltung() {
     if (auth.hat('mitglieder.lesen')) {
       e.push({ pfad: '/verwaltung/gruppen', titel: 'Gruppen', text: 'Gruppen anlegen, umbenennen, Mitglieder zuordnen. Jede Gruppe hat ihren Chat-Kanal.' });
     }
+    if (auth.hat('mitglieder.lesen') && auth.modulAktiv('beitraege')) {
+      e.push({ pfad: '/verwaltung/beitragsgruppen', titel: 'Beitragsgruppen', text: 'Jahresbeitrag und Arbeitsstunden je Gruppe, neue Gruppen anlegen, inaktiv setzen, zugeordnete Mitglieder.' });
+    }
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
     }

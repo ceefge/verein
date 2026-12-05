@@ -165,7 +165,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("beitragsgruppen", "mitglieder");
             e.HasIndex(x => x.Name).IsUnique();
-            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Name).HasMaxLength(Beitragsgruppe.MaxName);
+            e.Property(x => x.Aktiv).HasDefaultValue(true);
         });
         b.Entity<Gruppe>(e =>
         {

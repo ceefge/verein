@@ -1,4 +1,6 @@
 import type {
+  BeitragsgruppeEingabe,
+  BeitragsgruppeMitglied,
   Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootEingabe, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
@@ -169,6 +171,10 @@ export const api = {
   gruppeZuordnen: (id: string, mitgliedIds: string[]) => json<{ anzahl: number }>('POST', `/api/mitglieder/gruppen/${id}/mitglieder`, { mitgliedIds }),
   gruppeEntfernen: (id: string, mitgliedId: string) => json<void>('DELETE', `/api/mitglieder/gruppen/${id}/mitglieder/${mitgliedId}`),
   beitragsgruppen: () => json<Beitragsgruppe[]>('GET', '/api/mitglieder/beitragsgruppen'),
+  beitragsgruppeAnlegen: (g: BeitragsgruppeEingabe) => json<{ id: string }>('POST', '/api/mitglieder/beitragsgruppen', g),
+  beitragsgruppeAendern: (id: string, g: BeitragsgruppeEingabe) => json<void>('PUT', `/api/mitglieder/beitragsgruppen/${id}`, g),
+  beitragsgruppeMitglieder: (id: string, alle: boolean) =>
+    json<BeitragsgruppeMitglied[]>('GET', `/api/mitglieder/beitragsgruppen/${id}/mitglieder${qs({ alle: alle ? 'true' : undefined })}`),
   historie: (id: string, art?: string) => json<Ereignis[]>('GET', `/api/mitglieder/${id}/historie${qs({ art })}`),
   notiz: (id: string, art: 'Notiz' | 'Kontakt', datum: string, text: string) => json<void>('POST', `/api/mitglieder/${id}/historie`, { art, datum, text }),
 

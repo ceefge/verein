@@ -192,6 +192,23 @@ export interface Beitragsgruppe {
   jahresbeitrag: number;
   sollstunden: number;
   stundensatz: number;
+  aktiv: boolean;
+  /** aktive Mitglieder heute (nur mit mitglieder.lesen, sonst 0) */
+  mitglieder: number;
+  /** alle zugeordneten, auch ausgetretene */
+  gesamt: number;
+}
+
+export type BeitragsgruppeEingabe = Pick<Beitragsgruppe, 'name' | 'jahresbeitrag' | 'sollstunden' | 'stundensatz' | 'aktiv'>;
+
+export interface BeitragsgruppeMitglied {
+  id: string;
+  mitgliedsnummer: number;
+  name: string;
+  ort: string | null;
+  eintritt: string;
+  austritt: string | null;
+  aktiv: boolean;
 }
 
 export type EreignisArt =
