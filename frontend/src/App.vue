@@ -8,6 +8,7 @@ import { useVerwaltung } from '@/verwaltung';
 const auth = useAuthStore();
 const chat = useChatStore();
 const router = useRouter();
+const basis = import.meta.env.BASE_URL;
 const route = useRoute();
 const verwaltung = useVerwaltung();
 const menueOffen = ref(false);
@@ -47,14 +48,14 @@ async function abmelden() {
   <header class="topbar">
     <div class="topbar-inner">
       <RouterLink to="/" class="brand">
-        <img src="/brand/svw-stander.png" alt="" width="58" height="44" class="brand-logo" />
+        <img :src="`${basis}brand/svw-stander.png`" alt="" width="58" height="44" class="brand-logo" />
         <span class="brand-text">
           <span class="brand-name">Vereinsverwaltung</span>
           <span class="brand-sub">Segelverein »Weser« e.V. · PoC</span>
         </span>
       </RouterLink>
       <nav v-if="auth.isLoggedIn" class="nav">
-        <RouterLink to="/">Übersicht</RouterLink>
+        <RouterLink to="/" class="start">Übersicht</RouterLink>
         <RouterLink v-if="auth.modulAktiv('events')" to="/termine">Termine</RouterLink>
         <RouterLink v-if="chatAktiv" to="/chat" class="nav-chat">
           Chat<span v-if="chat.ungelesen > 0" class="badge">{{ chat.ungelesen > 99 ? '99+' : chat.ungelesen }}</span>

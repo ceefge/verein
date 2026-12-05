@@ -16,7 +16,10 @@ public sealed class AppOptions
     /// <summary>Winterlager je Winter und Meter Bootslänge.</summary>
     public decimal WinterlagerGebuehrJeMeter { get; set; } = 30m;
 
-    /// <summary>Öffentliche Adresse der Anwendung für Links in Mails.</summary>
+    /// <summary>Unterpfad hinter dem Reverse Proxy, z. B. <c>/verein</c> (leer = Wurzel).</summary>
+    public string BasisPfad { get; set; } = string.Empty;
+
+    /// <summary>Öffentliche Adresse der Anwendung inkl. Basispfad für Links in Mails.</summary>
     public string BasisUrl { get; set; } = "http://localhost:5130";
 
     /// <summary>Zahlungsziel auf Rechnungen in Tagen.</summary>

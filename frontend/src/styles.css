@@ -40,7 +40,7 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 .75rem; }
 #app > main { flex: 1; width: 100%; }
 .nav { margin-left: auto; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .nav a, .nav .link { color: rgba(255, 255, 255, .8); text-decoration: none; }
-.nav a.router-link-active:not([href="/"]), .nav a.router-link-exact-active { color: #fff; font-weight: 600; }
+.nav a.router-link-active:not(.start), .nav a.router-link-exact-active { color: #fff; font-weight: 600; }
 .nav-user { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-chat { position: relative; }
 .badge { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; margin-left: .3rem; border-radius: 999px; background: var(--red);

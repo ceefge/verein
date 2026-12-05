@@ -10,7 +10,7 @@ declare module 'vue-router' {
 }
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'start', component: () => import('@/views/StartView.vue') },
     { path: '/anmelden', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { oeffentlich: true } },

@@ -1,0 +1,57 @@
+# PoC-Betrieb hinter dem Caddy von Quescall: https://quescall.csbg.de/verein
+# Start auf dem Server:  docker compose -f docker-compose.production.yml --env-file .env.production up -d --build
+# Voraussetzung: Quescall läuft (Netz QUESCALL_NETZ) und der Caddyfile-Block aus deploy/Caddyfile.verein ist eingetragen.
+name: verein
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-verein}
+      - POSTGRES_USER=${POSTGRES_USER:-verein}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-verein} -d ${POSTGRES_DB:-verein}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [intern]
+
+  app:
+    build:
+      context: .
+      args:
+        VEREIN_BASIS: /verein/
+    container_name: verein-app
+    restart: unless-stopped
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=db;Database=${POSTGRES_DB:-verein};Username=${POSTGRES_USER:-verein};Password=${POSTGRES_PASSWORD}
+      - App__BasisPfad=/verein
+      - App__BasisUrl=https://${DOMAIN:-quescall.csbg.de}/verein
+      - App__TrustForwardedHeaders=true
+      - App__DemoDaten=${DEMO_DATEN:-true}
+      - App__Mail__Host=${SMTP_HOST:-}
+      - App__Mail__Port=${SMTP_PORT:-587}
+      - App__Mail__Benutzer=${SMTP_USER:-}
+      - App__Mail__Kennwort=${SMTP_PASSWORD:-}
+      - App__Mail__Von=${SMTP_FROM:-verwaltung@verein.local}
+    volumes:
+      - dp_keys:/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [intern, quescall]
+
+volumes:
+  pgdata:
+  dp_keys:
+
+networks:
+  intern:
+  quescall:
+    external: true
+    name: ${QUESCALL_NETZ:-quescall_quescall-net}

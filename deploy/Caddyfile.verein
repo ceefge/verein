@@ -1,0 +1,12 @@
+# Im Quescall-Caddyfile innerhalb von „quescall.csbg.de { … }“ eintragen und das bisherige
+# „reverse_proxy app:5000“ in einen handle-Block setzen (handle-Blöcke schließen sich gegenseitig aus):
+#
+#   handle /verein* {
+#       reverse_proxy verein-app:8080
+#   }
+#   handle {
+#       reverse_proxy app:5000
+#   }
+#
+# Kein handle_path: die App erwartet den Pfad /verein selbst (App:BasisPfad). WebSockets (Chat) reicht Caddy automatisch durch.
+# Danach: docker exec quescall-caddy caddy reload --config /etc/caddy/Caddyfile

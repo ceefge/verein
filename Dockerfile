@@ -6,6 +6,9 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# Basispfad, z. B. /verein/ für https://quescall.csbg.de/verein – zur Laufzeit App__BasisPfad gleich setzen.
+ARG VEREIN_BASIS=/
+ENV VEREIN_BASIS=${VEREIN_BASIS}
 # vite.config.ts schreibt nach ../backend/Verein.Api/wwwroot
 RUN npx vite build
 

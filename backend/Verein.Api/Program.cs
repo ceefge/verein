@@ -93,6 +93,27 @@ if (trustProxy)
 }
 
 app.UseExceptionHandler();
+
+// Betrieb unter einem Unterpfad, z. B. https://quescall.csbg.de/verein (App:BasisPfad = /verein). Das Frontend muss mit
+// demselben Pfad gebaut sein (VEREIN_BASIS). Danach explizit UseRouting, damit nach dem Abtrennen geroutet wird.
+var basisPfad = app.Configuration["App:BasisPfad"]?.TrimEnd('/');
+if (!string.IsNullOrEmpty(basisPfad))
+{
+    app.UsePathBase(basisPfad);
+    app.Use((ctx, next) =>
+    {
+        // „/verein“ ohne Schrägstrich → „/verein/“, sonst stimmen relative Bezüge im Browser nicht.
+        if (ctx.Request.PathBase.HasValue && !ctx.Request.Path.HasValue)
+        {
+            ctx.Response.Redirect(ctx.Request.PathBase + "/" + ctx.Request.QueryString);
+            return Task.CompletedTask;
+        }
+
+        return next(ctx);
+    });
+}
+
+app.UseRouting();
 app.UseDefaultFiles();
 // index.html nie aus dem Cache (verweist auf die gehashten Bundles des aktuellen Builds), /assets dagegen lange.
 app.UseStaticFiles(new StaticFileOptions

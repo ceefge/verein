@@ -66,3 +66,9 @@ cd frontend && npm run typecheck
 - Excel-Import, Rollenverwaltung in der Oberfläche, iCal-Feed.
 - Integrationstests (Testcontainers).
 - Grafischer Lageplan, Eignergemeinschaften, Krantermine; Beiträge anteilig bei Eintritt im Jahr; SEPA und CAMT-Import.
+
+## Betrieb unter quescall.csbg.de/verein
+
+Die App kann unter einem Unterpfad laufen: Frontend mit `VEREIN_BASIS=/verein/` bauen (Docker-Build-Argument), Backend mit
+`App__BasisPfad=/verein`. `docker-compose.production.yml` setzt beides, hängt den Container `verein-app` ins Netz von Quescall
+und braucht nur `POSTGRES_PASSWORD` (optional SMTP). Den Caddy-Eintrag zeigt `deploy/Caddyfile.verein`.

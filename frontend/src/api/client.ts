@@ -14,6 +14,10 @@ export class ApiError extends Error {
 }
 
 const STORAGE_KEY = 'verein.session';
+
+/** Basispfad der App (Vite `base`, z. B. „/verein/“); API-Pfade im Code beginnen mit „/api“. */
+export const BASIS = import.meta.env.BASE_URL;
+export const url = (pfad: string) => BASIS + pfad.replace(/^\//, '');
 type Listener = (s: Session | null) => void;
 const listeners = new Set<Listener>();
 
@@ -54,7 +58,7 @@ async function refresh(): Promise<boolean> {
   if (!session) return false;
   refreshing ??= (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', {
+      const res = await fetch(url('/api/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: session?.refreshToken }),
@@ -76,7 +80,7 @@ async function raw(method: string, path: string, body?: unknown, retry = true): 
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
-  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(url(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (res.status === 401 && retry && session) {
     if (await refresh()) return raw(method, path, body, false);
   }

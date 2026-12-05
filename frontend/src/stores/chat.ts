@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
-import { accessToken, api } from '@/api/client';
+import { accessToken, api, url } from '@/api/client';
 import type { Kanal, Nachricht } from '@/api/types';
 
 /**
@@ -36,7 +36,7 @@ export const useChatStore = defineStore('chat', () => {
   async function verbinden(eigeneKontoId: string) {
     if (hub && hub.state !== HubConnectionState.Disconnected) return;
     hub = new HubConnectionBuilder()
-      .withUrl('/hubs/chat', { accessTokenFactory: () => accessToken() })
+      .withUrl(url('/hubs/chat'), { accessTokenFactory: () => accessToken() })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
       .build();
