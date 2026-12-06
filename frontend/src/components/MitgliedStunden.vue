@@ -112,7 +112,7 @@ function terminGewaehlt() {
           <tbody>
             <tr v-for="e in daten.einsaetze" :key="e.id">
               <td>{{ fmtTag(e.datum) }}</td>
-              <td>{{ e.taetigkeit }}<div v-if="e.termin" class="small muted">{{ e.termin }}</div><div v-if="e.begruendung" class="small muted">{{ e.begruendung }}</div></td>
+              <td>{{ e.taetigkeit }}<div v-if="e.termin" class="small muted">{{ e.termin }}</div><div v-if="e.stundenzettelId" class="small muted">vom Stundenzettel<template v-if="auth.hat('arbeitsstunden.stundenzettel')"> · <RouterLink :to="`/arbeitsstunden/zettel/${e.stundenzettelId}`">öffnen</RouterLink></template></div><div v-if="e.begruendung" class="small muted">{{ e.begruendung }}</div></td>
               <td class="zahl">{{ fmtZahl(e.stunden) }}</td>
               <td><span class="tag" :class="STATUS_KLASSE[e.status]">{{ STATUS_TEXT[e.status] }}</span></td>
               <td class="zahl"><button v-if="e.darfLoeschen" class="link small" type="button" @click="loeschen(e.id)">löschen</button></td>

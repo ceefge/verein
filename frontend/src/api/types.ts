@@ -299,6 +299,52 @@ export interface Einsatz {
   darfLoeschen: boolean;
   /** Dauer des Arbeitsdienstes in Stunden (nur bei Einsätzen zu einem Dienst). */
   geplant?: number | null;
+  /** Zentral von einem Stundenzettel übernommen. */
+  stundenzettelId?: string | null;
+}
+
+export interface ZettelKurz {
+  id: string;
+  datum: string;
+  bezeichnung: string;
+  terminId: string | null;
+  termin: string | null;
+  zeilen: number;
+  stunden: number;
+  erfasstVon: string | null;
+  erfasstAm: string;
+}
+
+export interface ZettelZeile {
+  id: string;
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  datum: string;
+  stunden: number;
+  taetigkeit: string;
+  status: EinsatzStatus;
+}
+
+export interface Zettel {
+  id: string;
+  datum: string;
+  bezeichnung: string;
+  terminId: string | null;
+  termin: string | null;
+  bemerkung: string;
+  erfasstVon: string | null;
+  erfasstAm: string;
+  geaendertAm: string | null;
+  zeilen: ZettelZeile[];
+}
+
+export interface ZettelEingabe {
+  datum: string;
+  bezeichnung: string;
+  terminId: string | null;
+  bemerkung: string;
+  zeilen: { id: string | null; mitgliedId: string; stunden: number; taetigkeit: string; datum: string | null }[];
 }
 
 export interface Stundenkonto {

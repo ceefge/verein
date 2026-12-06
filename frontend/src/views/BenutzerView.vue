@@ -13,6 +13,7 @@ const RECHT_TEXT: Record<string, string> = {
   'mitglieder.lesen': 'Mitglieder lesen', 'mitglieder.bearbeiten': 'Mitglieder bearbeiten', 'gruppen.bearbeiten': 'Gruppen bearbeiten',
   'events.bearbeiten': 'Termine bearbeiten', 'chat.moderieren': 'Chat moderieren', 'beitraege.lesen': 'Beiträge lesen',
   'beitraege.bearbeiten': 'Beiträge bearbeiten', 'arbeitsstunden.bestaetigen': 'Arbeitsstunden bestätigen',
+  'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
   'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',
   'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
 };

@@ -2,10 +2,10 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Einsatz, KontoZeile } from '@/api/types';
+import type { Einsatz, KontoZeile, ZettelKurz } from '@/api/types';
 import DiensteListe from '@/components/DiensteListe.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
-import { fmtEuro, fmtTag, fmtZahl } from '@/format';
+import { fmtEuro, fmtRelativ, fmtTag, fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
@@ -13,6 +13,9 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const pruefer = computed(() => auth.hat('arbeitsstunden.bestaetigen'));
+// Stundenzettel zentral eingeben: Geschäftsstelle, Vorstand, Admin.
+const zettelRecht = computed(() => auth.hat('arbeitsstunden.stundenzettel'));
+const uebersicht = computed(() => pruefer.value || zettelRecht.value);
 // Wer einlädt, prüft die Stunden zu seinen Arbeitsdiensten.
 const einlader = computed(() => pruefer.value || auth.hat('arbeitsdienst.einladen'));
 const fehler = ref('');
@@ -21,7 +24,10 @@ const meldung = ref('');
 const tab = computed({
   get: () => {
     const t = route.query.tab as string;
-    if (pruefer.value && t === 'uebersicht') return t;
+    if (uebersicht.value && t === 'uebersicht') return t;
+    if (zettelRecht.value && t === 'zettel') return t;
+    // Ohne eigene Mitgliedschaft (z. B. Geschäftsstelle) direkt zu den Stundenzetteln.
+    if (!t && zettelRecht.value && !auth.konto?.mitgliedId) return 'zettel';
     if (einlader.value && t === 'pruefen') return t;
     if (t === 'mein' && auth.konto?.mitgliedId) return t;
     return 'dienste';
@@ -75,7 +81,7 @@ const summe = computed(() => ({
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function ladeKonten() {
-  if (!pruefer.value) return;
+  if (!uebersicht.value) return;
   try {
     konten.value = await api.stundenKonten(jahr.value, suche.value, nurFehl.value);
   } catch (e) {
@@ -83,13 +89,28 @@ async function ladeKonten() {
   }
 }
 
+// ---------- Stundenzettel ----------
+const zettelJahr = ref(new Date().getFullYear());
+const zettel = ref<ZettelKurz[]>([]);
+const zettelSumme = computed(() => zettel.value.reduce((a, z) => a + z.stunden, 0));
+
+async function ladeZettel() {
+  if (!zettelRecht.value) return;
+  try {
+    zettel.value = await api.zettelListe(zettelJahr.value);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+watch(zettelJahr, ladeZettel);
 watch([jahr, nurFehl], ladeKonten);
 watch(suche, () => {
   clearTimeout(timer);
   timer = setTimeout(ladeKonten, 250);
 });
 
-onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
+onMounted(() => Promise.all([ladeOffen(), ladeKonten(), ladeZettel()]));
 </script>
 
 <template>
@@ -99,7 +120,8 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
       <button type="button" :class="{ aktiv: tab === 'dienste' }" @click="tab = 'dienste'">Arbeitsdienste</button>
       <button v-if="auth.konto?.mitgliedId" type="button" :class="{ aktiv: tab === 'mein' }" @click="tab = 'mein'">Meine Stunden</button>
       <button v-if="einlader" type="button" :class="{ aktiv: tab === 'pruefen' }" @click="tab = 'pruefen'">Zu prüfen<span class="zahl">{{ offen.length }}</span></button>
-      <button v-if="pruefer" type="button" :class="{ aktiv: tab === 'uebersicht' }" @click="tab = 'uebersicht'">Übersicht</button>
+      <button v-if="zettelRecht" type="button" :class="{ aktiv: tab === 'zettel' }" @click="tab = 'zettel'">Stundenzettel</button>
+      <button v-if="uebersicht" type="button" :class="{ aktiv: tab === 'uebersicht' }" @click="tab = 'uebersicht'">Übersicht</button>
     </nav>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
@@ -141,6 +163,34 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten()]));
               </tr>
             </template>
             <tr v-if="offen.length === 0"><td colspan="5" class="muted">Nichts zu prüfen.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template v-if="tab === 'zettel'">
+      <div class="row" style="margin-bottom: .75rem">
+        <RouterLink class="btn" to="/arbeitsstunden/zettel/neu">+ Stundenzettel eingeben</RouterLink>
+        <select v-model.number="zettelJahr" style="width: auto">
+          <option v-for="j in [0, 1, 2].map((d) => new Date().getFullYear() - d)" :key="j" :value="j">{{ j }}</option>
+        </select>
+        <span class="small muted">{{ zettel.length }} Zettel · {{ fmtZahl(zettelSumme) }} Stunden</span>
+      </div>
+      <p class="small muted" style="margin-top: 0">
+        Papier-Stundenzettel (z. B. Listen vom Arbeitsdienst) zentral abtippen. Die Stunden gelten damit als bestätigt und stehen im Jahreskonto der Mitglieder.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Datum</th><th>Bezeichnung</th><th class="zahl">Mitglieder</th><th class="zahl">Stunden</th><th>Eingegeben</th></tr></thead>
+          <tbody>
+            <tr v-for="z in zettel" :key="z.id" class="klickbar" @click="router.push(`/arbeitsstunden/zettel/${z.id}`)">
+              <td>{{ fmtTag(z.datum) }}</td>
+              <td>{{ z.bezeichnung }}<div v-if="z.termin && z.termin !== z.bezeichnung" class="small muted">Arbeitsdienst: {{ z.termin }}</div></td>
+              <td class="zahl">{{ z.zeilen }}</td>
+              <td class="zahl">{{ fmtZahl(z.stunden) }}</td>
+              <td class="small">{{ z.erfasstVon ?? '' }} · {{ fmtRelativ(z.erfasstAm) }}</td>
+            </tr>
+            <tr v-if="zettel.length === 0"><td colspan="5" class="muted">Noch keine Stundenzettel {{ zettelJahr }}.</td></tr>
           </tbody>
         </table>
       </div>

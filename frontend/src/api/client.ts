@@ -1,4 +1,5 @@
 import type {
+  Zettel, ZettelEingabe, ZettelKurz,
   AbrechnungFilter,
   BenutzerEingabe,
   BenutzerZeile,
@@ -206,6 +207,11 @@ export const api = {
     json<{ id: string; status: string }>('POST', '/api/arbeitsstunden', e),
   stundenPruefen: (id: string, bestaetigt: boolean, begruendung: string) => json<void>('POST', `/api/arbeitsstunden/${id}/pruefen`, { bestaetigt, begruendung }),
   stundenLoeschen: (id: string) => json<void>('DELETE', `/api/arbeitsstunden/${id}`),
+  zettelListe: (jahr: number) => json<ZettelKurz[]>('GET', `/api/arbeitsstunden/zettel${qs({ jahr })}`),
+  zettel: (id: string) => json<Zettel>('GET', `/api/arbeitsstunden/zettel/${id}`),
+  zettelAnlegen: (z: ZettelEingabe) => json<{ id: string; zeilen: number; stunden: number }>('POST', '/api/arbeitsstunden/zettel', z),
+  zettelAendern: (id: string, z: ZettelEingabe) => json<Zettel>('PUT', `/api/arbeitsstunden/zettel/${id}`, z),
+  zettelLoeschen: (id: string) => json<void>('DELETE', `/api/arbeitsstunden/zettel/${id}`),
 
   // Hafen
   bereiche: () => json<BereichKurz[]>('GET', '/api/hafen/bereiche'),

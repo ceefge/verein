@@ -37,6 +37,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Nummernkreis> Nummernkreise => Set<Nummernkreis>();
 
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
+    public DbSet<Stundenzettel> Stundenzettel => Set<Stundenzettel>();
 
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
@@ -304,6 +305,16 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Termin>().WithMany().HasForeignKey(x => x.TerminId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Stundenzettel>().WithMany().HasForeignKey(x => x.StundenzettelId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Stundenzettel>(e =>
+        {
+            e.ToTable("stundenzettel", "arbeitsdienst");
+            e.HasIndex(x => x.Datum);
+            e.Property(x => x.Bezeichnung).HasMaxLength(300);
+            e.Property(x => x.Bemerkung).HasMaxLength(1000);
+            e.HasOne<Termin>().WithMany().HasForeignKey(x => x.TerminId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
         });
     }
 

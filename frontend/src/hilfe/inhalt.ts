@@ -164,6 +164,15 @@ export const hilfe: HilfeAbschnitt[] = [
           'Mit dem Recht „Arbeitsstunden bestätigen“ siehst du offene Einträge und bestätigst oder lehnst sie ab („Alle bestätigen“ für alle sichtbaren). Die „Übersicht“ zeigt Soll und Ist aller Mitglieder.',
         ],
       },
+      {
+        id: 'stunden-zettel', titel: 'Stundenzettel zentral eingeben', stichworte: ['stundenzettel', 'zettel', 'geschäftsstelle', 'papier', 'liste', 'abtippen'],
+        text: [
+          'Papier-Stundenzettel (z. B. die Liste vom Arbeitsdienst oder vom Aushang) gibt die Geschäftsstelle zentral ein; das dürfen außerdem Vorstand und Admin (Recht „Stundenzettel zentral eingeben“, Berechtigungsgruppe „Geschäftsstelle“).',
+          'Unter „Arbeitsstunden → Stundenzettel“ öffnet „+ Stundenzettel eingeben“ die Eingabe: oben Datum, Bezeichnung und auf Wunsch der Arbeitsdienst, darunter je Zeile Mitglied und Stunden. Schnell abtippen: Name oder Mitgliedsnummer eingeben, Enter, Stunden, Enter – schon steht der Cursor in der nächsten Zeile. Tätigkeit und Datum je Zeile nur ausfüllen, wenn sie vom Kopf abweichen. Strg+Enter speichert.',
+          'Gespeicherte Stunden gelten sofort als bestätigt, zählen fürs Jahreskonto und stehen in der Historie des Mitglieds. Ein Zettel lässt sich später öffnen und korrigieren (Stunden, Mitglied, Zeilen hinzufügen oder entfernen) oder ganz löschen – auch das wird in der Historie vermerkt.',
+          'Steht ein Mitglied zum gewählten Arbeitsdienst schon mit eingereichten Stunden im System, lehnt das Speichern die Zeile ab; diese Einreichung bitte unter „Zu prüfen“ bestätigen.',
+        ],
+      },
     ],
   },
   {

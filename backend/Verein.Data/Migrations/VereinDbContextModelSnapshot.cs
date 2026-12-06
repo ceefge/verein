@@ -68,6 +68,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("stunden");
 
+                    b.Property<Guid?>("StundenzettelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stundenzettel_id");
+
                     b.Property<string>("Taetigkeit")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -78,11 +82,18 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("termin_id");
 
+                    b.Property<int?>("ZettelZeile")
+                        .HasColumnType("integer")
+                        .HasColumnName("zettel_zeile");
+
                     b.HasKey("Id")
                         .HasName("pk_einsaetze");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_einsaetze_status");
+
+                    b.HasIndex("StundenzettelId")
+                        .HasDatabaseName("ix_einsaetze_stundenzettel_id");
 
                     b.HasIndex("TerminId")
                         .HasDatabaseName("ix_einsaetze_termin_id");
@@ -91,6 +102,60 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_einsaetze_mitglied_id_datum");
 
                     b.ToTable("einsaetze", "arbeitsdienst");
+                });
+
+            modelBuilder.Entity("Verein.Core.Arbeitsdienst.Stundenzettel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("bezeichnung");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<DateTimeOffset>("ErfasstAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erfasst_am");
+
+                    b.Property<Guid?>("ErfasstVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erfasst_von");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("TerminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("termin_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stundenzettel");
+
+                    b.HasIndex("Datum")
+                        .HasDatabaseName("ix_stundenzettel_datum");
+
+                    b.HasIndex("ErfasstVon")
+                        .HasDatabaseName("ix_stundenzettel_erfasst_von");
+
+                    b.HasIndex("TerminId")
+                        .HasDatabaseName("ix_stundenzettel_termin_id");
+
+                    b.ToTable("stundenzettel", "arbeitsdienst");
                 });
 
             modelBuilder.Entity("Verein.Core.Chat.Kanal", b =>
@@ -1643,11 +1708,32 @@ namespace Verein.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_einsaetze_mitglieder_mitglied_id");
 
+                    b.HasOne("Verein.Core.Arbeitsdienst.Stundenzettel", null)
+                        .WithMany()
+                        .HasForeignKey("StundenzettelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_einsaetze_stundenzettel_stundenzettel_id");
+
                     b.HasOne("Verein.Core.Events.Termin", null)
                         .WithMany()
                         .HasForeignKey("TerminId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_einsaetze_termine_termin_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Arbeitsdienst.Stundenzettel", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErfasstVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_stundenzettel_konten_erfasst_von");
+
+                    b.HasOne("Verein.Core.Events.Termin", null)
+                        .WithMany()
+                        .HasForeignKey("TerminId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_stundenzettel_termine_termin_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Chat.KanalMitglied", b =>

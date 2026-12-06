@@ -11,6 +11,7 @@ public static class Rechte
     public const string BeitraegeLesen = "beitraege.lesen";
     public const string BeitraegeBearbeiten = "beitraege.bearbeiten";
     public const string ArbeitsstundenBestaetigen = "arbeitsstunden.bestaetigen";
+    public const string ArbeitsstundenStundenzettel = "arbeitsstunden.stundenzettel";
     public const string HafenLesen = "hafen.lesen";
     public const string HafenBearbeiten = "hafen.bearbeiten";
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
@@ -21,6 +22,9 @@ public static class Rechte
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer,
     ];
+
+    /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>
+    public const string RolleGeschaeftsstelle = "Geschäftsstelle";
 }

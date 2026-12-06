@@ -27,7 +27,7 @@ public sealed class ArbeitsstundenModul : IVereinModul
     public void AddServices(IServiceCollection services) => services.AddSingleton<IZusatzbetragQuelle, Ersatzquelle>();
 
     public sealed record EinsatzDto(Guid Id, Guid MitgliedId, string Name, DateOnly Datum, decimal Stunden, string Taetigkeit,
-        Guid? TerminId, string? Termin, EinsatzStatus Status, string Begruendung, bool DarfLoeschen, decimal? Geplant = null);
+        Guid? TerminId, string? Termin, EinsatzStatus Status, string Begruendung, bool DarfLoeschen, decimal? Geplant = null, Guid? StundenzettelId = null);
 
     public sealed record KontoDto(int Jahr, string? Beitragsgruppe, Stundenkonto Konto, IReadOnlyList<EinsatzDto> Einsaetze);
 
@@ -59,7 +59,11 @@ public sealed class ArbeitsstundenModul : IVereinModul
 
             return Results.Ok(await KontoAsync(db, id, jahr ?? zeit.Heute.Year, user, ct));
         });
-        group.MapGet("/konten", KontenAsync).RequireRecht(Rechte.ArbeitsstundenBestaetigen);
+        // Übersicht auch für die Geschäftsstelle, die Stundenzettel eingibt.
+        group.MapGet("/konten", (ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, int? jahr, string? suche, bool? nurFehl, CancellationToken ct) =>
+            user.HatRecht(Rechte.ArbeitsstundenBestaetigen) || user.HatRecht(Rechte.ArbeitsstundenStundenzettel)
+                ? KontenAsync(db, zeit, jahr, suche, nurFehl ?? false, ct)
+                : Task.FromResult(Results.Forbid()));
         // Zu prüfen: mit Bestätigungsrecht alles, sonst die Einreichungen zu selbst eingeladenen Arbeitsdiensten.
         group.MapGet("/offen", async (VereinDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
         {
@@ -82,6 +86,7 @@ public sealed class ArbeitsstundenModul : IVereinModul
         group.MapPost("/", ErfassenAsync);
         group.MapPost("/{id:guid}/pruefen", PruefenAsync);
         Arbeitsdienste.Map(group);
+        StundenzettelEndpunkte.Map(group);
         group.MapDelete("/{id:guid}", LoeschenAsync);
     }
 
@@ -113,7 +118,8 @@ public sealed class ArbeitsstundenModul : IVereinModul
         return zeilen.Select(x => new EinsatzDto(x.e.Id, x.e.MitgliedId, x.Vorname + " " + x.Nachname, x.e.Datum, x.e.Stunden, x.e.Taetigkeit,
                 x.e.TerminId, x.Termin?.Titel, x.e.Status, x.e.Begruendung,
                 darfAlles || (x.e.Status == EinsatzStatus.Erfasst && x.KontoId == kontoId),
-                x.Termin is null ? null : Math.Round((decimal)(x.Termin.Ende - x.Termin.Beginn).TotalHours * 4, MidpointRounding.AwayFromZero) / 4))
+                x.Termin is null ? null : Math.Round((decimal)(x.Termin.Ende - x.Termin.Beginn).TotalHours * 4, MidpointRounding.AwayFromZero) / 4,
+                x.e.StundenzettelId))
             .ToList();
     }
 

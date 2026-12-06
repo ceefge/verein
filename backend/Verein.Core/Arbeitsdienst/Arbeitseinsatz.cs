@@ -22,6 +22,12 @@ public sealed class Arbeitseinsatz
 
     public Guid? TerminId { get; set; }
 
+    /// <summary>Zentral von einem Papier-Stundenzettel übernommen (Geschäftsstelle/Vorstand).</summary>
+    public Guid? StundenzettelId { get; set; }
+
+    /// <summary>Zeile auf dem Stundenzettel (Reihenfolge wie auf Papier).</summary>
+    public int? ZettelZeile { get; set; }
+
     public EinsatzStatus Status { get; set; }
 
     public Guid? ErfasstVon { get; set; }
@@ -33,6 +39,32 @@ public sealed class Arbeitseinsatz
     public string Begruendung { get; set; } = string.Empty;
 
     public const decimal MaxStundenJeEinsatz = 16;
+}
+
+/// <summary>
+/// Papier-Stundenzettel (z. B. Liste vom Arbeitsdienst), den Geschäftsstelle, Vorstand oder Admin zentral eingeben. Die
+/// Zeilen sind gewöhnliche <see cref="Arbeitseinsatz"/>-Einträge mit Verweis auf den Zettel und gelten als bestätigt.
+/// </summary>
+public sealed class Stundenzettel
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>Datum des Einsatzes laut Zettel (Vorgabe für die Zeilen).</summary>
+    public DateOnly Datum { get; set; }
+
+    public required string Bezeichnung { get; set; }
+
+    public Guid? TerminId { get; set; }
+
+    public string Bemerkung { get; set; } = string.Empty;
+
+    public Guid? ErfasstVon { get; set; }
+
+    public DateTimeOffset ErfasstAm { get; set; }
+
+    public DateTimeOffset? GeaendertAm { get; set; }
+
+    public const int MaxZeilen = 200;
 }
 
 /// <summary>Jahreskonto Arbeitsdienst (Architektur 5.4): Soll aus Beitragsgruppe minus bestätigte Stunden.</summary>
