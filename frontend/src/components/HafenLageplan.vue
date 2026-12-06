@@ -232,6 +232,62 @@ function tipp(p: Platz) {
   return teile.join('\n');
 }
 
+// ---------- Export als eigenständiges SVG (für die Belegungsliste als PDF) ----------
+const svgEl = ref<SVGSVGElement | null>(null);
+const STIL = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'opacity', 'font-size', 'font-weight', 'font-style'];
+
+/** rgba(...) → rgb(...) plus Deckkraft, weil nicht jeder SVG-Renderer rgba kennt. */
+function farbe(el: Element, k: string, v: string) {
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(v);
+  if (!m) return el.setAttribute(k, v.replace(/url\("?(#[^")]+)"?\)/, 'url($1)'));
+  el.setAttribute(k, `rgb(${m[1]}, ${m[2]}, ${m[3]})`);
+  el.setAttribute(`${k}-opacity`, m[4]!);
+}
+
+/** Lageplan mit eingebetteten Stilen (ohne CSS-Klassen, Tooltips, Interaktion) in Originalgröße. */
+function svgExport(): string {
+  const live = svgEl.value;
+  if (!live) return '';
+  const kopie = live.cloneNode(true) as SVGSVGElement;
+  const quelle = live.querySelectorAll('*');
+  const ziel = kopie.querySelectorAll('*');
+  quelle.forEach((el, i) => {
+    const z = ziel[i]!;
+    if (el.tagName.toLowerCase() === 'title') return void z.remove();
+    if (['rect', 'path', 'line', 'text', 'g', 'circle', 'polygon'].includes(el.tagName.toLowerCase())) {
+      const cs = getComputedStyle(el);
+      for (const k of STIL) {
+        const v = cs.getPropertyValue(k);
+        if (!v) continue;
+        if (k === 'fill' || k === 'stroke') farbe(z, k, v);
+        else z.setAttribute(k, v);
+      }
+      if (el.tagName.toLowerCase() === 'text') z.setAttribute('font-family', 'Helvetica, Arial, sans-serif');
+    }
+    for (const a of ['class', 'tabindex', 'role', 'aria-label']) z.removeAttribute(a);
+  });
+  for (const a of ['class', 'role', 'aria-label']) kopie.removeAttribute(a);
+  // Auf die Zeichenfläche beschneiden: PDF-Renderer clippen nicht immer am viewBox (Hintergrund reicht weit darüber hinaus).
+  const ns = 'http://www.w3.org/2000/svg';
+  const clip = document.createElementNS(ns, 'clipPath');
+  clip.setAttribute('id', 'lp-ausschnitt');
+  const r = document.createElementNS(ns, 'rect');
+  for (const [k, v] of [['x', 0], ['y', 0], ['width', masse.value.breite], ['height', masse.value.hoehe]] as const) r.setAttribute(k, String(v));
+  clip.appendChild(r);
+  const defs = kopie.querySelector('defs') ?? kopie.insertBefore(document.createElementNS(ns, 'defs'), kopie.firstChild);
+  defs.appendChild(clip);
+  const ausschnitt = document.createElementNS(ns, 'g');
+  ausschnitt.setAttribute('clip-path', 'url(#lp-ausschnitt)');
+  for (const kind of [...kopie.childNodes]) if (kind !== defs) ausschnitt.appendChild(kind);
+  kopie.appendChild(ausschnitt);
+  kopie.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  kopie.setAttribute('width', String(Math.round(masse.value.breite)));
+  kopie.setAttribute('height', String(Math.round(masse.value.hoehe)));
+  return new XMLSerializer().serializeToString(kopie).replace(/<!--.*?-->/gs, '');
+}
+
+defineExpose({ svgExport });
+
 function kurz(text: string, px: number) {
   const max = Math.max(0, Math.floor(px / 6.2));
   return text.length <= max ? text : max > 2 ? `${text.slice(0, max - 1)}…` : '';
@@ -252,7 +308,7 @@ function kurz(text: string, px: number) {
       <button type="button" class="btn secondary small" aria-label="Vergrößern" @click="zoom = Math.min(3, zoom * 1.25)">+</button>
     </div>
     <div ref="huelle" class="lageplan">
-      <svg :width="masse.breite * zoom" :height="masse.hoehe * zoom" :viewBox="`0 0 ${masse.breite} ${masse.hoehe}`" role="img"
+      <svg ref="svgEl" :width="masse.breite * zoom" :height="masse.hoehe * zoom" :viewBox="`0 0 ${masse.breite} ${masse.hoehe}`" role="img"
         :aria-label="anlage === 'Hafen' ? 'Lageplan Hafen' : 'Lageplan Winterlager'">
         <defs>
           <pattern id="schraffur" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
 import type { Anlage, Bereich, BereichKurz, Boot, MitgliedListe, Platz, Platzart, Warteeintrag } from '@/api/types';
@@ -81,6 +81,34 @@ async function platzAnlegen() {
     await router.push(`/hafen/platz/${r.id}`);
   } catch (e) {
     fehler.value = (e as Error).message;
+  }
+}
+
+// ---------- Belegungsliste (PDF) ----------
+const pdfInhalt = ref<'liste' | 'beides' | 'grafik'>((localStorage.getItem('verein.hafen.pdf') as 'liste' | 'beides' | 'grafik') ?? 'beides');
+watch(pdfInhalt, (v) => localStorage.setItem('verein.hafen.pdf', v));
+const pdfLaeuft = ref(false);
+const exportPlan = ref(false);
+const exportRef = ref<{ svgExport: () => string } | null>(null);
+
+async function belegungPdf() {
+  fehler.value = '';
+  pdfLaeuft.value = true;
+  try {
+    let svg: string | null = null;
+    if (pdfInhalt.value !== 'liste') {
+      // Eigene, unsichtbare Lageplan-Instanz: funktioniert auch, wenn gerade die Liste angezeigt wird.
+      exportPlan.value = true;
+      await nextTick();
+      svg = exportRef.value?.svgExport() ?? null;
+    }
+    const name = `Belegung-${anlage.value}-${stichtag.value}.pdf`;
+    herunterladen(await api.belegungPdf(anlage.value, stichtag.value, pdfInhalt.value, svg), name);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    exportPlan.value = false;
+    pdfLaeuft.value = false;
   }
 }
 
@@ -239,6 +267,14 @@ onMounted(async () => {
         <button type="button" class="btn small" :class="{ secondary: ansicht !== 'plan' }" @click="ansicht = 'plan'">Lageplan</button>
         <button type="button" class="btn small" :class="{ secondary: ansicht !== 'kacheln' }" @click="ansicht = 'kacheln'">Liste</button>
         <span class="small muted">Klick auf einen Platz öffnet Belegung und Details.</span>
+        <span class="spacer"></span>
+        <select v-model="pdfInhalt" style="width: auto" aria-label="Inhalt der Belegungsliste">
+          <option value="liste">nur Liste</option><option value="beides">Liste mit Lageplan</option><option value="grafik">nur Lageplan</option>
+        </select>
+        <button type="button" class="btn secondary small" :disabled="pdfLaeuft" @click="belegungPdf">Belegungsliste (PDF)</button>
+      </div>
+      <div v-if="exportPlan" aria-hidden="true" style="position: absolute; left: -20000px; top: 0; width: 1400px">
+        <HafenLageplan ref="exportRef" :bereiche="bereiche" :anlage="anlage" />
       </div>
       <HafenLageplan v-if="ansicht === 'plan'" :bereiche="bereiche" :anlage="anlage" @waehlen="(id) => router.push(`/hafen/platz/${id}`)" />
       <section v-for="b in (ansicht === 'kacheln' ? bereiche : [])" :key="b.id" class="steg">

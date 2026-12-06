@@ -113,8 +113,8 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 /** Datei (z. B. PDF) mit Anmeldung laden – für Vorschau per Object-URL oder Download. */
-async function blob(path: string): Promise<Blob> {
-  const res = await raw('GET', path);
+async function blob(path: string, body?: unknown): Promise<Blob> {
+  const res = await raw(body === undefined ? 'GET' : 'POST', path, body);
   if (!res.ok) throw new ApiError(res.status, res.status === 404 ? 'Nicht gefunden.' : `Fehler ${res.status}`);
   return res.blob();
 }
@@ -282,6 +282,8 @@ export const api = {
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
+  belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>
+    blob('/api/hafen/belegung.pdf', { anlage, stichtag, inhalt, svg }),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>

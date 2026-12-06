@@ -93,10 +93,11 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Hafen',
     artikel: [
       {
-        id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'stichtag', 'belegung', 'frei', 'gesperrt'],
+        id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'halle', 'stichtag', 'belegung', 'belegungsliste', 'pdf', 'drucken', 'frei', 'gesperrt'],
         text: [
           'Unter „Plätze“ siehst du Hafen und Winterlager als Lageplan oder Liste. Der Lageplan zeigt die Stege wie im Luftbild (abschaltbar über „wie Luftbild gedreht“); Boote erscheinen in Originallänge, rot umrandet, wenn ein Boot länger als der Platz ist. Mit − / + / „Einpassen“ zoomst du.',
           'Der „Stichtag“ bestimmt, welche Belegung angezeigt wird – so lässt sich auch die nächste Saison planen. Ein Klick auf einen Platz öffnet Details, Belegungshistorie und „Platz vergeben“.',
+          '„Belegungsliste (PDF)“ druckt die Belegung von Hafen oder Winterlager/Halle zum Stichtag: „nur Liste“ (je Steg/Halle alle Plätze mit Boot, Eigner, Telefon, Zeitraum und Hinweisen wie „Boot länger als Platz“), „Liste mit Lageplan“ (vorne der Lageplan als Grafik) oder „nur Lageplan“. Hafen oder Winterlager wählst du vorher oben.',
           '„Neuer Platz“ legt einen Platz mit Steg/Bereich, Nummer, Platzart, Maßen, Wassertiefe, Strom und Wasser an (Recht „Hafen bearbeiten“).',
         ],
       },

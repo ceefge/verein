@@ -74,6 +74,7 @@ public sealed class HafenModul : IVereinModul
     {
         ArgumentNullException.ThrowIfNull(group);
         Liegeplatzabrechnung.Map(group);
+        Belegungsliste.Map(group);
         group.MapGet("/bereiche", async (VereinDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Bereiche.AsNoTracking().OrderBy(b => b.Anlage).ThenBy(b => b.Sortierung)
                 .Select(b => new { b.Id, b.Name, b.Anlage }).ToListAsync(ct))).RequireRecht(Rechte.HafenLesen);
