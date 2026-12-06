@@ -397,6 +397,56 @@ namespace Verein.Data.Migrations
                     b.ToTable("termine", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Events.TerminEinladung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool?>("Antwort")
+                        .HasColumnType("boolean")
+                        .HasColumnName("antwort");
+
+                    b.Property<DateTimeOffset?>("BeantwortetAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("beantwortet_am");
+
+                    b.Property<DateTimeOffset>("Gesendet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gesendet");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<Guid>("TerminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("termin_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einladungen");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_einladungen_konto_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_einladungen_token_hash");
+
+                    b.HasIndex("TerminId", "KontoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_einladungen_termin_id_konto_id");
+
+                    b.ToTable("einladungen", "events");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Nummernkreis", b =>
                 {
                     b.Property<int>("Jahr")
@@ -1500,6 +1550,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<bool>("TermineMail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("termine_mail");
+
                     b.Property<DateTimeOffset?>("ZuletztAktiv")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("zuletzt_aktiv");
@@ -1794,6 +1848,23 @@ namespace Verein.Data.Migrations
                         .HasForeignKey("GruppeId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_termine_gruppen_gruppe_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Events.TerminEinladung", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einladungen_konten_konto_id");
+
+                    b.HasOne("Verein.Core.Events.Termin", null)
+                        .WithMany()
+                        .HasForeignKey("TerminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einladungen_termine_termin_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Rechnung", b =>

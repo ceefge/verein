@@ -38,6 +38,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
 
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
     public DbSet<Stundenzettel> Stundenzettel => Set<Stundenzettel>();
+    public DbSet<TerminEinladung> TerminEinladungen => Set<TerminEinladung>();
 
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
@@ -208,6 +209,15 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Kategorie).HasMaxLength(50);
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Gruppe>().WithMany().HasForeignKey(x => x.GruppeId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<TerminEinladung>(e =>
+        {
+            e.ToTable("einladungen", "events");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.TerminId, x.KontoId }).IsUnique();
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.HasOne<Termin>().WithMany().HasForeignKey(x => x.TerminId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Anmeldung>(e =>
         {

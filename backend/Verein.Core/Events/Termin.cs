@@ -50,6 +50,28 @@ public sealed class Termin
     public uint Version { get; set; }
 }
 
+/// <summary>
+/// Termin-Mail an ein Konto mit persönlichem Link zum Zu- und Absagen ohne Anmeldung (nur der SHA-256-Hash des
+/// Tokens liegt in der DB). Gilt bis zum Ende des Termins.
+/// </summary>
+public sealed class TerminEinladung
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid TerminId { get; set; }
+
+    public Guid KontoId { get; set; }
+
+    public required string TokenHash { get; set; }
+
+    public DateTimeOffset Gesendet { get; set; }
+
+    /// <summary><c>true</c> = zugesagt, <c>false</c> = abgesagt, <c>null</c> = noch keine Antwort per Link.</summary>
+    public bool? Antwort { get; set; }
+
+    public DateTimeOffset? BeantwortetAm { get; set; }
+}
+
 public enum AnmeldeStatus
 {
     Angemeldet = 0,

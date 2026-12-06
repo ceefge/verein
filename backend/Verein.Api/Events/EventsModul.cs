@@ -49,6 +49,7 @@ public sealed class EventsModul : IVereinModul
         group.MapDelete("/{id:guid}", LoeschenAsync).RequireRecht(Rechte.EventsBearbeiten);
         group.MapPost("/{id:guid}/anmeldung", AnmeldenAsync);
         group.MapDelete("/{id:guid}/anmeldung", AbmeldenAsync);
+        TerminMails.Map(group);
     }
 
     /// <summary>Termine, die das Konto sehen darf: für alle oder für eine seiner Gruppen.</summary>
@@ -163,7 +164,7 @@ public sealed class EventsModul : IVereinModul
     }
 
     private static async Task<IResult> AnlegenAsync(TerminRequest req, ClaimsPrincipal user, VereinDbContext db,
-        IOptions<AppOptions> options, CancellationToken ct)
+        IOptions<AppOptions> options, TimeProvider clock, CancellationToken ct)
     {
         if (Pruefen(req) is { } fehler)
         {
@@ -177,6 +178,7 @@ public sealed class EventsModul : IVereinModul
         var schlussVorlauf = req.Anmeldeschluss is { } schluss ? req.Beginn - schluss : (TimeSpan?)null;
 
         Guid? ersteId = null;
+        var neue = new List<Termin>();
         foreach (var (beginn, ende) in termine)
         {
             var t = new Termin { Titel = "", Beginn = beginn, Ende = ende, SerieId = serieId, ErstelltVon = user.KontoId() };
@@ -188,14 +190,21 @@ public sealed class EventsModul : IVereinModul
             }
 
             db.Termine.Add(t);
+            neue.Add(t);
             ersteId ??= t.Id;
         }
 
         await db.SaveChangesAsync(ct);
+        if (!req.Abgesagt)
+        {
+            await TerminMails.EinladenAsync(db, neue, user.KontoId(), options.Value, clock.GetUtcNow(), ct);
+        }
+
         return Results.Created($"/api/events/{ersteId}", new { Id = ersteId, Anzahl = termine.Count });
     }
 
-    private static async Task<IResult> AendernAsync(Guid id, TerminRequest req, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> AendernAsync(Guid id, TerminRequest req, VereinDbContext db, IOptions<AppOptions> options,
+        TimeProvider clock, CancellationToken ct)
     {
         var t = await db.Termine.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (t is null)
@@ -209,6 +218,7 @@ public sealed class EventsModul : IVereinModul
         }
 
         db.Entry(t).Property(x => x.Version).OriginalValue = req.Version;
+        var vorher = (t.Beginn, t.Ende, t.Ort, t.Abgesagt);
         Uebernehmen(t, req);
         t.Beginn = req.Beginn;
         t.Ende = req.Ende;
@@ -221,11 +231,22 @@ public sealed class EventsModul : IVereinModul
             return Results.Problem("Der Termin wurde inzwischen geändert. Bitte neu laden.", statusCode: StatusCodes.Status409Conflict);
         }
 
+        // Wer den Termin per Mail bekommen hat, erfährt Absage bzw. neue Zeit/neuen Ort.
+        if (t.Abgesagt && !vorher.Abgesagt)
+        {
+            await TerminMails.AenderungAsync(db, t, abgesagt: true, options.Value, clock.GetUtcNow(), ct);
+        }
+        else if (!t.Abgesagt && (vorher.Beginn != t.Beginn || vorher.Ende != t.Ende || vorher.Ort != t.Ort || vorher.Abgesagt))
+        {
+            await TerminMails.AenderungAsync(db, t, abgesagt: false, options.Value, clock.GetUtcNow(), ct);
+        }
+
         return Results.NoContent();
     }
 
     /// <summary>Einen Termin löschen; mit <c>folgende=true</c> auch alle späteren Termine derselben Serie.</summary>
-    private static async Task<IResult> LoeschenAsync(Guid id, bool? folgende, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> LoeschenAsync(Guid id, bool? folgende, VereinDbContext db, IOptions<AppOptions> options, TimeProvider clock,
+        CancellationToken ct)
     {
         var t = await db.Termine.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (t is null)
@@ -237,6 +258,13 @@ public sealed class EventsModul : IVereinModul
             ? db.Termine.Where(x => x.SerieId == serie && x.Beginn >= t.Beginn)
             : db.Termine.Where(x => x.Id == id);
         var ids = await betroffen.Select(x => x.Id).ToListAsync(ct);
+
+        // Wer den Termin per Mail bekommen hat, erfährt die Absage (und der Kalendereintrag verschwindet).
+        foreach (var weg in await db.Termine.AsNoTracking().Where(x => ids.Contains(x.Id) && !x.Abgesagt && x.Ende > clock.GetUtcNow()
+                     && db.TerminEinladungen.Any(e => e.TerminId == x.Id)).ToListAsync(ct))
+        {
+            await TerminMails.AenderungAsync(db, weg, abgesagt: true, options.Value, clock.GetUtcNow(), ct);
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Termin-Kanäle im Chat mit löschen (kein Fremdschlüssel, weil der Bezug je nach Kanalart wechselt).
@@ -254,7 +282,13 @@ public sealed class EventsModul : IVereinModul
             return Results.NotFound();
         }
 
-        var kontoId = user.KontoId();
+        return await AnmeldenKernAsync(db, id, user.KontoId(), req?.Kommentar, clock, ct);
+    }
+
+    /// <summary>Anmeldung eines Kontos (Limit, Warteliste, Anmeldeschluss); auch für Zusagen per Mail-Link.</summary>
+    internal static async Task<IResult> AnmeldenKernAsync(VereinDbContext db, Guid id, Guid kontoId, string? kommentarText, TimeProvider clock,
+        CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Termin sperren, damit zwei gleichzeitige Anmeldungen das Limit nicht überschreiten.
         var t = await db.Termine.FromSql($"SELECT *, xmin FROM events.termine WHERE id = {id} FOR UPDATE").AsNoTracking().FirstAsync(ct);
@@ -270,7 +304,7 @@ public sealed class EventsModul : IVereinModul
             return Results.Problem(ergebnis.Grund, statusCode: StatusCodes.Status409Conflict);
         }
 
-        var kommentar = (req?.Kommentar ?? "").Trim();
+        var kommentar = (kommentarText ?? "").Trim();
         db.Anmeldungen.Add(new Anmeldung
         {
             TerminId = id, KontoId = kontoId, Zeitpunkt = clock.GetUtcNow(),
@@ -282,9 +316,12 @@ public sealed class EventsModul : IVereinModul
         return Results.Ok(new { Status = ergebnis.Art.ToString() });
     }
 
-    private static async Task<IResult> AbmeldenAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    private static Task<IResult> AbmeldenAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        AbmeldenKernAsync(db, id, user.KontoId(), ct);
+
+    /// <summary>Abmelden und Warteliste nachrücken lassen; auch für Absagen per Mail-Link.</summary>
+    internal static async Task<IResult> AbmeldenKernAsync(VereinDbContext db, Guid id, Guid kontoId, CancellationToken ct)
     {
-        var kontoId = user.KontoId();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var t = await db.Termine.FromSql($"SELECT *, xmin FROM events.termine WHERE id = {id} FOR UPDATE").AsNoTracking().FirstOrDefaultAsync(ct);
         if (t is null || await db.Anmeldungen.Where(a => a.TerminId == id && a.KontoId == kontoId).ExecuteDeleteAsync(ct) == 0)

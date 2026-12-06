@@ -626,6 +626,21 @@ export interface Einstellungen {
   chatMail: ChatMailModus;
   chatMailUhrzeit: string;
   email: string;
+  termineMail: boolean;
+}
+
+export interface TerminAntwortInfo {
+  titel: string;
+  beginn: string;
+  ende: string;
+  ganztags: boolean;
+  ort: string;
+  name: string;
+  anmeldungMoeglich: boolean;
+  abgesagt: boolean;
+  vorbei: boolean;
+  status: 'Angemeldet' | 'Warteliste' | null;
+  terminId: string;
 }
 
 export type MailStatusT = 'Wartend' | 'Gesendet' | 'Fehler';

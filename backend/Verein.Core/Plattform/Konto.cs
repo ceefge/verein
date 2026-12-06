@@ -29,7 +29,10 @@ public sealed class Konto
     public ChatMail ChatMail { get; set; } = ChatMail.Keine;
 
     /// <summary>Uhrzeit (Vereinszeit) für die tägliche Zusammenfassung.</summary>
-    public TimeOnly ChatMailUhrzeit { get; set; } = new(18, 0);
+    public TimeOnly ChatMailUhrzeit { get; set; } = new(16, 0);
+
+    /// <summary>Neue Termine per Mail (mit Kalenderdatei und Links zum Zu- und Absagen).</summary>
+    public bool TermineMail { get; set; }
 
     /// <summary>Bis zu dieser Nachricht (UUIDv7) wurde schon per Mail benachrichtigt.</summary>
     public Guid? ChatMailGemeldetBis { get; set; }

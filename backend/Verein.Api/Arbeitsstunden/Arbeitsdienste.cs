@@ -191,6 +191,7 @@ public static class Arbeitsdienste
         };
         db.Termine.Add(t);
         await db.SaveChangesAsync(ct);
+        await TerminMails.EinladenAsync(db, [t], kontoId, options.Value, zeit.Jetzt, ct);
 
         if (module.IstAktiv("chat"))
         {
@@ -229,7 +230,8 @@ public static class Arbeitsdienste
         return kanal.Id;
     }
 
-    private static async Task<IResult> AbsagenAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, ModulStatus module, ChatService chat, CancellationToken ct)
+    private static async Task<IResult> AbsagenAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, ModulStatus module, ChatService chat,
+        IOptions<AppOptions> options, Vereinszeit zeit, CancellationToken ct)
     {
         var t = await db.Termine.FirstOrDefaultAsync(x => x.Id == id && x.Kategorie == Kategorie, ct);
         if (t is null)
@@ -244,6 +246,7 @@ public static class Arbeitsdienste
 
         t.Abgesagt = true;
         await db.SaveChangesAsync(ct);
+        await TerminMails.AenderungAsync(db, t, abgesagt: true, options.Value, zeit.Jetzt, ct);
         var kanal = await db.Kanaele.Where(k => k.Art == KanalArt.Event && k.BezugId == id).Select(k => (Guid?)k.Id).FirstOrDefaultAsync(ct);
         if (module.IstAktiv("chat") && kanal is { } k)
         {

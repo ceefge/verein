@@ -9,9 +9,9 @@ namespace Verein.Api.Plattform;
 /// <summary>Kontoeinstellungen (Benachrichtigungen) und Postausgang in der Verwaltung.</summary>
 public static class PlattformEndpoints
 {
-    public sealed record EinstellungenDto(ChatMail ChatMail, string ChatMailUhrzeit, string Email);
+    public sealed record EinstellungenDto(ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail);
 
-    public sealed record EinstellungenRequest(ChatMail ChatMail, string? ChatMailUhrzeit);
+    public sealed record EinstellungenRequest(ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail);
 
     public sealed record MailZeile(Guid Id, string An, string AnName, string Betreff, string Anlass, MailStatus Status, int Versuche,
         string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, int Anhaenge);
@@ -27,14 +27,14 @@ public static class PlattformEndpoints
         konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
-            return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email));
+            return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email, k.TermineMail));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
-            var uhrzeit = new TimeOnly(18, 0);
+            var uhrzeit = new TimeOnly(16, 0);
             if (req.ChatMail == ChatMail.Taeglich && !TimeOnly.TryParse(req.ChatMailUhrzeit, System.Globalization.CultureInfo.InvariantCulture, out uhrzeit))
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["chatMailUhrzeit"] = ["Bitte eine Uhrzeit wie 18:00 angeben."] });
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["chatMailUhrzeit"] = ["Bitte eine Uhrzeit wie 16:00 angeben."] });
             }
 
             var k = await db.Konten.FirstAsync(x => x.Id == user.KontoId(), ct);
@@ -46,6 +46,11 @@ public static class PlattformEndpoints
             }
 
             k.ChatMail = req.ChatMail;
+            if (req.TermineMail is { } termine)
+            {
+                k.TermineMail = termine;
+            }
+
             if (req.ChatMail == ChatMail.Taeglich)
             {
                 k.ChatMailUhrzeit = new TimeOnly(uhrzeit.Hour, uhrzeit.Minute);

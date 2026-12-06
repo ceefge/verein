@@ -15,6 +15,7 @@ export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'start', component: () => import('@/views/StartView.vue'), meta: { seite: 'start' } },
+    { path: '/termin-antwort', name: 'termin-antwort', component: () => import('@/views/TerminAntwortView.vue'), meta: { oeffentlich: true } },
     { path: '/anmelden', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { oeffentlich: true } },
     { path: '/termine', name: 'kalender', component: () => import('@/views/KalenderView.vue'), meta: { seite: 'termine', modul: 'events' } },
     { path: '/termine/neu', name: 'termin-neu', component: () => import('@/views/TerminFormView.vue'), meta: { seite: 'termine', modul: 'events', recht: 'events.bearbeiten' } },

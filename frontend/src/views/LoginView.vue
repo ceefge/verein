@@ -17,6 +17,7 @@ const demo = [
   { email: 'hafenwart@verein.local', rolle: 'Hafenwart – Liegeplätze, Boote, Warteliste' },
   { email: 'kasse@verein.local', rolle: 'Kassenwart – Beiträge, Zahlungen, Beitragslauf' },
   { email: 'trainer@verein.local', rolle: 'Trainingsleiter – Termine bearbeiten, Mitglieder lesen' },
+  { email: 'geschaeftsstelle@verein.local', rolle: 'Geschäftsstelle – Stundenzettel zentral eingeben, Mitglieder lesen' },
   { email: 'mitglied@verein.local', rolle: 'Mitglied – Kalender, Chat, eigenes Profil, Stunden erfassen' },
 ];
 
