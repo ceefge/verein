@@ -108,6 +108,29 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
+        id: 'hafen-boot', titel: 'Bootsseite, Historie und [K]', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k'],
+        text: [
+          'Ein Klick auf ein Boot (Liste „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
+          'Jedes Boot hat eine Historie: Änderungen an den Bootsdaten (alt → neu), Platzvergaben, Bootsleute und Schäden werden automatisch eingetragen. Das [K] am Boot öffnet die Historie; dort kann jeder, der das Boot sieht, freie Einträge (Kommentare) schreiben. Die Zahl am [K] zählt diese Kommentare. Eigene Kommentare kannst du löschen, der Hafenwart alle; automatische Einträge bleiben.',
+          'Das Boot sehen der Hafenwart (Recht „Hafen lesen“), der Eigner und die Bootsleute. Bearbeiten dürfen „Hafen bearbeiten“ und die Bootsleute des Bootes.',
+        ],
+      },
+      {
+        id: 'hafen-vereinsboote', titel: 'Vereinsboote und Bootsleute', stichworte: ['vereinsboot', 'bootsmann', 'bootsleute', 'stellvertreter', 'jugend'],
+        text: [
+          'Beim Anlegen oder Bearbeiten eines Bootes macht „Vereinsboot“ den Verein zum Eigner. Für Vereinsboote entsteht keine Liegeplatzrechnung; in Bootsliste und PDF stehen die Bootsleute als Ansprechpartner. In der Liste „Boote“ filtert „nur Vereinsboote“.',
+          'Auf der Bootsseite trägt der Hafenwart unter „Bootsleute“ Bootsmann oder Stellvertretung mit Startdatum ein und beendet die Zuordnung mit „beenden“. Wechsel stehen in der Historie des Bootes und des Mitglieds.',
+          'Bootsleute dürfen die Bootsdaten ihres Bootes ändern und Schadensmeldungen bearbeiten; Eigner und Liegeplatz bleiben beim Hafenwart. Ihre Boote finden sie unter „Profil → Boote & Plätze“.',
+        ],
+      },
+      {
+        id: 'hafen-schaden', titel: 'Schadensmeldungen', stichworte: ['schaden', 'defekt', 'kaputt', 'reparatur', 'status', 'erledigt'],
+        text: [
+          'Auf der Bootsseite meldet „Schaden melden“ einen Schaden mit kurzer Bezeichnung und Beschreibung. Der Status ist zuerst „offen“; Bootsleute und Hafenwart setzen ihn mit „Status ändern“ auf „in Arbeit“ oder „erledigt“, auf Wunsch mit Bemerkung.',
+          'Meldung und jeder Statuswechsel stehen in der Historie. Offene Schäden sind in der Bootsliste mit ⚠ markiert.',
+        ],
+      },
+      {
         id: 'hafen-abrechnung', titel: 'Liegeplatz- und Winterlagerabrechnung', stichworte: ['abrechnung', 'tarif', 'liegegeld', 'rechnung', 'entwurf'],
         text: [
           'Unter „Abrechnung“ wählst du Jahr und Anlage (Hafen/Winterlager). Die Vorschau berechnet für jede Belegung den Betrag nach Tarif (Bootslänge, Zeitraum). Mit „Abrechnen“ entstehen Forderungen und Rechnungsentwürfe für alle offenen Zeilen, mit „abrechnen“ in einer Zeile nur für dieses Boot.',

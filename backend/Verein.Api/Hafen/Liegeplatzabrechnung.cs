@@ -136,7 +136,7 @@ public static class Liegeplatzabrechnung
         var ende = new DateOnly(jahr, 12, 31);
         var roh = await (from bl in db.Belegungen
                          join b in db.Boote on bl.BootId equals b.Id
-                         join m in db.Mitglieder on b.EignerId equals m.Id
+                         join m in db.Mitglieder on b.EignerId equals (Guid?)m.Id // Vereinsboote fallen heraus: keine Rechnung an den Verein
                          join p in db.Plaetze on bl.PlatzId equals p.Id
                          join be in db.Bereiche on p.BereichId equals be.Id
                          where bl.Art == BelegungsArt.Saison && be.Anlage == anlage
@@ -234,9 +234,25 @@ public static class Liegeplatzabrechnung
     {
         var heute = zeit.Heute;
         var boote = await (from b in db.Boote.AsNoTracking()
-                           join m in db.Mitglieder on b.EignerId equals m.Id
-                           select new BootslistePdf.Eintrag(b.Id, b.Name, b.Typ, b.Kennzeichen, b.Laenge, b.Breite, b.Tiefgang, m.Mitgliedsnummer,
-                               m.Nachname + ", " + m.Vorname, m.Telefon, m.Email, "")).ToListAsync(ct);
+                           join m in db.Mitglieder on b.EignerId equals (Guid?)m.Id into mm
+                           from m in mm.DefaultIfEmpty()
+                           select new BootslistePdf.Eintrag(b.Id, b.Name, b.Typ, b.Kennzeichen, b.Laenge, b.Breite, b.Tiefgang,
+                               m == null ? null : m.Mitgliedsnummer, m == null ? BootAkte.Verein : m.Nachname + ", " + m.Vorname,
+                               m == null ? "" : m.Telefon, m == null ? "" : m.Email, "")).ToListAsync(ct);
+        // Vereinsboote: Bootsleute als Ansprechpartner (Bootsmann zuerst).
+        var leute = (await (from bm in db.Bootsleute
+                            join m in db.Mitglieder on bm.MitgliedId equals m.Id
+                            where bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+                            orderby bm.Rolle, m.Nachname
+                            select new { bm.BootId, Name = m.Vorname + " " + m.Nachname, m.Telefon, m.Email }).ToListAsync(ct))
+            .ToLookup(x => x.BootId);
+        boote = boote.Select(b => b.Mitgliedsnummer is null && leute[b.Id].FirstOrDefault() is { } erster
+            ? b with
+            {
+                Eigner = $"{BootAkte.Verein} – Bootsleute: {string.Join(", ", leute[b.Id].Select(x => x.Name))}",
+                Telefon = erster.Telefon, Email = erster.Email,
+            }
+            : b).ToList();
         var plaetze = (await (from bl in db.Belegungen
                               join p in db.Plaetze on bl.PlatzId equals p.Id
                               join be in db.Bereiche on p.BereichId equals be.Id

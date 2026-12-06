@@ -5,6 +5,7 @@ import { api, herunterladen } from '@/api/client';
 import type { Anlage, Bereich, BereichKurz, Boot, MitgliedListe, Platz, Platzart, Warteeintrag } from '@/api/types';
 import HafenAbrechnung from '@/components/HafenAbrechnung.vue';
 import BootFormular from '@/components/BootFormular.vue';
+import BootKnopf from '@/components/BootKnopf.vue';
 import HafenLageplan from '@/components/HafenLageplan.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtTag, fmtZahl, heuteIso, PLATZART_TEXT } from '@/format';
@@ -88,10 +89,11 @@ const bootSuche = ref('');
 const boote = ref<Boot[]>([]);
 const bootSortierung = ref<'eigner' | 'boot'>('eigner');
 const nurOhnePlatz = ref(false);
+const nurVerein = ref(false);
 const deVergleich = new Intl.Collator('de').compare;
 /** Sortiert nach Eigner (gruppiert) oder Bootsname; „ersterDesEigners“ für die Gruppenanzeige. */
 const bootListe = computed(() => {
-  const liste = boote.value.filter((b) => !nurOhnePlatz.value || b.plaetze.length === 0);
+  const liste = boote.value.filter((b) => (!nurOhnePlatz.value || b.plaetze.length === 0) && (!nurVerein.value || b.vereinsboot));
   const nachname = (n: string) => n.split(' ').slice(-1)[0] ?? n;
   liste.sort((a, b) => bootSortierung.value === 'boot'
     ? deVergleich(a.name, b.name)
@@ -99,7 +101,8 @@ const bootListe = computed(() => {
   return liste.map((b, i) => ({ ...b, ersterDesEigners: bootSortierung.value === 'boot' || i === 0 || liste[i - 1]!.eignerId !== b.eignerId,
     anzahlDesEigners: liste.filter((x) => x.eignerId === b.eignerId).length }));
 });
-const eignerAnzahl = computed(() => new Set(boote.value.map((b) => b.eignerId)).size);
+const eignerAnzahl = computed(() => new Set(boote.value.filter((b) => b.eignerId).map((b) => b.eignerId)).size);
+const vereinsboote = computed(() => boote.value.filter((b) => b.vereinsboot).length);
 
 async function bootslistePdf() {
   try {
@@ -263,7 +266,8 @@ onMounted(async () => {
           <option value="eigner">nach Eigner</option><option value="boot">nach Bootsname</option>
         </select>
         <label class="check"><input v-model="nurOhnePlatz" type="checkbox" /> nur ohne Platz</label>
-        <span class="small muted">{{ boote.length }} Boote · {{ eignerAnzahl }} Eigner</span>
+        <label class="check"><input v-model="nurVerein" type="checkbox" /> nur Vereinsboote</label>
+        <span class="small muted">{{ boote.length }} Boote · {{ eignerAnzahl }} Eigner · {{ vereinsboote }} Vereinsboote</span>
         <span class="spacer"></span>
         <button type="button" class="btn secondary small" @click="bootslistePdf">Bootsliste (PDF)</button>
         <button v-if="darf" type="button" class="btn small" @click="bootBearbeiten(null)">Neues Boot</button>
@@ -273,24 +277,31 @@ onMounted(async () => {
       <div class="table-wrap">
         <table>
           <thead>
-            <tr v-if="bootSortierung === 'eigner'"><th>Eigner</th><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Plätze</th></tr>
-            <tr v-else><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Eigner</th><th>Plätze</th></tr>
+            <tr v-if="bootSortierung === 'eigner'"><th>Eigner</th><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Plätze</th><th title="Historie &amp; Kommentare">K</th></tr>
+            <tr v-else><th>Boot</th><th>Typ</th><th class="zahl">L × B × T (m)</th><th>Eigner</th><th>Plätze</th><th title="Historie &amp; Kommentare">K</th></tr>
           </thead>
           <tbody>
-            <tr v-for="b in bootListe" :key="b.id" :class="{ klickbar: darf, 'gruppe-start': bootSortierung === 'eigner' && b.ersterDesEigners }" @click="darf && bootBearbeiten(b)">
+            <tr v-for="b in bootListe" :key="b.id" class="klickbar" :class="{ 'gruppe-start': bootSortierung === 'eigner' && b.ersterDesEigners }"
+              title="Boot öffnen" @click="router.push(`/hafen/boot/${b.id}`)">
               <td v-if="bootSortierung === 'eigner'">
                 <template v-if="b.ersterDesEigners">
-                  <RouterLink :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop><strong>{{ b.eigner }}</strong></RouterLink>
+                  <RouterLink v-if="b.eignerId" :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop><strong>{{ b.eigner }}</strong></RouterLink>
+                  <strong v-else>Verein</strong>
                   <div v-if="b.anzahlDesEigners > 1" class="small muted">{{ b.anzahlDesEigners }} Boote</div>
                 </template>
               </td>
-              <td><strong>{{ b.name }}</strong><div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div></td>
+              <td><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span>
+                <span v-if="b.offeneSchaeden" class="tag bad" style="margin-left: .3rem" :title="`${b.offeneSchaeden} offene Schadensmeldung(en)`">⚠ {{ b.offeneSchaeden }} Schaden</span>
+                <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
+                <div v-if="b.vereinsboot && b.bootsleute.length" class="small muted">Bootsleute: {{ b.bootsleute.join(', ') }}</div></td>
               <td>{{ b.typ }}<span v-if="!b.kiel" class="tag" style="margin-left: .3rem">ohne Kiel</span></td>
               <td class="zahl">{{ fmtZahl(b.laenge) }} × {{ fmtZahl(b.breite) }} × {{ fmtZahl(b.tiefgang) }}</td>
-              <td v-if="bootSortierung === 'boot'"><RouterLink :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop>{{ b.eigner }}</RouterLink></td>
+              <td v-if="bootSortierung === 'boot'">
+                <RouterLink v-if="b.eignerId" :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop>{{ b.eigner }}</RouterLink><template v-else>Verein</template></td>
               <td><span v-for="p in b.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="b.plaetze.length === 0" class="tag warn">ohne Platz</span></td>
+              <td @click.stop><BootKnopf :boot-id="b.id" :name="b.name" :anzahl="b.notizen" /></td>
             </tr>
-            <tr v-if="bootListe.length === 0"><td colspan="5" class="muted">Keine Boote gefunden.</td></tr>
+            <tr v-if="bootListe.length === 0"><td colspan="6" class="muted">Keine Boote gefunden.</td></tr>
           </tbody>
         </table>
       </div>

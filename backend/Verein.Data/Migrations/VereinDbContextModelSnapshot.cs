@@ -663,7 +663,7 @@ namespace Verein.Data.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("breite");
 
-                    b.Property<Guid>("EignerId")
+                    b.Property<Guid?>("EignerId")
                         .HasColumnType("uuid")
                         .HasColumnName("eigner_id");
 
@@ -703,6 +703,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("typ");
 
+                    b.Property<bool>("Vereinsboot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vereinsboot");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -716,6 +720,97 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_boote_eigner_id");
 
                     b.ToTable("boote", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<Guid?>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<Guid?>("SchadenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schaden_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boot_historie");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_boot_historie_konto_id");
+
+                    b.HasIndex("SchadenId")
+                        .HasDatabaseName("ix_boot_historie_schaden_id");
+
+                    b.HasIndex("BootId", "Zeit")
+                        .HasDatabaseName("ix_boot_historie_boot_id_zeit");
+
+                    b.ToTable("boot_historie", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Bootsmann", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("Bis")
+                        .HasColumnType("date")
+                        .HasColumnName("bis");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Rolle")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rolle");
+
+                    b.Property<DateOnly>("Von")
+                        .HasColumnType("date")
+                        .HasColumnName("von");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bootsleute");
+
+                    b.HasIndex("BootId")
+                        .HasDatabaseName("ix_bootsleute_boot_id");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_bootsleute_mitglied_id");
+
+                    b.ToTable("bootsleute", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>
@@ -796,6 +891,65 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_plaetze_bereich_id_nummer");
 
                     b.ToTable("plaetze", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Schaden", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Beschreibung")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("beschreibung");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<DateTimeOffset?>("ErledigtAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erledigt_am");
+
+                    b.Property<DateTimeOffset>("GemeldetAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gemeldet_am");
+
+                    b.Property<Guid?>("GemeldetVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gemeldet_von");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Titel")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titel");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schaeden");
+
+                    b.HasIndex("GemeldetVon")
+                        .HasDatabaseName("ix_schaeden_gemeldet_von");
+
+                    b.HasIndex("BootId", "Status")
+                        .HasDatabaseName("ix_schaeden_boot_id_status");
+
+                    b.ToTable("schaeden", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Tarifstufe", b =>
@@ -1621,8 +1775,46 @@ namespace Verein.Data.Migrations
                         .WithMany()
                         .HasForeignKey("EignerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_boote_mitglieder_eigner_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_boot_historie_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_boot_historie_konten_konto_id");
+
+                    b.HasOne("Verein.Core.Hafen.Schaden", null)
+                        .WithMany()
+                        .HasForeignKey("SchadenId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_boot_historie_schaeden_schaden_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Bootsmann", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bootsleute_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bootsleute_mitglieder_mitglied_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>
@@ -1635,6 +1827,22 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_plaetze_bereiche_bereich_id");
 
                     b.Navigation("Bereich");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Schaden", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_schaeden_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("GemeldetVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_schaeden_konten_gemeldet_von");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Wartelisteneintrag", b =>

@@ -115,3 +115,15 @@ export const EREIGNIS: Record<string, { text: string; farbe: string }> = {
   Arbeitsstunden: { text: 'Arbeitsstunden', farbe: '#6b4f2a' },
   Liegeplatz: { text: 'Hafen', farbe: '#012a3f' },
 };
+
+export const SCHADEN_STATUS: Record<string, { text: string; klasse: string }> = {
+  Offen: { text: 'offen', klasse: 'bad' }, InArbeit: { text: 'in Arbeit', klasse: 'warn' }, Erledigt: { text: 'erledigt', klasse: 'ok' },
+};
+
+export const BOOT_EREIGNIS: Record<string, { text: string; farbe: string }> = {
+  Aenderung: { text: 'Änderung', farbe: '#66707a' },
+  Liegeplatz: { text: 'Platz', farbe: '#012a3f' },
+  Bootsleute: { text: 'Bootsleute', farbe: '#2b6cb0' },
+  Schaden: { text: 'Schaden', farbe: '#a42327' },
+  Notiz: { text: 'Kommentar', farbe: '#b7791f' },
+};

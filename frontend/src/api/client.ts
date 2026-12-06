@@ -8,7 +8,7 @@ import type {
   RolleInfo,
   BeitragsgruppeEingabe,
   BeitragsgruppeMitglied,
-  Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootEingabe, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
+  Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootDetail, BootEingabe, BootHistorieZeile, BootsmannRolle, SchadenStatus, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
@@ -216,6 +216,16 @@ export const api = {
   boote: (suche: string) => json<Boot[]>('GET', `/api/hafen/boote${qs({ suche })}`),
   bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/hafen/boote', b),
   bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/hafen/boote/${id}`, b),
+  boot: (id: string) => json<BootDetail>('GET', `/api/hafen/boote/${id}`),
+  bootHistorie: (id: string) => json<BootHistorieZeile[]>('GET', `/api/hafen/boote/${id}/historie`),
+  bootNotiz: (id: string, text: string) => json<BootHistorieZeile[]>('POST', `/api/hafen/boote/${id}/historie`, { text }),
+  bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/hafen/boote/${id}/historie/${eintragId}`),
+  bootsmannAnlegen: (id: string, mitgliedId: string, rolle: BootsmannRolle, von: string) =>
+    json<void>('POST', `/api/hafen/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
+  bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/hafen/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
+  schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/hafen/boote/${id}/schaeden`, { titel, beschreibung }),
+  schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>
+    json<void>('PUT', `/api/hafen/boote/${id}/schaeden/${schadenId}/status`, { status, bemerkung, version }),
   platzPruefen: (platzId: string, bootId: string, von: string, bis: string | null) =>
     json<Befund[]>('POST', '/api/hafen/pruefen', { platzId, bootId, von, bis }),
   vorschlaege: (bootId: string, von: string, bis: string | null, anlage: Anlage) =>

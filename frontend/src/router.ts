@@ -25,6 +25,7 @@ export const router = createRouter({
     { path: '/mitglieder/:id', name: 'mitglied', component: () => import('@/views/MitgliedView.vue'), meta: { seite: 'mitglieder' }, props: true },
     { path: '/gruppen/:id?', redirect: (to) => `/verwaltung/gruppen${to.params.id ? `/${to.params.id}` : ''}` },
     { path: '/hafen', name: 'hafen', component: () => import('@/views/HafenView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' } },
+    { path: '/hafen/boot/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'hafen', modul: 'hafen' }, props: true },
     { path: '/hafen/platz/:id', name: 'platz', component: () => import('@/views/PlatzView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' }, props: true },
     { path: '/arbeitsstunden/dienst/:id', name: 'dienst', component: () => import('@/views/DienstView.vue'), meta: { seite: 'arbeitsstunden', modul: 'arbeitsstunden' }, props: true },
     { path: '/arbeitsstunden', name: 'arbeitsstunden', component: () => import('@/views/ArbeitsstundenView.vue'), meta: { seite: 'arbeitsstunden', modul: 'arbeitsstunden' } },

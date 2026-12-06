@@ -85,8 +85,11 @@ public sealed class Boot
 
     public string Typ { get; set; } = string.Empty;
 
-    /// <summary>Eigner (im PoC eine Person; Eignergemeinschaften folgen).</summary>
-    public Guid EignerId { get; set; }
+    /// <summary>Eigner (im PoC eine Person; Eignergemeinschaften folgen); bei Vereinsbooten <c>null</c>.</summary>
+    public Guid? EignerId { get; set; }
+
+    /// <summary>Boot gehört dem Verein: keine Liegeplatzrechnung, betreut von Bootsleuten (<see cref="Bootsmann"/>).</summary>
+    public bool Vereinsboot { get; set; }
 
     public decimal Laenge { get; set; }
 

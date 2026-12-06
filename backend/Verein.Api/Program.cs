@@ -84,6 +84,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
         await DemoDaten.SeedAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedErweiterungAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedArbeitsdienstAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+        await DemoDaten.SeedVereinsbooteAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
     }
 }
 

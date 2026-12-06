@@ -14,7 +14,7 @@ public static class BootslistePdf
     private static readonly string[] Spalten = ["Boot", "Typ / Kennzeichen", "L × B × T (m)", "Eigner", "Telefon", "E-Mail", "Platz"];
 
     public sealed record Eintrag(Guid Id, string Boot, string Typ, string Kennzeichen, decimal Laenge, decimal Breite, decimal Tiefgang,
-        int Mitgliedsnummer, string Eigner, string Telefon, string Email, string Plaetze);
+        int? Mitgliedsnummer, string Eigner, string Telefon, string Email, string Plaetze);
 
     public static byte[] Erzeugen(IReadOnlyList<Eintrag> boote, DateOnly stand, bool nachBoot, VereinsDaten verein) =>
         Document.Create(doc => doc.Page(page =>
@@ -62,7 +62,7 @@ public static class BootslistePdf
                     t.Cell().Element(Zelle).Text(b.Boot).SemiBold();
                     t.Cell().Element(Zelle).Text(string.Join(" · ", new[] { b.Typ, b.Kennzeichen }.Where(x => x.Length > 0)));
                     t.Cell().Element(Zelle).Text($"{b.Laenge.ToString("0.00", De)} × {b.Breite.ToString("0.00", De)} × {b.Tiefgang.ToString("0.00", De)}");
-                    t.Cell().Element(Zelle).Text($"{b.Eigner} ({b.Mitgliedsnummer})");
+                    t.Cell().Element(Zelle).Text(b.Mitgliedsnummer is { } nr ? $"{b.Eigner} ({nr})" : b.Eigner);
                     t.Cell().Element(Zelle).Text(b.Telefon);
                     t.Cell().Element(Zelle).Text(b.Email);
                     t.Cell().Element(Zelle).Text(b.Plaetze.Length > 0 ? b.Plaetze : "ohne Platz").FontColor(b.Plaetze.Length > 0 ? "#1d2733" : Colors.Grey.Darken1);

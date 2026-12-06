@@ -27,7 +27,7 @@ public sealed class HafenModul : IVereinModul
     {
     }
 
-    public sealed record BelegungKurz(Guid Id, Guid BootId, string Boot, decimal Laenge, Guid EignerId, string Eigner,
+    public sealed record BelegungKurz(Guid Id, Guid BootId, string Boot, decimal Laenge, Guid? EignerId, string Eigner,
         DateOnly Von, DateOnly? Bis, BelegungsArt Art, string Uebergangen, decimal Breite = 0);
 
     public sealed record PlatzDto(Guid Id, Guid BereichId, string Nummer, Platzart Platzart, decimal MaxLaenge, decimal MaxBreite,
@@ -40,11 +40,13 @@ public sealed class HafenModul : IVereinModul
     public sealed record PlatzRequest(Guid BereichId, string? Nummer, Platzart Platzart, decimal MaxLaenge, decimal MaxBreite,
         decimal? Wassertiefe, bool FaelltTrocken, bool Strom, bool Wasser, bool Gesperrt, string? Bemerkung, uint Version);
 
-    public sealed record BootDto(Guid Id, string Name, string Typ, Guid EignerId, string Eigner, decimal Laenge, decimal Breite,
-        decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze);
+    /// <summary>Boot; <c>Bootsleute</c> = aktuell zuständige (Name, Rolle), <c>Notizen</c> = freie Historieneinträge ([K]).</summary>
+    public sealed record BootDto(Guid Id, string Name, string Typ, Guid? EignerId, string Eigner, decimal Laenge, decimal Breite,
+        decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
+        bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0);
 
-    public sealed record BootRequest(string? Name, string? Typ, Guid EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
-        bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version);
+    public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
+        bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -64,7 +66,9 @@ public sealed class HafenModul : IVereinModul
 
     public sealed record MeineBelegung(Guid Id, string Bereich, Anlage Anlage, string Platz, string Boot, DateOnly Von, DateOnly? Bis, BelegungsArt Art);
 
-    public sealed record MeinHafen(IReadOnlyList<BootDto> Boote, IReadOnlyList<MeineBelegung> Belegungen, IReadOnlyList<WarteDto> Warteliste);
+    /// <summary>Hafen eines Mitglieds; <c>Betreut</c> = Vereinsboote, für die es (aktuell) Bootsmann ist.</summary>
+    public sealed record MeinHafen(IReadOnlyList<BootDto> Boote, IReadOnlyList<MeineBelegung> Belegungen, IReadOnlyList<WarteDto> Warteliste,
+        IReadOnlyList<BootDto> Betreut);
 
     public void MapEndpoints(RouteGroupBuilder group)
     {
@@ -81,13 +85,12 @@ public sealed class HafenModul : IVereinModul
             .RequireRecht(Rechte.HafenBearbeiten);
 
         group.MapGet("/boote", BooteAsync).RequireRecht(Rechte.HafenLesen);
-        group.MapGet("/boote/{id:guid}", async (Guid id, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
-            await BootDtosAsync(db, db.Boote.Where(b => b.Id == id), zeit.Heute, ct) is [var b, ..] ? Results.Ok(b) : Results.NotFound())
-            .RequireRecht(Rechte.HafenLesen);
-        group.MapPost("/boote", (BootRequest req, VereinDbContext db, CancellationToken ct) => BootSpeichernAsync(null, req, db, ct))
-            .RequireRecht(Rechte.HafenBearbeiten);
-        group.MapPut("/boote/{id:guid}", (Guid id, BootRequest req, VereinDbContext db, CancellationToken ct) => BootSpeichernAsync(id, req, db, ct))
-            .RequireRecht(Rechte.HafenBearbeiten);
+        group.MapPost("/boote", (BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
+            BootSpeichernAsync(null, req, user, db, zeit, ct)).RequireRecht(Rechte.HafenBearbeiten);
+        // Bearbeiten dürfen Hafen-Bearbeiter und die Bootsleute des Bootes (Prüfung in BootSpeichernAsync).
+        group.MapPut("/boote/{id:guid}", (Guid id, BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
+            BootSpeichernAsync(id, req, user, db, zeit, ct));
+        BootAkte.Map(group);
 
         group.MapPost("/pruefen", async (PruefRequest req, VereinDbContext db, CancellationToken ct) =>
         {
@@ -127,9 +130,11 @@ public sealed class HafenModul : IVereinModul
     private static IQueryable<BelegungMitPlatz> BelegungenKurz(VereinDbContext db, IQueryable<Belegung> q) =>
         from b in q
         join boot in db.Boote on b.BootId equals boot.Id
-        join m in db.Mitglieder on boot.EignerId equals m.Id
+        join m in db.Mitglieder on boot.EignerId equals m.Id into mm
+        from m in mm.DefaultIfEmpty()
         select new BelegungMitPlatz(b.PlatzId,
-            new BelegungKurz(b.Id, boot.Id, boot.Name, boot.Laenge, m.Id, m.Vorname + " " + m.Nachname, b.Von, b.Bis, b.Art, b.Uebergangen, boot.Breite));
+            new BelegungKurz(b.Id, boot.Id, boot.Name, boot.Laenge, boot.EignerId, m == null ? BootAkte.Verein : m.Vorname + " " + m.Nachname,
+                b.Von, b.Bis, b.Art, b.Uebergangen, boot.Breite));
 
     private static async Task<IResult> PlaetzeAsync(VereinDbContext db, Vereinszeit zeit, Anlage? anlage, DateOnly? stichtag, CancellationToken ct)
     {
@@ -226,13 +231,24 @@ public sealed class HafenModul : IVereinModul
 
     // ---------- Boote ----------
 
-    private static async Task<IReadOnlyList<BootDto>> BootDtosAsync(VereinDbContext db, IQueryable<Boot> q, DateOnly heute, CancellationToken ct)
+    internal static async Task<IReadOnlyList<BootDto>> BootDtosAsync(VereinDbContext db, IQueryable<Boot> q, DateOnly heute, CancellationToken ct)
     {
         var boote = await (from b in q.AsNoTracking()
-                           join m in db.Mitglieder on b.EignerId equals m.Id
+                           join m in db.Mitglieder on b.EignerId equals m.Id into mm
+                           from m in mm.DefaultIfEmpty()
                            orderby b.Name
-                           select new { b, Eigner = m.Vorname + " " + m.Nachname }).ToListAsync(ct);
+                           select new { b, Eigner = m == null ? BootAkte.Verein : m.Vorname + " " + m.Nachname }).ToListAsync(ct);
         var ids = boote.Select(x => x.b.Id).ToList();
+        var leute = (await (from bm in db.Bootsleute
+                            join m in db.Mitglieder on bm.MitgliedId equals m.Id
+                            where ids.Contains(bm.BootId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+                            orderby bm.Rolle, m.Nachname
+                            select new { bm.BootId, bm.Rolle, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct))
+            .ToLookup(x => x.BootId, x => x.Rolle == BootsmannRolle.Stellvertreter ? $"{x.Name} (Stv.)" : x.Name);
+        var notizen = await db.BootEreignisse.Where(e => ids.Contains(e.BootId) && e.Art == BootEreignisArt.Notiz)
+            .GroupBy(e => e.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+        var schaeden = await db.Schaeden.Where(s => ids.Contains(s.BootId) && s.Status != SchadenStatus.Erledigt)
+            .GroupBy(s => s.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         var plaetze = (await (from bl in db.Belegungen
                               join p in db.Plaetze on bl.PlatzId equals p.Id
                               join be in db.Bereiche on p.BereichId equals be.Id
@@ -240,7 +256,8 @@ public sealed class HafenModul : IVereinModul
                               select new { bl.BootId, Text = be.Name + " " + p.Nummer }).ToListAsync(ct))
             .ToLookup(x => x.BootId, x => x.Text);
         return boote.Select(x => new BootDto(x.b.Id, x.b.Name, x.b.Typ, x.b.EignerId, x.Eigner, x.b.Laenge, x.b.Breite, x.b.Tiefgang,
-            x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList())).ToList();
+            x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
+            notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id))).ToList();
     }
 
     private static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
@@ -249,52 +266,76 @@ public sealed class HafenModul : IVereinModul
         if (!string.IsNullOrWhiteSpace(suche))
         {
             var muster = $"%{suche.Trim().Replace("%", "", StringComparison.Ordinal)}%";
-            var eigner = MitgliederModul.Suchen(db.Mitglieder, suche).Select(m => m.Id);
-            q = q.Where(b => EF.Functions.ILike(b.Name, muster) || EF.Functions.ILike(b.Typ, muster) || eigner.Contains(b.EignerId));
+            var personen = MitgliederModul.Suchen(db.Mitglieder, suche).Select(m => (Guid?)m.Id);
+            var betreut = db.Bootsleute.Where(bm => personen.Contains(bm.MitgliedId)).Select(bm => bm.BootId);
+            var verein = BootAkte.Verein.StartsWith(suche.Trim(), StringComparison.OrdinalIgnoreCase);
+            q = q.Where(b => EF.Functions.ILike(b.Name, muster) || EF.Functions.ILike(b.Typ, muster) || personen.Contains(b.EignerId)
+                || betreut.Contains(b.Id) || (verein && b.Vereinsboot));
         }
 
         return Results.Ok(await BootDtosAsync(db, q, zeit.Heute, ct));
     }
 
-    private static async Task<IResult> BootSpeichernAsync(Guid? id, BootRequest req, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> BootSpeichernAsync(Guid? id, BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
     {
+        var verwalten = user.HatRecht(Rechte.HafenBearbeiten);
+        Boot? b = null;
+        if (id is not null)
+        {
+            b = await db.Boote.FindAsync([id.Value], ct);
+            if (b is null || (!verwalten && !await BootAkte.IstBootsmannAsync(db, user, b.Id, zeit.Heute, ct)))
+            {
+                return Results.NotFound();
+            }
+        }
+
         var name = (req.Name ?? "").Trim();
         if (name.Length is 0 or > 100 || req.Laenge is <= 0 or > 40 || req.Breite is <= 0 or > 15 || req.Tiefgang is < 0 or > 5)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Bitte Name sowie Länge, Breite und Tiefgang (Meter) angeben."] });
         }
 
-        if (!await db.Mitglieder.AnyAsync(m => m.Id == req.EignerId, ct))
+        // Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Hafen-Bearbeiter fest.
+        var vereinsboot = verwalten ? req.Vereinsboot : b!.Vereinsboot;
+        var eignerId = verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
+        if (!vereinsboot && (eignerId is null || !await db.Mitglieder.AnyAsync(m => m.Id == eignerId, ct)))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Bitte einen Eigner wählen."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Bitte einen Eigner wählen oder „Vereinsboot“ ankreuzen."] });
         }
 
-        Boot? b;
-        if (id is null)
+        var vorher = b is null ? null : new Boot
+        {
+            Name = b.Name, Typ = b.Typ, EignerId = b.EignerId, Vereinsboot = b.Vereinsboot, Laenge = b.Laenge, Breite = b.Breite,
+            Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
+        };
+        if (b is null)
         {
             b = new Boot { Name = name };
             db.Boote.Add(b);
         }
         else
         {
-            b = await db.Boote.FindAsync([id.Value], ct);
-            if (b is null)
-            {
-                return Results.NotFound();
-            }
-
             db.Entry(b).Property(x => x.Version).OriginalValue = req.Version;
         }
 
         b.Name = name;
         b.Typ = (req.Typ ?? "").Trim();
-        b.EignerId = req.EignerId;
+        b.EignerId = eignerId;
+        b.Vereinsboot = vereinsboot;
         b.Laenge = req.Laenge;
         b.Breite = req.Breite;
         b.Tiefgang = req.Tiefgang;
         b.Kiel = req.Kiel;
         b.GewichtKg = req.GewichtKg;
         b.Kennzeichen = (req.Kennzeichen ?? "").Trim();
+
+        var text = await BootAkte.AenderungsTextAsync(db, vorher, b, ct);
+        if (text is not null)
+        {
+            BootAkte.Eintragen(db, b.Id, BootEreignisArt.Aenderung, text, user.KontoId(), zeit.Jetzt);
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -401,19 +442,23 @@ public sealed class HafenModul : IVereinModul
         db.Belegungen.Add(bl);
         var zeitraum = req.Bis is { } b ? $"{Historie.Tag(req.Von)}–{Historie.Tag(b)}" : $"ab {Historie.Tag(req.Von)}";
         var ort = platz.Bereich!.Anlage == Anlage.Hafen ? "Liegeplatz" : "Winterlagerplatz";
-        Historie.Eintragen(db, boot.EignerId, req.Von, EreignisArt.Liegeplatz,
-            $"{ort} {platz.Bereich.Name} {platz.Nummer} vergeben ({ArtText[req.Art]}, {zeitraum}), Boot „{boot.Name}“."
-            + (uebergangen.Length > 0 ? $" Warnungen übergangen: {uebergangen}" : ""), user.KontoId(), zeit.Jetzt);
+        var vergeben = $"{ort} {platz.Bereich.Name} {platz.Nummer} vergeben ({ArtText[req.Art]}, {zeitraum})";
+        var warnung = uebergangen.Length > 0 ? $" Warnungen übergangen: {uebergangen}" : "";
+        BootAkte.Eintragen(db, boot.Id, BootEreignisArt.Liegeplatz, $"{vergeben}.{warnung}", user.KontoId(), zeit.Jetzt);
+        if (boot.EignerId is { } eigner)
+        {
+            Historie.Eintragen(db, eigner, req.Von, EreignisArt.Liegeplatz, $"{vergeben}, Boot „{boot.Name}“.{warnung}", user.KontoId(), zeit.Jetzt);
+        }
 
         // Wartet der Eigner auf einen Platz dieser Anlage, ist das erledigt.
-        if (req.Art == BelegungsArt.Saison)
+        if (req.Art == BelegungsArt.Saison && boot.EignerId is not null)
         {
             var warte = await db.Warteliste
                 .Where(w => w.MitgliedId == boot.EignerId && w.Anlage == platz.Bereich.Anlage && w.Status == WarteStatus.Wartend).ToListAsync(ct);
             foreach (var w in warte)
             {
                 w.Status = WarteStatus.Vergeben;
-                Historie.Eintragen(db, boot.EignerId, zeit.Heute, EreignisArt.Liegeplatz, $"Von der Warteliste {w.Anlage} gestrichen (Platz vergeben).",
+                Historie.Eintragen(db, boot.EignerId.Value, zeit.Heute, EreignisArt.Liegeplatz, $"Von der Warteliste {w.Anlage} gestrichen (Platz vergeben).",
                     user.KontoId(), zeit.Jetzt);
             }
         }
@@ -442,8 +487,12 @@ public sealed class HafenModul : IVereinModul
                           from b in db.Boote
                           where p.Id == bl.PlatzId && b.Id == bl.BootId
                           select new { Platz = be.Name + " " + p.Nummer, b.EignerId, Boot = b.Name }).FirstAsync(ct);
-        Historie.Eintragen(db, info.EignerId, req.Bis, EreignisArt.Liegeplatz, $"Platz {info.Platz} zum {Historie.Tag(req.Bis)} beendet, Boot „{info.Boot}“.",
-            user.KontoId(), zeit.Jetzt);
+        BootAkte.Eintragen(db, bl.BootId, BootEreignisArt.Liegeplatz, $"Platz {info.Platz} zum {Historie.Tag(req.Bis)} beendet.", user.KontoId(), zeit.Jetzt);
+        if (info.EignerId is { } eigner)
+        {
+            Historie.Eintragen(db, eigner, req.Bis, EreignisArt.Liegeplatz, $"Platz {info.Platz} zum {Historie.Tag(req.Bis)} beendet, Boot „{info.Boot}“.",
+                user.KontoId(), zeit.Jetzt);
+        }
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -530,6 +579,8 @@ public sealed class HafenModul : IVereinModul
                                 orderby bl.Von descending
                                 select new MeineBelegung(bl.Id, be.Name, be.Anlage, p.Nummer, b.Name, bl.Von, bl.Bis, bl.Art)).ToListAsync(ct);
         var warte = await WarteAsync(db, db.Warteliste.Where(w => w.MitgliedId == mitgliedId), ct);
-        return new MeinHafen(boote, belegungen, warte);
+        var betreut = await BootDtosAsync(db, db.Boote.Where(b => db.Bootsleute.Any(bm => bm.BootId == b.Id && bm.MitgliedId == mitgliedId
+            && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute))), heute, ct);
+        return new MeinHafen(boote, belegungen, warte, betreut);
     }
 }

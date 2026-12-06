@@ -305,7 +305,7 @@ public static partial class DemoDaten
             var zeitraum = bis is { } b ? $"{Historie.Tag(von)}–{Historie.Tag(b)}" : $"ab {Historie.Tag(von)}";
             db.Ereignisse.Add(new MitgliedEreignis
             {
-                MitgliedId = boot.EignerId, Datum = von, Art = EreignisArt.Liegeplatz, ErstelltVon = kVorstand.Id, Erstellt = Zeitpunkt(von.AddDays(-30)),
+                MitgliedId = boot.EignerId!.Value, Datum = von, Art = EreignisArt.Liegeplatz, ErstelltVon = kVorstand.Id, Erstellt = Zeitpunkt(von.AddDays(-30)),
                 Text = $"{ort} {kandidat.Bereich!.Name} {kandidat.Nummer} vergeben (Saison, {zeitraum}), Boot „{boot.Name}“.",
             });
             return true;
@@ -337,7 +337,7 @@ public static partial class DemoDaten
         db.Belegungen.AddRange(belegungen);
 
         // Warteliste: Bootseigner ohne Platz, dazu Mitglieder, die noch ein Boot suchen.
-        var wartende = ohnePlatz.Take(8).Select(b => (m: b.EignerId, b.Laenge, b.Breite, b.Tiefgang))
+        var wartende = ohnePlatz.Take(8).Select(b => (m: b.EignerId!.Value, b.Laenge, b.Breite, b.Tiefgang))
             .Concat(aktiveErwachsene.Where(m => eigner.All(e => e.Id != m.Id)).Take(4).Select(m => (m: m.Id, Laenge: 9m, Breite: 3.2m, Tiefgang: 1.6m)))
             .ToList();
         foreach (var w in wartende)

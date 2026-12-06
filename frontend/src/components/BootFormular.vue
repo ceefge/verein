@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { Boot, BootEingabe } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
+import { useAuthStore } from '@/stores/auth';
 
 /**
  * Boot anlegen oder bearbeiten. Mit „eigner“ ist der Eigner fest vorgegeben (z. B. im Mitglied unter „Boote & Plätze“),
- * sonst wird er über die Mitgliedersuche gewählt.
+ * sonst wird er über die Mitgliedersuche gewählt. Eigner und „Vereinsboot“ ändert nur, wer „Hafen bearbeiten“ hat;
+ * Bootsleute pflegen die übrigen Bootsdaten.
  */
 const props = defineProps<{ boot?: Boot | null; eigner?: { id: string; name: string } }>();
 const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
+const auth = useAuthStore();
+const verwalten = computed(() => auth.hat('hafen.bearbeiten'));
 
-const leer: BootEingabe = { name: '', typ: '', eignerId: '', laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', version: 0 };
+const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', version: 0 };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
-  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, version: b.version }
-  : { ...leer, eignerId: props.eigner?.id ?? '' });
+  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, version: b.version }
+  : { ...leer, eignerId: props.eigner?.id ?? null });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
 const laeuft = ref(false);
@@ -24,7 +28,7 @@ async function speichern() {
   fehler.value = '';
   laeuft.value = true;
   try {
-    const daten = { ...form, gewichtKg: form.gewichtKg || null };
+    const daten = { ...form, gewichtKg: form.gewichtKg || null, eignerId: form.vereinsboot ? null : form.eignerId };
     if (b) await api.bootAendern(b.id, daten);
     else await api.bootAnlegen(daten);
     emit('gespeichert', form.name);
@@ -40,10 +44,14 @@ async function speichern() {
   <form class="card" style="margin-bottom: 1rem" @submit.prevent="speichern">
     <h3 style="margin-top: 0">{{ b ? `Boot „${b.name}“ bearbeiten` : 'Neues Boot' }}</h3>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
+    <label v-if="verwalten && !eigner" class="check" style="margin-bottom: .5rem">
+      <input v-model="form.vereinsboot" type="checkbox" /> Vereinsboot (gehört dem Verein, keine Liegeplatzrechnung, betreut von Bootsleuten)
+    </label>
     <div class="field">
       <label>Eigner</label>
-      <div v-if="form.eignerId" class="row"><strong>{{ eignerName }}</strong>
-        <button v-if="!eigner" class="link small" type="button" @click="form.eignerId = ''">ändern</button></div>
+      <div v-if="form.vereinsboot" class="row"><strong>Verein</strong></div>
+      <div v-else-if="form.eignerId" class="row"><strong>{{ eignerName }}</strong>
+        <button v-if="!eigner && verwalten" class="link small" type="button" @click="form.eignerId = null">ändern</button></div>
       <MitgliedSuche v-else @waehlen="(m) => { form.eignerId = m.id; eignerName = `${m.vorname} ${m.nachname}`; }" />
     </div>
     <div class="fields">
@@ -57,7 +65,7 @@ async function speichern() {
     </div>
     <label class="check" style="margin-bottom: .75rem"><input v-model="form.kiel" type="checkbox" /> Kielboot (darf nicht trockenfallen)</label>
     <div class="row">
-      <button class="btn small" type="submit" :disabled="!form.eignerId || laeuft">Speichern</button>
+      <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot) || laeuft">Speichern</button>
       <button class="btn secondary small" type="button" @click="emit('abbrechen')">Abbrechen</button>
     </div>
   </form>

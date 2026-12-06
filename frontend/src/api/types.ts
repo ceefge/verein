@@ -335,7 +335,7 @@ export interface BelegungKurz {
   bootId: string;
   boot: string;
   laenge: number;
-  eignerId: string;
+  eignerId: string | null;
   eigner: string;
   von: string;
   bis: string | null;
@@ -400,7 +400,8 @@ export interface Boot {
   id: string;
   name: string;
   typ: string;
-  eignerId: string;
+  /** null bei Vereinsbooten (Eigner = „Verein“). */
+  eignerId: string | null;
   eigner: string;
   laenge: number;
   breite: number;
@@ -410,9 +411,60 @@ export interface Boot {
   kennzeichen: string;
   version: number;
   plaetze: string[];
+  vereinsboot: boolean;
+  /** Aktuelle Bootsleute, z. B. „Anna Meier“, „Jan Kock (Stv.)“. */
+  bootsleute: string[];
+  /** Anzahl freier Historieneinträge ([K]). */
+  notizen: number;
+  offeneSchaeden: number;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze'>;
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden'>;
+
+export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter';
+export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
+export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz';
+
+export interface Bootsmann {
+  id: string;
+  mitgliedId: string;
+  name: string;
+  telefon: string;
+  email: string;
+  rolle: BootsmannRolle;
+  von: string;
+  bis: string | null;
+}
+
+export interface Schaden {
+  id: string;
+  titel: string;
+  beschreibung: string;
+  status: SchadenStatus;
+  gemeldetVon: string;
+  gemeldetAm: string;
+  erledigtAm: string | null;
+  version: number;
+}
+
+export interface BootDetail {
+  boot: Boot;
+  bootsleute: Bootsmann[];
+  schaeden: Schaden[];
+  darfBearbeiten: boolean;
+  darfVerwalten: boolean;
+}
+
+export interface BootHistorieZeile {
+  id: string;
+  zeit: string;
+  art: BootEreignisArt;
+  text: string;
+  autor: string;
+  eigener: boolean;
+  darfLoeschen: boolean;
+  schadenId: string | null;
+}
 
 export interface Befund {
   schwere: 'Warnung' | 'Fehler';
@@ -448,6 +500,8 @@ export interface MeinHafen {
   boote: Boot[];
   belegungen: { id: string; bereich: string; anlage: Anlage; platz: string; boot: string; von: string; bis: string | null; art: BelegungsArt }[];
   warteliste: Warteeintrag[];
+  /** Vereinsboote, die das Mitglied als Bootsmann betreut. */
+  betreut: Boot[];
 }
 
 // ---------- Arbeitsdienste ----------

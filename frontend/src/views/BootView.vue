@@ -1,0 +1,272 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { api } from '@/api/client';
+import type { BootDetail, BootsmannRolle, MitgliedListe, Schaden, SchadenStatus } from '@/api/types';
+import BootFormular from '@/components/BootFormular.vue';
+import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
+import BootKnopf from '@/components/BootKnopf.vue';
+import MitgliedSuche from '@/components/MitgliedSuche.vue';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import { fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
+import { useAuthStore } from '@/stores/auth';
+
+/** Ein Boot: Stammdaten, Eigner bzw. Bootsleute (Vereinsboot), Schadensmeldungen; Historie und Kommentare über [K]. */
+const props = defineProps<{ id: string }>();
+const auth = useAuthStore();
+const router = useRouter();
+const daten = ref<BootDetail | null>(null);
+const fehler = ref('');
+const meldung = ref('');
+const bearbeiten = ref(false);
+const historieOffen = ref(false);
+const heute = heuteIso();
+const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+
+const boot = computed(() => daten.value?.boot ?? null);
+const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
+const zurueck = computed(() => (auth.hat('hafen.lesen') ? '/hafen?tab=boote' : '/profil?tab=hafen'));
+
+async function laden() {
+  fehler.value = '';
+  try {
+    daten.value = await api.boot(props.id);
+  } catch (e) {
+    daten.value = null;
+    fehler.value = (e as Error).message;
+  }
+}
+
+watch(() => props.id, laden, { immediate: true });
+
+async function ausfuehren(aktion: () => Promise<unknown>, text: string) {
+  fehler.value = '';
+  meldung.value = '';
+  try {
+    await aktion();
+    meldung.value = text;
+    await laden();
+    return true;
+  } catch (e) {
+    fehler.value = (e as Error).message;
+    return false;
+  }
+}
+
+async function gespeichert(name: string) {
+  bearbeiten.value = false;
+  meldung.value = `Boot „${name}“ gespeichert.`;
+  await laden();
+}
+
+// ---------- Bootsleute ----------
+const neuLeute = reactive({ offen: false, mitglied: null as MitgliedListe | null, rolle: 'Bootsmann' as BootsmannRolle, von: heute });
+const beendenId = ref<string | null>(null);
+const beendenBis = ref(heute);
+
+async function bootsmannAnlegen() {
+  const m = neuLeute.mitglied;
+  if (!m) return;
+  if (await ausfuehren(() => api.bootsmannAnlegen(props.id, m.id, neuLeute.rolle, neuLeute.von), `${m.vorname} ${m.nachname} eingetragen.`)) {
+    Object.assign(neuLeute, { offen: false, mitglied: null, rolle: 'Bootsmann', von: heute });
+  }
+}
+
+async function bootsmannBeenden(id: string) {
+  if (await ausfuehren(() => api.bootsmannBeenden(props.id, id, beendenBis.value), 'Zuordnung beendet.')) beendenId.value = null;
+}
+
+// ---------- Schäden ----------
+const neuSchaden = reactive({ offen: false, titel: '', beschreibung: '' });
+const statusForm = reactive<{ id: string | null; status: SchadenStatus; bemerkung: string }>({ id: null, status: 'InArbeit', bemerkung: '' });
+const zeigeErledigte = ref(false);
+const schaeden = computed(() => (daten.value?.schaeden ?? []).filter((s) => zeigeErledigte.value || s.status !== 'Erledigt'));
+const erledigte = computed(() => (daten.value?.schaeden ?? []).filter((s) => s.status === 'Erledigt').length);
+
+async function schadenMelden() {
+  if (await ausfuehren(() => api.schadenMelden(props.id, neuSchaden.titel, neuSchaden.beschreibung), 'Schaden gemeldet.')) {
+    Object.assign(neuSchaden, { offen: false, titel: '', beschreibung: '' });
+  }
+}
+
+function statusOeffnen(s: Schaden) {
+  Object.assign(statusForm, { id: s.id, status: s.status === 'Offen' ? 'InArbeit' : s.status === 'InArbeit' ? 'Erledigt' : 'Offen', bemerkung: '' });
+}
+
+async function statusSpeichern(s: Schaden) {
+  if (await ausfuehren(() => api.schadenStatus(props.id, s.id, statusForm.status, statusForm.bemerkung, s.version), 'Schaden aktualisiert.')) {
+    statusForm.id = null;
+  }
+}
+</script>
+
+<template>
+  <div class="container medium">
+    <p class="small"><RouterLink :to="zurueck">← zurück</RouterLink></p>
+    <h1 v-if="boot">
+      {{ boot.name }}
+      <span v-if="boot.vereinsboot" class="tag" style="vertical-align: middle">Vereinsboot</span>
+      <BootKnopf :boot-id="boot.id" :name="boot.name" :anzahl="boot.notizen" style="margin-left: .5rem" />
+      <SeitenKnoepfe ohne-k />
+    </h1>
+    <h1 v-else>Boot<SeitenKnoepfe ohne-k /></h1>
+    <div v-if="fehler" class="alert error">{{ fehler }}</div>
+    <div v-if="meldung" class="alert ok">{{ meldung }}</div>
+
+    <template v-if="daten && boot">
+      <!-- Stammdaten -->
+      <BootFormular v-if="bearbeiten" :boot="boot" @gespeichert="gespeichert" @abbrechen="bearbeiten = false" />
+      <section v-else class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Bootsdaten</h3>
+          <button v-if="daten.darfBearbeiten" type="button" class="btn small secondary" @click="bearbeiten = true">Bearbeiten</button>
+        </div>
+        <dl class="daten">
+          <dt>Typ</dt><dd>{{ boot.typ || '–' }}</dd>
+          <dt>Maße</dt><dd>{{ fmtZahl(boot.laenge, 'm') }} × {{ fmtZahl(boot.breite, 'm') }}, Tiefgang {{ fmtZahl(boot.tiefgang, 'm') }}{{ boot.kiel ? ', Kielboot' : ', ohne Kiel' }}</dd>
+          <dt>Gewicht</dt><dd>{{ boot.gewichtKg ? fmtZahl(boot.gewichtKg, 'kg') : '–' }}</dd>
+          <dt>Kennzeichen</dt><dd>{{ boot.kennzeichen || '–' }}</dd>
+          <dt>Eigner</dt>
+          <dd>
+            <template v-if="boot.vereinsboot">Verein</template>
+            <RouterLink v-else-if="boot.eignerId && auth.hat('mitglieder.lesen')" :to="`/mitglieder/${boot.eignerId}?tab=hafen`">{{ boot.eigner }}</RouterLink>
+            <template v-else>{{ boot.eigner }}</template>
+          </dd>
+          <dt>Platz</dt>
+          <dd><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">ohne Platz</span></dd>
+        </dl>
+        <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
+          Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
+        </p>
+      </section>
+
+      <!-- Bootsleute -->
+      <section v-if="boot.vereinsboot" class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Bootsleute</h3>
+          <button v-if="daten.darfVerwalten && !neuLeute.offen" type="button" class="btn small" @click="neuLeute.offen = true">Bootsmann eintragen</button>
+        </div>
+        <form v-if="neuLeute.offen" class="einschub" @submit.prevent="bootsmannAnlegen">
+          <div class="field">
+            <label>Mitglied</label>
+            <div v-if="neuLeute.mitglied" class="row"><strong>{{ neuLeute.mitglied.vorname }} {{ neuLeute.mitglied.nachname }}</strong>
+              <button class="link small" type="button" @click="neuLeute.mitglied = null">ändern</button></div>
+            <MitgliedSuche v-else :ausschliessen="daten.bootsleute.filter((b) => !b.bis).map((b) => b.mitgliedId)" @waehlen="(m) => (neuLeute.mitglied = m)" />
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label for="bm-rolle">Rolle</label>
+              <select id="bm-rolle" v-model="neuLeute.rolle"><option value="Bootsmann">Bootsmann</option><option value="Stellvertreter">Stellvertretung</option></select>
+            </div>
+            <div class="field"><label for="bm-von">ab</label><input id="bm-von" v-model="neuLeute.von" type="date" required /></div>
+          </div>
+          <div class="row">
+            <button class="btn small" type="submit" :disabled="!neuLeute.mitglied">Eintragen</button>
+            <button class="btn secondary small" type="button" @click="neuLeute.offen = false">Abbrechen</button>
+          </div>
+        </form>
+        <p v-if="!daten.bootsleute.length" class="muted">Noch keine Bootsleute eingetragen.</p>
+        <div v-else class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Rolle</th><th>Kontakt</th><th>Zeitraum</th><th v-if="daten.darfVerwalten"></th></tr></thead>
+            <tbody>
+              <template v-for="b in daten.bootsleute" :key="b.id">
+                <tr :style="aktiv(b) ? '' : 'color: var(--muted)'">
+                  <td>
+                    <RouterLink v-if="auth.hat('mitglieder.lesen')" :to="`/mitglieder/${b.mitgliedId}?tab=hafen`">{{ b.name }}</RouterLink>
+                    <template v-else>{{ b.name }}</template>
+                  </td>
+                  <td>{{ b.rolle === 'Bootsmann' ? 'Bootsmann' : 'Stellvertretung' }}</td>
+                  <td class="small">
+                    <a v-if="b.telefon" :href="`tel:${b.telefon}`">{{ b.telefon }}</a>
+                    <template v-if="b.telefon && b.email"> · </template>
+                    <a v-if="b.email" :href="`mailto:${b.email}`">{{ b.email }}</a>
+                  </td>
+                  <td>ab {{ fmtTag(b.von) }}<template v-if="b.bis"> bis {{ fmtTag(b.bis) }}</template></td>
+                  <td v-if="daten.darfVerwalten" class="zahl">
+                    <button v-if="!b.bis || b.bis >= heute" class="link small" type="button" @click="beendenId = b.id; beendenBis = heute < b.von ? b.von : heute">beenden</button>
+                  </td>
+                </tr>
+                <tr v-if="beendenId === b.id">
+                  <td colspan="5">
+                    <form class="row" @submit.prevent="bootsmannBeenden(b.id)">
+                      <label for="bm-bis" style="margin: 0">letzter Tag</label>
+                      <input id="bm-bis" v-model="beendenBis" type="date" style="width: auto" required />
+                      <button class="btn small" type="submit">Beenden</button>
+                      <button class="btn secondary small" type="button" @click="beendenId = null">Abbrechen</button>
+                    </form>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Schäden -->
+      <section class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Schadensmeldungen</h3>
+          <div class="row">
+            <label v-if="erledigte" class="check small"><input v-model="zeigeErledigte" type="checkbox" /> erledigte zeigen ({{ erledigte }})</label>
+            <button v-if="!neuSchaden.offen" type="button" class="btn small" @click="neuSchaden.offen = true">Schaden melden</button>
+          </div>
+        </div>
+        <form v-if="neuSchaden.offen" class="einschub" @submit.prevent="schadenMelden">
+          <div class="field"><label for="sch-t">Was ist kaputt?</label><input id="sch-t" v-model="neuSchaden.titel" required maxlength="200" placeholder="z. B. Fockschot gerissen" /></div>
+          <div class="field"><label for="sch-b">Beschreibung (optional)</label><textarea id="sch-b" v-model="neuSchaden.beschreibung" rows="3" maxlength="2000" placeholder="Wo, wie groß, ist das Boot noch nutzbar?"></textarea></div>
+          <div class="row">
+            <button class="btn small" type="submit" :disabled="!neuSchaden.titel.trim()">Melden</button>
+            <button class="btn secondary small" type="button" @click="neuSchaden.offen = false">Abbrechen</button>
+          </div>
+        </form>
+        <p v-if="!schaeden.length" class="muted">{{ erledigte ? 'Keine offenen Schäden.' : 'Keine Schäden gemeldet.' }}</p>
+        <ul v-else class="schaeden">
+          <li v-for="s in schaeden" :key="s.id">
+            <div class="row" style="align-items: baseline">
+              <span class="tag" :class="SCHADEN_STATUS[s.status]?.klasse">{{ SCHADEN_STATUS[s.status]?.text }}</span>
+              <strong>{{ s.titel }}</strong>
+              <span class="spacer"></span>
+              <button v-if="daten.darfBearbeiten && statusForm.id !== s.id" class="link small" type="button" @click="statusOeffnen(s)">Status ändern</button>
+            </div>
+            <p v-if="s.beschreibung" class="small" style="margin: .2rem 0; white-space: pre-wrap">{{ s.beschreibung }}</p>
+            <div class="small muted">gemeldet {{ fmt.format(new Date(s.gemeldetAm)) }}<template v-if="s.gemeldetVon"> von {{ s.gemeldetVon }}</template>
+              <template v-if="s.erledigtAm"> · erledigt {{ fmt.format(new Date(s.erledigtAm)) }}</template></div>
+            <form v-if="statusForm.id === s.id" class="row einschub" @submit.prevent="statusSpeichern(s)">
+              <select v-model="statusForm.status" style="width: auto" aria-label="Neuer Status">
+                <option value="Offen">offen</option><option value="InArbeit">in Arbeit</option><option value="Erledigt">erledigt</option>
+              </select>
+              <input v-model="statusForm.bemerkung" maxlength="1000" placeholder="Bemerkung, z. B. Ersatzteil bestellt" style="flex: 1; min-width: 12rem" />
+              <button class="btn small" type="submit">Speichern</button>
+              <button class="btn secondary small" type="button" @click="statusForm.id = null">Abbrechen</button>
+            </form>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Historie</h3>
+          <button type="button" class="btn small secondary" @click="historieOffen = true">Historie &amp; Kommentare</button>
+        </div>
+        <p class="small muted" style="margin-bottom: 0">
+          Jede Änderung an Bootsdaten, Platz, Bootsleuten und Schäden wird automatisch eingetragen. Freie Einträge (Kommentare) kann jeder schreiben,
+          der das Boot sieht – auch über das [K] oben.
+        </p>
+      </section>
+      <BootHistorieDialog v-if="historieOffen" :boot-id="boot.id" :titel="boot.name" @schliessen="historieOffen = false; laden()" />
+    </template>
+    <p v-else-if="!fehler" class="muted">Lade …</p>
+    <p v-else><button type="button" class="btn secondary small" @click="router.push(zurueck)">Zurück</button></p>
+  </div>
+</template>
+
+<style scoped>
+section.card { margin-bottom: 1rem; }
+.daten { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: .75rem 0 .5rem; }
+.daten dt { color: var(--muted); }
+.daten dd { margin: 0; }
+.einschub { margin: .75rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: 8px; }
+.schaeden { list-style: none; margin: .5rem 0 0; padding: 0; }
+.schaeden li { border-top: 1px solid var(--line); padding: .5rem 0; }
+</style>

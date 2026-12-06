@@ -1,0 +1,97 @@
+namespace Verein.Core.Hafen;
+
+public enum BootsmannRolle
+{
+    Bootsmann,
+    Stellvertreter,
+}
+
+/// <summary>Mitglied, das ein Vereinsboot betreut (von/bis, damit Wechsel nachvollziehbar bleiben). Darf das Boot bearbeiten.</summary>
+public sealed class Bootsmann
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BootId { get; set; }
+
+    public Guid MitgliedId { get; set; }
+
+    public BootsmannRolle Rolle { get; set; }
+
+    public DateOnly Von { get; set; }
+
+    /// <summary>Letzter Tag (einschließlich); <c>null</c> = aktuell.</summary>
+    public DateOnly? Bis { get; set; }
+
+    public bool Aktiv(DateOnly tag) => Von <= tag && (Bis is null || Bis >= tag);
+}
+
+public enum BootEreignisArt
+{
+    /// <summary>Stammdaten angelegt oder geändert (automatisch).</summary>
+    Aenderung,
+
+    /// <summary>Liegeplatz/Winterlager vergeben oder beendet (automatisch).</summary>
+    Liegeplatz,
+
+    /// <summary>Bootsleute zugeordnet oder beendet (automatisch).</summary>
+    Bootsleute,
+
+    /// <summary>Schaden gemeldet oder Status geändert (automatisch, mit Bezug auf die Meldung).</summary>
+    Schaden,
+
+    /// <summary>Freier Eintrag (Kommentar) eines Benutzers.</summary>
+    Notiz,
+}
+
+/// <summary>Historie eines Bootes: wird bei Änderungen fortgeschrieben; freie Einträge sind die [K]-Kommentare des Bootes.</summary>
+public sealed class BootEreignis
+{
+    public const int MaxText = 2000;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BootId { get; set; }
+
+    public DateTimeOffset Zeit { get; set; }
+
+    public BootEreignisArt Art { get; set; }
+
+    public required string Text { get; set; }
+
+    /// <summary>Wer den Eintrag ausgelöst bzw. geschrieben hat.</summary>
+    public Guid? KontoId { get; set; }
+
+    public Guid? SchadenId { get; set; }
+}
+
+public enum SchadenStatus
+{
+    Offen,
+    InArbeit,
+    Erledigt,
+}
+
+/// <summary>Schadensmeldung zu einem Boot; Meldung und jeder Statuswechsel stehen in der Boot-Historie.</summary>
+public sealed class Schaden
+{
+    public const int MaxTitel = 200;
+    public const int MaxBeschreibung = 2000;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BootId { get; set; }
+
+    public required string Titel { get; set; }
+
+    public string Beschreibung { get; set; } = string.Empty;
+
+    public SchadenStatus Status { get; set; }
+
+    public Guid? GemeldetVon { get; set; }
+
+    public DateTimeOffset GemeldetAm { get; set; }
+
+    public DateTimeOffset? ErledigtAm { get; set; }
+
+    public uint Version { get; set; }
+}

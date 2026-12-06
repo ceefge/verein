@@ -41,6 +41,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
     public DbSet<Boot> Boote => Set<Boot>();
+    public DbSet<Bootsmann> Bootsleute => Set<Bootsmann>();
+    public DbSet<BootEreignis> BootEreignisse => Set<BootEreignis>();
+    public DbSet<Schaden> Schaeden => Set<Schaden>();
 
     public DbSet<Tarifstufe> Tarifstufen => Set<Tarifstufe>();
     public DbSet<Belegung> Belegungen => Set<Belegung>();
@@ -331,6 +334,36 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Kennzeichen).HasMaxLength(50);
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EignerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Bootsmann>(e =>
+        {
+            e.ToTable("bootsleute", "hafen");
+            e.HasIndex(x => x.BootId);
+            e.HasIndex(x => x.MitgliedId);
+            e.Property(x => x.Rolle).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Schaden>(e =>
+        {
+            e.ToTable("schaeden", "hafen");
+            e.HasIndex(x => new { x.BootId, x.Status });
+            e.Property(x => x.Titel).HasMaxLength(Schaden.MaxTitel);
+            e.Property(x => x.Beschreibung).HasMaxLength(Schaden.MaxBeschreibung);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.GemeldetVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<BootEreignis>(e =>
+        {
+            e.ToTable("boot_historie", "hafen");
+            e.HasIndex(x => new { x.BootId, x.Zeit });
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Text).HasMaxLength(BootEreignis.MaxText);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Schaden>().WithMany().HasForeignKey(x => x.SchadenId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<Belegung>(e =>
         {
