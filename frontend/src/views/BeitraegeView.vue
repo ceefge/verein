@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Herkunft, LaufErgebnis, MitgliedListe, SollListe, SollSeite, Zahlungsquelle } from '@/api/types';
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
+import BelegAktionen from '@/components/BelegAktionen.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtEuro, fmtTag, heuteIso, HERKUNFT_TEXT, QUELLE_TEXT, STATUS_KLASSE, STATUS_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -160,7 +161,7 @@ onMounted(laden);
         <div><label for="j">Jahr</label>
           <select id="j" v-model="filter.jahr"><option value="">alle</option><option v-for="j in [jetzt + 1, jetzt, jetzt - 1, jetzt - 2]" :key="j" :value="j">{{ j }}</option></select></div>
         <div><label for="s">Status</label>
-          <select id="s" v-model="filter.status"><option value="offen">offen</option><option value="bezahlt">bezahlt</option><option value="">alle (ohne storniert)</option><option value="storniert">storniert</option></select></div>
+          <select id="s" v-model="filter.status"><option value="offen">offen</option><option value="ueberfaellig">überfällig</option><option value="bezahlt">bezahlt</option><option value="">alle (ohne storniert)</option><option value="storniert">storniert</option></select></div>
         <div><label for="h">Art</label>
           <select id="h" v-model="filter.herkunft"><option value="">alle</option><option v-for="(t, k) in HERKUNFT_TEXT" :key="k" :value="k">{{ t }}</option></select></div>
         <div><label for="q">Suche</label><input id="q" v-model="filter.suche" placeholder="Name oder Nummer" /></div>
@@ -176,7 +177,7 @@ onMounted(laden);
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Mitglied</th><th>Zweck</th><th>fällig</th><th class="zahl">Betrag</th><th class="zahl">bezahlt</th><th>Status</th></tr></thead>
+          <thead><tr><th>Mitglied</th><th>Zweck</th><th>fällig</th><th class="zahl">Betrag</th><th class="zahl">bezahlt</th><th>Status</th><th>Rechnung / Mahnung</th></tr></thead>
           <tbody>
             <template v-for="s in seite.eintraege" :key="s.id">
               <tr class="klickbar" @click="oeffnen(s)">
@@ -186,17 +187,22 @@ onMounted(laden);
                 <td class="zahl">{{ fmtEuro(s.betrag) }}</td>
                 <td class="zahl">{{ fmtEuro(s.bezahlt) }}</td>
                 <td><span class="tag" :class="STATUS_KLASSE[s.status]">{{ STATUS_TEXT[s.status] }}</span></td>
+                <td><BelegAktionen :soll="s" kompakt /></td>
               </tr>
               <tr v-if="aktiv === s.id">
-                <td colspan="6" style="background: var(--sky)">
+                <td colspan="7" style="background: var(--sky)">
+                  <div class="row" style="margin-bottom: .5rem">
+                    <strong class="small">Rechnung / Mahnung:</strong>
+                    <BelegAktionen :soll="s" @geaendert="(t) => { meldung = t; aktiv = null; void laden(); }" />
+                  </div>
                   <form v-if="s.status !== 'Bezahlt'" class="row" style="margin-bottom: .5rem"
-                    @submit.prevent="aktion(() => api.zahlung(s.id, zf), `Zahlung über ${fmtEuro(zf.betrag)} erfasst.`)">
-                    <strong class="small">Zahlung:</strong>
+                    @submit.prevent="aktion(() => api.zahlung(s.id, zf), `Zahlung über ${fmtEuro(zf.betrag)} gebucht.`)">
+                    <strong class="small">Zahlungseingang:</strong>
                     <input v-model.number="zf.betrag" type="number" step="0.01" min="0.01" required style="width: 8rem" />
                     <input v-model="zf.datum" type="date" :max="heuteIso()" required style="width: auto" />
                     <select v-model="zf.quelle" style="width: auto"><option v-for="(t, k) in QUELLE_TEXT" :key="k" :value="k">{{ t }}</option></select>
                     <input v-model="zf.bemerkung" placeholder="Bemerkung" style="max-width: 14rem" />
-                    <button class="btn small" type="submit">Erfassen</button>
+                    <button class="btn small" type="submit">Zahlung buchen</button>
                   </form>
                   <form v-if="s.bezahlt === 0" class="row" style="margin-bottom: .5rem" @submit.prevent="aktion(() => api.storno(s.id, zf.grund), 'Forderung storniert.')">
                     <strong class="small">Storno:</strong>
@@ -207,7 +213,7 @@ onMounted(laden);
                 </td>
               </tr>
             </template>
-            <tr v-if="seite.eintraege.length === 0"><td colspan="6" class="muted">Keine Forderungen.</td></tr>
+            <tr v-if="seite.eintraege.length === 0"><td colspan="7" class="muted">Keine Forderungen.</td></tr>
           </tbody>
         </table>
       </div>

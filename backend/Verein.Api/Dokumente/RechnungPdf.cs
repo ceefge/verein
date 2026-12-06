@@ -39,72 +39,19 @@ public static class RechnungPdf
             }
         }).GeneratePdf();
 
-    private static string Euro(decimal b) => b.ToString("#,##0.00 €", De);
+    internal static string Euro(decimal b) => b.ToString("#,##0.00 €", De);
 
-    private static string Tag(DateOnly d) => d.ToString("dd.MM.yyyy", De);
+    internal static string Tag(DateOnly d) => d.ToString("dd.MM.yyyy", De);
 
     private static void Seite(IDocumentContainer doc, RechnungInhalt r, int jahr, VereinsDaten verein)
     {
         ArgumentNullException.ThrowIfNull(r);
-        ArgumentNullException.ThrowIfNull(verein);
         var entwurf = r.Nummer is null;
-        doc.Page(page =>
-        {
-            page.Size(PageSizes.A4);
-            page.MarginHorizontal(20, Unit.Millimetre);
-            page.MarginTop(12, Unit.Millimetre);
-            page.MarginBottom(12, Unit.Millimetre);
-            page.DefaultTextStyle(t => t.FontSize(10).FontColor(Colors.Grey.Darken4));
-
-            if (entwurf)
+        Brief(doc, verein, entwurf, r.Name, r.Strasse, r.PlzOrt,
+            [("Rechnungsnummer", r.Nummer ?? "– Entwurf –"), ("Rechnungsdatum", Tag(r.Datum)), ("Mitgliedsnummer", r.Mitgliedsnummer.ToString(De)),
+                ("Zahlbar bis", Tag(r.Faellig))],
+            col =>
             {
-                page.Background().AlignCenter().AlignMiddle().Rotate(-35)
-                    .Text("ENTWURF").FontSize(110).Bold().FontColor(Colors.Red.Lighten4);
-            }
-
-            page.Header().Column(col =>
-            {
-                col.Item().Background(Navy).Height(44).PaddingVertical(7).PaddingHorizontal(12).Row(row =>
-                {
-                    row.Spacing(10);
-                    if (Stander.Value is { } bild)
-                    {
-                        row.ConstantItem(30 * 72f / 55f).Image(bild).FitArea();
-                    }
-
-                    row.AutoItem().AlignMiddle().Text(verein.Name).FontSize(15).Bold().FontColor(Colors.White);
-                });
-                col.Item().Height(3).Background(Accent);
-            });
-
-            page.Content().PaddingTop(14, Unit.Millimetre).Column(col =>
-            {
-                col.Spacing(4);
-                col.Item().Row(row =>
-                {
-                    // Anschriftfeld (Fenster) links, Rechnungsdaten rechts.
-                    row.RelativeItem(3).Height(40, Unit.Millimetre).Column(a =>
-                    {
-                        a.Item().Text($"{verein.Name} · {verein.Strasse} · {verein.PlzOrt}").FontSize(7).Underline().FontColor(Colors.Grey.Darken1);
-                        a.Item().PaddingTop(4).Text(r.Name).FontSize(11);
-                        a.Item().Text(r.Strasse).FontSize(11);
-                        a.Item().Text(r.PlzOrt).FontSize(11);
-                    });
-                    row.RelativeItem(2).Column(info =>
-                    {
-                        void Zeile(string name, string wert) => info.Item().Row(z =>
-                        {
-                            z.RelativeItem().Text(name).FontColor(Colors.Grey.Darken1);
-                            z.RelativeItem().AlignRight().Text(wert).SemiBold();
-                        });
-
-                        Zeile("Rechnungsnummer", r.Nummer ?? "– Entwurf –");
-                        Zeile("Rechnungsdatum", Tag(r.Datum));
-                        Zeile("Mitgliedsnummer", r.Mitgliedsnummer.ToString(De));
-                        Zeile("Zahlbar bis", Tag(r.Faellig));
-                    });
-                });
-
                 col.Item().PaddingTop(6).Text(entwurf ? r.Titel(jahr) : $"{r.Titel(jahr)} – Nr. {r.Nummer}")
                     .FontSize(16).Bold().FontColor(Navy);
                 col.Item().PaddingTop(4).Text($"Hallo {r.Name},");
@@ -179,6 +126,73 @@ public static class RechnungPdf
                 {
                     col.Item().PaddingTop(6).Text(verein.Hinweis).FontSize(8.5f).FontColor(Colors.Grey.Darken1);
                 }
+            });
+    }
+
+    /// <summary>
+    /// Briefbogen des Vereins (Kopf mit Stander, Anschriftfeld im Fenster, Datenblock rechts, Fuß mit Bank/Register);
+    /// <paramref name="rumpf"/> füllt den Text, Gruß folgt. Im Entwurf mit Wasserzeichen.
+    /// </summary>
+    internal static void Brief(IDocumentContainer doc, VereinsDaten verein, bool entwurf, string name, string strasse, string plzOrt,
+        IReadOnlyList<(string Name, string Wert)> daten, Action<ColumnDescriptor> rumpf)
+    {
+        ArgumentNullException.ThrowIfNull(verein);
+        doc.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.MarginHorizontal(20, Unit.Millimetre);
+            page.MarginTop(12, Unit.Millimetre);
+            page.MarginBottom(12, Unit.Millimetre);
+            page.DefaultTextStyle(t => t.FontSize(10).FontColor(Colors.Grey.Darken4));
+
+            if (entwurf)
+            {
+                page.Background().AlignCenter().AlignMiddle().Rotate(-35)
+                    .Text("ENTWURF").FontSize(110).Bold().FontColor(Colors.Red.Lighten4);
+            }
+
+            page.Header().Column(col =>
+            {
+                col.Item().Background(Navy).Height(44).PaddingVertical(7).PaddingHorizontal(12).Row(row =>
+                {
+                    row.Spacing(10);
+                    if (Stander.Value is { } bild)
+                    {
+                        row.ConstantItem(30 * 72f / 55f).Image(bild).FitArea();
+                    }
+
+                    row.AutoItem().AlignMiddle().Text(verein.Name).FontSize(15).Bold().FontColor(Colors.White);
+                });
+                col.Item().Height(3).Background(Accent);
+            });
+
+            page.Content().PaddingTop(14, Unit.Millimetre).Column(col =>
+            {
+                col.Spacing(4);
+                col.Item().Row(row =>
+                {
+                    // Anschriftfeld (Fenster) links, Daten rechts.
+                    row.RelativeItem(3).Height(40, Unit.Millimetre).Column(a =>
+                    {
+                        a.Item().Text($"{verein.Name} · {verein.Strasse} · {verein.PlzOrt}").FontSize(7).Underline().FontColor(Colors.Grey.Darken1);
+                        a.Item().PaddingTop(4).Text(name).FontSize(11);
+                        a.Item().Text(strasse).FontSize(11);
+                        a.Item().Text(plzOrt).FontSize(11);
+                    });
+                    row.RelativeItem(2).Column(info =>
+                    {
+                        foreach (var (n, w) in daten)
+                        {
+                            info.Item().Row(z =>
+                            {
+                                z.RelativeItem().Text(n).FontColor(Colors.Grey.Darken1);
+                                z.RelativeItem().AlignRight().Text(w).SemiBold();
+                            });
+                        }
+                    });
+                });
+
+                rumpf(col);
 
                 col.Item().PaddingTop(10).Text("Mit seglerischen Grüßen");
                 col.Item().Text($"Kassenwart, {verein.Name}");

@@ -32,6 +32,7 @@ export const router = createRouter({
     { path: '/arbeitsstunden/zettel/:id', name: 'stundenzettel', component: () => import('@/views/StundenzettelView.vue'), meta: { seite: 'arbeitsstunden', modul: 'arbeitsstunden', recht: 'arbeitsstunden.stundenzettel' }, props: true },
     { path: '/arbeitsstunden', name: 'arbeitsstunden', component: () => import('@/views/ArbeitsstundenView.vue'), meta: { seite: 'arbeitsstunden', modul: 'arbeitsstunden' } },
     { path: '/beitraege/rechnungen', name: 'rechnungen', component: () => import('@/views/RechnungenView.vue'), meta: { seite: 'beitraege', modul: 'beitraege', recht: 'beitraege.lesen' } },
+    { path: '/beitraege/mahnungen', name: 'mahnungen', component: () => import('@/views/MahnungenView.vue'), meta: { seite: 'beitraege', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/beitraege', name: 'beitraege', component: () => import('@/views/BeitraegeView.vue'), meta: { seite: 'beitraege', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/profil', name: 'profil', component: () => import('@/views/MitgliedView.vue'), meta: { seite: 'profil' }, props: { ich: true } },
     { path: '/chat/:kanalId?', name: 'chat', component: () => import('@/views/ChatView.vue'), meta: { seite: 'chat', modul: 'chat' }, props: true },

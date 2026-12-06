@@ -30,9 +30,29 @@ public sealed class AppOptions
 
     public MailOptions Mail { get; set; } = new();
 
+    public MahnOptions Mahnwesen { get; set; } = new();
+
     public VereinsDaten Verein { get; set; } = new();
 
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Zeitzone);
+}
+
+/// <summary>Regeln für den Mahnlauf.</summary>
+public sealed class MahnOptions
+{
+    /// <summary>Erst so viele Tage nach Fälligkeit wird erinnert.</summary>
+    public int KarenzTage { get; set; } = 7;
+
+    /// <summary>Mindestabstand zwischen zwei Mahnstufen.</summary>
+    public int AbstandTage { get; set; } = 14;
+
+    /// <summary>Neue Zahlungsfrist ab Mahndatum.</summary>
+    public int FristTage { get; set; } = 14;
+
+    /// <summary>Gebühr je Stufe (1 = Zahlungserinnerung, 2 = 1. Mahnung, 3 = 2. Mahnung).</summary>
+    public decimal[] Gebuehren { get; set; } = [0m, 5m, 10m];
+
+    public decimal Gebuehr(int stufe) => stufe >= 1 && stufe <= Gebuehren.Length ? Gebuehren[stufe - 1] : 0m;
 }
 
 /// <summary>SMTP-Versand. Ohne <see cref="Host"/> landen die Mails als .eml-Dateien in <see cref="Ablage"/> (Entwicklung, PoC).</summary>

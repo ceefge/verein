@@ -23,14 +23,18 @@ public sealed class BeitraegeModul : IVereinModul
     public void AddServices(IServiceCollection services) => services.AddScoped<BeitragsLauf>();
 
     public sealed record ListeEintrag(Guid Id, Guid MitgliedId, int Mitgliedsnummer, string Name, int Jahr, Herkunft Herkunft,
-        string Zweck, decimal Betrag, decimal Bezahlt, SollStatus Status, DateOnly Faellig);
+        string Zweck, decimal Betrag, decimal Bezahlt, SollStatus Status, DateOnly Faellig, Beleg? Beleg = null);
+
+    /// <summary>Rechnung und Mahnstand einer Forderung.</summary>
+    public sealed record Beleg(Guid? RechnungId, string? RechnungNummer, RechnungStatus? RechnungStatus, DateOnly? RechnungFaellig, int Mahnstufe,
+        DateOnly? Mahnfrist, Guid? MahnungOffenId, MahnStatus? MahnungOffenStatus);
 
     public sealed record Liste(IReadOnlyList<ListeEintrag> Eintraege, int Gesamt, decimal SummeSoll, decimal SummeBezahlt, int SeiteNr, int Groesse);
 
     public sealed record ZahlungDto(Guid Id, decimal Betrag, DateOnly Datum, Zahlungsquelle Quelle, string Bemerkung);
 
     public sealed record SollDto(Guid Id, int Jahr, Herkunft Herkunft, string Zweck, decimal Betrag, decimal Bezahlt, SollStatus Status,
-        DateOnly Faellig, IReadOnlyList<ZahlungDto> Zahlungen);
+        DateOnly Faellig, IReadOnlyList<ZahlungDto> Zahlungen, Beleg? Beleg = null);
 
     public sealed record LaufRequest(int Jahr, bool Speichern);
 
@@ -108,11 +112,13 @@ public sealed class BeitraegeModul : IVereinModul
         group.MapPost("/{id:guid}/zahlungen", ZahlungAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         group.MapPost("/{id:guid}/storno", StornoAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         Rechnungen.Map(group);
+        Mahnwesen.Map(group);
     }
 
-    private static async Task<IResult> ListeAsync(VereinDbContext db, int? jahr, string? status, Herkunft? herkunft, string? suche,
+    private static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, int? jahr, string? status, Herkunft? herkunft, string? suche,
         int seite = 1, int groesse = 50, CancellationToken ct = default)
     {
+        var heute = zeit.Heute;
         groesse = Math.Clamp(groesse, 10, 200);
         seite = Math.Max(1, seite);
         var q = from s in db.Sollbuchungen.AsNoTracking()
@@ -133,16 +139,20 @@ public sealed class BeitraegeModul : IVereinModul
             "offen" => q.Where(x => !x.s.Storniert && x.Bezahlt < x.s.Betrag),
             "bezahlt" => q.Where(x => !x.s.Storniert && x.Bezahlt >= x.s.Betrag),
             "storniert" => q.Where(x => x.s.Storniert),
+            "ueberfaellig" => q.Where(x => !x.s.Storniert && x.Bezahlt < x.s.Betrag
+                && (db.Rechnungen.Where(r => r.Id == x.s.RechnungId && r.Status == RechnungStatus.Versendet).Select(r => r.Faellig).FirstOrDefault() ?? x.s.Faellig) < heute),
             _ => q.Where(x => !x.s.Storniert),
         };
 
         var gesamt = await q.CountAsync(ct);
         var summeSoll = await q.Where(x => !x.s.Storniert).SumAsync(x => (decimal?)x.s.Betrag, ct) ?? 0;
         var summeBezahlt = await q.SumAsync(x => (decimal?)x.Bezahlt, ct) ?? 0;
-        var eintraege = (await q.OrderBy(x => x.m.Nachname).ThenBy(x => x.m.Vorname).ThenBy(x => x.s.Herkunft)
-                .Skip((seite - 1) * groesse).Take(groesse).ToListAsync(ct))
+        var seiteRoh = await q.OrderBy(x => x.m.Nachname).ThenBy(x => x.m.Vorname).ThenBy(x => x.s.Herkunft)
+            .Skip((seite - 1) * groesse).Take(groesse).ToListAsync(ct);
+        var belege = await BelegeAsync(db, seiteRoh.Select(x => x.s.Id).ToList(), ct);
+        var eintraege = seiteRoh
             .Select(x => new ListeEintrag(x.s.Id, x.m.Id, x.m.Mitgliedsnummer, $"{x.m.Nachname}, {x.m.Vorname}", x.s.Jahr, x.s.Herkunft,
-                x.s.Zweck, x.s.Betrag, x.Bezahlt, StatusVon(x.s.Storniert, x.s.Betrag, x.Bezahlt), x.s.Faellig))
+                x.s.Zweck, x.s.Betrag, x.Bezahlt, StatusVon(x.s.Storniert, x.s.Betrag, x.Bezahlt), x.s.Faellig, belege.GetValueOrDefault(x.s.Id)))
             .ToList();
         return Results.Ok(new Liste(eintraege, gesamt, summeSoll, summeBezahlt, seite, groesse));
     }
@@ -150,12 +160,43 @@ public sealed class BeitraegeModul : IVereinModul
     private static SollStatus StatusVon(bool storniert, decimal betrag, decimal bezahlt) =>
         new Sollbuchung { Zweck = "", Storniert = storniert, Betrag = betrag, Zahlungen = bezahlt > 0 ? [new Zahlung { Betrag = bezahlt }] : [] }.Status;
 
-    public static async Task<IReadOnlyList<SollDto>> FuerMitgliedAsync(VereinDbContext db, Guid mitgliedId, CancellationToken ct) =>
-        (await db.Sollbuchungen.AsNoTracking().Include(s => s.Zahlungen).Where(s => s.MitgliedId == mitgliedId)
-            .OrderByDescending(s => s.Jahr).ThenBy(s => s.Herkunft).ToListAsync(ct))
-        .Select(s => new SollDto(s.Id, s.Jahr, s.Herkunft, s.Zweck, s.Betrag, s.Bezahlt, s.Status, s.Faellig,
-            s.Zahlungen.OrderBy(z => z.Datum).Select(z => new ZahlungDto(z.Id, z.Betrag, z.Datum, z.Quelle, z.Bemerkung)).ToList()))
-        .ToList();
+    public static async Task<IReadOnlyList<SollDto>> FuerMitgliedAsync(VereinDbContext db, Guid mitgliedId, CancellationToken ct)
+    {
+        var liste = await db.Sollbuchungen.AsNoTracking().Include(s => s.Zahlungen).Where(s => s.MitgliedId == mitgliedId)
+            .OrderByDescending(s => s.Jahr).ThenBy(s => s.Herkunft).ToListAsync(ct);
+        var belege = await BelegeAsync(db, liste.Select(s => s.Id).ToList(), ct);
+        return liste.Select(s => new SollDto(s.Id, s.Jahr, s.Herkunft, s.Zweck, s.Betrag, s.Bezahlt, s.Status, s.Faellig,
+                s.Zahlungen.OrderBy(z => z.Datum).Select(z => new ZahlungDto(z.Id, z.Betrag, z.Datum, z.Quelle, z.Bemerkung)).ToList(),
+                belege.GetValueOrDefault(s.Id)))
+            .ToList();
+    }
+
+    /// <summary>Rechnung (Nummer/Status) und Mahnstand je Forderung.</summary>
+    private static async Task<Dictionary<Guid, Beleg>> BelegeAsync(VereinDbContext db, List<Guid> ids, CancellationToken ct)
+    {
+        var rechnungen = await db.Sollbuchungen.AsNoTracking().Where(s => ids.Contains(s.Id) && s.RechnungId != null)
+            .Join(db.Rechnungen, s => s.RechnungId, r => r.Id, (s, r) => new { s.Id, RId = r.Id, r.Nummer, r.Status, r.Faellig })
+            .ToDictionaryAsync(x => x.Id, ct);
+        var mahn = (await db.MahnPositionen.AsNoTracking().Where(p => ids.Contains(p.SollbuchungId))
+                .Join(db.Mahnungen, p => p.MahnungId, m => m.Id, (p, m) => new { p.SollbuchungId, m.Id, m.Stufe, m.Status, m.Frist })
+                .ToListAsync(ct))
+            .ToLookup(x => x.SollbuchungId);
+        var ergebnis = new Dictionary<Guid, Beleg>();
+        foreach (var id in ids)
+        {
+            rechnungen.TryGetValue(id, out var r);
+            var gesendet = mahn[id].Where(x => x.Status == MahnStatus.Versendet).OrderByDescending(x => x.Stufe).FirstOrDefault();
+            var offen = mahn[id].FirstOrDefault(x => x.Status != MahnStatus.Versendet);
+            if (r is null && gesendet is null && offen is null)
+            {
+                continue;
+            }
+
+            ergebnis[id] = new Beleg(r?.RId, r?.Nummer, r?.Status, r?.Faellig, gesendet?.Stufe ?? 0, gesendet?.Frist, offen?.Id, offen?.Status);
+        }
+
+        return ergebnis;
+    }
 
     private static async Task<IResult> AnlegenAsync(SollRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {

@@ -226,7 +226,19 @@ export interface Ereignis {
 
 // ---------- Beiträge ----------
 
-export type Herkunft = 'Beitrag' | 'Liegeplatz' | 'Winterlager' | 'Arbeitsdienst' | 'Sonstiges';
+export type Herkunft = 'Beitrag' | 'Liegeplatz' | 'Winterlager' | 'Arbeitsdienst' | 'Sonstiges' | 'Mahngebuehr';
+
+/** Rechnung und Mahnstand einer Forderung. */
+export interface Beleg {
+  rechnungId: string | null;
+  rechnungNummer: string | null;
+  rechnungStatus: RechnungStatus | null;
+  rechnungFaellig: string | null;
+  mahnstufe: number;
+  mahnfrist: string | null;
+  mahnungOffenId: string | null;
+  mahnungOffenStatus: MahnStatus | null;
+}
 export type SollStatus = 'Offen' | 'Teilbezahlt' | 'Bezahlt' | 'Storniert';
 export type Zahlungsquelle = 'Ueberweisung' | 'Lastschrift' | 'Bar';
 
@@ -242,6 +254,7 @@ export interface SollListe {
   bezahlt: number;
   status: SollStatus;
   faellig: string;
+  beleg: Beleg | null;
 }
 
 export interface SollSeite {
@@ -271,6 +284,7 @@ export interface Soll {
   status: SollStatus;
   faellig: string;
   zahlungen: ZahlungInfo[];
+  beleg: Beleg | null;
 }
 
 export interface LaufErgebnis {
@@ -732,6 +746,79 @@ export interface RechnungDetail {
   versendetAm: string | null;
   mailStatus: MailStatusT | null;
   mailFehler: string | null;
+}
+
+export interface EntwurfKurz {
+  id: string;
+  jahr: number;
+  art: RechnungArt;
+  status: RechnungStatus;
+  positionen: number;
+  offen: number;
+}
+
+export type MahnStatus = 'Vorschlag' | 'Geprueft' | 'Versendet';
+
+export interface MahnVorschlag {
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  stufe: number;
+  positionen: number;
+  offen: number;
+  gebuehr: number;
+}
+
+export interface MahnZeile {
+  id: string;
+  mitgliedId: string;
+  mitgliedsnummer: number;
+  name: string;
+  stufe: number;
+  status: MahnStatus;
+  versandweg: Versandweg;
+  positionen: number;
+  betrag: number;
+  datum: string | null;
+  frist: string | null;
+  mailStatus: MailStatusT | null;
+}
+
+export interface MahnSeite {
+  eintraege: MahnZeile[];
+  gesamt: number;
+  seite: number;
+  seiten: number;
+  zahlen: Record<string, number>;
+}
+
+export interface MahnDetail {
+  id: string;
+  mitgliedId: string;
+  stufe: number;
+  status: MahnStatus;
+  versandweg: Versandweg;
+  inhalt: {
+    stufe: number; datum: string; frist: string; mitgliedsnummer: number; name: string; strasse: string; plzOrt: string; email: string;
+    positionen: { rechnung: string | null; rechnungsdatum: string | null; zweck: string; faellig: string; betrag: number; bezahlt: number }[];
+    gebuehr: number; titel: string; offen: number; summe: number;
+  };
+  geprueftVon: string | null;
+  geprueftAm: string | null;
+  versendetAm: string | null;
+  mailStatus: MailStatusT | null;
+  mailFehler: string | null;
+}
+
+export interface MahnungKurz {
+  id: string;
+  stufe: number;
+  status: MahnStatus;
+  datum: string | null;
+  frist: string | null;
+  betrag: number;
+  versandweg: Versandweg | null;
+  positionen: number;
 }
 
 export interface MeineRechnung {

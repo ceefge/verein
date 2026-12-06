@@ -83,7 +83,7 @@ export function heuteIso(): string {
 }
 
 export const HERKUNFT_TEXT: Record<string, string> = {
-  Beitrag: 'Beitrag', Liegeplatz: 'Liegeplatz', Winterlager: 'Winterlager', Arbeitsdienst: 'Arbeitsdienst', Sonstiges: 'Sonstiges',
+  Beitrag: 'Beitrag', Liegeplatz: 'Liegeplatz', Winterlager: 'Winterlager', Arbeitsdienst: 'Arbeitsdienst', Sonstiges: 'Sonstiges', Mahngebuehr: 'Mahngebühr',
 };
 
 export const STATUS_KLASSE: Record<string, string> = {
@@ -127,3 +127,10 @@ export const BOOT_EREIGNIS: Record<string, { text: string; farbe: string }> = {
   Schaden: { text: 'Schaden', farbe: '#a42327' },
   Notiz: { text: 'Kommentar', farbe: '#b7791f' },
 };
+
+/** Mahnstufen: 1 = Zahlungserinnerung, 2 = 1. Mahnung, 3 = 2. (letzte) Mahnung. */
+export const MAHNSTUFE: Record<number, string> = { 1: 'Zahlungserinnerung', 2: '1. Mahnung', 3: '2. Mahnung' };
+
+export const MAHN_STATUS: Record<string, string> = { Vorschlag: 'Vorschlag', Geprueft: 'geprüft', Versendet: 'versendet' };
+
+export const RECHNUNG_STATUS: Record<string, string> = { Entwurf: 'Entwurf', Geprueft: 'geprüft', Versendet: 'versendet' };

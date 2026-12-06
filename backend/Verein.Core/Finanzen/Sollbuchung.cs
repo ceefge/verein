@@ -7,6 +7,7 @@ public enum Herkunft
     Winterlager,
     Arbeitsdienst,
     Sonstiges,
+    Mahngebuehr,
 }
 
 public enum SollStatus

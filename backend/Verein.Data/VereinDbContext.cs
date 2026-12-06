@@ -39,6 +39,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
     public DbSet<Stundenzettel> Stundenzettel => Set<Stundenzettel>();
     public DbSet<TerminEinladung> TerminEinladungen => Set<TerminEinladung>();
+    public DbSet<Mahnung> Mahnungen => Set<Mahnung>();
+    public DbSet<MahnPosition> MahnPositionen => Set<MahnPosition>();
 
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
@@ -286,6 +288,26 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Inhalt).HasColumnType("jsonb");
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Mahnung>(e =>
+        {
+            e.ToTable("mahnungen", "finanzen");
+            e.HasIndex(x => new { x.Status, x.MitgliedId });
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Versandweg).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Gebuehr).HasPrecision(10, 2);
+            e.Property(x => x.Betrag).HasPrecision(10, 2);
+            e.Property(x => x.Inhalt).HasColumnType("jsonb");
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Sollbuchung>().WithMany().HasForeignKey(x => x.GebuehrSollId).OnDelete(DeleteBehavior.SetNull);
+            e.HasMany(x => x.Positionen).WithOne().HasForeignKey(x => x.MahnungId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MahnPosition>(e =>
+        {
+            e.ToTable("mahnung_positionen", "finanzen");
+            e.HasIndex(x => new { x.MahnungId, x.SollbuchungId }).IsUnique();
+            e.HasIndex(x => x.SollbuchungId);
+            e.HasOne<Sollbuchung>().WithMany().HasForeignKey(x => x.SollbuchungId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Nummernkreis>(e =>
         {

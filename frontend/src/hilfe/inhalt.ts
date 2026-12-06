@@ -44,6 +44,14 @@ export const hilfe: HilfeAbschnitt[] = [
           '„Bearbeiten“ und „Löschen“ stehen in den Termindetails; jeder Termin einer Serie wird einzeln bearbeitet.',
         ],
       },
+      {
+        id: 'termine-mail', titel: 'Termine per E-Mail, Zu- und Absage per Link', stichworte: ['mail', 'einladung', 'kalender', 'ics', 'zusagen', 'absagen', 'link'],
+        text: [
+          'Wer unter deinem Namen → „Einstellungen“ „Neue Termine per E-Mail“ eingeschaltet hat, bekommt neue Termine als Mail mit Kalenderdatei (.ics) zum Übernehmen in den eigenen Kalender.',
+          'Ist eine Anmeldung möglich, enthält die Mail die Links „Zusagen“ und „Absagen“. Ein Klick trägt die Antwort direkt ein – ohne Anmeldung; bei vollem Termin geht es auf die Warteliste. Die Entscheidung lässt sich über denselben Link noch ändern.',
+          'Wird ein Termin verschoben, abgesagt oder gelöscht, erhalten alle Eingeladenen automatisch eine Mail.',
+        ],
+      },
     ],
   },
   {
@@ -55,7 +63,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
-          'Per Mail benachrichtigt werden – sofort oder einmal täglich zu einer Uhrzeit – stellst du unter deinem Namen → „Einstellungen“ ein.',
+          'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
         ],
       },
     ],
@@ -183,7 +191,8 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'beitraege-lauf', titel: 'Beitragslauf und Forderungen', stichworte: ['beitragslauf', 'jahresbeitrag', 'forderung', 'sollbuchung', 'stornieren', 'zahlung'],
         text: [
           'Der „Beitragslauf“ erzeugt für ein Jahr die Beitragsforderungen aller Mitglieder nach ihrer Beitragsgruppe. Erst „Vorschau“ ansehen, dann „Anlegen“. Mehrfaches Ausführen erzeugt keine doppelten Forderungen.',
-          '„Einzelne Forderung“ erfasst eine sonstige Forderung für ein Mitglied (Zweck, Betrag). Zahlungen werden je Forderung erfasst; „Stornieren“ hebt eine Forderung auf.',
+          '„Einzelne Forderung“ erfasst eine sonstige Forderung für ein Mitglied (Zweck, Betrag). Einen Zahlungseingang buchst du, indem du die Forderung anklickst und „Zahlung buchen“ wählst (Betrag, Datum, Weg); „Stornieren“ hebt eine Forderung auf.',
+          'Der Statusfilter „überfällig“ zeigt offene Forderungen, deren Fälligkeit verstrichen ist. Die Spalte „Rechnung / Mahnung“ zeigt, ob eine Forderung schon in einer Rechnung steht und welche Mahnstufe erreicht ist.',
           'Für einzelne Mitglieder geht es auch direkt am Mitglied unter „Beiträge → Einzeln abrechnen“.',
         ],
       },
@@ -192,6 +201,21 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Unter „Rechnungen“ stehen die Rechnungen nach Status: Entwürfe, Geprüft, Versendet. „Entwürfe erzeugen“ fasst offene Forderungen je Mitglied zu Rechnungen zusammen.',
           'Jede Rechnung als PDF prüfen, dann „Als geprüft markieren“. „Ausgewählte versenden“ verschickt die Rechnungen per Mail mit PDF-Anhang; den Versand siehst du unter „Verwaltung → Postausgang“.',
+        ],
+      },
+      {
+        id: 'beitraege-einzeln', titel: 'Rechnung oder Mahnung für ein Mitglied', stichworte: ['rechnung erzeugen', 'mahnung erzeugen', 'einzeln', 'forderung', 'mitglied'],
+        text: [
+          'Am Mitglied unter „Beiträge → Rechnungen & Mahnungen“: „Rechnung erzeugen“ nimmt alle offenen, noch nicht abgerechneten Forderungen in einen Rechnungsentwurf (je Jahr und Art); „Mahnung erzeugen“ erstellt einen Mahnvorschlag über alle überfälligen Posten.',
+          'Entwürfe und Vorschläge kannst du dort direkt ansehen, als geprüft markieren und versenden. Für eine einzelne Forderung gibt es dieselben Knöpfe in der Forderungstabelle bzw. unter „Beiträge“ beim Aufklappen einer Forderung.',
+        ],
+      },
+      {
+        id: 'beitraege-mahnwesen', titel: 'Mahnlauf und Mahnungen', stichworte: ['mahnung', 'mahnlauf', 'zahlungserinnerung', 'mahngebühr', 'überfällig', 'frist', 'mahnstufe'],
+        text: [
+          'Unter „Beiträge → Mahnungen“ sucht der „Mahnlauf“ überfällige, offene Forderungen und schlägt je Mitglied die nächste Stufe vor: Zahlungserinnerung (ohne Gebühr), 1. Mahnung, 2. Mahnung. Zwischen den Stufen liegt ein Mindestabstand; Forderungen aus noch nicht versendeten Rechnungsentwürfen werden nicht gemahnt.',
+          'Erst „Vorschau“, dann „Mahnvorschläge erzeugen“. Jeden Vorschlag als PDF prüfen („Geprüft & weiter“) oder verwerfen, danach versenden: per Mail mit PDF-Anhang, ohne Mailadresse als Druckdatei für die Post.',
+          'Beim Versand werden Datum, Zahlungsfrist und Gebühr festgeschrieben; eine Mahngebühr wird als eigene Forderung angelegt. Inzwischen bezahlte Posten fallen automatisch heraus. Jede versendete Mahnung steht in der Historie des Mitglieds.',
         ],
       },
     ],
@@ -281,7 +305,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'profil-daten', titel: 'Eigene Daten und Einstellungen', stichworte: ['profil', 'adresse', 'telefon', 'benachrichtigung', 'einstellungen'],
         text: [
           'Unter deinem Namen oben rechts findest du deine Stammdaten. Kontaktdaten (Anschrift, E-Mail, Telefon) kannst du selbst ändern; Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.',
-          'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst.',
+          'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst (nie, täglich um eine Uhrzeit, sofort) und ob du neue Termine per E-Mail bekommst.',
         ],
       },
     ],

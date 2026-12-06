@@ -13,6 +13,7 @@ import type {
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
+  EntwurfKurz, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
 } from './types';
 
@@ -292,6 +293,19 @@ export const api = {
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>
     blob('/api/hafen/belegung.pdf', { anlage, stichtag, inhalt, svg }),
+  rechnungFuer: (p: { mitgliedId?: string; sollIds?: string[] }) => json<{ neu: number; ergaenzt: number; ids: string[] }>('POST', '/api/beitraege/rechnungen/fuer', p),
+  rechnungEntwuerfeMitglied: (id: string) => json<EntwurfKurz[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}/entwuerfe`),
+  mahnLauf: (speichern: boolean) => json<{ vorschlaege: MahnVorschlag[]; erzeugt: number }>('POST', '/api/beitraege/mahnungen/lauf', { speichern }),
+  mahnErzeugen: (p: { mitgliedId?: string; sollIds?: string[] }) => json<{ anzahl: number; ids: string[]; stufe: number }>('POST', '/api/beitraege/mahnungen/erzeugen', p),
+  mahnungen: (p: { status?: MahnStatus; suche?: string; seite?: number }) => json<MahnSeite>('GET', `/api/beitraege/mahnungen${qs(p)}`),
+  mahnung: (id: string) => json<MahnDetail>('GET', `/api/beitraege/mahnungen/${id}`),
+  mahnPdf: (id: string) => blob(`/api/beitraege/mahnungen/${id}/pdf`),
+  mahnPruefen: (ids: string[], geprueft: boolean) => json<{ anzahl: number }>('POST', '/api/beitraege/mahnungen/pruefen', { ids, geprueft }),
+  mahnVersenden: (p: { ids?: string[]; alleGeprueften?: boolean; max?: number }) =>
+    json<{ perMail: number; perPost: number; entfallen: number; post: string[] }>('POST', '/api/beitraege/mahnungen/versenden', p),
+  mahnLoeschen: (id: string) => json<void>('DELETE', `/api/beitraege/mahnungen/${id}`),
+  mahnDruck: (ids: string[]) => blob(`/api/beitraege/mahnungen/druck${ids.length ? '?' + ids.map((i) => `ids=${i}`).join('&') : ''}`),
+  mahnungenMitglied: (id: string) => json<MahnungKurz[]>('GET', `/api/beitraege/mahnungen/mitglied/${id}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>

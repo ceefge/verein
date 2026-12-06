@@ -105,3 +105,101 @@ public sealed record RechnungInhalt(
 }
 
 public sealed record RechnungPosition(string Zweck, Herkunft Herkunft, decimal Betrag, decimal Bezahlt);
+
+public enum MahnStatus
+{
+    /// <summary>Vom Mahnlauf vorgeschlagen bzw. von Hand erzeugt; Inhalt live aus den Forderungen.</summary>
+    Vorschlag,
+
+    /// <summary>Geprüft und zum Versand freigegeben.</summary>
+    Geprueft,
+
+    /// <summary>Versendet: Datum, Frist, Gebühr und Inhalt eingefroren, PDF archiviert.</summary>
+    Versendet,
+}
+
+/// <summary>
+/// Mahnung an ein Mitglied über überfällige Forderungen versendeter Rechnungen. Stufe 1 = Zahlungserinnerung,
+/// 2 = 1. Mahnung, 3 = 2. (letzte) Mahnung. Die Gebühr wird beim Versand als eigene Forderung angelegt.
+/// </summary>
+public sealed class Mahnung
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid MitgliedId { get; set; }
+
+    public int Stufe { get; set; }
+
+    public MahnStatus Status { get; set; }
+
+    public DateTimeOffset Erstellt { get; set; }
+
+    public Guid? ErstelltVon { get; set; }
+
+    public Guid? GeprueftVon { get; set; }
+
+    public DateTimeOffset? GeprueftAm { get; set; }
+
+    public DateOnly? Datum { get; set; }
+
+    public DateOnly? Frist { get; set; }
+
+    public decimal Gebuehr { get; set; }
+
+    /// <summary>Beim Versand angelegte Forderung über die Mahngebühr.</summary>
+    public Guid? GebuehrSollId { get; set; }
+
+    public Versandweg? Versandweg { get; set; }
+
+    public DateTimeOffset? VersendetAm { get; set; }
+
+    /// <summary>Offene Summe beim Versand (inkl. Gebühr).</summary>
+    public decimal Betrag { get; set; }
+
+    /// <summary>Eingefrorener Inhalt (JSON, <see cref="MahnInhalt"/>) ab Versand.</summary>
+    public string? Inhalt { get; set; }
+
+    public byte[]? Pdf { get; set; }
+
+    public List<MahnPosition> Positionen { get; set; } = [];
+
+    public const int MaxStufe = 3;
+
+    public static string Titel(int stufe) => stufe switch
+    {
+        1 => "Zahlungserinnerung",
+        2 => "1. Mahnung",
+        _ => "2. Mahnung",
+    };
+}
+
+public sealed class MahnPosition
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid MahnungId { get; set; }
+
+    public Guid SollbuchungId { get; set; }
+}
+
+/// <summary>Was in der Mahnung steht – live (Vorschlag) oder eingefroren (versendet).</summary>
+public sealed record MahnInhalt(
+    int Stufe,
+    DateOnly Datum,
+    DateOnly Frist,
+    int Mitgliedsnummer,
+    string Name,
+    string Strasse,
+    string PlzOrt,
+    string Email,
+    IReadOnlyList<MahnZeile> Positionen,
+    decimal Gebuehr)
+{
+    public string Titel => Mahnung.Titel(Stufe);
+
+    public decimal Offen => Positionen.Sum(p => p.Betrag - p.Bezahlt);
+
+    public decimal Summe => Offen + Gebuehr;
+}
+
+public sealed record MahnZeile(string? Rechnung, DateOnly? Rechnungsdatum, string Zweck, DateOnly Faellig, decimal Betrag, decimal Bezahlt);

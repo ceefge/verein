@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
 import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile } from '@/api/types';
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
@@ -14,6 +14,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
  */
 const auth = useAuthStore();
 const route = useRoute();
+const router = useRouter();
 // Beitrags- und Liegeplatzrechnungen sind getrennte Läufe (eigene Entwürfe, gleiche Prüfung und gleicher Versand).
 const art = computed<RechnungArt>(() => (route.query.art === 'Liegeplatz' ? 'Liegeplatz' : 'Beitrag'));
 const darf = computed(() => auth.hat('beitraege.bearbeiten'));
@@ -53,7 +54,22 @@ async function laden() {
 watch(() => [filter.status, filter.jahr, art.value], () => { filter.seite = 1; schliessen(); auswahl.value = new Set(); postIds.value = []; meldung.value = ''; void laden(); });
 watch(() => filter.seite, laden);
 watch(() => filter.suche, () => { clearTimeout(timer); timer = setTimeout(() => { filter.seite = 1; void laden(); }, 250); });
-onMounted(laden);
+onMounted(async () => {
+  // Direkt geöffnet (vom Mitglied oder von der Forderung): passenden Reiter und Jahr wählen, Vorschau zeigen.
+  const id = route.query.id as string | undefined;
+  if (id) {
+    try {
+      const d = await api.rechnung(id);
+      filter.status = d.status;
+      filter.jahr = d.jahr;
+      await laden();
+      await oeffnen(id);
+      void router.replace({ query: { ...route.query, id: undefined } });
+      return;
+    } catch { /* weiter mit Liste */ }
+  }
+  await laden();
+});
 onBeforeUnmount(() => { if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value); });
 
 function umschalten(id: string) {

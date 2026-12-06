@@ -8,6 +8,7 @@
       :class="{ aktiv: route.path === '/beitraege/rechnungen' && route.query.art === 'Liegeplatz' }">
       Liegeplatzrechnungen
     </RouterLink>
+    <RouterLink to="/beitraege/mahnungen" class="tab" exact-active-class="aktiv">Mahnungen</RouterLink>
   </nav>
 </template>
 

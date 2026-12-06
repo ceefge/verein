@@ -38,6 +38,10 @@ public static class Rechnungen
 
     public sealed record VersandRequest(IReadOnlyList<Guid>? Ids, bool AlleGeprueften, int? Max);
 
+    public sealed record FuerRequest(Guid? MitgliedId, IReadOnlyList<Guid>? SollIds);
+
+    public sealed record EntwurfKurz(Guid Id, int Jahr, RechnungArt Art, RechnungStatus Status, int Positionen, decimal Offen);
+
     public sealed record MeineRechnung(Guid Id, string Nummer, int Jahr, RechnungArt Art, DateOnly? Datum, decimal Betrag, Versandweg? Versandweg);
 
     public static void Map(RouteGroupBuilder group)
@@ -45,6 +49,9 @@ public static class Rechnungen
         var r = group.MapGroup("/rechnungen");
         r.MapGet("/", ListeAsync).RequireRecht(Rechte.BeitraegeLesen);
         r.MapPost("/entwuerfe", EntwuerfeAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
+        r.MapPost("/fuer", FuerAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
+        r.MapGet("/mitglied/{id:guid}/entwuerfe", (Guid id, VereinDbContext db, CancellationToken ct) => EntwuerfeVonAsync(db, id, ct))
+            .RequireRecht(Rechte.BeitraegeLesen);
         r.MapPost("/pruefen", PruefenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         r.MapPost("/versenden", VersendenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         r.MapGet("/druck", DruckAsync).RequireRecht(Rechte.BeitraegeLesen);
@@ -184,6 +191,75 @@ public static class Rechnungen
         }
 
         return new EntwurfErgebnis(neu, ergaenzt, offen.Count);
+    }
+
+    private static async Task<IReadOnlyList<EntwurfKurz>> EntwuerfeVonAsync(VereinDbContext db, Guid mitgliedId, CancellationToken ct) =>
+        await db.Rechnungen.AsNoTracking().Where(r => r.MitgliedId == mitgliedId && r.Status != RechnungStatus.Versendet)
+            .OrderBy(r => r.Jahr).ThenBy(r => r.Art)
+            .Select(r => new EntwurfKurz(r.Id, r.Jahr, r.Art, r.Status,
+                db.Sollbuchungen.Count(s => s.RechnungId == r.Id && !s.Storniert),
+                db.Sollbuchungen.Where(s => s.RechnungId == r.Id && !s.Storniert).Sum(s => s.Betrag)
+                    - db.Zahlungen.Where(z => db.Sollbuchungen.Any(s => s.Id == z.SollbuchungId && s.RechnungId == r.Id && !s.Storniert)).Sum(z => z.Betrag)))
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// Rechnung einzeln: für alle offenen, noch nicht abgerechneten Forderungen eines Mitglieds oder für ausgewählte
+    /// Forderungen. Je Jahr und Rechnungsart ein Entwurf (ein vorhandener Entwurf wird ergänzt und muss neu geprüft werden).
+    /// </summary>
+    private static async Task<IResult> FuerAsync(FuerRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    {
+        if (req.MitgliedId is null && req.SollIds is not { Count: > 0 })
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["mitgliedId"] = ["Mitglied oder Forderungen angeben."] });
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7312)", ct);
+        var ids = req.SollIds ?? [];
+        var offen = await db.Sollbuchungen.Where(s => !s.Storniert && s.Herkunft != Herkunft.Mahngebuehr && s.Betrag > s.Zahlungen.Sum(z => z.Betrag)
+                && (req.MitgliedId == null || s.MitgliedId == req.MitgliedId) && (ids.Count == 0 || ids.Contains(s.Id))
+                && (s.RechnungId == null || db.Rechnungen.Any(r => r.Id == s.RechnungId && r.Status != RechnungStatus.Versendet)))
+            .ToListAsync(ct);
+        if (offen.Count == 0)
+        {
+            return Results.Problem("Keine offenen Forderungen ohne versendete Rechnung gefunden.", statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var betroffen = new HashSet<Guid>();
+        int neu = 0, ergaenzt = 0;
+        foreach (var gruppe in offen.GroupBy(s => (s.MitgliedId, s.Jahr, Art: RechnungInhalt.ArtFuer(s.Herkunft))))
+        {
+            var (mitglied, jahr, art) = gruppe.Key;
+            var r = await db.Rechnungen.FirstOrDefaultAsync(x => x.MitgliedId == mitglied && x.Jahr == jahr && x.Art == art && x.Status != RechnungStatus.Versendet, ct);
+            if (r is null)
+            {
+                r = new Rechnung { Jahr = jahr, Art = art, MitgliedId = mitglied, Status = RechnungStatus.Entwurf, Erstellt = zeit.Jetzt, ErstelltVon = user.KontoId() };
+                db.Rechnungen.Add(r);
+                neu++;
+            }
+            else if (gruppe.Any(s => s.RechnungId != r.Id))
+            {
+                r.Status = RechnungStatus.Entwurf;
+                r.GeprueftVon = null;
+                r.GeprueftAm = null;
+                ergaenzt++;
+            }
+
+            foreach (var s in gruppe)
+            {
+                s.RechnungId = r.Id;
+            }
+
+            betroffen.Add(r.Id);
+        }
+
+        await db.SaveChangesAsync(ct);
+        // Entwürfe, aus denen Forderungen umgehängt wurden und die dadurch leer sind, entfallen.
+        await db.Rechnungen.Where(r => r.Status != RechnungStatus.Versendet && !betroffen.Contains(r.Id)
+                && (req.MitgliedId == null || r.MitgliedId == req.MitgliedId) && !db.Sollbuchungen.Any(s => s.RechnungId == r.Id))
+            .ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(new { Neu = neu, Ergaenzt = ergaenzt, Ids = betroffen });
     }
 
     private static async Task<IResult> DetailAsync(Guid id, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> options, CancellationToken ct)
