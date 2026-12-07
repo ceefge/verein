@@ -18,4 +18,9 @@
     <EmbeddedResource Include="Brand\*.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Änderungshistorie aus git (tools/changelog.sh, nicht versioniert); fehlt sie, bleibt die Seite leer. -->
+    <None Include="changelog.txt" Condition="Exists('changelog.txt')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

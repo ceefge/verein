@@ -1,4 +1,5 @@
 import type {
+  Aenderungshistorie,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -312,6 +313,7 @@ export const api = {
     json<MahnEinstellungen>('PUT', '/api/beitraege/mahnungen/einstellungen', e),
   mahnungenMitglied: (id: string) => json<MahnungKurz[]>('GET', `/api/beitraege/mahnungen/mitglied/${id}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
+  aenderungen: () => json<Aenderungshistorie>('GET', '/api/aenderungen'),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),

@@ -23,6 +23,10 @@ public static class PlattformEndpoints
 
     public static void MapPlattform(this IEndpointRouteBuilder app)
     {
+        // Änderungshistorie aus git (tools/changelog.sh, beim Ausliefern erzeugt) – für alle Angemeldeten, aus der Hilfe verlinkt.
+        var historie = new Lazy<Aenderungshistorie>(() => Aenderungshistorie.Laden(Path.Combine(AppContext.BaseDirectory, Aenderungshistorie.Dateiname)));
+        app.MapGet("/api/aenderungen", () => Results.Ok(historie.Value)).RequireAuthorization();
+
         var konto = app.MapGroup("/api/konto").RequireAuthorization();
         konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {

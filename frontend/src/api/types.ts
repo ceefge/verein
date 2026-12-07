@@ -937,3 +937,23 @@ export interface KommentarFeed {
   erstelltAm: string;
   bearbeitetAm: string | null;
 }
+
+/** Änderungshistorie aus git (Hilfe → Änderungshistorie). */
+export interface Aenderung {
+  betreff: string;
+  punkte: string[];
+}
+
+export interface AenderungsEintrag {
+  hash: string;
+  datum: string;
+  pullRequest: number | null;
+  titel: string;
+  punkte: string[];
+  aenderungen: Aenderung[];
+}
+
+export interface Aenderungshistorie {
+  erzeugt: string | null;
+  eintraege: AenderungsEintrag[];
+}

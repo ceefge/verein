@@ -47,6 +47,7 @@ export const router = createRouter({
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },
     { path: '/hilfe', name: 'hilfe', component: () => import('@/views/HilfeView.vue') },
     { path: '/kommentare', name: 'kommentare', component: () => import('@/views/KommentareView.vue') },
+    { path: '/aenderungen', name: 'aenderungen', component: () => import('@/views/AenderungenView.vue') },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
 });

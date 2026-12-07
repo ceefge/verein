@@ -17,10 +17,11 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'start-k-und-hilfe', titel: '[K] Kommentare und [?] Hilfe', stichworte: ['kommentar', 'feedback', 'frage', 'hilfe', 'fragezeichen'],
+        id: 'start-k-und-hilfe', titel: '[K] Kommentare und [?] Hilfe', stichworte: ['kommentar', 'feedback', 'frage', 'hilfe', 'fragezeichen', 'änderungen', 'neu', 'neuigkeiten', 'version'],
         text: [
           'Neben jeder Seitenüberschrift stehen zwei Symbole: [K] öffnet die Kommentare zu diesem Menüpunkt, [?] die Hilfe dazu. Eine Zahl am [K] zeigt, wie viele Kommentare es schon gibt.',
           'Kommentare sehen alle angemeldeten Vereinsmitglieder. Du kannst antworten und deine eigenen Kommentare bearbeiten oder löschen; Moderatoren (Vorstand) können jeden Kommentar löschen. Die gesamte Hilfe mit Suche erreichst du über „Hilfe“ oben im Menü.',
+          'In der Hilfe oben stehen zwei Knöpfe: „Alle Kommentare“ listet alle Kommentare, neueste zuerst; „Änderungshistorie“ zeigt, was wann neu in die Vereinsverwaltung kam – mit Suche, automatisch aus der Versionsverwaltung erzeugt.',
         ],
       },
     ],
