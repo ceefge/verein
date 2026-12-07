@@ -72,3 +72,11 @@ cd frontend && npm run typecheck
 Die App kann unter einem Unterpfad laufen: Frontend mit `VEREIN_BASIS=/verein/` bauen (Docker-Build-Argument), Backend mit
 `App__BasisPfad=/verein`. `docker-compose.production.yml` setzt beides, hängt den Container `verein-app` ins Netz von Quescall
 und braucht nur `POSTGRES_PASSWORD` (optional SMTP). Den Caddy-Eintrag zeigt `deploy/Caddyfile.verein`.
+
+Ausliefern: Der Server bekommt die Quellen per `git archive` (ohne `.git`). Die Änderungshistorie (Hilfe → Änderungshistorie)
+vorher mit `tools/changelog.sh` erzeugen und ins Archiv legen:
+
+```sh
+tools/changelog.sh
+git archive --prefix=backend/Verein.Api/ --add-file=backend/Verein.Api/changelog.txt --prefix= HEAD | ssh <server> 'cd /opt/verein && tar xf - && docker compose -f docker-compose.production.yml --env-file .env up -d --build'
+```
