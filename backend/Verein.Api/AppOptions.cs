@@ -53,6 +53,22 @@ public sealed class MahnOptions
     public decimal[] Gebuehren { get; set; } = [0m, 5m, 10m];
 
     public decimal Gebuehr(int stufe) => stufe >= 1 && stufe <= Gebuehren.Length ? Gebuehren[stufe - 1] : 0m;
+
+    /// <summary>Eigene Anschreiben je Stufe (leer = <see cref="StandardText"/>).</summary>
+    public string[] Texte { get; set; } = ["", "", ""];
+
+    public string Text(int stufe) =>
+        stufe >= 1 && stufe <= Texte.Length && !string.IsNullOrWhiteSpace(Texte[stufe - 1]) ? Texte[stufe - 1].Trim() : StandardText(stufe);
+
+    public static string StandardText(int stufe) => stufe switch
+    {
+        1 => "sicher ist es im Alltag untergegangen: Für die folgenden Posten haben wir bisher keinen (vollständigen) Zahlungseingang "
+            + "feststellen können. Bitte prüfe das und überweise den offenen Betrag.",
+        2 => "leider haben wir trotz unserer Zahlungserinnerung bisher keinen vollständigen Zahlungseingang für die folgenden Posten "
+            + "feststellen können. Bitte überweise den offenen Betrag bis zur unten genannten Frist.",
+        _ => "trotz Erinnerung und Mahnung sind die folgenden Posten weiterhin offen. Dies ist unsere letzte Mahnung. Bitte überweise "
+            + "den offenen Betrag umgehend, spätestens bis zur unten genannten Frist. Danach muss sich der Vorstand mit dem Vorgang befassen.",
+    };
 }
 
 /// <summary>SMTP-Versand. Ohne <see cref="Host"/> landen die Mails als .eml-Dateien in <see cref="Ablage"/> (Entwicklung, PoC).</summary>

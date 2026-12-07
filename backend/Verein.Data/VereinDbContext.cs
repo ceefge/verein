@@ -41,6 +41,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<TerminEinladung> TerminEinladungen => Set<TerminEinladung>();
     public DbSet<Mahnung> Mahnungen => Set<Mahnung>();
     public DbSet<MahnPosition> MahnPositionen => Set<MahnPosition>();
+    public DbSet<MahnEinstellung> MahnEinstellungen => Set<MahnEinstellung>();
 
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
@@ -301,6 +302,17 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Sollbuchung>().WithMany().HasForeignKey(x => x.GebuehrSollId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Positionen).WithOne().HasForeignKey(x => x.MahnungId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MahnEinstellung>(e =>
+        {
+            e.ToTable("mahn_einstellungen", "finanzen");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Gebuehr1).HasPrecision(10, 2);
+            e.Property(x => x.Gebuehr2).HasPrecision(10, 2);
+            e.Property(x => x.Gebuehr3).HasPrecision(10, 2);
+            e.Property(x => x.Text1).HasMaxLength(2000);
+            e.Property(x => x.Text2).HasMaxLength(2000);
+            e.Property(x => x.Text3).HasMaxLength(2000);
         });
         b.Entity<MahnPosition>(e =>
         {

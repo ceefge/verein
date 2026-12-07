@@ -13,7 +13,7 @@ import type {
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
-  EntwurfKurz, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
+  EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
 } from './types';
 
@@ -305,6 +305,9 @@ export const api = {
     json<{ perMail: number; perPost: number; entfallen: number; post: string[] }>('POST', '/api/beitraege/mahnungen/versenden', p),
   mahnLoeschen: (id: string) => json<void>('DELETE', `/api/beitraege/mahnungen/${id}`),
   mahnDruck: (ids: string[]) => blob(`/api/beitraege/mahnungen/druck${ids.length ? '?' + ids.map((i) => `ids=${i}`).join('&') : ''}`),
+  mahnEinstellungen: () => json<MahnEinstellungen>('GET', '/api/beitraege/mahnungen/einstellungen'),
+  mahnEinstellungenSpeichern: (e: { karenzTage: number; abstandTage: number; fristTage: number; gebuehren: number[]; texte: string[] }) =>
+    json<MahnEinstellungen>('PUT', '/api/beitraege/mahnungen/einstellungen', e),
   mahnungenMitglied: (id: string) => json<MahnungKurz[]>('GET', `/api/beitraege/mahnungen/mitglied/${id}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),

@@ -119,6 +119,39 @@ public enum MahnStatus
 }
 
 /// <summary>
+/// Regeln des Mahnwesens, unter Verwaltung → Mahnwesen pflegbar (eine Zeile, Id 1). Fehlt die Zeile, gelten die
+/// Vorgaben aus der Konfiguration (App:Mahnwesen). Leerer Text = Standardtext der Stufe.
+/// </summary>
+public sealed class MahnEinstellung
+{
+    public const int EinzigeId = 1;
+
+    public int Id { get; set; } = EinzigeId;
+
+    public int KarenzTage { get; set; }
+
+    public int AbstandTage { get; set; }
+
+    public int FristTage { get; set; }
+
+    public decimal Gebuehr1 { get; set; }
+
+    public decimal Gebuehr2 { get; set; }
+
+    public decimal Gebuehr3 { get; set; }
+
+    public string Text1 { get; set; } = "";
+
+    public string Text2 { get; set; } = "";
+
+    public string Text3 { get; set; } = "";
+
+    public Guid? GeaendertVon { get; set; }
+
+    public DateTimeOffset? GeaendertAm { get; set; }
+}
+
+/// <summary>
 /// Mahnung an ein Mitglied über überfällige Forderungen versendeter Rechnungen. Stufe 1 = Zahlungserinnerung,
 /// 2 = 1. Mahnung, 3 = 2. (letzte) Mahnung. Die Gebühr wird beim Versand als eigene Forderung angelegt.
 /// </summary>
@@ -193,7 +226,8 @@ public sealed record MahnInhalt(
     string PlzOrt,
     string Email,
     IReadOnlyList<MahnZeile> Positionen,
-    decimal Gebuehr)
+    decimal Gebuehr,
+    string? Text = null)
 {
     public string Titel => Mahnung.Titel(Stufe);
 

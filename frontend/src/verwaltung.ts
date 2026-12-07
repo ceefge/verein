@@ -18,6 +18,9 @@ export function useVerwaltung() {
     if (auth.hat('mitglieder.lesen') && auth.modulAktiv('beitraege')) {
       e.push({ pfad: '/verwaltung/beitragsgruppen', titel: 'Beitragsgruppen', text: 'Jahresbeitrag und Arbeitsstunden je Gruppe, neue Gruppen anlegen, inaktiv setzen, zugeordnete Mitglieder.' });
     }
+    if (auth.hat('beitraege.lesen') && auth.modulAktiv('beitraege')) {
+      e.push({ pfad: '/verwaltung/mahnwesen', titel: 'Mahnwesen', text: 'Karenz, Abstand zwischen den Stufen, Zahlungsfrist, Mahngebühren und Anschreiben der Zahlungserinnerung und Mahnungen.' });
+    }
     if (auth.hat('system.benutzer')) {
       e.push({ pfad: '/verwaltung/benutzer', titel: 'Benutzer', text: 'Anmeldekonten anlegen, Mitglied zuordnen, Berechtigungsgruppen zuweisen, sperren, Kennwort neu vergeben.' });
     }

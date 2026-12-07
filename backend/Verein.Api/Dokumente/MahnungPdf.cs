@@ -37,15 +37,7 @@ public static class MahnungPdf
             {
                 col.Item().PaddingTop(6).Text(m.Titel).FontSize(16).Bold().FontColor(m.Stufe >= 2 ? Accent : Navy);
                 col.Item().PaddingTop(4).Text($"Hallo {m.Name},");
-                col.Item().Text(m.Stufe switch
-                {
-                    1 => "sicher ist es im Alltag untergegangen: Für die folgenden Posten haben wir bisher keinen (vollständigen) Zahlungseingang "
-                        + "feststellen können. Bitte prüfe das und überweise den offenen Betrag.",
-                    2 => "leider haben wir trotz unserer Zahlungserinnerung bisher keinen vollständigen Zahlungseingang für die folgenden Posten "
-                        + "feststellen können. Bitte überweise den offenen Betrag bis zur unten genannten Frist.",
-                    _ => "trotz Erinnerung und Mahnung sind die folgenden Posten weiterhin offen. Dies ist unsere letzte Mahnung. Bitte überweise "
-                        + "den offenen Betrag umgehend, spätestens bis zur unten genannten Frist. Danach muss sich der Vorstand mit dem Vorgang befassen.",
-                });
+                col.Item().Text(m.Text ?? MahnOptions.StandardText(m.Stufe));
 
                 col.Item().PaddingTop(8).Table(t =>
                 {

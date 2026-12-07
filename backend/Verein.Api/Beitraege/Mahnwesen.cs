@@ -43,10 +43,75 @@ public static class Mahnwesen
 
     public sealed record VersandRequest(IReadOnlyList<Guid>? Ids, bool AlleGeprueften, int? Max);
 
+    public sealed record EinstellungenDto(int KarenzTage, int AbstandTage, int FristTage, IReadOnlyList<decimal> Gebuehren, IReadOnlyList<string> Texte,
+        IReadOnlyList<string> StandardTexte, string? GeaendertVon, DateTimeOffset? GeaendertAm);
+
+    public sealed record EinstellungenRequest(int KarenzTage, int AbstandTage, int FristTage, IReadOnlyList<decimal> Gebuehren, IReadOnlyList<string?> Texte);
+
+    /// <summary>Gültige Regeln: gepflegte Einstellung, sonst die Vorgaben aus der Konfiguration.</summary>
+    public static async Task<MahnOptions> LadenAsync(VereinDbContext db, AppOptions o, CancellationToken ct)
+    {
+        var e = await db.MahnEinstellungen.AsNoTracking().FirstOrDefaultAsync(x => x.Id == MahnEinstellung.EinzigeId, ct);
+        return e is null
+            ? o.Mahnwesen
+            : new MahnOptions
+            {
+                KarenzTage = e.KarenzTage, AbstandTage = e.AbstandTage, FristTage = e.FristTage,
+                Gebuehren = [e.Gebuehr1, e.Gebuehr2, e.Gebuehr3], Texte = [e.Text1, e.Text2, e.Text3],
+            };
+    }
+
+    private static async Task<IResult> EinstellungenAsync(VereinDbContext db, IOptions<AppOptions> options, CancellationToken ct)
+    {
+        var r = await LadenAsync(db, options.Value, ct);
+        var e = await db.MahnEinstellungen.AsNoTracking().FirstOrDefaultAsync(x => x.Id == MahnEinstellung.EinzigeId, ct);
+        var von = e?.GeaendertVon is { } k ? await db.Konten.Where(x => x.Id == k).Select(x => x.Name).FirstOrDefaultAsync(ct) : null;
+        return Results.Ok(new EinstellungenDto(r.KarenzTage, r.AbstandTage, r.FristTage,
+            [.. Enumerable.Range(1, Mahnung.MaxStufe).Select(r.Gebuehr)],
+            [.. Enumerable.Range(0, Mahnung.MaxStufe).Select(i => i < r.Texte.Length ? r.Texte[i].Trim() : "")],
+            [.. Enumerable.Range(1, Mahnung.MaxStufe).Select(MahnOptions.StandardText)], von, e?.GeaendertAm));
+    }
+
+    private static async Task<IResult> EinstellungenSpeichernAsync(EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        IOptions<AppOptions> options, CancellationToken ct)
+    {
+        var fehler = new Dictionary<string, string[]>();
+        if (req.KarenzTage is < 0 or > 365) fehler["karenzTage"] = ["0 bis 365 Tage."];
+        if (req.AbstandTage is < 1 or > 365) fehler["abstandTage"] = ["1 bis 365 Tage."];
+        if (req.FristTage is < 1 or > 365) fehler["fristTage"] = ["1 bis 365 Tage."];
+        if (req.Gebuehren is not { Count: Mahnung.MaxStufe } || req.Gebuehren.Any(g => g is < 0 or > 1000)) fehler["gebuehren"] = ["Je Stufe 0 bis 1.000 €."];
+        if (req.Texte is not { Count: Mahnung.MaxStufe } || req.Texte.Any(t => (t?.Length ?? 0) > 2000)) fehler["texte"] = ["Je Stufe höchstens 2.000 Zeichen."];
+        if (fehler.Count > 0)
+        {
+            return Results.ValidationProblem(fehler);
+        }
+
+        var e = await db.MahnEinstellungen.FirstOrDefaultAsync(x => x.Id == MahnEinstellung.EinzigeId, ct);
+        if (e is null)
+        {
+            e = new MahnEinstellung();
+            db.MahnEinstellungen.Add(e);
+        }
+
+        // Ein unveränderter Standardtext wird nicht gespeichert, damit spätere Verbesserungen am Standard ankommen.
+        string Text(int i) => req.Texte[i]?.Trim() is { Length: > 0 } t && t != MahnOptions.StandardText(i + 1) ? t : "";
+        e.KarenzTage = req.KarenzTage;
+        e.AbstandTage = req.AbstandTage;
+        e.FristTage = req.FristTage;
+        (e.Gebuehr1, e.Gebuehr2, e.Gebuehr3) = (Math.Round(req.Gebuehren[0], 2), Math.Round(req.Gebuehren[1], 2), Math.Round(req.Gebuehren[2], 2));
+        (e.Text1, e.Text2, e.Text3) = (Text(0), Text(1), Text(2));
+        e.GeaendertVon = user.KontoId();
+        e.GeaendertAm = zeit.Jetzt;
+        await db.SaveChangesAsync(ct);
+        return await EinstellungenAsync(db, options, ct);
+    }
+
     public static void Map(RouteGroupBuilder group)
     {
         var g = group.MapGroup("/mahnungen");
         g.MapGet("/", ListeAsync).RequireRecht(Rechte.BeitraegeLesen);
+        g.MapGet("/einstellungen", EinstellungenAsync).RequireRecht(Rechte.BeitraegeLesen);
+        g.MapPut("/einstellungen", EinstellungenSpeichernAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         g.MapPost("/lauf", LaufAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         g.MapPost("/erzeugen", ErzeugenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         g.MapPost("/pruefen", PruefenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
@@ -144,7 +209,7 @@ public static class Mahnwesen
     private static async Task<IResult> LaufAsync(LaufRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> options,
         CancellationToken ct)
     {
-        var o = options.Value.Mahnwesen;
+        var o = await LadenAsync(db, options.Value, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7313)", ct);
         var liste = await KandidatenAsync(db, zeit.Heute, o, false, null, null, ct);
@@ -175,7 +240,7 @@ public static class Mahnwesen
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7313)", ct);
-        var liste = await KandidatenAsync(db, zeit.Heute, options.Value.Mahnwesen, true, req.MitgliedId, req.SollIds, ct);
+        var liste = await KandidatenAsync(db, zeit.Heute, await LadenAsync(db, options.Value, ct), true, req.MitgliedId, req.SollIds, ct);
         if (liste.Count == 0)
         {
             var offen = req.MitgliedId is { } mid
@@ -217,7 +282,7 @@ public static class Mahnwesen
             .ToListAsync(ct);
         var positionen = zeilen.Select(z => new MahnZeile(z.R?.Nummer, z.R?.Datum, z.Zweck, z.R?.Faellig ?? z.Faellig, z.Betrag, z.Bezahlt)).ToList();
         return new MahnInhalt(m.Stufe, heute, heute.AddDays(o.FristTage), mitglied.Mitgliedsnummer, mitglied.AnzeigeName, mitglied.Strasse,
-            $"{mitglied.Plz} {mitglied.Ort}".Trim(), mitglied.Email.Trim(), positionen, o.Gebuehr(m.Stufe));
+            $"{mitglied.Plz} {mitglied.Ort}".Trim(), mitglied.Email.Trim(), positionen, o.Gebuehr(m.Stufe), o.Text(m.Stufe));
     }
 
     private static async Task<IResult> ListeAsync(string? status, string? suche, int? seite, VereinDbContext db, Vereinszeit zeit,
@@ -233,7 +298,7 @@ public static class Mahnwesen
         var basis = q.Join(MitgliederModul.Suchen(db.Mitglieder.AsNoTracking(), suche), x => x.MitgliedId, m => m.Id, (x, m) => new { x, m });
         var gesamt = await basis.CountAsync(ct);
         var p = Math.Max(1, seite ?? 1);
-        var gebuehren = options.Value.Mahnwesen;
+        var gebuehren = await LadenAsync(db, options.Value, ct);
         var roh = await basis
             .OrderByDescending(y => y.x.Status == MahnStatus.Versendet ? y.x.VersendetAm : null).ThenByDescending(y => y.x.Stufe)
             .ThenBy(y => y.m.Nachname).ThenBy(y => y.m.Vorname)
@@ -283,7 +348,7 @@ public static class Mahnwesen
             return Results.NotFound();
         }
 
-        var inhalt = await InhaltAsync(db, m, zeit.Heute, options.Value.Mahnwesen, ct);
+        var inhalt = await InhaltAsync(db, m, zeit.Heute, await LadenAsync(db, options.Value, ct), ct);
         var pruefer = m.GeprueftVon is { } g ? await db.Konten.Where(k => k.Id == g).Select(k => k.Name).FirstOrDefaultAsync(ct) : null;
         var mail = await db.MailAusgang.AsNoTracking().Where(a => a.BezugId == id).OrderByDescending(a => a.Id)
             .Select(a => new { a.Status, a.Fehler }).FirstOrDefaultAsync(ct);
@@ -307,7 +372,7 @@ public static class Mahnwesen
             return Results.File(archiv, "application/pdf", $"{Mahnung.Titel(m.Stufe).Replace(' ', '-')}-{m.Datum:yyyy-MM-dd}.pdf");
         }
 
-        var inhalt = await InhaltAsync(db, m, zeit.Heute, options.Value.Mahnwesen, ct);
+        var inhalt = await InhaltAsync(db, m, zeit.Heute, await LadenAsync(db, options.Value, ct), ct);
         return Results.File(MahnungPdf.Erzeugen(inhalt, true, options.Value.Verein), "application/pdf", "Mahnung-Vorschlag.pdf");
     }
 
@@ -351,6 +416,7 @@ public static class Mahnwesen
         IOptions<AppOptions> options, CancellationToken ct)
     {
         var o = options.Value;
+        var regeln = await LadenAsync(db, o, ct);
         var q = db.Mahnungen.Where(m => m.Status != MahnStatus.Versendet);
         q = req.Ids is { Count: > 0 } ids ? q.Where(m => ids.Contains(m.Id)) : req.AlleGeprueften ? q.Where(m => m.Status == MahnStatus.Geprueft) : q.Where(_ => false);
         var kandidaten = await q.OrderBy(m => m.Id).Select(m => m.Id).Take(Math.Clamp(req.Max ?? 500, 1, 500)).ToListAsync(ct);
@@ -383,7 +449,7 @@ public static class Mahnwesen
             }
 
             await db.SaveChangesAsync(ct);
-            var inhalt = await InhaltAsync(db, m, heute, o.Mahnwesen, ct);
+            var inhalt = await InhaltAsync(db, m, heute, regeln, ct);
             m.Datum = inhalt.Datum;
             m.Frist = inhalt.Frist;
             m.Gebuehr = inhalt.Gebuehr;

@@ -447,6 +447,71 @@ namespace Verein.Data.Migrations
                     b.ToTable("einladungen", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.MahnEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AbstandTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("abstand_tage");
+
+                    b.Property<int>("FristTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("frist_tage");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<decimal>("Gebuehr1")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("gebuehr1");
+
+                    b.Property<decimal>("Gebuehr2")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("gebuehr2");
+
+                    b.Property<decimal>("Gebuehr3")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("gebuehr3");
+
+                    b.Property<int>("KarenzTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("karenz_tage");
+
+                    b.Property<string>("Text1")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text1");
+
+                    b.Property<string>("Text2")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text2");
+
+                    b.Property<string>("Text3")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text3");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mahn_einstellungen");
+
+                    b.ToTable("mahn_einstellungen", "finanzen");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.MahnPosition", b =>
                 {
                     b.Property<Guid>("Id")

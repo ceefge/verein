@@ -42,6 +42,7 @@ export const router = createRouter({
     { path: '/verwaltung/gruppen/:id', name: 'gruppe', component: () => import('@/views/GruppeView.vue'), meta: { seite: 'gruppen', recht: 'mitglieder.lesen' }, props: true },
     { path: '/verwaltung/beitragsgruppen', name: 'beitragsgruppen', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { seite: 'beitragsgruppen', recht: 'mitglieder.lesen' } },
     { path: '/verwaltung/beitragsgruppen/:id', name: 'beitragsgruppe', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { seite: 'beitragsgruppen', recht: 'mitglieder.lesen' }, props: true },
+    { path: '/verwaltung/mahnwesen', name: 'mahnwesen', component: () => import('@/views/MahnEinstellungenView.vue'), meta: { seite: 'mahnwesen', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/verwaltung/benutzer', name: 'benutzer', component: () => import('@/views/BenutzerView.vue'), meta: { seite: 'benutzer', recht: 'system.benutzer' } },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },
     { path: '/hilfe', name: 'hilfe', component: () => import('@/views/HilfeView.vue') },

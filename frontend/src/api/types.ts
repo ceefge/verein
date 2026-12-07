@@ -810,6 +810,17 @@ export interface MahnDetail {
   mailFehler: string | null;
 }
 
+export interface MahnEinstellungen {
+  karenzTage: number;
+  abstandTage: number;
+  fristTage: number;
+  gebuehren: number[];
+  texte: string[];
+  standardTexte: string[];
+  geaendertVon: string | null;
+  geaendertAm: string | null;
+}
+
 export interface MahnungKurz {
   id: string;
   stufe: number;

@@ -259,6 +259,20 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'mahnwesen',
+    titel: 'Mahnwesen',
+    artikel: [
+      {
+        id: 'mahnwesen-regeln', titel: 'Fristen, Gebühren und Texte der Mahnungen', stichworte: ['mahnfrist', 'frist', 'karenz', 'mahngebühr', 'gebühr', 'abstand', 'mahntext', 'anschreiben'],
+        text: [
+          '„Karenz“: so viele Tage nach Fälligkeit schlägt der Mahnlauf frühestens eine Zahlungserinnerung vor. „Abstand“: Mindestzeit zwischen zwei Mahnstufen. „Zahlungsfrist“: neue Frist ab Mahndatum, sie steht in der Mahnung.',
+          'Die Gebühr je Stufe wird beim Versand als eigene Forderung angelegt (0 € = keine). Den Anschreibentext je Stufe kannst du anpassen; leer bzw. „Standardtext“ verwendet die Vorgabe. Tabelle, Summe und Bankverbindung ergänzt das Programm.',
+          'Änderungen gelten sofort für neue Vorschläge und noch nicht versendete Mahnungen; bereits versendete Mahnungen bleiben unverändert.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'benutzer',
     titel: 'Benutzer',
     artikel: [
