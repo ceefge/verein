@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '@/api/client';
+import { api, herunterladen } from '@/api/client';
 import type { Einsatz, KontoZeile, ZettelKurz } from '@/api/types';
 import DiensteListe from '@/components/DiensteListe.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
@@ -103,6 +103,14 @@ async function ladeZettel() {
   }
 }
 
+async function zettelPdf() {
+  try {
+    herunterladen(await api.zettelListePdf(zettelJahr.value), `Stundenzettel-${zettelJahr.value}.pdf`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
 watch(zettelJahr, ladeZettel);
 watch([jahr, nurFehl], ladeKonten);
 watch(suche, () => {
@@ -175,6 +183,8 @@ onMounted(() => Promise.all([ladeOffen(), ladeKonten(), ladeZettel()]));
           <option v-for="j in [0, 1, 2].map((d) => new Date().getFullYear() - d)" :key="j" :value="j">{{ j }}</option>
         </select>
         <span class="small muted">{{ zettel.length }} Zettel · {{ fmtZahl(zettelSumme) }} Stunden</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn secondary small" :disabled="zettel.length === 0" @click="zettelPdf">Liste {{ zettelJahr }} (PDF)</button>
       </div>
       <p class="small muted" style="margin-top: 0">
         Papier-Stundenzettel (z. B. Listen vom Arbeitsdienst) zentral abtippen. Die Stunden gelten damit als bestätigt und stehen im Jahreskonto der Mitglieder.

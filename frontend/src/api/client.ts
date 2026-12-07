@@ -213,6 +213,8 @@ export const api = {
   zettelAnlegen: (z: ZettelEingabe) => json<{ id: string; zeilen: number; stunden: number }>('POST', '/api/arbeitsstunden/zettel', z),
   zettelAendern: (id: string, z: ZettelEingabe) => json<Zettel>('PUT', `/api/arbeitsstunden/zettel/${id}`, z),
   zettelLoeschen: (id: string) => json<void>('DELETE', `/api/arbeitsstunden/zettel/${id}`),
+  zettelListePdf: (jahr: number) => blob(`/api/arbeitsstunden/zettel/liste.pdf${qs({ jahr })}`),
+  zettelPdf: (id: string) => blob(`/api/arbeitsstunden/zettel/${id}/pdf`),
 
   // Hafen
   bereiche: () => json<BereichKurz[]>('GET', '/api/hafen/bereiche'),

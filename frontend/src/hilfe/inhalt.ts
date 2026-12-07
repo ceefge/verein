@@ -178,6 +178,7 @@ export const hilfe: HilfeAbschnitt[] = [
           'Papier-Stundenzettel (z. B. die Liste vom Arbeitsdienst oder vom Aushang) gibt die Geschäftsstelle zentral ein; das dürfen außerdem Vorstand und Admin (Recht „Stundenzettel zentral eingeben“, Berechtigungsgruppe „Geschäftsstelle“).',
           'Unter „Arbeitsstunden → Stundenzettel“ öffnet „+ Stundenzettel eingeben“ die Eingabe: oben Datum, Bezeichnung und auf Wunsch der Arbeitsdienst, darunter je Zeile Mitglied und Stunden. Schnell abtippen: Name oder Mitgliedsnummer eingeben, Enter, Stunden, Enter – schon steht der Cursor in der nächsten Zeile. Tätigkeit und Datum je Zeile nur ausfüllen, wenn sie vom Kopf abweichen. Strg+Enter speichert.',
           'Gespeicherte Stunden gelten sofort als bestätigt, zählen fürs Jahreskonto und stehen in der Historie des Mitglieds. Ein Zettel lässt sich später öffnen und korrigieren (Stunden, Mitglied, Zeilen hinzufügen oder entfernen) oder ganz löschen – auch das wird in der Historie vermerkt.',
+          'Als PDF: „Liste <Jahr> (PDF)“ über der Zettel-Übersicht erzeugt alle Stundenzettel des gewählten Jahres mit ihren Zeilen und am Ende die Stunden je Mitglied – zum Abheften oder für die Kassenprüfung. Ein einzelner Zettel lässt sich in seiner Ansicht über „PDF“ ausgeben.',
           'Steht ein Mitglied zum gewählten Arbeitsdienst schon mit eingereichten Stunden im System, lehnt das Speichern die Zeile ab; diese Einreichung bitte unter „Zu prüfen“ bestätigen.',
         ],
       },

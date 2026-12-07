@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '@/api/client';
+import { api, herunterladen } from '@/api/client';
 import type { EinsatzStatus, MitgliedListe, Zettel } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtDatum, fmtRelativ, fmtZahl, heuteIso } from '@/format';
@@ -158,6 +158,15 @@ async function speichern() {
   }
 }
 
+async function pdf() {
+  if (!geladen.value) return;
+  try {
+    herunterladen(await api.zettelPdf(props.id), `Stundenzettel-${geladen.value.datum}.pdf`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
 async function loeschen() {
   laeuft.value = true;
   try {
@@ -252,6 +261,7 @@ onMounted(laden);
           {{ neu ? `Speichern und ${fmtZahl(summe)} Std. bestätigen` : 'Änderungen speichern' }}
         </button>
         <RouterLink v-if="!neu" class="btn secondary" to="/arbeitsstunden/zettel/neu">Nächster Zettel</RouterLink>
+        <button v-if="!neu" class="btn secondary" type="button" :disabled="geaendert" :title="geaendert ? 'Erst speichern' : ''" @click="pdf">PDF</button>
         <span class="spacer"></span>
         <template v-if="!neu">
           <button v-if="!loeschenFragen" class="btn secondary" type="button" @click="loeschenFragen = true">Zettel löschen …</button>

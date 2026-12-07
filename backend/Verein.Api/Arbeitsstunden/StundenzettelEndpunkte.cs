@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
+using Verein.Api.Dokumente;
 using Verein.Api.Mitglieder;
 using Verein.Core.Arbeitsdienst;
 using Verein.Core.Mitglieder;
@@ -33,7 +35,9 @@ public static class StundenzettelEndpunkte
     {
         var z = group.MapGroup("/zettel").RequireRecht(Rechte.ArbeitsstundenStundenzettel);
         z.MapGet("/", ListeAsync);
+        z.MapGet("/liste.pdf", ListePdfAsync);
         z.MapGet("/{id:guid}", DetailAsync);
+        z.MapGet("/{id:guid}/pdf", ZettelPdfAsync);
         z.MapPost("/", AnlegenAsync);
         z.MapPut("/{id:guid}", AendernAsync);
         z.MapDelete("/{id:guid}", LoeschenAsync);
@@ -53,6 +57,52 @@ public static class StundenzettelEndpunkte
                 db.Konten.Where(k => k.Id == s.ErfasstVon).Select(k => k.Name).FirstOrDefault(), s.ErfasstAm))
             .ToListAsync(ct);
         return Results.Ok(liste);
+    }
+
+    /// <summary>Alle Stundenzettel eines Jahres mit ihren Zeilen als PDF, am Ende die Stunden je Mitglied.</summary>
+    private static async Task<IResult> ListePdfAsync(int? jahr, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
+    {
+        var j = jahr ?? zeit.Heute.Year;
+        var anfang = new DateOnly(j, 1, 1);
+        var ende = new DateOnly(j, 12, 31);
+        var kopf = await db.Stundenzettel.AsNoTracking().Where(s => s.Datum >= anfang && s.Datum <= ende)
+            .OrderBy(s => s.Datum).ThenBy(s => s.ErfasstAm).ToListAsync(ct);
+        var zettel = await PdfZettelAsync(db, kopf, ct);
+        var pdf = StundenzettelPdf.Erzeugen($"Stundenzettel {j}", zettel, jahresliste: true, zeit.Heute, o.Value.Verein);
+        return Results.File(pdf, "application/pdf", $"Stundenzettel-{j}.pdf");
+    }
+
+    private static async Task<IResult> ZettelPdfAsync(Guid id, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
+    {
+        var s = await db.Stundenzettel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (s is null)
+        {
+            return Results.NotFound();
+        }
+
+        var zettel = await PdfZettelAsync(db, [s], ct);
+        var pdf = StundenzettelPdf.Erzeugen($"Stundenzettel „{s.Bezeichnung}“", zettel, jahresliste: false, zeit.Heute, o.Value.Verein);
+        return Results.File(pdf, "application/pdf", $"Stundenzettel-{s.Datum:yyyy-MM-dd}.pdf");
+    }
+
+    private static async Task<List<StundenzettelPdf.Zettel>> PdfZettelAsync(VereinDbContext db, IReadOnlyList<Stundenzettel> kopf, CancellationToken ct)
+    {
+        var ids = kopf.Select(s => s.Id).ToList();
+        var zeilen = (await db.Arbeitseinsaetze.AsNoTracking().Where(e => e.StundenzettelId != null && ids.Contains(e.StundenzettelId.Value))
+                .Join(db.Mitglieder, e => e.MitgliedId, m => m.Id, (e, m) => new
+                {
+                    ZettelId = e.StundenzettelId!.Value, e.ZettelZeile, e.Id,
+                    Zeile = new StundenzettelPdf.Zeile(m.Mitgliedsnummer, m.Nachname + ", " + m.Vorname, e.Datum, e.Stunden, e.Taetigkeit,
+                        e.Status == EinsatzStatus.Bestaetigt),
+                })
+                .ToListAsync(ct))
+            .OrderBy(x => x.ZettelZeile).ThenBy(x => x.Id).ToLookup(x => x.ZettelId, x => x.Zeile);
+        var terminIds = kopf.Where(s => s.TerminId != null).Select(s => s.TerminId!.Value).Distinct().ToList();
+        var termine = await db.Termine.Where(t => terminIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Titel, ct);
+        var kontoIds = kopf.Where(s => s.ErfasstVon != null).Select(s => s.ErfasstVon!.Value).Distinct().ToList();
+        var konten = await db.Konten.Where(k => kontoIds.Contains(k.Id)).ToDictionaryAsync(k => k.Id, k => k.Name, ct);
+        return kopf.Select(s => new StundenzettelPdf.Zettel(s.Datum, s.Bezeichnung, s.TerminId is { } t ? termine.GetValueOrDefault(t) : null,
+            s.Bemerkung, s.ErfasstVon is { } k ? konten.GetValueOrDefault(k) : null, zeilen[s.Id].ToList())).ToList();
     }
 
     private static async Task<IResult> DetailAsync(Guid id, VereinDbContext db, CancellationToken ct)
