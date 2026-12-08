@@ -1058,3 +1058,24 @@ export interface RechtstextQuelle extends Rechtstext {
   platzhalter: { name: string; wert: string }[];
   hinweise: string[];
 }
+
+// ---- Bilder (Mitglied-Portrait, Boot) ----
+
+export type BildObjekt = 'Mitglied' | 'Boot';
+
+export interface BildInfo {
+  id: string;
+  hauptbild: boolean;
+  unterschrift: string;
+  breite: number;
+  hoehe: number;
+  von: string | null;
+  am: string;
+  darfAendern: boolean;
+}
+
+export interface BildListe {
+  bilder: BildInfo[];
+  darfHochladen: boolean;
+  max: number;
+}

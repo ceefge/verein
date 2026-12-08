@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -340,6 +340,13 @@ export const api = {
   sperreAufheben: (id: string) => json<void>('DELETE', `/api/protokoll/sperren/${id}`),
   protokollEinstellungen: () => json<ProtokollEinstellungen>('GET', '/api/protokoll/einstellungen'),
   protokollEinstellungenSpeichern: (e: ProtokollEinstellungen) => json<ProtokollEinstellungen>('PUT', '/api/protokoll/einstellungen', e),
+
+  bilder: (typ: BildObjekt, id: string) => json<BildListe>('GET', `/api/bilder/${typ}/${id}`),
+  bildDatei: (id: string, vorschau: boolean) => blob(`/api/bilder/${id}/datei${vorschau ? '?vorschau=true' : ''}`),
+  bildHochladen: (typ: BildObjekt, id: string, b: { daten: string; vorschau: string; breite: number; hoehe: number; unterschrift: string; hauptbild: boolean }) =>
+    json<{ id: string }>('POST', `/api/bilder/${typ}/${id}`, b),
+  bildAendern: (id: string, b: { unterschrift?: string; hauptbild?: boolean }) => json<void>('PUT', `/api/bilder/${id}`, b),
+  bildLoeschen: (id: string) => json<void>('DELETE', `/api/bilder/${id}`),
 
   rechtstext: (art: RechtstextArt) => json<Rechtstext>('GET', `/api/rechtliches/${art}`),
   rechtstextQuelle: (art: RechtstextArt) => json<RechtstextQuelle>('GET', `/api/rechtliches/${art}/quelle`),

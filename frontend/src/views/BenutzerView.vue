@@ -17,7 +17,7 @@ const RECHT_TEXT: Record<string, string> = {
   'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
   'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',
   'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
-  'system.protokoll': 'Protokoll einsehen',
+  'system.protokoll': 'Protokoll einsehen', 'bilder.verwalten': 'Bilder von Vereinsbooten pflegen, unpassende Bilder entfernen',
 };
 
 const benutzer = ref<BenutzerZeile[]>([]);

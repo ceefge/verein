@@ -1690,6 +1690,74 @@ namespace Verein.Data.Migrations
                     b.ToTable("auth_tokens", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.Bild", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Breite")
+                        .HasColumnType("integer")
+                        .HasColumnName("breite");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<bool>("Hauptbild")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hauptbild");
+
+                    b.Property<DateTimeOffset>("HochgeladenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hochgeladen_am");
+
+                    b.Property<Guid?>("HochgeladenVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hochgeladen_von");
+
+                    b.Property<int>("Hoehe")
+                        .HasColumnType("integer")
+                        .HasColumnName("hoehe");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<Guid>("ObjektId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("objekt_id");
+
+                    b.Property<string>("ObjektTyp")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("objekt_typ");
+
+                    b.Property<string>("Unterschrift")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("unterschrift");
+
+                    b.Property<byte[]>("Vorschau")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("vorschau");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bilder");
+
+                    b.HasIndex("ObjektTyp", "ObjektId")
+                        .HasDatabaseName("ix_bilder_objekt_typ_objekt_id");
+
+                    b.ToTable("bilder", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.Kommentar", b =>
                 {
                     b.Property<Guid>("Id")

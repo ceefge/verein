@@ -20,10 +20,13 @@ public static class Rechte
     public const string SystemBenutzer = "system.benutzer";
     public const string SystemProtokoll = "system.protokoll";
 
+    /// <summary>Bilder von Vereinsbooten pflegen und unpassende Bilder (auch von Mitgliedern) entfernen.</summary>
+    public const string BilderVerwalten = "bilder.verwalten";
+
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
     ];
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>

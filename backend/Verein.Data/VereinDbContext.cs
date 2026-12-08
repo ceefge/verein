@@ -28,6 +28,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Anmeldesperre> Anmeldesperren => Set<Anmeldesperre>();
     public DbSet<ProtokollEinstellung> ProtokollEinstellungen => Set<ProtokollEinstellung>();
     public DbSet<Rechtstext> Rechtstexte => Set<Rechtstext>();
+    public DbSet<Bild> Bilder => Set<Bild>();
 
     public DbSet<Mitglied> Mitglieder => Set<Mitglied>();
     public DbSet<Gruppe> Gruppen => Set<Gruppe>();
@@ -189,6 +190,14 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("protokoll_einstellungen", "platform");
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<Bild>(e =>
+        {
+            e.ToTable("bilder", "platform");
+            e.HasIndex(x => new { x.ObjektTyp, x.ObjektId });
+            e.Property(x => x.ObjektTyp).HasMaxLength(30);
+            e.Property(x => x.MimeTyp).HasMaxLength(30);
+            e.Property(x => x.Unterschrift).HasMaxLength(Bild.MaxUnterschrift);
         });
         b.Entity<Rechtstext>(e =>
         {

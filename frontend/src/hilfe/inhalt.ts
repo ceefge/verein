@@ -120,6 +120,13 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
+        id: 'hafen-bilder', titel: 'Bilder vom Boot', stichworte: ['foto', 'bild', 'boot', 'hochladen', 'titelbild', 'hauptbild'],
+        text: [
+          'Auf der Bootsseite gibt es bis zu 12 Bilder; eins ist das Hauptbild. Bilder des eigenen Bootes lädt der Eigner hoch, bei Vereinsbooten die Bootsleute sowie Vorstand, Admin und Geschäftsstelle (Recht „Bilder pflegen“).',
+          'Ein Klick vergrößert das Bild (Pfeiltasten blättern). Über „Text“ gibst du eine Bildunterschrift ein, „Als Hauptbild“ macht es zum Titelbild. Die Bilder werden beim Hochladen verkleinert, Ortsdaten entfernt.',
+        ],
+      },
+      {
         id: 'hafen-boot', titel: 'Bootsseite, Historie und [K]', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k'],
         text: [
           'Ein Klick auf ein Boot (Liste „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
@@ -360,6 +367,13 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Unter deinem Namen oben rechts findest du deine Stammdaten. Kontaktdaten (Anschrift, E-Mail, Telefon) kannst du selbst ändern; Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.',
           'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst (nie, täglich um eine Uhrzeit, sofort) und ob du neue Termine per E-Mail bekommst.',
+        ],
+      },
+      {
+        id: 'profil-foto', titel: 'Portraitfoto', stichworte: ['foto', 'bild', 'portrait', 'profilbild', 'hochladen'],
+        text: [
+          'Unter „Stammdaten“ kannst du freiwillig ein Portraitfoto hochladen (bis zu 3, eins davon ist das Hauptbild). Nur du selbst lädst dein Foto hoch; sehen können es nur Berechtigte im Verein, nicht die Öffentlichkeit.',
+          'Das Foto wird vor dem Hochladen im Browser verkleinert; dabei werden Metadaten wie der Aufnahmeort entfernt. Du kannst es jederzeit entfernen. Unpassende Bilder können Vorstand und Geschäftsstelle entfernen.',
         ],
       },
       {

@@ -117,6 +117,10 @@ public static class ProtokollRegistry
         [typeof(Kanal)] = Typ<Kanal>((k, _, _) => k.Name),
         [typeof(Kommentar)] = Typ<Kommentar>((k, _, _) => $"Kommentar zu {k.Thema}"),
         [typeof(ProtokollEinstellung)] = Typ<ProtokollEinstellung>((_, _, _) => "Protokoll-Einstellungen"),
+        [typeof(Bild)] = Typ<Bild>((b, n, _) => $"Bild: {(b.ObjektTyp == Bild.Mitglied ? n(typeof(Mitglied), b.ObjektId) : n(typeof(Boot), b.ObjektId))}"
+                + (b.Unterschrift.Length > 0 ? $" – {b.Unterschrift}" : ""),
+            b => (b.ObjektTyp == Bild.Mitglied ? typeof(Mitglied) : typeof(Boot), b.ObjektId), null,
+            nameof(Bild.Daten), nameof(Bild.Vorschau), nameof(Bild.ObjektTyp), nameof(Bild.ObjektId), nameof(Bild.HochgeladenVon), nameof(Bild.HochgeladenAm)),
         [typeof(Rechtstext)] = Typ<Rechtstext>((r, _, _) => r.Art == Rechtstext.Impressum ? "Impressum" : "Datenschutzerklärung"),
     };
 
@@ -169,7 +173,8 @@ public static class ProtokollRegistry
         ["FristFinanzenJahre"] = "Frist Finanzen (Jahre)", ["SchwelleKennwort"] = "Schwelle falsche Kennwörter",
         ["SchwelleBenutzer"] = "Schwelle unbekannte Benutzer", ["FensterMinuten"] = "Zeitfenster (Min.)",
         ["SperreKontoMinuten"] = "Kontosperre (Min.)", ["SperreIpMinuten"] = "IP-Sperre (Min.)", ["AusnahmeIps"] = "Ausnahme-IPs",
-        ["HinweisChat"] = "Hinweis per Chat",
+        ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["Unterschrift"] = "Bildunterschrift",
+        ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe",
     };
 
     /// <summary>Anzeigename eines Felds: Wörterbuch, sonst ohne „Id“-Endung.</summary>

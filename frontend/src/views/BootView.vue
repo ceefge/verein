@@ -8,6 +8,7 @@ import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import BilderGalerie from '@/components/BilderGalerie.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -141,6 +142,8 @@ async function statusSpeichern(s: Schaden) {
           Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
         </p>
       </section>
+      <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
+        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : 'Bilder lädt der Eigner hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
       <!-- Bootsleute -->
       <section v-if="boot.vereinsboot" class="card">

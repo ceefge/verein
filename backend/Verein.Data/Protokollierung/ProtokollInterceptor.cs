@@ -217,6 +217,18 @@ public sealed class ProtokollInterceptor(IProtokollKontext kontext) : SaveChange
                     gesucht.Add((ziel, alt));
                 }
             }
+
+            // Bezüge ohne Fremdschlüssel-Namenskonvention (z. B. Bild → Mitglied/Boot über ObjektId).
+            if (ProtokollRegistry.Typen.TryGetValue(e.Metadata.ClrType, out var t))
+            {
+                foreach (var bezug in new[] { t.Bezug, t.Bezug2 })
+                {
+                    if (bezug?.Invoke(e.Entity) is { Id: { } bid } b)
+                    {
+                        gesucht.Add((b.Typ, bid));
+                    }
+                }
+            }
         }
 
         var namen = new Dictionary<(Type, Guid), string>();

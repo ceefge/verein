@@ -12,6 +12,7 @@ import MitgliedStunden from '@/components/MitgliedStunden.vue';
 import { fmtEuro } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import BilderGalerie from '@/components/BilderGalerie.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 
 const props = defineProps<{ id?: string; ich?: boolean }>();
@@ -178,6 +179,8 @@ function gruppeUmschalten(id: string, an: boolean) {
         <RouterLink v-if="auth.hat('mitglieder.lesen')" to="/mitglieder" class="btn secondary">Zur Liste</RouterLink>
       </div>
     </form>
+    <BilderGalerie v-if="mitglied && !neu" typ="Mitglied" :objekt-id="mitglied.id" :titel="props.ich ? 'Mein Portraitfoto' : 'Portraitfoto'"
+      hinweis="Freiwillig. Sichtbar nur für Berechtigte im Verein (Mitgliederverwaltung), nicht öffentlich. Du kannst es jederzeit entfernen. Ortsdaten im Foto werden beim Hochladen entfernt." />
     <MitgliedBenutzer v-if="mitglied && !neu && auth.hat('system.benutzer')" :mitglied-id="mitglied.id"
       :name="`${mitglied.vorname} ${mitglied.nachname}`" :email="mitglied.email" @geaendert="laden" />
     </template>
