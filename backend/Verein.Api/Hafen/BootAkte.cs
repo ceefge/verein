@@ -117,6 +117,7 @@ public static class BootAkte
         Feld("Kiel", vorher.Kiel ? "ja" : "nein", nachher.Kiel ? "ja" : "nein");
         Feld("Gewicht", vorher.GewichtKg?.ToString(De) ?? "", nachher.GewichtKg?.ToString(De) ?? "");
         Feld("Kennzeichen", vorher.Kennzeichen, nachher.Kennzeichen);
+        Feld("Liegeort", vorher.Liegeort, nachher.Liegeort);
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId)
         {
             Feld("Eigner", await EignerAsync(vorher), await EignerAsync(nachher));

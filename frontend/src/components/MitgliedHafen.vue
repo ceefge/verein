@@ -53,20 +53,21 @@ const aktuell = (b: { von: string; bis: string | null }) => b.von <= heute && (!
         @gespeichert="gespeichert" @abbrechen="formular = null" />
       <p v-if="daten.boote.length === 0 && !formular" class="muted">Kein Boot eingetragen.</p>
       <div class="grid">
-        <div v-for="b in daten.boote" :key="b.id" class="card klickbar" title="Boot öffnen" @click="router.push(`/hafen/boot/${b.id}`)">
+        <div v-for="b in daten.boote" :key="b.id" class="card klickbar" title="Boot öffnen" @click="router.push(`/boote/${b.id}`)">
           <div class="row" style="align-items: baseline"><strong>{{ b.name }}</strong> <span class="muted">{{ b.typ }}</span><span class="spacer"></span>
             <span v-if="b.offeneSchaeden" class="tag bad">⚠ {{ b.offeneSchaeden }}</span>
             <BootKnopf :boot-id="b.id" :name="b.name" :anzahl="b.notizen" /></div>
           <div class="small">{{ fmtZahl(b.laenge, 'm') }} × {{ fmtZahl(b.breite, 'm') }}, Tiefgang {{ fmtZahl(b.tiefgang, 'm') }}{{ b.kiel ? ', Kiel' : '' }}
             <template v-if="b.gewichtKg">, {{ fmtZahl(b.gewichtKg, 'kg') }}</template></div>
           <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
-          <div><span v-for="p in b.plaetze" :key="p" class="tag">{{ p }}</span></div>
+          <div><span v-for="p in b.plaetze" :key="p" class="tag">{{ p }}</span>
+            <span v-if="b.liegeort" class="small muted">{{ b.plaetze.length ? ' · ' : '' }}{{ b.liegeort }}</span></div>
         </div>
       </div>
       <template v-if="daten.betreut.length">
         <h3>Bootsmann für Vereinsboote</h3>
         <div class="grid">
-          <div v-for="b in daten.betreut" :key="b.id" class="card klickbar" title="Boot öffnen" @click="router.push(`/hafen/boot/${b.id}`)">
+          <div v-for="b in daten.betreut" :key="b.id" class="card klickbar" title="Boot öffnen" @click="router.push(`/boote/${b.id}`)">
             <div class="row" style="align-items: baseline"><strong>{{ b.name }}</strong> <span class="muted">{{ b.typ }}</span><span class="spacer"></span>
               <span v-if="b.offeneSchaeden" class="tag bad">⚠ {{ b.offeneSchaeden }}</span>
               <BootKnopf :boot-id="b.id" :name="b.name" :anzahl="b.notizen" /></div>

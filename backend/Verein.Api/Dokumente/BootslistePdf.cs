@@ -14,7 +14,7 @@ public static class BootslistePdf
     private static readonly string[] Spalten = ["Boot", "Typ / Kennzeichen", "L × B × T (m)", "Eigner", "Telefon", "E-Mail", "Platz"];
 
     public sealed record Eintrag(Guid Id, string Boot, string Typ, string Kennzeichen, decimal Laenge, decimal Breite, decimal Tiefgang,
-        int? Mitgliedsnummer, string Eigner, string Telefon, string Email, string Plaetze);
+        int? Mitgliedsnummer, string Eigner, string Telefon, string Email, string Plaetze, string Liegeort = "");
 
     public static byte[] Erzeugen(IReadOnlyList<Eintrag> boote, DateOnly stand, bool nachBoot, VereinsDaten verein) =>
         Document.Create(doc => doc.Page(page =>
@@ -65,7 +65,8 @@ public static class BootslistePdf
                     t.Cell().Element(Zelle).Text(b.Mitgliedsnummer is { } nr ? $"{b.Eigner} ({nr})" : b.Eigner);
                     t.Cell().Element(Zelle).Text(b.Telefon);
                     t.Cell().Element(Zelle).Text(b.Email);
-                    t.Cell().Element(Zelle).Text(b.Plaetze.Length > 0 ? b.Plaetze : "ohne Platz").FontColor(b.Plaetze.Length > 0 ? "#1d2733" : Colors.Grey.Darken1);
+                    t.Cell().Element(Zelle).Text(b.Plaetze.Length > 0 ? b.Plaetze : b.Liegeort.Length > 0 ? b.Liegeort : "ohne Vereinsplatz")
+                        .FontColor(b.Plaetze.Length > 0 ? "#1d2733" : Colors.Grey.Darken1);
                 }
             });
             page.Footer().AlignRight().Text(t =>

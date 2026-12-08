@@ -163,7 +163,7 @@ export function objektPfad(typ: string | null, id: string | null): string | null
   if (!typ || !id) return null;
   switch (typ) {
     case 'Mitglied': return `/mitglieder/${id}`;
-    case 'Boot': return `/hafen/boot/${id}`;
+    case 'Boot': return `/boote/${id}`;
     case 'Platz': return `/hafen/platz/${id}`;
     case 'Termin': return `/termine/${id}`;
     case 'Stundenzettel': return `/arbeitsstunden/zettel/${id}`;

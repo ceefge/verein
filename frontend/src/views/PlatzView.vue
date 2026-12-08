@@ -215,7 +215,7 @@ const offen = (b: { bis: string | null }) => !b.bis || b.bis >= heute;
             <template v-for="b in daten.belegungen" :key="b.id">
               <tr :style="offen(b) ? '' : 'color: var(--muted)'">
                 <td>{{ fmtTag(b.von) }} – {{ b.bis ? fmtTag(b.bis) : 'unbefristet' }}</td>
-                <td><RouterLink :to="`/hafen/boot/${b.bootId}`"><strong>{{ b.boot }}</strong></RouterLink> <span class="small muted">{{ fmtZahl(b.laenge) }} m</span>
+                <td><RouterLink :to="`/boote/${b.bootId}`"><strong>{{ b.boot }}</strong></RouterLink> <span class="small muted">{{ fmtZahl(b.laenge) }} m</span>
                   <div v-if="b.uebergangen" class="small" style="color: #8a6100">⚠ {{ b.uebergangen }}</div></td>
                 <td><RouterLink v-if="b.eignerId" :to="`/mitglieder/${b.eignerId}?tab=hafen`">{{ b.eigner }}</RouterLink><template v-else>{{ b.eigner }}</template></td>
                 <td>{{ b.art }}</td>

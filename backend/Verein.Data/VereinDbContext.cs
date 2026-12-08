@@ -443,6 +443,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.Typ).HasMaxLength(100);
             e.Property(x => x.Kennzeichen).HasMaxLength(50);
+            e.Property(x => x.Liegeort).HasMaxLength(200);
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EignerId).OnDelete(DeleteBehavior.Restrict);
         });

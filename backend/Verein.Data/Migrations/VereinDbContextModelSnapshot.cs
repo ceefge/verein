@@ -985,6 +985,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("laenge");
 
+                    b.Property<string>("Liegeort")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("liegeort");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)

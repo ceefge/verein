@@ -27,7 +27,7 @@ const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 's
 
 const boot = computed(() => daten.value?.boot ?? null);
 const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
-const zurueck = computed(() => (auth.hat('hafen.lesen') ? '/hafen?tab=boote' : '/profil?tab=hafen'));
+const zurueck = computed(() => (auth.hat('hafen.lesen') ? '/boote' : '/profil?tab=hafen'));
 
 async function laden() {
   fehler.value = '';
@@ -136,7 +136,8 @@ async function statusSpeichern(s: Schaden) {
             <template v-else>{{ boot.eigner }}</template>
           </dd>
           <dt>Platz</dt>
-          <dd><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">ohne Platz</span></dd>
+          <dd><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">kein Vereinsplatz</span></dd>
+          <template v-if="boot.liegeort"><dt>Liegeort</dt><dd>{{ boot.liegeort }}</dd></template>
         </dl>
         <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
           Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.

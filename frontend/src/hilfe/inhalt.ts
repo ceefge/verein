@@ -100,23 +100,15 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
-    id: 'hafen',
-    titel: 'Hafen',
+    id: 'boote',
+    titel: 'Boote',
     artikel: [
       {
-        id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'halle', 'stichtag', 'belegung', 'belegungsliste', 'pdf', 'drucken', 'frei', 'gesperrt'],
+        id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
-          'Unter „Plätze“ siehst du Hafen und Winterlager als Lageplan oder Liste. Der Lageplan zeigt die Stege wie im Luftbild (abschaltbar über „wie Luftbild gedreht“); Boote erscheinen in Originallänge, rot umrandet, wenn ein Boot länger als der Platz ist. Mit − / + / „Einpassen“ zoomst du.',
-          'Der „Stichtag“ bestimmt, welche Belegung angezeigt wird – so lässt sich auch die nächste Saison planen. Ein Klick auf einen Platz öffnet Details, Belegungshistorie und „Platz vergeben“.',
-          '„Belegungsliste (PDF)“ druckt die Belegung von Hafen oder Winterlager/Halle zum Stichtag: „nur Liste“ (je Steg/Halle alle Plätze mit Boot, Eigner, Telefon, Zeitraum und Hinweisen wie „Boot länger als Platz“), „Liste mit Lageplan“ (vorne der Lageplan als Grafik) oder „nur Lageplan“. Hafen oder Winterlager wählst du vorher oben.',
-          '„Neuer Platz“ legt einen Platz mit Steg/Bereich, Nummer, Platzart, Maßen, Wassertiefe, Strom und Wasser an (Recht „Hafen bearbeiten“).',
-        ],
-      },
-      {
-        id: 'hafen-boote', titel: 'Boote, Warteliste und Bootsliste', stichworte: ['boot', 'eigner', 'warteliste', 'pdf', 'bootsliste'],
-        text: [
-          '„Boote“ listet alle Boote mit Eigner und Platz; „Neues Boot“ legt eines an. „Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname.',
-          'In der „Warteliste“ stehen Mitglieder, die einen Platz suchen, mit Eingangsdatum und gewünschten Maßen. „Eintrag hinzufügen“ → Mitglied und Wunschmaße eintragen → „Aufnehmen“ setzt jemanden auf die Warteliste.',
+          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen. „Neues Boot“ legt eines an.',
+          'Der Filter „alle Liegeorte / mit Vereinsplatz / ohne Vereinsplatz“ grenzt die Liste ein. In der Spalte „Liegt“ stehen die Vereinsplätze; hat ein Boot keinen, steht dort der „Liegeort“ aus den Bootsdaten (z. B. „Marina Vegesack“ oder „Trailer zu Hause“), sonst „kein Vereinsplatz“.',
+          '„Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname. Plätze, Lageplan, Warteliste und Abrechnung bleiben unter „Hafen“.',
         ],
       },
       {
@@ -129,7 +121,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'hafen-boot', titel: 'Bootsseite, Historie und [K]', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k'],
         text: [
-          'Ein Klick auf ein Boot (Liste „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
+          'Ein Klick auf ein Boot (Menü „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
           'Jedes Boot hat eine Historie: Änderungen an den Bootsdaten (alt → neu), Platzvergaben, Bootsleute und Schäden werden automatisch eingetragen. Das [K] am Boot öffnet die Historie; dort kann jeder, der das Boot sieht, freie Einträge (Kommentare) schreiben. Die Zahl am [K] zählt diese Kommentare. Eigene Kommentare kannst du löschen, der Hafenwart alle; automatische Einträge bleiben.',
           'Das Boot sehen der Hafenwart (Recht „Hafen lesen“), der Eigner und die Bootsleute. Bearbeiten dürfen „Hafen bearbeiten“ und die Bootsleute des Bootes.',
         ],
@@ -147,6 +139,27 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Auf der Bootsseite meldet „Schaden melden“ einen Schaden mit kurzer Bezeichnung und Beschreibung. Der Status ist zuerst „offen“; Bootsleute und Hafenwart setzen ihn mit „Status ändern“ auf „in Arbeit“ oder „erledigt“, auf Wunsch mit Bemerkung.',
           'Meldung und jeder Statuswechsel stehen in der Historie. Offene Schäden sind in der Bootsliste mit ⚠ markiert.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'hafen',
+    titel: 'Hafen',
+    artikel: [
+      {
+        id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'halle', 'stichtag', 'belegung', 'belegungsliste', 'pdf', 'drucken', 'frei', 'gesperrt'],
+        text: [
+          'Unter „Plätze“ siehst du Hafen und Winterlager als Lageplan oder Liste. Der Lageplan zeigt die Stege wie im Luftbild (abschaltbar über „wie Luftbild gedreht“); Boote erscheinen in Originallänge, rot umrandet, wenn ein Boot länger als der Platz ist. Mit − / + / „Einpassen“ zoomst du.',
+          'Der „Stichtag“ bestimmt, welche Belegung angezeigt wird – so lässt sich auch die nächste Saison planen. Ein Klick auf einen Platz öffnet Details, Belegungshistorie und „Platz vergeben“.',
+          '„Belegungsliste (PDF)“ druckt die Belegung von Hafen oder Winterlager/Halle zum Stichtag: „nur Liste“ (je Steg/Halle alle Plätze mit Boot, Eigner, Telefon, Zeitraum und Hinweisen wie „Boot länger als Platz“), „Liste mit Lageplan“ (vorne der Lageplan als Grafik) oder „nur Lageplan“. Hafen oder Winterlager wählst du vorher oben.',
+          '„Neuer Platz“ legt einen Platz mit Steg/Bereich, Nummer, Platzart, Maßen, Wassertiefe, Strom und Wasser an (Recht „Hafen bearbeiten“).',
+        ],
+      },
+      {
+        id: 'hafen-warteliste', titel: 'Warteliste', stichworte: ['warteliste', 'platz', 'suche', 'wunsch'],
+        text: [
+          'In der „Warteliste“ stehen Mitglieder, die einen Platz suchen, mit Eingangsdatum und gewünschten Maßen. „Eintrag hinzufügen“ → Mitglied und Wunschmaße eintragen → „Aufnehmen“ setzt jemanden auf die Warteliste.',
         ],
       },
       {

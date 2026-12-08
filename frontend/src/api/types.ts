@@ -481,6 +481,8 @@ export interface Boot {
   /** Anzahl freier Historieneinträge ([K]). */
   notizen: number;
   offeneSchaeden: number;
+  /** Wo das Boot liegt, wenn nicht (nur) auf einem Vereinsplatz. */
+  liegeort: string;
 }
 
 export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden'>;

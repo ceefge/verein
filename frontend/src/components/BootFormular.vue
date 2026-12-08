@@ -15,10 +15,10 @@ const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('hafen.bearbeiten'));
 
-const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', version: 0 };
+const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', version: 0 };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
-  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, version: b.version }
+  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', version: b.version }
   : { ...leer, eignerId: props.eigner?.id ?? null });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -62,6 +62,10 @@ async function speichern() {
       <div class="field"><label for="btg">Tiefgang (m)</label><input id="btg" v-model.number="form.tiefgang" type="number" step="0.01" min="0" max="6" required /></div>
       <div class="field"><label for="bg">Gewicht (kg)</label><input id="bg" v-model.number="form.gewichtKg" type="number" min="0" /></div>
       <div class="field"><label for="bk">Kennzeichen</label><input id="bk" v-model="form.kennzeichen" maxlength="50" /></div>
+    </div>
+    <div class="field">
+      <label for="blo">Liegeort (wenn nicht auf einem Vereinsplatz)</label>
+      <input id="blo" v-model="form.liegeort" maxlength="200" placeholder="z. B. Marina Vegesack, Trailer zu Hause, Winterlager Werft Lemwerder" />
     </div>
     <label class="check" style="margin-bottom: .75rem"><input v-model="form.kiel" type="checkbox" /> Kielboot (darf nicht trockenfallen)</label>
     <div class="row">

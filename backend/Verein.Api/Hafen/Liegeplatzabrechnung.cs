@@ -238,7 +238,7 @@ public static class Liegeplatzabrechnung
                            from m in mm.DefaultIfEmpty()
                            select new BootslistePdf.Eintrag(b.Id, b.Name, b.Typ, b.Kennzeichen, b.Laenge, b.Breite, b.Tiefgang,
                                m == null ? null : m.Mitgliedsnummer, m == null ? BootAkte.Verein : m.Nachname + ", " + m.Vorname,
-                               m == null ? "" : m.Telefon, m == null ? "" : m.Email, "")).ToListAsync(ct);
+                               m == null ? "" : m.Telefon, m == null ? "" : m.Email, "", b.Liegeort)).ToListAsync(ct);
         // Vereinsboote: Bootsleute als Ansprechpartner (Bootsmann zuerst).
         var leute = (await (from bm in db.Bootsleute
                             join m in db.Mitglieder on bm.MitgliedId equals m.Id

@@ -104,6 +104,9 @@ public sealed class Boot
 
     public string Kennzeichen { get; set; } = string.Empty;
 
+    /// <summary>Wo das Boot liegt, wenn nicht (nur) auf einem Vereinsplatz, z. B. „Marina Vegesack“ oder „Trailer zu Hause“.</summary>
+    public string Liegeort { get; set; } = string.Empty;
+
     public uint Version { get; set; }
 }
 
