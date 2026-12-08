@@ -1492,6 +1492,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("plz");
 
+                    b.Property<bool>("PortraitZeigen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("portrait_zeigen");
+
                     b.Property<string>("Strasse")
                         .IsRequired()
                         .HasColumnType("text")

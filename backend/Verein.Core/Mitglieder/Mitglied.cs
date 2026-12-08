@@ -34,6 +34,9 @@ public sealed class Mitglied
 
     public Guid? BeitragsgruppeId { get; set; }
 
+    /// <summary>Portraitfoto (Hauptbild) auch in Mitgliederliste und Chat zeigen; entscheidet nur das Mitglied selbst.</summary>
+    public bool PortraitZeigen { get; set; } = true;
+
     public List<GruppenZugehoerigkeit> Gruppen { get; set; } = [];
 
     /// <summary>Optimistische Nebenläufigkeit (PostgreSQL <c>xmin</c>).</summary>

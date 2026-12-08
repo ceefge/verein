@@ -7,6 +7,7 @@ import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import PortraitKreis from '@/components/PortraitKreis.vue';
 
 const props = defineProps<{ kanalId?: string }>();
 const auth = useAuthStore();
@@ -211,7 +212,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             <div v-if="neuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(n.erstellt) }}</div>
             <div class="nachricht" :class="{ eigene: n.kontoId === auth.konto?.id }">
               <div class="kopf small">
-                <strong>{{ n.autor }}</strong> <span class="muted">{{ fmtZeit(n.erstellt) }}</span>
+                <PortraitKreis :name="n.autor" :konto-id="n.kontoId" :groesse="22" /> <strong>{{ n.autor }}</strong> <span class="muted">{{ fmtZeit(n.erstellt) }}</span>
                 <button v-if="!n.geloescht && (n.kontoId === auth.konto?.id || auth.hat('chat.moderieren'))" class="link loeschen"
                   type="button" title="Löschen" @click="loeschen(n)">×</button>
               </div>

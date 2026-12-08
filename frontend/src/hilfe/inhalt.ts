@@ -373,6 +373,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'profil-foto', titel: 'Portraitfoto', stichworte: ['foto', 'bild', 'portrait', 'profilbild', 'hochladen'],
         text: [
           'Unter „Stammdaten“ kannst du freiwillig ein Portraitfoto hochladen (bis zu 3, eins davon ist das Hauptbild). Nur du selbst lädst dein Foto hoch; sehen können es nur Berechtigte im Verein, nicht die Öffentlichkeit.',
+          'Das Hauptbild erscheint auch als kleines Rundbild in der Mitgliederliste und bei deinen Chat-Nachrichten. Das kannst du unter dem Foto mit „Hauptbild auch in Mitgliederliste und Chat zeigen“ abschalten; dann sehen es nur noch Berechtigte der Mitgliederverwaltung auf deiner Mitgliedsseite.',
           'Das Foto wird vor dem Hochladen im Browser verkleinert; dabei werden Metadaten wie der Aufnahmeort entfernt. Du kannst es jederzeit entfernen. Unpassende Bilder können Vorstand und Geschäftsstelle entfernen.',
         ],
       },

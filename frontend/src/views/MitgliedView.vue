@@ -180,7 +180,7 @@ function gruppeUmschalten(id: string, an: boolean) {
       </div>
     </form>
     <BilderGalerie v-if="mitglied && !neu" typ="Mitglied" :objekt-id="mitglied.id" :titel="props.ich ? 'Mein Portraitfoto' : 'Portraitfoto'"
-      hinweis="Freiwillig. Sichtbar nur für Berechtigte im Verein (Mitgliederverwaltung), nicht öffentlich. Du kannst es jederzeit entfernen. Ortsdaten im Foto werden beim Hochladen entfernt." />
+      hinweis="Freiwillig und nicht öffentlich. Die Fotos sehen Berechtigte der Mitgliederverwaltung; das Hauptbild zusätzlich alle Mitglieder in Liste und Chat, solange du das unten nicht abschaltest. Ortsdaten im Foto werden beim Hochladen entfernt." />
     <MitgliedBenutzer v-if="mitglied && !neu && auth.hat('system.benutzer')" :mitglied-id="mitglied.id"
       :name="`${mitglied.vorname} ${mitglied.nachname}`" :email="mitglied.email" @geaendert="laden" />
     </template>

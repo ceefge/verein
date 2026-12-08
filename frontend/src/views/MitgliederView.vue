@@ -6,6 +6,7 @@ import type { Gruppe, MitgliedListe, Seite } from '@/api/types';
 import { fmtTag } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import PortraitKreis from '@/components/PortraitKreis.vue';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -86,7 +87,7 @@ onMounted(async () => {
           <tbody>
             <tr v-for="m in seite.eintraege" :key="m.id" class="klickbar" @click="router.push(`/mitglieder/${m.id}`)">
               <td>{{ m.mitgliedsnummer }}</td>
-              <td><strong>{{ m.nachname }}</strong>, {{ m.vorname }}<span v-if="m.austritt" class="tag bad" style="margin-left: .3rem">ausgetreten</span></td>
+              <td><PortraitKreis :name="`${m.vorname} ${m.nachname}`" :mitglied-id="m.id" :groesse="26" style="margin-right: .45rem" /><strong>{{ m.nachname }}</strong>, {{ m.vorname }}<span v-if="m.austritt" class="tag bad" style="margin-left: .3rem">ausgetreten</span></td>
               <td>{{ m.ort }}</td>
               <td class="small">{{ m.email }}</td>
               <td>{{ fmtTag(m.eintritt) }}</td>

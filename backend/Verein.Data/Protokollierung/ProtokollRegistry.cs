@@ -173,7 +173,7 @@ public static class ProtokollRegistry
         ["FristFinanzenJahre"] = "Frist Finanzen (Jahre)", ["SchwelleKennwort"] = "Schwelle falsche Kennwörter",
         ["SchwelleBenutzer"] = "Schwelle unbekannte Benutzer", ["FensterMinuten"] = "Zeitfenster (Min.)",
         ["SperreKontoMinuten"] = "Kontosperre (Min.)", ["SperreIpMinuten"] = "IP-Sperre (Min.)", ["AusnahmeIps"] = "Ausnahme-IPs",
-        ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["Unterschrift"] = "Bildunterschrift",
+        ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["PortraitZeigen"] = "Portrait in Liste und Chat zeigen", ["Unterschrift"] = "Bildunterschrift",
         ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe",
     };
 

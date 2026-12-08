@@ -17,7 +17,14 @@ public static class Bilder
 {
     public sealed record BildDto(Guid Id, bool Hauptbild, string Unterschrift, int Breite, int Hoehe, string? Von, DateTimeOffset Am, bool DarfAendern);
 
-    public sealed record ListeDto(IReadOnlyList<BildDto> Bilder, bool DarfHochladen, int Max);
+    /// <param name="Zeigen">Nur bei Mitgliedern: Portrait auch in Mitgliederliste und Chat zeigen.</param>
+    /// <param name="DarfZeigenAendern">Nur das Mitglied selbst.</param>
+    public sealed record ListeDto(IReadOnlyList<BildDto> Bilder, bool DarfHochladen, int Max, bool? Zeigen = null, bool DarfZeigenAendern = false);
+
+    public sealed record ZeigenRequest(bool Zeigen);
+
+    /// <summary>Freigegebenes Portrait: Vorschau für alle Angemeldeten sichtbar (Mitgliederliste, Chat).</summary>
+    public sealed record PortraitDto(Guid MitgliedId, Guid? KontoId, Guid BildId);
 
     public sealed record HochladenRequest(string? Daten, string? Vorschau, int Breite, int Hoehe, string? Unterschrift, bool Hauptbild);
 
@@ -28,6 +35,8 @@ public static class Bilder
     public static void Map(RouteGroupBuilder g)
     {
         ArgumentNullException.ThrowIfNull(g);
+        g.MapGet("/portraits", PortraitsAsync);
+        g.MapPut("/Mitglied/{objektId:guid}/zeigen", ZeigenAsync);
         g.MapGet("/{typ}/{objektId:guid}", ListeAsync);
         g.MapPost("/{typ}/{objektId:guid}", HochladenAsync);
         g.MapGet("/{id:guid}/datei", DateiAsync);
@@ -87,16 +96,48 @@ public static class Bilder
             .Select(b => new { b.Id, b.Hauptbild, b.Unterschrift, b.Breite, b.Hoehe, b.HochgeladenVon, b.HochgeladenAm,
                 Von = db.Konten.Where(k => k.Id == b.HochgeladenVon).Select(k => k.Name).FirstOrDefault() })
             .ToListAsync(ct);
+        bool? zeigen = typ == Bild.Mitglied
+            ? await db.Mitglieder.AsNoTracking().Where(m => m.Id == objektId).Select(m => m.PortraitZeigen).FirstAsync(ct)
+            : null;
         return Results.Ok(new ListeDto(
             liste.Select(b => new BildDto(b.Id, b.Hauptbild, b.Unterschrift, b.Breite, b.Hoehe, b.Von, b.HochgeladenAm,
                 r.Hochladen || r.Moderieren || b.HochgeladenVon == ich)).ToList(),
-            r.Hochladen, Bild.MaxAnzahl(typ)));
+            r.Hochladen, Bild.MaxAnzahl(typ), zeigen, typ == Bild.Mitglied && r.Hochladen));
+    }
+
+    /// <summary>Alle Portraits, die ihre Mitglieder für Liste und Chat freigegeben haben (Hauptbild, nur Vorschau).</summary>
+    private static async Task<IResult> PortraitsAsync(VereinDbContext db, CancellationToken ct) =>
+        Results.Ok(await FreigegebenePortraits(db)
+            .Join(db.Mitglieder, b => b.ObjektId, m => m.Id, (b, m) => new PortraitDto(m.Id, m.KontoId, b.Id))
+            .ToListAsync(ct));
+
+    private static IQueryable<Bild> FreigegebenePortraits(VereinDbContext db) =>
+        db.Bilder.AsNoTracking().Where(b => b.ObjektTyp == Bild.Mitglied && b.Hauptbild
+            && db.Mitglieder.Any(m => m.Id == b.ObjektId && m.PortraitZeigen));
+
+    private static async Task<IResult> ZeigenAsync(Guid objektId, ZeigenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    {
+        var m = await db.Mitglieder.FirstOrDefaultAsync(x => x.Id == objektId, ct);
+        if (m is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (m.KontoId != user.KontoId())
+        {
+            return Results.Forbid();
+        }
+
+        m.PortraitZeigen = req.Zeigen;
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> DateiAsync(Guid id, bool? vorschau, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var kopf = await db.Bilder.AsNoTracking().Where(b => b.Id == id).Select(b => new { b.ObjektTyp, b.ObjektId, b.MimeTyp }).FirstOrDefaultAsync(ct);
-        if (kopf is null || await RechteAsync(db, user, kopf.ObjektTyp, kopf.ObjektId, clock, ct) is not { Lesen: true })
+        if (kopf is null || (await RechteAsync(db, user, kopf.ObjektTyp, kopf.ObjektId, clock, ct) is not { Lesen: true }
+            && !(vorschau == true && await FreigegebenePortraits(db).AnyAsync(b => b.Id == id, ct))))
         {
             return Results.NotFound();
         }

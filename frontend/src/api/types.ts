@@ -1078,4 +1078,13 @@ export interface BildListe {
   bilder: BildInfo[];
   darfHochladen: boolean;
   max: number;
+  /** Nur Mitglied: Portrait auch in Mitgliederliste und Chat zeigen. */
+  zeigen: boolean | null;
+  darfZeigenAendern: boolean;
+}
+
+export interface Portrait {
+  mitgliedId: string;
+  kontoId: string | null;
+  bildId: string;
 }

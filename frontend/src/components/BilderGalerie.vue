@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import type { BildInfo, BildListe, BildObjekt } from '@/api/types';
 import { bildVerkleinern } from '@/bild';
 import { fmtDatum } from '@/format';
+import { portraitsLaden } from '@/portraits';
 
 /**
  * Bilder zu einem Mitglied (Portrait) oder Boot: Vorschauen, großes Bild per Klick, Hochladen (im Browser verkleinert,
@@ -11,6 +12,11 @@ import { fmtDatum } from '@/format';
  */
 const props = defineProps<{ typ: BildObjekt; objektId: string; titel?: string; hinweis?: string }>();
 const emit = defineEmits<{ geaendert: [] }>();
+
+function geaendert() {
+  if (props.typ === 'Mitglied') void portraitsLaden(true);
+  emit('geaendert');
+}
 
 const liste = ref<BildListe | null>(null);
 const urls = ref<Record<string, string>>({});
@@ -77,7 +83,7 @@ async function hochladen(ev: Event) {
       await api.bildHochladen(props.typ, props.objektId, { ...v, unterschrift: '', hauptbild: false });
     }
     await laden();
-    emit('geaendert');
+    geaendert();
   } catch (e) {
     fehler.value = (e as Error).message;
     await laden();
@@ -92,7 +98,7 @@ async function aktion(f: () => Promise<unknown>) {
   try {
     await f();
     await laden();
-    emit('geaendert');
+    geaendert();
   } catch (e) {
     fehler.value = (e as Error).message;
   } finally {
@@ -128,6 +134,11 @@ function loeschen(b: BildInfo) {
   void aktion(() => api.bildLoeschen(b.id));
 }
 
+function zeigenUmschalten(ev: Event) {
+  const zeigen = (ev.target as HTMLInputElement).checked;
+  void aktion(() => api.portraitZeigen(props.objektId, zeigen));
+}
+
 function unterschriftStarten(b: BildInfo) {
   bearbeiten.value = b.id;
   unterschrift.value = b.unterschrift;
@@ -150,6 +161,10 @@ function unterschriftSpeichern(b: BildInfo) {
       </template>
     </div>
     <p v-if="hinweis && liste?.darfHochladen" class="small muted" style="margin: .3rem 0 0">{{ hinweis }}</p>
+    <label v-if="liste?.darfZeigenAendern" class="small zeigen">
+      <input type="checkbox" :checked="liste.zeigen ?? true" :disabled="laeuft" @change="zeigenUmschalten" />
+      Hauptbild auch in Mitgliederliste und Chat zeigen (für alle angemeldeten Mitglieder sichtbar)
+    </label>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <p v-if="!liste && !fehler" class="muted small">Lade …</p>
     <p v-else-if="liste && !liste.bilder.length" class="small muted">Noch keine Bilder.</p>
@@ -193,6 +208,7 @@ function unterschriftSpeichern(b: BildInfo) {
 </template>
 
 <style scoped>
+.zeigen { display: flex; gap: .4rem; align-items: center; margin-top: .4rem; }
 .bilder { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .8rem; }
 .bilder li { position: relative; }
 .vorschau { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #f4f6f9; cursor: zoom-in; }

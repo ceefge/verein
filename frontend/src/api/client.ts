@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -347,6 +347,8 @@ export const api = {
     json<{ id: string }>('POST', `/api/bilder/${typ}/${id}`, b),
   bildAendern: (id: string, b: { unterschrift?: string; hauptbild?: boolean }) => json<void>('PUT', `/api/bilder/${id}`, b),
   bildLoeschen: (id: string) => json<void>('DELETE', `/api/bilder/${id}`),
+  portraits: () => json<Portrait[]>('GET', '/api/bilder/portraits'),
+  portraitZeigen: (mitgliedId: string, zeigen: boolean) => json<void>('PUT', `/api/bilder/Mitglied/${mitgliedId}/zeigen`, { zeigen }),
 
   rechtstext: (art: RechtstextArt) => json<Rechtstext>('GET', `/api/rechtliches/${art}`),
   rechtstextQuelle: (art: RechtstextArt) => json<RechtstextQuelle>('GET', `/api/rechtliches/${art}/quelle`),
