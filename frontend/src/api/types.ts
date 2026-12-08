@@ -1101,3 +1101,36 @@ export interface Portrait {
   kontoId: string | null;
   bildId: string;
 }
+
+/** Tidenkalender: Häfen je Revier. */
+export interface TidenRevier {
+  name: string;
+  haefen: { id: string; name: string; kalender: boolean; bshStand: string | null; modellQuelle: string | null }[];
+}
+
+export interface TidenEreignis {
+  art: 'HW' | 'NW';
+  zeit: string;
+  /** cm über Seekartennull (bzw. Pegelnull, wenn SKN unbekannt). */
+  cm: number;
+  /** Amtliche Vorhersage mit Windeinfluss (nur die nächsten Tage). */
+  vorhersageCm: number | null;
+  /** true: BSH-Vorausberechnung, false: eigene Berechnung. */
+  amtlich: boolean;
+}
+
+export interface TidenKalender {
+  id: string;
+  name: string;
+  revier: string;
+  bezug: 'SKN' | 'PNP';
+  mthwCm: number | null;
+  mtnwCm: number | null;
+  bshText: string | null;
+  bshStand: string | null;
+  modellQuelle: 'BSH' | 'PEGELONLINE' | null;
+  modellStand: string | null;
+  amtlichBis: string | null;
+  ereignisse: TidenEreignis[];
+  mond: { phase: 'Neumond' | 'ErstesViertel' | 'Vollmond' | 'LetztesViertel'; zeit: string }[];
+}

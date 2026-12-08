@@ -1,0 +1,58 @@
+namespace Verein.Core.Tiden;
+
+/// <summary>
+/// Ein Hafen/Pegel im Tidenkalender. Kennung = Stations-ID des BSH (z. B. <c>cuxhaven_steubenhoeft</c>).
+/// Die Daten füllt der Hintergrunddienst aus der BSH-Wasserstandsvorhersage und PEGELONLINE.
+/// </summary>
+public sealed class TidePegel
+{
+    public required string Id { get; set; }
+
+    public required string Name { get; set; }
+
+    /// <summary>Revier (Gruppierung im Kalender), z. B. „Weser“.</summary>
+    public required string Revier { get; set; }
+
+    public int Reihenfolge { get; set; }
+
+    /// <summary>Im Kalender anzeigen.</summary>
+    public bool Aktiv { get; set; } = true;
+
+    /// <summary>Pegelnummer bei PEGELONLINE (Messwerte für die eigene Berechnung), falls vorhanden.</summary>
+    public string? PegelNummer { get; set; }
+
+    /// <summary>Seekartennull (SKN) über Pegelnull in cm – Höhen im Kalender gelten über SKN.</summary>
+    public double? SknUeberPnpCm { get; set; }
+
+    public double? MthwCm { get; set; }
+
+    public double? MtnwCm { get; set; }
+
+    /// <summary>Letzte amtliche Vorhersage des BSH (HW/NW der nächsten Tage) als JSON.</summary>
+    public string? BshEreignisse { get; set; }
+
+    /// <summary>Vorhersagetext des BSH (z. B. „… 0,5 m höher als das mittlere Hochwasser“).</summary>
+    public string? BshText { get; set; }
+
+    public DateTimeOffset? BshStand { get; set; }
+
+    /// <summary>Harmonisches Modell (JSON) für die Tage nach der BSH-Vorhersage.</summary>
+    public string? Modell { get; set; }
+
+    /// <summary>Grundlage des Modells: „BSH“ (gesammelte astronomische Vorausberechnung) oder „PEGELONLINE“ (Messwerte).</summary>
+    public string? ModellQuelle { get; set; }
+
+    public DateTimeOffset? ModellStand { get; set; }
+
+    public string? Fehler { get; set; }
+}
+
+/// <summary>Astronomische Vorausberechnung des BSH (30-Minuten-Raster), über die Zeit gesammelt als Grundlage des Modells.</summary>
+public sealed class TideAstroWert
+{
+    public required string PegelId { get; set; }
+
+    public DateTimeOffset Zeit { get; set; }
+
+    public short Cm { get; set; }
+}

@@ -6,12 +6,13 @@ using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
+using Verein.Core.Tiden;
 
 namespace Verein.Data;
 
 /// <summary>
 /// Eine Datenbank, ein Schema je Modul (<c>platform</c>, <c>mitglieder</c>, <c>events</c>, <c>chat</c>, <c>finanzen</c>,
-/// <c>arbeitsdienst</c>, <c>hafen</c>).
+/// <c>arbeitsdienst</c>, <c>hafen</c>, <c>tiden</c>).
 /// Tabellen und Spalten in <c>snake_case</c>.
 /// </summary>
 public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) : DbContext(options)
@@ -58,6 +59,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Tarifstufe> Tarifstufen => Set<Tarifstufe>();
     public DbSet<Belegung> Belegungen => Set<Belegung>();
     public DbSet<Wartelisteneintrag> Warteliste => Set<Wartelisteneintrag>();
+
+    public DbSet<TidePegel> TidePegel => Set<TidePegel>();
+    public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
 
     public DbSet<Termin> Termine => Set<Termin>();
     public DbSet<Anmeldung> Anmeldungen => Set<Anmeldung>();
@@ -190,6 +194,25 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("protokoll_einstellungen", "platform");
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<TidePegel>(e =>
+        {
+            e.ToTable("pegel", "tiden");
+            e.Property(x => x.Id).HasMaxLength(80);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Revier).HasMaxLength(80);
+            e.Property(x => x.PegelNummer).HasMaxLength(20);
+            e.Property(x => x.BshEreignisse).HasColumnType("jsonb");
+            e.Property(x => x.Modell).HasColumnType("jsonb");
+            e.Property(x => x.ModellQuelle).HasMaxLength(20);
+            e.Property(x => x.BshText).HasMaxLength(2000);
+            e.Property(x => x.Fehler).HasMaxLength(500);
+        });
+        b.Entity<TideAstroWert>(e =>
+        {
+            e.ToTable("astro", "tiden");
+            e.HasKey(x => new { x.PegelId, x.Zeit });
+            e.Property(x => x.PegelId).HasMaxLength(80);
         });
         b.Entity<Bild>(e =>
         {

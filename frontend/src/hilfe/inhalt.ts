@@ -174,6 +174,21 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'tiden',
+    titel: 'Tidenkalender',
+    artikel: [
+      {
+        id: 'tiden-lesen', titel: 'Hoch- und Niedrigwasser nachsehen', stichworte: ['tide', 'gezeiten', 'hochwasser', 'niedrigwasser', 'hw', 'nw', 'pegel', 'revier', 'hafen', 'skn', 'seekartennull', 'mond', 'springtide', 'nipptide'],
+        text: [
+          'Oben wählst du das Revier (Weser, Jade und Ostfriesland, Ems, Elbe, Helgoland und Nordfriesland), darunter den Hafen. Die Seite merkt sich deinen Hafen. Mit ◀ ▶ blätterst du monatsweise – vom letzten Monat bis rund vier Monate voraus; „PDF“ erzeugt den Monat zum Ausdrucken.',
+          'Je Tag stehen Hoch- (HW) und Niedrigwasser (NW) mit Uhrzeit und Höhe in Metern über Seekartennull (SKN) – dem Bezug der Seekarte: Wassertiefe laut Karte plus Höhe = Wassertiefe zu diesem Zeitpunkt. Zum Vergleich stehen oben das mittlere Hoch- und Niedrigwasser des Hafens. In der Spalte „Mond“ siehst du Voll- und Neumond; ein bis zwei Tage danach ist Springtide (großer Tidenhub), nach den Vierteln Nipptide.',
+          'Für die nächsten rund sechs Tage kommen die Werte aus der amtlichen Vorausberechnung des Bundesamts für Seeschifffahrt und Hydrographie (BSH); weicht die aktuelle Wasserstandsvorhersage wegen Wind ab, steht sie rot darunter („Vorhersage …“). Darüber steht der Vorhersagetext des BSH.',
+          'Werte mit * hat die Vereinsverwaltung selbst berechnet (harmonische Analyse der Messwerte bzw. der gesammelten BSH-Vorausberechnung, täglich am BSH abgeglichen). Sie sind nicht amtlich: Abweichungen von 10–20 Minuten und einigen Dezimetern sind möglich, Wind kommt hinzu. Zur Navigation gelten die Gezeitentafeln und Vorhersagen des BSH.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'arbeitsstunden',
     titel: 'Arbeitsstunden',
     artikel: [

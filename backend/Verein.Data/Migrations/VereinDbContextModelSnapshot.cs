@@ -2282,6 +2282,108 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Tiden.TideAstroWert", b =>
+                {
+                    b.Property<string>("PegelId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("pegel_id");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.Property<short>("Cm")
+                        .HasColumnType("smallint")
+                        .HasColumnName("cm");
+
+                    b.HasKey("PegelId", "Zeit")
+                        .HasName("pk_astro");
+
+                    b.ToTable("astro", "tiden");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.TidePegel", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aktiv");
+
+                    b.Property<string>("BshEreignisse")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("bsh_ereignisse");
+
+                    b.Property<DateTimeOffset?>("BshStand")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bsh_stand");
+
+                    b.Property<string>("BshText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("bsh_text");
+
+                    b.Property<string>("Fehler")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("fehler");
+
+                    b.Property<string>("Modell")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("modell");
+
+                    b.Property<string>("ModellQuelle")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modell_quelle");
+
+                    b.Property<DateTimeOffset?>("ModellStand")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modell_stand");
+
+                    b.Property<double?>("MthwCm")
+                        .HasColumnType("double precision")
+                        .HasColumnName("mthw_cm");
+
+                    b.Property<double?>("MtnwCm")
+                        .HasColumnType("double precision")
+                        .HasColumnName("mtnw_cm");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PegelNummer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("pegel_nummer");
+
+                    b.Property<int>("Reihenfolge")
+                        .HasColumnType("integer")
+                        .HasColumnName("reihenfolge");
+
+                    b.Property<string>("Revier")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("revier");
+
+                    b.Property<double?>("SknUeberPnpCm")
+                        .HasColumnType("double precision")
+                        .HasColumnName("skn_ueber_pnp_cm");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pegel");
+
+                    b.ToTable("pegel", "tiden");
+                });
+
             modelBuilder.Entity("Verein.Core.Arbeitsdienst.Arbeitseinsatz", b =>
                 {
                     b.HasOne("Verein.Core.Mitglieder.Mitglied", null)

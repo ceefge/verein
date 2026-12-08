@@ -163,6 +163,23 @@ public interface IVereinModule
   Beispiel: Der Abrechnungslauf fragt alle registrierten `IZusatzbetragQuelle` ab (Liegeplatz, Winterlager,
   Arbeitsdienst-Ersatz, Spind). Ist ein Modul aus, ist seine Quelle nicht registriert.
 
+### 4.1a Tidenkalender (Modul `tiden`)
+
+- **Ziel:** Hoch- und Niedrigwasser für wichtige Häfen je Revier (Weser, Jade/Ostfriesland, Ems, Elbe,
+  Helgoland/Nordfriesland) – Webseite und Monats-PDF, lesbar für alle Mitglieder. Liste der Häfen: `TidenKatalog`.
+- **Quellen (offen, ohne Schlüssel, keine personenbezogenen Daten):**
+  - BSH-Wasserstandsvorhersage (`gdi.bsh.de`, OGC API, CC BY 4.0): HW/NW der nächsten ~6 Tage (astronomisch und mit
+    Windeinfluss), Vorhersagetext, SKN-Bezug, 10-Minuten-Kurve der astronomischen Vorausberechnung.
+  - PEGELONLINE (WSV, DL-DE/Zero-2.0): Messwerte der letzten 31 Tage.
+- **Danach eigene Berechnung:** harmonische Analyse (18 Partialtiden, kleinste Quadrate, `Verein.Core/Tiden/Harmonik.cs`).
+  Grundlage sind die gesammelten BSH-Kurven (Tabelle `tiden.astro`, 30-Minuten-Raster), sobald 4 Wochen beisammen sind,
+  sonst die PEGELONLINE-Messwerte. Täglicher Abgleich an der BSH-Vorausberechnung (mittlerer Versatz je HW/NW in Zeit und
+  Höhe). Prüfung im Dezember 2026: 3 Tage hinter dem Abgleichsfenster meist 5–15 min und 10–20 cm Abweichung.
+  Mondphasen nach Meeus (Spring-/Nipptide).
+- **Dienst:** `TidenDienst` alle 2 Stunden (BSH), Modell einmal täglich; Admins können unter Tiden „Jetzt aktualisieren“.
+  Der Kalender reicht 31 Tage zurück und 120 Tage voraus. Anzeige stets in Europe/Berlin, Höhen über SKN.
+- Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.
+
 ### 4.2 Datenbank
 
 - **Eine** PostgreSQL-Datenbank, **ein Schema je Modul** (`mitglieder`, `finanzen`, `hafen`, `events`, `chat`,

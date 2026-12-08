@@ -6,6 +6,7 @@ using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
+using Verein.Core.Tiden;
 
 namespace Verein.Data.Protokollierung;
 
@@ -37,7 +38,7 @@ public static class ProtokollRegistry
     {
         typeof(ProtokollEintrag), typeof(Anmeldesperre), typeof(AuthToken), typeof(MailAusgang), typeof(MailAnhang),
         typeof(Nachricht), typeof(KanalMitglied), typeof(MitgliedEreignis), typeof(BootEreignis), typeof(TerminEinladung),
-        typeof(Nummernkreis),
+        typeof(Nummernkreis), typeof(TidePegel), typeof(TideAstroWert),
     };
 
     /// <summary>Überall ignoriert.</summary>
