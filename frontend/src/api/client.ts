@@ -16,6 +16,8 @@ import type {
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
+  ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
+  Rechtstext, RechtstextArt, RechtstextQuelle,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -130,6 +132,17 @@ export function herunterladen(b: Blob, dateiname: string) {
   a.download = dateiname;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Query-String mit Mehrfachwerten (typ=a&typ=b). */
+function qsListe(params: Record<string, string | number | boolean | string[] | undefined | null>): string {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (Array.isArray(v)) v.forEach((x) => s.append(k, x));
+    else if (v !== undefined && v !== null && v !== '' && v !== false) s.set(k, String(v));
+  }
+  const q = s.toString();
+  return q ? `?${q}` : '';
 }
 
 function qs(params: Record<string, string | number | undefined | null>): string {
@@ -316,6 +329,21 @@ export const api = {
   mahnungenMitglied: (id: string) => json<MahnungKurz[]>('GET', `/api/beitraege/mahnungen/mitglied/${id}`),
   rechnungenMitglied: (id: string) => json<MeineRechnung[]>('GET', `/api/beitraege/rechnungen/mitglied/${id}`),
   aenderungen: () => json<Aenderungshistorie>('GET', '/api/aenderungen'),
+
+  protokoll: (f: ProtokollFilter) => json<ProtokollSeite>('GET', `/api/protokoll${qsListe({ ...f })}`),
+  protokollCsv: (f: ProtokollFilter) => blob(`/api/protokoll/export.csv${qsListe({ ...f, limit: undefined, ab: undefined })}`),
+  protokollTypen: () => json<ProtokollTyp[]>('GET', '/api/protokoll/typen'),
+  protokollKonten: () => json<{ id: string; name: string }[]>('GET', '/api/protokoll/konten'),
+  protokollObjekt: (typ: string, id: string) => json<ProtokollEintrag[]>('GET', `/api/protokoll/objekt/${typ}/${id}`),
+  protokollEigene: () => json<ProtokollEintrag[]>('GET', '/api/protokoll/eigene'),
+  sperren: () => json<Anmeldesperre[]>('GET', '/api/protokoll/sperren'),
+  sperreAufheben: (id: string) => json<void>('DELETE', `/api/protokoll/sperren/${id}`),
+  protokollEinstellungen: () => json<ProtokollEinstellungen>('GET', '/api/protokoll/einstellungen'),
+  protokollEinstellungenSpeichern: (e: ProtokollEinstellungen) => json<ProtokollEinstellungen>('PUT', '/api/protokoll/einstellungen', e),
+
+  rechtstext: (art: RechtstextArt) => json<Rechtstext>('GET', `/api/rechtliches/${art}`),
+  rechtstextQuelle: (art: RechtstextArt) => json<RechtstextQuelle>('GET', `/api/rechtliches/${art}/quelle`),
+  rechtstextSpeichern: (art: RechtstextArt, text: string) => json<void>('PUT', `/api/rechtliches/${art}`, { text }),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),

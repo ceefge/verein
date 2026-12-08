@@ -139,6 +139,7 @@ public sealed class EventsModul : IVereinModul
             KalenderAnsicht.Monat => $"{von:yyyy-MM}",
             _ => $"{von:yyyy}",
         };
+        await Protokollierung.Protokoll.ExportAsync(db, "Kalender (PDF)", $"{a} {name}", ct);
         return Results.File(pdf, "application/pdf", $"Kalender-{name}.pdf");
     }
 

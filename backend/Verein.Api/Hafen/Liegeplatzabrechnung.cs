@@ -264,6 +264,7 @@ public static class Liegeplatzabrechnung
             ? liste.OrderBy(b => b.Boot, StringComparer.Create(De, true))
             : liste.OrderBy(b => b.Eigner, StringComparer.Create(De, true)).ThenBy(b => b.Boot, StringComparer.Create(De, true));
         var pdf = BootslistePdf.Erzeugen(liste.ToList(), heute, sortierung == "boot", o.Value.Verein);
+        await Protokollierung.Protokoll.ExportAsync(db, "Bootsliste (PDF)", $"{liste.Count()} Boote", ct);
         return Results.File(pdf, "application/pdf", $"Bootsliste-{heute:yyyy-MM-dd}.pdf");
     }
 }

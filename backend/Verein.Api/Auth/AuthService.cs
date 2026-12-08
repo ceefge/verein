@@ -25,16 +25,54 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
 
     public static string HashPassword(string password) => BCrypt.Net.BCrypt.HashPassword(password);
 
-    public async Task<TokenPaar?> LoginAsync(string? email, string? password, CancellationToken ct)
+    /// <summary>Ergebnis der Anmeldung: Token-Paar, oder abgewiesen (falsch/gesperrt), oder IP gesperrt (HTTP 429).</summary>
+    public sealed record LoginErgebnis(TokenPaar? Paar, bool IpGesperrt);
+
+    /// <summary>Hash zum Vergleich bei unbekanntem Benutzer, damit die Antwortzeit nichts über die Existenz verrät.</summary>
+    private static readonly string Blindhash = BCrypt.Net.BCrypt.HashPassword("blind-" + Guid.NewGuid());
+
+    /// <summary>
+    /// Anmeldung mit Anmeldeschutz (docs/PROTOKOLL.md 2.3): gesperrte IP → abgewiesen ohne Prüfung; falsches Kennwort bzw.
+    /// unbekannter Benutzer zählt für die Sperre; jeder Versuch wird protokolliert.
+    /// </summary>
+    public async Task<LoginErgebnis> LoginAsync(string? email, string? password, string? ip, Protokollierung.Anmeldeschutz schutz, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(schutz);
         var normalized = NormalizeEmail(email);
-        var konto = await db.Konten.FirstOrDefaultAsync(k => k.Email == normalized, ct);
-        if (konto is null || konto.Gesperrt || !VerifyPassword(password ?? string.Empty, konto.PasswordHash))
+        if (await schutz.IpGesperrtAsync(ip, ct))
         {
-            return null;
+            await schutz.AbgewiesenAsync(null, normalized, ip, "IP gesperrt", ct);
+            return new LoginErgebnis(null, true);
         }
 
-        return await IssueAsync(konto, Guid.CreateVersion7(), ct);
+        var konto = await db.Konten.FirstOrDefaultAsync(k => k.Email == normalized, ct);
+        if (konto is null || konto.Email == Konto.SystemEmail)
+        {
+            VerifyPassword(password ?? string.Empty, Blindhash);
+            await schutz.FehlversuchAsync(null, normalized, ip, ct);
+            return new LoginErgebnis(null, false);
+        }
+
+        if (konto.Gesperrt)
+        {
+            await schutz.AbgewiesenAsync(konto, normalized, ip, "Konto gesperrt", ct);
+            return new LoginErgebnis(null, false);
+        }
+
+        if (await schutz.KontoGesperrtBisAsync(konto.Id, ct) is not null)
+        {
+            await schutz.AbgewiesenAsync(konto, normalized, ip, "Konto vorübergehend gesperrt", ct);
+            return new LoginErgebnis(null, false);
+        }
+
+        if (!VerifyPassword(password ?? string.Empty, konto.PasswordHash))
+        {
+            await schutz.FehlversuchAsync(konto, normalized, ip, ct);
+            return new LoginErgebnis(null, false);
+        }
+
+        schutz.Erfolg(konto, ip);
+        return new LoginErgebnis(await IssueAsync(konto, Guid.CreateVersion7(), ct), false);
     }
 
     public async Task<TokenPaar?> RefreshAsync(string? refreshToken, CancellationToken ct)
@@ -56,6 +94,10 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         {
             // Wiederverwendung eines bereits rotierten Tokens: mögliches Abgreifen -> ganze Sitzung widerrufen.
             await RevokeFamilyAsync(token.FamilyId, ct);
+            var betroffen = await db.Konten.AsNoTracking().FirstOrDefaultAsync(k => k.Id == token.KontoId, ct);
+            Protokollierung.Protokoll.Ereignis(db, ProtokollArt.Sicherheit, "Konto", token.KontoId, betroffen?.Email ?? "",
+                "Sitzung widerrufen: bereits verwendetes Erneuerungs-Token erneut vorgelegt (mögliches Abgreifen)").KontoName = "System";
+            await db.SaveChangesAsync(ct);
             return null;
         }
 
@@ -86,6 +128,14 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         if (token is not null)
         {
             await RevokeFamilyAsync(token.FamilyId, ct);
+            var konto = await db.Konten.AsNoTracking().FirstOrDefaultAsync(k => k.Id == token.KontoId, ct);
+            if (konto is not null)
+            {
+                var p = Protokollierung.Protokoll.Ereignis(db, ProtokollArt.Abmeldung, "Konto", konto.Id, konto.Email, "Abmeldung");
+                p.KontoId = konto.Id;
+                p.KontoName = konto.Name;
+                await db.SaveChangesAsync(ct);
+            }
         }
     }
 

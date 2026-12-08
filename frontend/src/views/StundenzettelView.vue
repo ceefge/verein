@@ -6,6 +6,7 @@ import type { EinsatzStatus, MitgliedListe, Zettel } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import { fmtDatum, fmtRelativ, fmtZahl, heuteIso } from '@/format';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 
 /**
  * Stundenzettel zentral eingeben (Geschäftsstelle, Vorstand, Admin): Kopf mit Datum und Bezeichnung (optional
@@ -262,6 +263,7 @@ onMounted(laden);
         </button>
         <RouterLink v-if="!neu" class="btn secondary" to="/arbeitsstunden/zettel/neu">Nächster Zettel</RouterLink>
         <button v-if="!neu" class="btn secondary" type="button" :disabled="geaendert" :title="geaendert ? 'Erst speichern' : ''" @click="pdf">PDF</button>
+        <AenderungsHistorie v-if="!neu && geladen" typ="Stundenzettel" :id="geladen.id" :titel="geladen.bezeichnung" />
         <span class="spacer"></span>
         <template v-if="!neu">
           <button v-if="!loeschenFragen" class="btn secondary" type="button" @click="loeschenFragen = true">Zettel löschen …</button>

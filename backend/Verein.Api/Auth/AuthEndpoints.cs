@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Verein.Api.Protokollierung;
 using Verein.Data;
 
 namespace Verein.Api.Auth;
@@ -20,11 +21,17 @@ public static class AuthEndpoints
     {
         var auth = app.MapGroup("/api/auth");
 
-        auth.MapPost("/login", async (LoginRequest req, AuthService svc, VereinDbContext db, CancellationToken ct) =>
+        auth.MapPost("/login", async (LoginRequest req, HttpContext http, AuthService svc, Anmeldeschutz schutz, VereinDbContext db, CancellationToken ct) =>
         {
-            var paar = await svc.LoginAsync(req.Email, req.Password, ct);
-            return paar is null
-                ? Results.Problem("E-Mail-Adresse oder Kennwort ist falsch.", statusCode: StatusCodes.Status401Unauthorized)
+            var ergebnis = await svc.LoginAsync(req.Email, req.Password, HttpProtokollKontext.IpVon(http), schutz, ct);
+            if (ergebnis.IpGesperrt)
+            {
+                return Results.Problem("Zu viele Anmeldeversuche. Bitte später erneut versuchen.", statusCode: StatusCodes.Status429TooManyRequests);
+            }
+
+            // Gleiche Antwort für falsches Kennwort, unbekannten Benutzer und gesperrtes Konto (keine Auskunft über Konten).
+            return ergebnis.Paar is not { } paar
+                ? Results.Problem("Anmeldung fehlgeschlagen. Bitte E-Mail-Adresse und Kennwort prüfen.", statusCode: StatusCodes.Status401Unauthorized)
                 : Results.Ok(await SessionAsync(paar, svc, db, ct));
         }).RequireRateLimiting(RateLimitPolicy);
 

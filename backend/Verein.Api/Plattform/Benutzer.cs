@@ -21,7 +21,7 @@ public static class Benutzer
     public sealed record RolleDto(Guid Id, string Name, IReadOnlyList<string> Rechte, int Benutzer);
 
     public sealed record BenutzerDto(Guid Id, string Email, string Name, bool Gesperrt, DateTimeOffset ErstelltAm, DateTimeOffset? ZuletztAktiv,
-        MitgliedKurz? Mitglied, IReadOnlyList<RolleZuordnung> Rollen);
+        MitgliedKurz? Mitglied, IReadOnlyList<RolleZuordnung> Rollen, DateTimeOffset? GesperrtBis = null, Guid? SperreId = null);
 
     public sealed record BenutzerRequest(string? Email, string? Name, Guid? MitgliedId, IReadOnlyList<RolleZuordnung>? Rollen, bool Gesperrt = false);
 
@@ -36,15 +36,20 @@ public static class Benutzer
         g.MapPost("/{id:guid}/kennwort", KennwortAsync);
     }
 
-    private static async Task<IResult> ListeAsync(VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListeAsync(VereinDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        var konten = await db.Konten.AsNoTracking().Include(k => k.Rollen).OrderBy(k => k.Name).ToListAsync(ct);
+        var konten = await db.Konten.AsNoTracking().Include(k => k.Rollen).Where(k => k.Email != Konto.SystemEmail).OrderBy(k => k.Name).ToListAsync(ct);
+        var jetzt = clock.GetUtcNow();
+        var sperren = (await db.Anmeldesperren.AsNoTracking()
+                .Where(s => s.Art == SperrArt.Konto && s.AufgehobenAm == null && s.Bis > jetzt).ToListAsync(ct))
+            .GroupBy(s => s.Schluessel).ToDictionary(g => g.Key, g => g.OrderByDescending(s => s.Bis).First());
         var mitglieder = await db.Mitglieder.AsNoTracking().Where(m => m.KontoId != null)
             .Select(m => new { KontoId = m.KontoId!.Value, m.Id, m.Mitgliedsnummer, Name = m.Vorname + " " + m.Nachname })
             .ToDictionaryAsync(m => m.KontoId, ct);
         return Results.Ok(konten.Select(k => new BenutzerDto(k.Id, k.Email, k.Name, k.Gesperrt, k.ErstelltAm, k.ZuletztAktiv,
             mitglieder.TryGetValue(k.Id, out var m) ? new MitgliedKurz(m.Id, m.Mitgliedsnummer, m.Name) : null,
-            k.Rollen.Select(r => new RolleZuordnung(r.RolleId, r.GueltigBis)).ToList())));
+            k.Rollen.Select(r => new RolleZuordnung(r.RolleId, r.GueltigBis)).ToList(),
+            sperren.TryGetValue(k.Id.ToString(), out var s) ? s.Bis : null, sperren.TryGetValue(k.Id.ToString(), out var s2) ? s2.Id : null)));
     }
 
     private static async Task<IResult> RollenAsync(VereinDbContext db, CancellationToken ct)

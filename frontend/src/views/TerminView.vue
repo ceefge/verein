@@ -6,6 +6,7 @@ import type { Termin } from '@/api/types';
 import { fmtDatum, fmtZeit, fmtZeitraum, kategorieFarbe } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
@@ -103,6 +104,7 @@ async function loeschen(folgende: boolean) {
           <button v-if="auth.modulAktiv('chat')" class="btn secondary" type="button" @click="zumChat">Chat zum Termin</button>
           <template v-if="termin.darfBearbeiten">
             <RouterLink :to="`/termine/${termin.id}/bearbeiten`" class="btn secondary">{{ termin.serieId ? 'Diesen Termin bearbeiten' : 'Bearbeiten' }}</RouterLink>
+            <AenderungsHistorie typ="Termin" :id="termin.id" :titel="termin.titel" />
             <RouterLink v-if="termin.serieId" :to="{ path: `/termine/${termin.id}/bearbeiten`, query: { umfang: 'serie' } }" class="btn secondary">Serie bearbeiten</RouterLink>
             <button class="btn danger small" type="button" :disabled="laeuft" @click="loeschen(false)">Löschen</button>
             <button v-if="termin.serieId" class="btn danger small" type="button" :disabled="laeuft" @click="loeschen(true)">

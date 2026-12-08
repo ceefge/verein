@@ -13,6 +13,9 @@ public enum KanalArt
 
     /// <summary>Direktnachricht zwischen zwei Konten.</summary>
     Direkt = 3,
+
+    /// <summary>Systemkanal (z. B. „Sicherheit“); Mitglieder pflegt das System nach Rechten.</summary>
+    System = 4,
 }
 
 public sealed class Kanal

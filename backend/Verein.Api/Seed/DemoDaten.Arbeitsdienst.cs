@@ -32,7 +32,8 @@ public static partial class DemoDaten
         var zusatz = new Dictionary<string, string[]>
         {
             ["Admin"] = [.. Rechte.Alle],
-            ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel],
+            ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel, Rechte.SystemProtokoll],
+            [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll],
             ["Hafenwart"] = [Rechte.ArbeitsdienstEinladen],
             ["Trainingsleiter"] = [Rechte.ArbeitsdienstEinladen],
         };

@@ -30,6 +30,12 @@ export function useVerwaltung() {
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
     }
+    if (auth.hat('system.protokoll')) {
+      e.push({ pfad: '/verwaltung/protokoll', titel: 'Protokoll', text: 'Wer hat wann was geändert, Anmeldungen und Fehlversuche, Sperren aufheben, Aufbewahrung und Anmeldeschutz.' });
+    }
+    if (auth.hat('system.module')) {
+      e.push({ pfad: '/verwaltung/rechtliches', titel: 'Impressum und Datenschutz', text: 'Öffentliche Seiten Impressum und Datenschutzerklärung pflegen (mit Mustertexten und Vorschau).' });
+    }
     if (auth.hat('system.mail')) {
       e.push({ pfad: '/verwaltung/postausgang', titel: 'Postausgang', text: 'Versendete und wartende Mails (Rechnungen, Chat-Benachrichtigungen), Fehler, erneut senden.' });
     }

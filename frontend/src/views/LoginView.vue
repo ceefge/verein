@@ -55,6 +55,10 @@ function waehle(adresse: string) {
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
         <button class="btn" type="submit" :disabled="laeuft">Anmelden</button>
+        <p class="small muted" style="margin: .8rem 0 0">
+          Anmeldungen und Fehlversuche werden mit IP-Adresse protokolliert; nach mehreren Fehlversuchen wird vorübergehend gesperrt.
+          <RouterLink to="/datenschutz">Datenschutzerklärung</RouterLink> · <RouterLink to="/impressum">Impressum</RouterLink>
+        </p>
       </form>
       <div class="card">
         <h2 style="margin-top: 0">Demo-Konten (PoC)</h2>

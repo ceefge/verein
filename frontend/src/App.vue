@@ -84,4 +84,8 @@ async function abmelden() {
   <main>
     <RouterView />
   </main>
+  <footer class="fuss small">
+    <RouterLink to="/impressum">Impressum</RouterLink>
+    <RouterLink to="/datenschutz">Datenschutz</RouterLink>
+  </footer>
 </template>

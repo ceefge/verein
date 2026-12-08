@@ -316,6 +316,42 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'protokoll',
+    titel: 'Protokoll',
+    artikel: [
+      {
+        id: 'protokoll-anzeige', titel: 'Wer hat wann was geändert?', stichworte: ['protokoll', 'audit', 'änderungen', 'historie', 'filter', 'suche', 'csv'],
+        text: [
+          'Jede Änderung an Mitgliedern, Booten, Plätzen, Terminen, Arbeitsstunden, Rechnungen, Benutzern und Einstellungen wird automatisch protokolliert – mit Zeitpunkt, Benutzer, Feld, altem und neuem Wert. Dazu kommen Anmeldungen, Fehlversuche, Sperren und Exporte (PDF-Listen, CSV).',
+          'Standardmäßig siehst du die letzten 24 Stunden. Filtern kannst du nach Zeitraum (auch von–bis), Objekt, Benutzer, Aktion und mit freiem Text (Name, Wert, E-Mail, IP). Die Filter stehen in der Adresse – du kannst eine Ansicht also als Link weitergeben.',
+          'Ein Klick auf eine Zeile zeigt alle Felder mit alt und neu und einen Link zum Objekt. Viele gleichzeitige Änderungen (z. B. ein Mahnlauf oder eine Serienänderung) erscheinen zusammengefasst als „Vorgang“ und lassen sich aufklappen. „CSV“ lädt die gefilterte Liste herunter (wird selbst protokolliert).',
+          'Kennwörter erscheinen nie im Protokoll (nur „neu gesetzt“), Bankverbindungen nur gekürzt. Das Protokoll lässt sich nicht ändern; alte Einträge löscht das System nach den eingestellten Fristen.',
+        ],
+      },
+      {
+        id: 'protokoll-sperren', titel: 'Anmeldeschutz und Sperren', stichworte: ['sperre', 'gesperrt', 'fehlversuch', 'ip', 'kennwort falsch', 'aufheben', 'sicherheit'],
+        text: [
+          'Nach 5 falschen Kennwörtern innerhalb einer Stunde wird das Konto vorübergehend gesperrt (Standard 1 Stunde), die IP-Adresse ebenfalls. Nach 3 Anmeldeversuchen mit unbekannten Benutzernamen wird die IP-Adresse für 1 Stunde gesperrt.',
+          'Bei jeder Sperre geht ein Hinweis in den Chat-Kanal „Sicherheit“ an alle, die Benutzer verwalten – je nach deren Chat-Einstellung auch per Mail. Unter „Sperren“ (und in der Benutzerverwaltung) lassen sich Sperren sofort aufheben.',
+          'Unter „Einstellungen“ stellst du Schwellen, Sperrdauer, Ausnahme-IPs (z. B. Vereinsheim) und die Aufbewahrungsfristen ein.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'rechtliches',
+    titel: 'Impressum und Datenschutz',
+    artikel: [
+      {
+        id: 'rechtliches-pflege', titel: 'Impressum und Datenschutzerklärung pflegen', stichworte: ['impressum', 'datenschutz', 'dsgvo', 'rechtliches', 'platzhalter'],
+        text: [
+          'Beide Seiten sind ohne Anmeldung erreichbar und unten auf jeder Seite verlinkt. Beim ersten Mal wird ein Mustertext angezeigt – bitte anpassen, speichern und rechtlich prüfen lassen.',
+          'Platzhalter wie {{verein.name}} oder {{frist.anmeldungen}} werden beim Anzeigen ersetzt. So stimmen Vereinsdaten und Aufbewahrungsfristen automatisch, wenn sie sich ändern. Die Vorschau rechts zeigt das Ergebnis.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'profil',
     titel: 'Mein Profil',
     artikel: [
@@ -324,6 +360,13 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Unter deinem Namen oben rechts findest du deine Stammdaten. Kontaktdaten (Anschrift, E-Mail, Telefon) kannst du selbst ändern; Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.',
           'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst (nie, täglich um eine Uhrzeit, sofort) und ob du neue Termine per E-Mail bekommst.',
+        ],
+      },
+      {
+        id: 'profil-historie', titel: 'Meine Änderungshistorie', stichworte: ['historie', 'änderungen', 'anmeldungen', 'protokoll', 'fehlversuch', 'datenschutz'],
+        text: [
+          '„Meine Änderungshistorie“ zeigt, wann deine Mitglieds- und Kontodaten geändert wurden (Feld, alt und neu) und wann du dich angemeldet hast – auch fehlgeschlagene Anmeldeversuche mit IP-Adresse. Wer geändert hat, erscheint nur mit seiner Funktion (z. B. „Geschäftsstelle“), deine eigenen Änderungen als „Sie“.',
+          'Siehst du Anmeldeversuche, die nicht von dir stammen, lass dein Kennwort neu vergeben und informiere den Vorstand.',
         ],
       },
     ],

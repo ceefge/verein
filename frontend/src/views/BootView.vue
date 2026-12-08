@@ -8,6 +8,7 @@ import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
@@ -107,6 +108,7 @@ async function statusSpeichern(s: Schaden) {
       {{ boot.name }}
       <span v-if="boot.vereinsboot" class="tag" style="vertical-align: middle">Vereinsboot</span>
       <BootKnopf :boot-id="boot.id" :name="boot.name" :anzahl="boot.notizen" style="margin-left: .5rem" />
+      <AenderungsHistorie v-if="auth.hat('hafen.lesen')" typ="Boot" :id="boot.id" :titel="boot.name" style="margin-left: .5rem; vertical-align: middle" />
       <SeitenKnoepfe ohne-k />
     </h1>
     <h1 v-else>Boot<SeitenKnoepfe ohne-k /></h1>

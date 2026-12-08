@@ -533,6 +533,7 @@ public static class Mahnwesen
         }
 
         var pdf = MahnungPdf.Sammeldruck(liste.Select(x => JsonSerializer.Deserialize<MahnInhalt>(x!)!), options.Value.Verein);
+        await Protokollierung.Protokoll.ExportAsync(db, "Mahnungen Postversand (PDF)", $"{liste.Count} Mahnungen", ct);
         return Results.File(pdf, "application/pdf", $"Mahnungen-Postversand-{liste.Count}.pdf");
     }
 }

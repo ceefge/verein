@@ -134,3 +134,42 @@ export const MAHNSTUFE: Record<number, string> = { 1: 'Zahlungserinnerung', 2: '
 export const MAHN_STATUS: Record<string, string> = { Vorschlag: 'Vorschlag', Geprueft: 'geprüft', Versendet: 'versendet' };
 
 export const RECHNUNG_STATUS: Record<string, string> = { Entwurf: 'Entwurf', Geprueft: 'geprüft', Versendet: 'versendet' };
+
+const zeitstempel = new Intl.DateTimeFormat('de-DE', {
+  timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+/** „08.12.2026, 14:03:12“ (Protokoll). */
+export function fmtZeitstempel(iso: string): string {
+  return zeitstempel.format(new Date(iso));
+}
+
+/** Aktionen im Änderungsprotokoll: Text und Farbe. */
+export const PROTOKOLL_ART: Record<string, { text: string; farbe: string }> = {
+  Angelegt: { text: 'Angelegt', farbe: '#2e7d32' },
+  Geaendert: { text: 'Geändert', farbe: '#1d4e89' },
+  Geloescht: { text: 'Gelöscht', farbe: '#b3261e' },
+  Anmeldung: { text: 'Anmeldung', farbe: '#5f6b7a' },
+  AnmeldungFehlgeschlagen: { text: 'Fehlversuch', farbe: '#c25e00' },
+  AnmeldungAbgewiesen: { text: 'Abgewiesen', farbe: '#c25e00' },
+  Abmeldung: { text: 'Abmeldung', farbe: '#5f6b7a' },
+  Sicherheit: { text: 'Sicherheit', farbe: '#8e24aa' },
+  Export: { text: 'Export', farbe: '#00796b' },
+  System: { text: 'System', farbe: '#5f6b7a' },
+};
+
+/** Detailseite zu einem protokollierten Objekt (falls es eine gibt). */
+export function objektPfad(typ: string | null, id: string | null): string | null {
+  if (!typ || !id) return null;
+  switch (typ) {
+    case 'Mitglied': return `/mitglieder/${id}`;
+    case 'Boot': return `/hafen/boot/${id}`;
+    case 'Platz': return `/hafen/platz/${id}`;
+    case 'Termin': return `/termine/${id}`;
+    case 'Stundenzettel': return `/arbeitsstunden/zettel/${id}`;
+    case 'Gruppe': return `/verwaltung/gruppen/${id}`;
+    case 'Beitragsgruppe': return `/verwaltung/beitragsgruppen/${id}`;
+    case 'Konto': return '/verwaltung/benutzer';
+    default: return null;
+  }
+}

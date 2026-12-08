@@ -27,7 +27,7 @@ const treffer = ref<Person[]>([]);
 const zeigeSuche = ref(false);
 
 const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
-const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt' };
+const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System' };
 
 function amEnde(): boolean {
   const el = verlauf.value;
@@ -201,6 +201,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           <strong>{{ kanal.name }}</strong>
           <span class="spacer"></span>
           <RouterLink v-if="kanal.art === 'Event' && kanal.bezugId" :to="`/termine/${kanal.bezugId}`" class="small">Zum Termin</RouterLink>
+          <RouterLink v-if="kanal.art === 'System' && auth.hat('system.protokoll')" :to="{ path: '/verwaltung/protokoll', query: { reiter: 'sperren' } }" class="small">Sperren im Protokoll</RouterLink>
           <button class="link small" type="button" @click="mitgliederZeigen">Mitglieder</button>
         </header>
         <p v-if="zeigeMitglieder" class="small muted">{{ mitglieder.map((m) => m.name).join(', ') }}</p>

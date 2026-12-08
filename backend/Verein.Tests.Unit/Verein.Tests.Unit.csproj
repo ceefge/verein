@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Verein.Core\Verein.Core.csproj" />
+    <ProjectReference Include="..\Verein.Data\Verein.Data.csproj" />
   </ItemGroup>
 
 </Project>

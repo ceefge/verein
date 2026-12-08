@@ -24,6 +24,10 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
     public DbSet<Kommentar> Kommentare => Set<Kommentar>();
+    public DbSet<ProtokollEintrag> Protokoll => Set<ProtokollEintrag>();
+    public DbSet<Anmeldesperre> Anmeldesperren => Set<Anmeldesperre>();
+    public DbSet<ProtokollEinstellung> ProtokollEinstellungen => Set<ProtokollEinstellung>();
+    public DbSet<Rechtstext> Rechtstexte => Set<Rechtstext>();
 
     public DbSet<Mitglied> Mitglieder => Set<Mitglied>();
     public DbSet<Gruppe> Gruppen => Set<Gruppe>();
@@ -149,6 +153,49 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("module_einstellungen", "platform");
             e.HasKey(x => x.Key);
             e.Property(x => x.Key).HasMaxLength(50);
+        });
+        b.Entity<ProtokollEintrag>(e =>
+        {
+            e.ToTable("protokoll", "platform");
+            e.HasIndex(x => x.Zeit).IsDescending();
+            e.HasIndex(x => new { x.ObjektTyp, x.ObjektId, x.Zeit });
+            e.HasIndex(x => new { x.BezugTyp, x.BezugId, x.Zeit });
+            e.HasIndex(x => new { x.Bezug2Typ, x.Bezug2Id, x.Zeit });
+            e.HasIndex(x => new { x.KontoId, x.Zeit });
+            e.HasIndex(x => new { x.Ip, x.Art, x.Zeit });
+            e.HasIndex(x => x.Text).HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.HasIndex(x => x.ObjektName).HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.Property(x => x.KontoName).HasMaxLength(ProtokollEintrag.MaxName);
+            e.Property(x => x.KontoRolle).HasMaxLength(ProtokollEintrag.MaxName);
+            e.Property(x => x.ObjektTyp).HasMaxLength(60);
+            e.Property(x => x.ObjektName).HasMaxLength(ProtokollEintrag.MaxName);
+            e.Property(x => x.BezugTyp).HasMaxLength(60);
+            e.Property(x => x.Bezug2Typ).HasMaxLength(60);
+            e.Property(x => x.Text).HasMaxLength(ProtokollEintrag.MaxText);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.Property(x => x.Aenderungen).HasColumnType("jsonb");
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(30);
+        });
+        b.Entity<Anmeldesperre>(e =>
+        {
+            e.ToTable("anmeldesperren", "platform");
+            e.HasIndex(x => new { x.Art, x.Schluessel, x.Bis });
+            e.Property(x => x.Schluessel).HasMaxLength(64);
+            e.Property(x => x.Bezeichnung).HasMaxLength(320);
+            e.Property(x => x.Grund).HasMaxLength(300);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(10);
+        });
+        b.Entity<ProtokollEinstellung>(e =>
+        {
+            e.ToTable("protokoll_einstellungen", "platform");
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<Rechtstext>(e =>
+        {
+            e.ToTable("rechtstexte", "platform");
+            e.HasKey(x => x.Art);
+            e.Property(x => x.Art).HasMaxLength(30);
+            e.Property(x => x.Text).HasMaxLength(Rechtstext.MaxText);
         });
     }
 

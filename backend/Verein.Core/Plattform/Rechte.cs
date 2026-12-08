@@ -18,11 +18,12 @@ public static class Rechte
     public const string SystemModule = "system.module";
     public const string SystemMail = "system.mail";
     public const string SystemBenutzer = "system.benutzer";
+    public const string SystemProtokoll = "system.protokoll";
 
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll,
     ];
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>

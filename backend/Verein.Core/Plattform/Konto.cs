@@ -6,6 +6,9 @@ namespace Verein.Core.Plattform;
 /// </summary>
 public sealed class Konto
 {
+    /// <summary>Technisches Konto „System“ (Absender von Systemhinweisen im Chat); kann sich nicht anmelden.</summary>
+    public const string SystemEmail = "system@verein.intern";
+
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     /// <summary>Normalisiert (getrimmt, Kleinbuchstaben); eindeutig.</summary>

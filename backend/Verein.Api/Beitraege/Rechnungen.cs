@@ -432,6 +432,7 @@ public static class Rechnungen
         }
 
         var pdf = RechnungPdf.Sammeldruck(liste.Select(r => (JsonSerializer.Deserialize<RechnungInhalt>(r.Inhalt!)!, r.Jahr)), options.Value.Verein);
+        await Protokollierung.Protokoll.ExportAsync(db, "Rechnungen Postversand (PDF)", $"{liste.Count} Rechnungen", ct);
         return Results.File(pdf, "application/pdf", $"Rechnungen-Postversand-{liste.Count}.pdf");
     }
 }

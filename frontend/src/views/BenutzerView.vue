@@ -3,7 +3,8 @@ import { computed, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { BenutzerEingabe, BenutzerZeile, MitgliedListe, RolleInfo } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
-import { fmtRelativ, fmtTag } from '@/format';
+import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
+import { fmtRelativ, fmtTag, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
@@ -16,6 +17,7 @@ const RECHT_TEXT: Record<string, string> = {
   'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
   'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',
   'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
+  'system.protokoll': 'Protokoll einsehen',
 };
 
 const benutzer = ref<BenutzerZeile[]>([]);
@@ -32,7 +34,7 @@ const gefiltert = computed(() => {
   const s = suche.value.trim().toLowerCase();
   return benutzer.value.filter((b) => (!s || `${b.name} ${b.email} ${b.mitglied?.mitgliedsnummer ?? ''}`.toLowerCase().includes(s))
     && (!filterRolle.value || b.rollen.some((r) => r.rolleId === filterRolle.value))
-    && (!nurGesperrt.value || b.gesperrt));
+    && (!nurGesperrt.value || b.gesperrt || b.gesperrtBis));
 });
 
 // Formular: id null = neu
@@ -49,6 +51,18 @@ async function laden() {
   }
 }
 void laden();
+
+/** Vorübergehende Sperre nach Fehlversuchen aufheben (Anmeldeschutz). */
+async function sperreAufheben(b: BenutzerZeile) {
+  if (!b.sperreId || !window.confirm(`Sperre für ${b.email} aufheben?`)) return;
+  try {
+    await api.sperreAufheben(b.sperreId);
+    meldung.value = `Sperre für ${b.email} aufgehoben.`;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
 
 function neu() {
   const standard = rollen.value.find((r) => r.name === 'Mitglied');
@@ -169,6 +183,7 @@ async function kopieren() {
         <button class="btn small" type="submit">{{ form.id ? 'Speichern' : 'Anlegen & Kennwort erzeugen' }}</button>
         <button class="btn secondary small" type="button" @click="form.offen = false">Abbrechen</button>
         <span class="spacer"></span>
+        <AenderungsHistorie v-if="form.id" typ="Konto" :id="form.id" :titel="form.name" />
         <button v-if="form.id" class="btn secondary small" type="button" @click="neuesKennwort">Neues Kennwort</button>
       </div>
     </form>
@@ -199,7 +214,13 @@ async function kopieren() {
                 {{ rolleName(r.rolleId) }}<template v-if="r.gueltigBis"> · bis {{ fmtTag(r.gueltigBis) }}</template></span>
             </td>
             <td class="small">{{ b.zuletztAktiv ? fmtRelativ(b.zuletztAktiv) : 'nie' }}</td>
-            <td><span class="tag" :class="b.gesperrt ? 'bad' : 'ok'">{{ b.gesperrt ? 'gesperrt' : 'aktiv' }}</span></td>
+            <td>
+              <span class="tag" :class="b.gesperrt ? 'bad' : 'ok'">{{ b.gesperrt ? 'gesperrt' : 'aktiv' }}</span>
+              <template v-if="b.gesperrtBis && b.sperreId">
+                <span class="tag warn" :title="'Nach Fehlversuchen vorübergehend gesperrt'">bis {{ fmtZeit(b.gesperrtBis) }}</span>
+                <button type="button" class="link small" @click.stop="sperreAufheben(b)">aufheben</button>
+              </template>
+            </td>
           </tr>
           <tr v-if="gefiltert.length === 0"><td colspan="5" class="muted">Keine Benutzer gefunden.</td></tr>
         </tbody>

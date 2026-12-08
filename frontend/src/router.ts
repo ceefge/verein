@@ -16,6 +16,8 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'start', component: () => import('@/views/StartView.vue'), meta: { seite: 'start' } },
     { path: '/termin-antwort', name: 'termin-antwort', component: () => import('@/views/TerminAntwortView.vue'), meta: { oeffentlich: true } },
+    { path: '/impressum', name: 'impressum', component: () => import('@/views/RechtlichesView.vue'), meta: { oeffentlich: true }, props: { art: 'impressum' } },
+    { path: '/datenschutz', name: 'datenschutz', component: () => import('@/views/RechtlichesView.vue'), meta: { oeffentlich: true }, props: { art: 'datenschutz' } },
     { path: '/anmelden', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { oeffentlich: true } },
     { path: '/termine', name: 'kalender', component: () => import('@/views/KalenderView.vue'), meta: { seite: 'termine', modul: 'events' } },
     { path: '/termine/neu', name: 'termin-neu', component: () => import('@/views/TerminFormView.vue'), meta: { seite: 'termine', modul: 'events', recht: 'events.bearbeiten' } },
@@ -44,6 +46,8 @@ export const router = createRouter({
     { path: '/verwaltung/beitragsgruppen/:id', name: 'beitragsgruppe', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { seite: 'beitragsgruppen', recht: 'mitglieder.lesen' }, props: true },
     { path: '/verwaltung/mahnwesen', name: 'mahnwesen', component: () => import('@/views/MahnEinstellungenView.vue'), meta: { seite: 'mahnwesen', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/verwaltung/benutzer', name: 'benutzer', component: () => import('@/views/BenutzerView.vue'), meta: { seite: 'benutzer', recht: 'system.benutzer' } },
+    { path: '/verwaltung/protokoll', name: 'protokoll', component: () => import('@/views/ProtokollView.vue'), meta: { seite: 'protokoll', recht: 'system.protokoll' } },
+    { path: '/verwaltung/rechtliches', name: 'rechtliches', component: () => import('@/views/RechtlichesPflegeView.vue'), meta: { seite: 'rechtliches', recht: 'system.module' } },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },
     { path: '/hilfe', name: 'hilfe', component: () => import('@/views/HilfeView.vue') },
     { path: '/kommentare', name: 'kommentare', component: () => import('@/views/KommentareView.vue') },

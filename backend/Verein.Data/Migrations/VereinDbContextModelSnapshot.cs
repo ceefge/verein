@@ -1585,6 +1585,62 @@ namespace Verein.Data.Migrations
                     b.ToTable("ereignisse", "mitglieder");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.Anmeldesperre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("art");
+
+                    b.Property<DateTimeOffset?>("AufgehobenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aufgehoben_am");
+
+                    b.Property<Guid?>("AufgehobenVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aufgehoben_von");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("bezeichnung");
+
+                    b.Property<DateTimeOffset>("Bis")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bis");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<string>("Grund")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("grund");
+
+                    b.Property<string>("Schluessel")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schluessel");
+
+                    b.HasKey("Id")
+                        .HasName("pk_anmeldesperren");
+
+                    b.HasIndex("Art", "Schluessel", "Bis")
+                        .HasDatabaseName("ix_anmeldesperren_art_schluessel_bis");
+
+                    b.ToTable("anmeldesperren", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.AuthToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1907,6 +1963,217 @@ namespace Verein.Data.Migrations
                         .HasName("pk_module_einstellungen");
 
                     b.ToTable("module_einstellungen", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.ProtokollEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<List<string>>("AusnahmeIps")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("ausnahme_ips");
+
+                    b.Property<int>("FensterMinuten")
+                        .HasColumnType("integer")
+                        .HasColumnName("fenster_minuten");
+
+                    b.Property<int>("FristAenderungenTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("frist_aenderungen_tage");
+
+                    b.Property<int>("FristAnmeldungenTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("frist_anmeldungen_tage");
+
+                    b.Property<int>("FristFinanzenJahre")
+                        .HasColumnType("integer")
+                        .HasColumnName("frist_finanzen_jahre");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<bool>("HinweisChat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hinweis_chat");
+
+                    b.Property<int>("SchwelleBenutzer")
+                        .HasColumnType("integer")
+                        .HasColumnName("schwelle_benutzer");
+
+                    b.Property<int>("SchwelleKennwort")
+                        .HasColumnType("integer")
+                        .HasColumnName("schwelle_kennwort");
+
+                    b.Property<int>("SperreIpMinuten")
+                        .HasColumnType("integer")
+                        .HasColumnName("sperre_ip_minuten");
+
+                    b.Property<int>("SperreKontoMinuten")
+                        .HasColumnType("integer")
+                        .HasColumnName("sperre_konto_minuten");
+
+                    b.HasKey("Id")
+                        .HasName("pk_protokoll_einstellungen");
+
+                    b.ToTable("protokoll_einstellungen", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.ProtokollEintrag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Aenderungen")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("aenderungen");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("art");
+
+                    b.Property<Guid?>("Bezug2Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bezug2id");
+
+                    b.Property<string>("Bezug2Typ")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("bezug2typ");
+
+                    b.Property<Guid?>("BezugId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bezug_id");
+
+                    b.Property<string>("BezugTyp")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("bezug_typ");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip");
+
+                    b.Property<Guid?>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<string>("KontoName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("konto_name");
+
+                    b.Property<string>("KontoRolle")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("konto_rolle");
+
+                    b.Property<Guid?>("ObjektId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("objekt_id");
+
+                    b.Property<string>("ObjektName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("objekt_name");
+
+                    b.Property<string>("ObjektTyp")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("objekt_typ");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid>("VorgangId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vorgang_id");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_protokoll");
+
+                    b.HasIndex("ObjektName")
+                        .HasDatabaseName("ix_protokoll_objekt_name");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ObjektName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ObjektName"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Text")
+                        .HasDatabaseName("ix_protokoll_text");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Text"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Text"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Zeit")
+                        .IsDescending()
+                        .HasDatabaseName("ix_protokoll_zeit");
+
+                    b.HasIndex("KontoId", "Zeit")
+                        .HasDatabaseName("ix_protokoll_konto_id_zeit");
+
+                    b.HasIndex("Bezug2Typ", "Bezug2Id", "Zeit")
+                        .HasDatabaseName("ix_protokoll_bezug2typ_bezug2id_zeit");
+
+                    b.HasIndex("BezugTyp", "BezugId", "Zeit")
+                        .HasDatabaseName("ix_protokoll_bezug_typ_bezug_id_zeit");
+
+                    b.HasIndex("Ip", "Art", "Zeit")
+                        .HasDatabaseName("ix_protokoll_ip_art_zeit");
+
+                    b.HasIndex("ObjektTyp", "ObjektId", "Zeit")
+                        .HasDatabaseName("ix_protokoll_objekt_typ_objekt_id_zeit");
+
+                    b.ToTable("protokoll", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.Rechtstext", b =>
+                {
+                    b.Property<string>("Art")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("art");
+
+                    b.Property<DateTimeOffset>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(50000)
+                        .HasColumnType("character varying(50000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Art")
+                        .HasName("pk_rechtstexte");
+
+                    b.ToTable("rechtstexte", "platform");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.Rolle", b =>

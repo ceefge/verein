@@ -50,7 +50,7 @@ public sealed class ChatModul : IVereinModul
         group.MapPost("/direkt", async (DirektRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();
-            if (req.KontoId == ich || !await db.Konten.AnyAsync(k => k.Id == req.KontoId, ct))
+            if (req.KontoId == ich || !await db.Konten.AnyAsync(k => k.Id == req.KontoId && k.Email != Konto.SystemEmail, ct))
             {
                 return Results.NotFound();
             }
@@ -66,7 +66,7 @@ public sealed class ChatModul : IVereinModul
         group.MapGet("/personen", async (string? suche, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();
-            var q = db.Konten.AsNoTracking().Where(k => k.Id != ich);
+            var q = db.Konten.AsNoTracking().Where(k => k.Id != ich && k.Email != Konto.SystemEmail);
             if (!string.IsNullOrWhiteSpace(suche))
             {
                 q = q.Where(k => EF.Functions.ILike(k.Name, $"%{suche.Trim()}%"));

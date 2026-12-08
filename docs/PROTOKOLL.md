@@ -1,6 +1,6 @@
 # Vereinsverwaltung – Änderungsprotokoll (Audit)
 
-Stand: 2026-12-08 · Status: Konzept, Entscheidungen eingearbeitet (Abschnitt 9) · Bezug: [ARCHITEKTUR.md](ARCHITEKTUR.md) Abschnitte 5.7 und 6.2,
+Stand: 2026-12-08 · Status: umgesetzt (Abschnitt 10), Entscheidungen in Abschnitt 9 · Bezug: [ARCHITEKTUR.md](ARCHITEKTUR.md) Abschnitte 5.7 und 6.2,
 [FEATURES.md](FEATURES.md) („Änderungsprotokoll“)
 
 ## 1. Ziel
@@ -324,3 +324,26 @@ Noch festzulegen (Vorschläge sind im Konzept als Standard eingetragen und ände
 
 - Dauer der vorübergehenden Kontosperre: Vorschlag 1 h, wie bei der IP.
 - Wird die IP auch nach 5 falschen Kennwörtern gesperrt? Vorschlag ja, das ist in 2.3 so eingetragen.
+
+## 10. Umsetzungsstand (2026-12-08)
+
+Umgesetzt (Migration `Protokoll`):
+
+- Tabellen `platform.protokoll`, `anmeldesperren`, `protokoll_einstellungen`, `rechtstexte`; Recht `system.protokoll` für
+  Admin, Vorstand, Geschäftsstelle und alle Rollen mit `system.benutzer`.
+- Erfassung per `ProtokollInterceptor` (Verein.Data/Protokollierung) mit Registry für alle Fachobjekte. Abweichend von
+  Abschnitt 3 hat ein Eintrag **zwei Bezugsspalten** (`bezug_*`, `bezug2_*`) statt eines zweiten Eintrags, z. B.
+  Belegung → Platz und Boot.
+- Anmeldeschutz, Systemkonto „System“ und Chat-Kanal „Sicherheit“ (Kanalart `System`), Export-Einträge für alle
+  PDF-Listen und den CSV-Export, täglicher `AufbewahrungsDienst`.
+- Oberfläche: Verwaltung → Protokoll (Protokoll, Sperren, Einstellungen), Verwaltung → Impressum und Datenschutz,
+  öffentliche Seiten `/impressum` und `/datenschutz`, Fußzeile, Hinweis auf der Anmeldeseite, Knopf
+  „Änderungshistorie“ bei Mitglied, Boot, Platz, Termin, Benutzer und Stundenzettel, „Meine Änderungshistorie“ im Profil.
+
+Noch offen:
+
+- Anonymisierung der Protokollwerte beim Löschen eines Mitglieds: kommt mit dem Löschkonzept (es gibt noch keine
+  Löschung von Mitgliedern).
+- Knopf „Änderungshistorie“ bei Rechnung und Mahnung: bis dahin über Verwaltung → Protokoll (Objekt „Rechnung“/„Mahnung“).
+- Massenänderungen per `ExecuteUpdate`/`ExecuteDelete` protokolliert der Interceptor nicht; betroffen sind nur technische
+  Daten (Token, Chat-Mitgliedschaften, Gelesen-Markierungen).

@@ -69,6 +69,7 @@ public static class StundenzettelEndpunkte
             .OrderBy(s => s.Datum).ThenBy(s => s.ErfasstAm).ToListAsync(ct);
         var zettel = await PdfZettelAsync(db, kopf, ct);
         var pdf = StundenzettelPdf.Erzeugen($"Stundenzettel {j}", zettel, jahresliste: true, zeit.Heute, o.Value.Verein);
+        await Protokollierung.Protokoll.ExportAsync(db, $"Stundenzettel {j} (PDF)", $"{zettel.Count} Stundenzettel", ct);
         return Results.File(pdf, "application/pdf", $"Stundenzettel-{j}.pdf");
     }
 
@@ -82,6 +83,7 @@ public static class StundenzettelEndpunkte
 
         var zettel = await PdfZettelAsync(db, [s], ct);
         var pdf = StundenzettelPdf.Erzeugen($"Stundenzettel „{s.Bezeichnung}“", zettel, jahresliste: false, zeit.Heute, o.Value.Verein);
+        await Protokollierung.Protokoll.ExportAsync(db, "Stundenzettel (PDF)", $"„{s.Bezeichnung}“ vom {s.Datum:dd.MM.yyyy}", ct);
         return Results.File(pdf, "application/pdf", $"Stundenzettel-{s.Datum:yyyy-MM-dd}.pdf");
     }
 

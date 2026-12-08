@@ -130,6 +130,7 @@ public static class Belegungsliste
         var titel = req.Anlage == Anlage.Hafen ? "Belegung Hafen" : "Belegung Winterlager / Halle";
         var pdf = BelegungslistePdf.Erzeugen(titel, tag, abschnitte, inhalt != "grafik", mitGrafik ? req.Svg : null, o.Value.Verein);
         var name = $"Belegung-{(req.Anlage == Anlage.Hafen ? "Hafen" : "Winterlager")}-{tag:yyyy-MM-dd}.pdf";
+        await Protokollierung.Protokoll.ExportAsync(db, titel + " (PDF)", $"Stand {tag:dd.MM.yyyy}", ct);
         return Results.File(pdf, "application/pdf", name);
     }
 }

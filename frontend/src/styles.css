@@ -224,3 +224,7 @@ tr.gewaehlt td { background: var(--sky); }
 tr.gruppe-start td { border-top: 2px solid var(--line); }
 table.kompakt { width: auto; min-width: 18rem; }
 table.kompakt td { padding: .3rem .8rem .3rem 0; border: 0; }
+
+/* Fußzeile mit Impressum und Datenschutz (auf jeder Seite, auch ohne Anmeldung) */
+.fuss { display: flex; gap: 1.2rem; justify-content: center; padding: 1.5rem 1rem 2rem; color: var(--muted); }
+.fuss a { color: var(--muted); }

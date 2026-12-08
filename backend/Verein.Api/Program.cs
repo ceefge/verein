@@ -14,8 +14,10 @@ using Verein.Api.Hafen;
 using Verein.Api.Mitglieder;
 using Verein.Api.Modulsystem;
 using Verein.Api.Plattform;
+using Verein.Api.Protokollierung;
 using Verein.Api.Seed;
 using Verein.Data;
+using Verein.Data.Protokollierung;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,7 +27,14 @@ builder.Services.AddSingleton<Vereinszeit>();
 
 var connection = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection fehlt.");
-builder.Services.AddDbContext<VereinDbContext>(o => o.UseNpgsql(connection).UseSnakeCaseNamingConvention());
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<HttpProtokollKontext>();
+builder.Services.AddScoped<IProtokollKontext>(sp => sp.GetRequiredService<HttpProtokollKontext>());
+builder.Services.AddScoped<ProtokollInterceptor>();
+builder.Services.AddDbContext<VereinDbContext>((sp, o) => o.UseNpgsql(connection).UseSnakeCaseNamingConvention()
+    .AddInterceptors(sp.GetRequiredService<ProtokollInterceptor>()));
+builder.Services.AddScoped<SicherheitsHinweis>();
+builder.Services.AddScoped<Anmeldeschutz>();
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddAuthentication(TokenAuthenticationHandler.SchemeName)
@@ -38,6 +47,7 @@ builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new C
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();
 builder.Services.AddHostedService<ChatMailDienst>();
+builder.Services.AddHostedService<AufbewahrungsDienst>();
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var authLimit = builder.Configuration.GetValue("App:AuthRequestsPerMinute", 20);
@@ -129,6 +139,8 @@ app.UseAuthorization();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version = typeof(Program).Assembly.GetName().Version?.ToString(3) }));
 app.MapAuthEndpoints();
+app.MapProtokoll();
+app.MapRechtstexte();
 app.MapVereinModule();
 app.MapHub<ChatHub>(ChatHub.Pfad);
 

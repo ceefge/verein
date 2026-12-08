@@ -143,7 +143,7 @@ export interface TerminEingabe {
   umfang?: 'Termin' | 'Serie';
 }
 
-export type KanalArt = 'Verein' | 'Gruppe' | 'Event' | 'Direkt';
+export type KanalArt = 'Verein' | 'Gruppe' | 'Event' | 'Direkt' | 'System';
 
 export interface Kanal {
   id: string;
@@ -904,6 +904,9 @@ export interface BenutzerZeile {
   zuletztAktiv: string | null;
   mitglied: { id: string; mitgliedsnummer: number; name: string } | null;
   rollen: RolleZuordnung[];
+  /** Vorübergehende Sperre nach Fehlversuchen (Anmeldeschutz). */
+  gesperrtBis: string | null;
+  sperreId: string | null;
 }
 
 export interface BenutzerEingabe {
@@ -960,4 +963,98 @@ export interface AenderungsEintrag {
 export interface Aenderungshistorie {
   erzeugt: string | null;
   eintraege: AenderungsEintrag[];
+}
+
+// ---- Änderungsprotokoll (docs/PROTOKOLL.md) ----
+
+export type ProtokollArt =
+  | 'Angelegt' | 'Geaendert' | 'Geloescht'
+  | 'Anmeldung' | 'AnmeldungFehlgeschlagen' | 'AnmeldungAbgewiesen' | 'Abmeldung' | 'Sicherheit'
+  | 'Export' | 'System';
+
+export interface FeldAenderung {
+  feld: string;
+  alt: string | null;
+  neu: string | null;
+}
+
+export interface ProtokollEintrag {
+  id: string;
+  zeit: string;
+  kontoId: string | null;
+  kontoName: string;
+  art: ProtokollArt;
+  objektTyp: string;
+  objektId: string | null;
+  objektName: string;
+  text: string;
+  aenderungen: FeldAenderung[];
+  ip: string | null;
+  vorgangId: string;
+  bezugTyp: string | null;
+  bezugId: string | null;
+}
+
+export interface ProtokollSeite {
+  eintraege: ProtokollEintrag[];
+  weitere: boolean;
+  von: string;
+  bis: string;
+}
+
+export interface ProtokollFilter {
+  von?: string | null;
+  bis?: string | null;
+  typ?: string[];
+  objektId?: string | null;
+  kontoId?: string | null;
+  system?: boolean;
+  art?: string[];
+  q?: string | null;
+  limit?: number;
+  ab?: number;
+}
+
+export interface ProtokollTyp {
+  typ: string;
+  name: string;
+}
+
+export interface Anmeldesperre {
+  id: string;
+  art: 'Konto' | 'Ip';
+  schluessel: string;
+  bezeichnung: string;
+  erstellt: string;
+  bis: string;
+  grund: string;
+}
+
+export interface ProtokollEinstellungen {
+  fristAnmeldungenTage: number;
+  fristAenderungenTage: number;
+  fristFinanzenJahre: number;
+  schwelleKennwort: number;
+  schwelleBenutzer: number;
+  fensterMinuten: number;
+  sperreKontoMinuten: number;
+  sperreIpMinuten: number;
+  ausnahmeIps: string[];
+  hinweisChat: boolean;
+  geaendertAm: string | null;
+}
+
+export type RechtstextArt = 'impressum' | 'datenschutz';
+
+export interface Rechtstext {
+  art: RechtstextArt;
+  titel: string;
+  text: string;
+  stand: string | null;
+}
+
+export interface RechtstextQuelle extends Rechtstext {
+  muster: boolean;
+  platzhalter: { name: string; wert: string }[];
+  hinweise: string[];
 }
