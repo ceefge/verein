@@ -102,7 +102,8 @@ async function loeschen(folgende: boolean) {
           </RouterLink>
           <button v-if="auth.modulAktiv('chat')" class="btn secondary" type="button" @click="zumChat">Chat zum Termin</button>
           <template v-if="termin.darfBearbeiten">
-            <RouterLink :to="`/termine/${termin.id}/bearbeiten`" class="btn secondary">Bearbeiten</RouterLink>
+            <RouterLink :to="`/termine/${termin.id}/bearbeiten`" class="btn secondary">{{ termin.serieId ? 'Diesen Termin bearbeiten' : 'Bearbeiten' }}</RouterLink>
+            <RouterLink v-if="termin.serieId" :to="{ path: `/termine/${termin.id}/bearbeiten`, query: { umfang: 'serie' } }" class="btn secondary">Serie bearbeiten</RouterLink>
             <button class="btn danger small" type="button" :disabled="laeuft" @click="loeschen(false)">Löschen</button>
             <button v-if="termin.serieId" class="btn danger small" type="button" :disabled="laeuft" @click="loeschen(true)">
               Folgende der Serie löschen

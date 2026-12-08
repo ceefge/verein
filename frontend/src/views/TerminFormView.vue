@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Gruppe, TerminEingabe } from '@/api/types';
 import { fromLocalInput, KATEGORIE_FARBEN, toLocalInput } from '@/format';
@@ -8,9 +8,16 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id?: string }>();
 const router = useRouter();
+const route = useRoute();
 const gruppen = ref<Gruppe[]>([]);
 const fehler = ref('');
 const laeuft = ref(false);
+// Bearbeiten: Serientermin (Anzahl dieser + anstehende) bzw. einzelner Termin, der zur Serie werden kann.
+const serieAnstehend = ref(0);
+const istSerie = ref(false);
+const geladen = ref(!props.id);
+const umfang = ref<'Termin' | 'Serie'>(route.query.umfang === 'serie' ? 'Serie' : 'Termin');
+const serieInfo = computed(() => serieAnstehend.value === 1 ? 'nur noch dieser Termin steht an' : `dieser und ${serieAnstehend.value - 1} weitere anstehende`);
 
 // Formularwerte in Vereinszeit (datetime-local), beim Speichern in ISO umgerechnet.
 const morgen = new Date(Date.now() + 86400_000);
@@ -46,6 +53,9 @@ onMounted(async () => {
         anmeldungMoeglich: t.anmeldungMoeglich, teilnehmerlimit: t.teilnehmerlimit,
         anmeldeschluss: t.anmeldeschluss ? toLocalInput(t.anmeldeschluss) : '', abgesagt: t.abgesagt, version: t.version,
       });
+      istSerie.value = !!t.serieId;
+      serieAnstehend.value = t.serieAnstehend;
+      geladen.value = true;
     }
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -65,7 +75,8 @@ async function speichern() {
     teilnehmerlimit: f.anmeldungMoeglich && f.teilnehmerlimit ? Number(f.teilnehmerlimit) : null,
     anmeldeschluss: f.anmeldungMoeglich && f.anmeldeschluss ? fromLocalInput(f.anmeldeschluss) : null,
     abgesagt: f.abgesagt, version: f.version,
-    serie: !props.id && f.serie && f.serieBis ? { intervallWochen: Number(f.intervallWochen), bis: f.serieBis } : null,
+    serie: !istSerie.value && f.serie && f.serieBis ? { intervallWochen: Number(f.intervallWochen), bis: f.serieBis } : null,
+    umfang: istSerie.value ? umfang.value : undefined,
   };
   try {
     if (props.id) {
@@ -152,9 +163,26 @@ async function speichern() {
         </div>
       </div>
 
-      <template v-if="!props.id">
+      <template v-if="props.id && istSerie">
+        <h2>Serientermin</h2>
+        <fieldset class="field umfang">
+          <legend class="small">Änderungen übernehmen für</legend>
+          <label class="check"><input v-model="umfang" type="radio" value="Termin" /> nur diesen Termin</label>
+          <label class="check"><input v-model="umfang" type="radio" value="Serie" /> die ganze Serie ({{ serieInfo }})</label>
+        </fieldset>
+        <p class="small muted">
+          <template v-if="umfang === 'Serie'">
+            Titel, Ort, Beschreibung, Sichtbarkeit und Anmeldung gelten für alle anstehenden Termine der Serie. Eine geänderte Zeit wird
+            übertragen (z. B. eine Stunde später oder einen Tag früher), die Dauer und der Vorlauf des Anmeldeschlusses ebenso. Vergangene
+            Termine bleiben unverändert, einzeln abgesagte bleiben abgesagt.
+          </template>
+          <template v-else>Nur dieser Termin wird geändert; er bleibt Teil der Serie.</template>
+        </p>
+      </template>
+
+      <template v-if="geladen && !istSerie">
         <h2>Wiederholung</h2>
-        <label class="check field"><input v-model="f.serie" type="checkbox" /> Serientermin (wöchentlich)</label>
+        <label class="check field"><input v-model="f.serie" type="checkbox" /> {{ props.id ? 'In Serientermin umwandeln (wöchentlich)' : 'Serientermin (wöchentlich)' }}</label>
         <div v-if="f.serie" class="fields">
           <div class="field">
             <label for="intervall">Alle … Wochen</label>
@@ -165,15 +193,23 @@ async function speichern() {
             <input id="bis" v-model="f.serieBis" type="date" required />
           </div>
         </div>
-        <p v-if="f.serie" class="small muted">Die Termine werden einzeln angelegt (höchstens ein Jahr) und lassen sich danach einzeln ändern oder absagen.</p>
+        <p v-if="f.serie" class="small muted">
+          <template v-if="props.id">Dieser Termin wird der erste der Serie; die weiteren werden mit denselben Angaben angelegt. </template>
+          Die Termine werden einzeln angelegt (höchstens ein Jahr) und lassen sich danach einzeln oder als ganze Serie ändern.
+        </p>
       </template>
-      <label v-else class="check field"><input v-model="f.abgesagt" type="checkbox" /> abgesagt</label>
+      <label v-if="props.id" class="check field"><input v-model="f.abgesagt" type="checkbox" /> abgesagt</label>
 
       <div v-if="fehler" class="alert error">{{ fehler }}</div>
       <div class="row">
-        <button class="btn" type="submit" :disabled="laeuft">Speichern</button>
+        <button class="btn" type="submit" :disabled="laeuft">{{ props.id && istSerie && umfang === 'Serie' ? `Für ${serieAnstehend} Termine speichern` : props.id && f.serie && f.serieBis ? 'Speichern und Serie anlegen' : 'Speichern' }}</button>
         <RouterLink :to="props.id ? `/termine/${props.id}` : '/termine'" class="btn secondary">Abbrechen</RouterLink>
       </div>
     </form>
   </div>
 </template>
+
+<style scoped>
+.umfang { border: 0; padding: 0; margin: 0 0 .5rem; display: grid; gap: .3rem; }
+.umfang legend { margin-bottom: .3rem; }
+</style>

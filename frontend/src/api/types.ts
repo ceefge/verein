@@ -119,6 +119,8 @@ export interface Termin {
   meinStatus: AnmeldeStatus | null;
   darfBearbeiten: boolean;
   anmeldeHinweis: string | null;
+  /** Termine der Serie ab diesem (dieser und alle noch anstehenden); 0 = kein Serientermin. */
+  serieAnstehend: number;
 }
 
 export interface TerminEingabe {
@@ -137,6 +139,8 @@ export interface TerminEingabe {
   abgesagt: boolean;
   version: number;
   serie: { intervallWochen: number; bis: string } | null;
+  /** Nur bei Serienterminen: nur dieser Termin oder die ganze Serie (dieser und alle anstehenden). */
+  umfang?: 'Termin' | 'Serie';
 }
 
 export type KanalArt = 'Verein' | 'Gruppe' | 'Event' | 'Direkt';

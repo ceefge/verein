@@ -123,6 +123,68 @@ public static class TerminMails
     }
 
     /// <summary>Absage oder Verlegung an alle, die den Termin per Mail bekommen haben (und Termin-Mails noch wollen).</summary>
+    /// <summary>
+    /// Änderung bzw. Absage mehrerer Termine einer Serie: je Empfänger eine Mail mit den Terminen, die er per Mail bekommen hat.
+    /// </summary>
+    public static async Task AenderungAsync(VereinDbContext db, IReadOnlyList<Termin> termine, bool abgesagt, AppOptions o, DateTimeOffset jetzt,
+        CancellationToken ct)
+    {
+        if (termine.Count <= 1)
+        {
+            if (termine.Count == 1)
+            {
+                await AenderungAsync(db, termine[0], abgesagt, o, jetzt, ct);
+            }
+
+            return;
+        }
+
+        var ids = termine.Select(t => t.Id).ToList();
+        var paare = await db.TerminEinladungen.AsNoTracking().Where(e => ids.Contains(e.TerminId))
+            .Join(db.Konten.Where(k => k.TermineMail && !k.Gesperrt), e => e.KontoId, k => k.Id, (e, k) => new { e.TerminId, Konto = k })
+            .ToListAsync(ct);
+        var basis = o.BasisUrl.TrimEnd('/');
+        var erster = termine.OrderBy(t => t.Beginn).First();
+        foreach (var g in paare.GroupBy(p => p.Konto.Id))
+        {
+            var k = g.First().Konto;
+            var seine = termine.Where(t => g.Any(p => p.TerminId == t.Id)).OrderBy(t => t.Beginn).ToList();
+            var liste = seine.Take(MaxSerie).ToList();
+            var sb = new StringBuilder();
+            sb.Append(CultureInfo.InvariantCulture, $"Hallo {k.Name},\n\n");
+            var anzahl = seine.Count == 1 ? "" : $" ({seine.Count} Termine)";
+            sb.Append((abgesagt, seine.Count == 1) switch
+            {
+                (true, true) => $"der Termin „{erster.Titel}“ ist abgesagt:\n",
+                (true, false) => $"diese Termine der Serie „{erster.Titel}“ sind abgesagt:\n",
+                (false, true) => $"der Termin „{erster.Titel}“ hat sich geändert:\n",
+                _ => $"die Terminserie „{erster.Titel}“ hat sich geändert{anzahl}:\n",
+            });
+            foreach (var t in liste)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"\n» {Wann(t, o.Zone)}{(!abgesagt && t.Ort.Length > 0 ? $" · {t.Ort}" : "")}");
+            }
+
+            if (seine.Count > liste.Count)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"\n… und {seine.Count - liste.Count} weitere");
+            }
+
+            sb.Append(abgesagt ? "\n\nDer Anhang entfernt sie aus deinem Kalender.\n"
+                : $"\n\nDetails und Zusage: {basis}/termine/{erster.Id}\nDer Anhang aktualisiert die Termine in deinem Kalender.\n");
+            sb.Append(CultureInfo.InvariantCulture, $"\nTermin-Mails abbestellen: {basis}/profil?tab=einstellungen\n");
+            Postausgang.Einreihen(db, k.Email, k.Name, abgesagt ? $"Abgesagt: {erster.Titel}{anzahl}" : $"Geändert: {erster.Titel}{anzahl}",
+                sb.ToString(), "termin", jetzt, erster.Id,
+                new MailAnhang
+                {
+                    Dateiname = "termine.ics", MimeTyp = $"text/calendar; charset=utf-8; method={(abgesagt ? "CANCEL" : "PUBLISH")}",
+                    Inhalt = Ics(liste, abgesagt, o, jetzt),
+                });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
     public static async Task AenderungAsync(VereinDbContext db, Termin t, bool abgesagt, AppOptions o, DateTimeOffset jetzt, CancellationToken ct)
     {
         var empfaenger = await db.TerminEinladungen.AsNoTracking().Where(e => e.TerminId == t.Id)

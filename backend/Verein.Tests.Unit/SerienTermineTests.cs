@@ -46,4 +46,15 @@ public class SerienTermineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => SerienTermine.Woechentlich(beginn, beginn, 0, new DateOnly(2026, 2, 1), Berlin));
         Assert.Throws<ArgumentException>(() => SerienTermine.Woechentlich(beginn, beginn.AddHours(-1), 1, new DateOnly(2026, 2, 1), Berlin));
     }
+
+    [Fact]
+    public void Serie_verschieben_behaelt_die_Wanduhr()
+    {
+        // Ein Termin vor der Umstellung wird von 18:00 auf 19:30 gelegt; ein Serientermin nach der Umstellung folgt um 19:30.
+        var delta = SerienTermine.LokalerAbstand(Lokal(2026, 3, 18, 18), Lokal(2026, 3, 18, 19).AddMinutes(30), Berlin);
+        Assert.Equal(TimeSpan.FromMinutes(90), delta);
+        var spaeter = SerienTermine.Verschieben(Lokal(2026, 4, 1, 18), delta, Berlin);
+        Assert.Equal(new DateTime(2026, 4, 1, 19, 30, 0), TimeZoneInfo.ConvertTime(spaeter, Berlin).DateTime);
+        Assert.Equal(TimeSpan.FromHours(2), spaeter.Offset);
+    }
 }

@@ -28,13 +28,20 @@ public sealed class EventsModul : IVereinModul
     public sealed record TerminDto(Guid Id, string Titel, string Beschreibung, string Ort, DateTimeOffset Beginn, DateTimeOffset Ende,
         bool Ganztags, string Kategorie, Sichtbarkeit Sichtbarkeit, Guid? GruppeId, string? GruppeName, bool AnmeldungMoeglich,
         int? Teilnehmerlimit, DateTimeOffset? Anmeldeschluss, Guid? SerieId, bool Abgesagt, uint Version,
-        IReadOnlyList<TeilnehmerDto> Teilnehmer, AnmeldeStatus? MeinStatus, bool DarfBearbeiten, string? AnmeldeHinweis);
+        IReadOnlyList<TeilnehmerDto> Teilnehmer, AnmeldeStatus? MeinStatus, bool DarfBearbeiten, string? AnmeldeHinweis, int SerieAnstehend);
 
     public sealed record SerieRequest(int IntervallWochen, DateOnly Bis);
 
     public sealed record TerminRequest(string? Titel, string? Beschreibung, string? Ort, DateTimeOffset Beginn, DateTimeOffset Ende,
         bool Ganztags, string? Kategorie, Sichtbarkeit Sichtbarkeit, Guid? GruppeId, bool AnmeldungMoeglich, int? Teilnehmerlimit,
-        DateTimeOffset? Anmeldeschluss, bool Abgesagt, uint Version, SerieRequest? Serie);
+        DateTimeOffset? Anmeldeschluss, bool Abgesagt, uint Version, SerieRequest? Serie, AenderungsUmfang? Umfang = null);
+
+    /// <summary>Beim Ändern eines Serientermins: nur dieser Termin oder die ganze Serie (dieser und alle noch anstehenden).</summary>
+    public enum AenderungsUmfang
+    {
+        Termin = 0,
+        Serie = 1,
+    }
 
     public sealed record AnmeldenRequest(string? Kommentar);
 
@@ -112,9 +119,11 @@ public sealed class EventsModul : IVereinModul
             _ => null,
         } : null;
 
+        var jetzt = clock.GetUtcNow();
+        var serieAnstehend = t.SerieId is { } sid ? await db.Termine.CountAsync(x => x.SerieId == sid && (x.Id == t.Id || x.Ende > jetzt), ct) : 0;
         return Results.Ok(new TerminDto(t.Id, t.Titel, t.Beschreibung, t.Ort, t.Beginn, t.Ende, t.Ganztags, t.Kategorie, t.Sichtbarkeit,
             t.GruppeId, gruppeName, t.AnmeldungMoeglich, t.Teilnehmerlimit, t.Anmeldeschluss, t.SerieId, t.Abgesagt, t.Version,
-            teilnehmer, mein, user.HatRecht(Rechte.EventsBearbeiten), hinweis));
+            teilnehmer, mein, user.HatRecht(Rechte.EventsBearbeiten), hinweis, serieAnstehend));
     }
 
     private static Dictionary<string, string[]>? Pruefen(TerminRequest req)
@@ -203,7 +212,12 @@ public sealed class EventsModul : IVereinModul
         return Results.Created($"/api/events/{ersteId}", new { Id = ersteId, Anzahl = termine.Count });
     }
 
-    private static async Task<IResult> AendernAsync(Guid id, TerminRequest req, VereinDbContext db, IOptions<AppOptions> options,
+    /// <summary>
+    /// Termin ändern. Bei einem Serientermin mit <see cref="AenderungsUmfang.Serie"/> gelten die Änderungen für diesen und alle noch
+    /// anstehenden Termine der Serie (Zeit als Verschiebung in Vereinszeit, Dauer und Anmeldeschluss-Vorlauf wie hier). Ein
+    /// einzelner Termin mit <see cref="TerminRequest.Serie"/> wird zur Serie: Er bleibt der erste, die weiteren werden angelegt.
+    /// </summary>
+    private static async Task<IResult> AendernAsync(Guid id, TerminRequest req, ClaimsPrincipal user, VereinDbContext db, IOptions<AppOptions> options,
         TimeProvider clock, CancellationToken ct)
     {
         var t = await db.Termine.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -212,16 +226,83 @@ public sealed class EventsModul : IVereinModul
             return Results.NotFound();
         }
 
-        if (Pruefen(req with { Serie = null }) is { } fehler)
+        var umwandeln = req.Serie is not null && t.SerieId is null;
+        if (Pruefen(umwandeln ? req : req with { Serie = null }) is { } fehler)
         {
             return Results.ValidationProblem(fehler);
         }
 
+        var zone = options.Value.Zone;
+        var jetzt = clock.GetUtcNow();
+        IReadOnlyList<(DateTimeOffset Beginn, DateTimeOffset Ende)> weitere = [];
+        if (umwandeln)
+        {
+            var reihe = SerienTermine.Woechentlich(req.Beginn, req.Ende, req.Serie!.IntervallWochen, req.Serie.Bis, zone);
+            if (reihe.Count < 2)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["serie"] = ["Bis zum gewählten Datum ergibt sich kein weiterer Termin. Bitte ein späteres Enddatum wählen."],
+                });
+            }
+
+            weitere = reihe.Skip(1).ToList();
+        }
+
         db.Entry(t).Property(x => x.Version).OriginalValue = req.Version;
-        var vorher = (t.Beginn, t.Ende, t.Ort, t.Abgesagt);
-        Uebernehmen(t, req);
-        t.Beginn = req.Beginn;
-        t.Ende = req.Ende;
+        var vorherT = t.Abgesagt;
+
+        // Betroffene Termine: dieser, bei „ganze Serie“ zusätzlich alle noch anstehenden der Serie.
+        var betroffen = new List<Termin> { t };
+        if (req.Umfang == AenderungsUmfang.Serie && t.SerieId is { } serie)
+        {
+            betroffen.AddRange(await db.Termine.Where(x => x.SerieId == serie && x.Id != t.Id && x.Ende > jetzt).OrderBy(x => x.Beginn).ToListAsync(ct));
+        }
+
+        var verschiebung = SerienTermine.LokalerAbstand(t.Beginn, req.Beginn, zone);
+        var dauer = req.Ende - req.Beginn;
+        var vorlauf = req.Anmeldeschluss is { } schluss ? req.Beginn - schluss : (TimeSpan?)null;
+        var vorher = betroffen.ToDictionary(x => x.Id, x => (x.Beginn, x.Ende, x.Ort, x.Abgesagt));
+        foreach (var x in betroffen)
+        {
+            var abgesagt = x.Abgesagt;
+            Uebernehmen(x, req);
+            if (x == t)
+            {
+                x.Beginn = req.Beginn;
+                x.Ende = req.Ende;
+                continue;
+            }
+
+            x.Beginn = SerienTermine.Verschieben(x.Beginn, verschiebung, zone);
+            x.Ende = x.Beginn + dauer;
+            if (vorlauf is { } v && x.AnmeldungMoeglich)
+            {
+                x.Anmeldeschluss = x.Beginn - v;
+            }
+
+            // Einzeln abgesagte Termine bleiben abgesagt, solange „abgesagt“ hier nicht umgeschaltet wurde.
+            x.Abgesagt = req.Abgesagt != vorherT ? req.Abgesagt : abgesagt;
+        }
+
+        var neue = new List<Termin>();
+        if (umwandeln)
+        {
+            t.SerieId = Guid.CreateVersion7();
+            foreach (var (beginn, ende) in weitere)
+            {
+                var n = new Termin { Titel = "", Beginn = beginn, Ende = ende, SerieId = t.SerieId, ErstelltVon = user.KontoId() };
+                Uebernehmen(n, req);
+                if (vorlauf is { } v && n.AnmeldungMoeglich)
+                {
+                    n.Anmeldeschluss = beginn - v;
+                }
+
+                db.Termine.Add(n);
+                neue.Add(n);
+            }
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -231,17 +312,18 @@ public sealed class EventsModul : IVereinModul
             return Results.Problem("Der Termin wurde inzwischen geändert. Bitte neu laden.", statusCode: StatusCodes.Status409Conflict);
         }
 
-        // Wer den Termin per Mail bekommen hat, erfährt Absage bzw. neue Zeit/neuen Ort.
-        if (t.Abgesagt && !vorher.Abgesagt)
+        // Wer einen Termin per Mail bekommen hat, erfährt Absage bzw. neue Zeit/neuen Ort (je Empfänger eine Mail).
+        var abgesagtJetzt = betroffen.Where(x => x.Abgesagt && !vorher[x.Id].Abgesagt).ToList();
+        var geaendert = betroffen.Where(x => !x.Abgesagt
+            && (vorher[x.Id].Beginn != x.Beginn || vorher[x.Id].Ende != x.Ende || vorher[x.Id].Ort != x.Ort || vorher[x.Id].Abgesagt)).ToList();
+        await TerminMails.AenderungAsync(db, abgesagtJetzt, abgesagt: true, options.Value, jetzt, ct);
+        await TerminMails.AenderungAsync(db, geaendert, abgesagt: false, options.Value, jetzt, ct);
+        if (neue.Count > 0 && !req.Abgesagt)
         {
-            await TerminMails.AenderungAsync(db, t, abgesagt: true, options.Value, clock.GetUtcNow(), ct);
-        }
-        else if (!t.Abgesagt && (vorher.Beginn != t.Beginn || vorher.Ende != t.Ende || vorher.Ort != t.Ort || vorher.Abgesagt))
-        {
-            await TerminMails.AenderungAsync(db, t, abgesagt: false, options.Value, clock.GetUtcNow(), ct);
+            await TerminMails.EinladenAsync(db, neue, user.KontoId(), options.Value, jetzt, ct);
         }
 
-        return Results.NoContent();
+        return Results.Ok(new { Anzahl = betroffen.Count, Neu = neue.Count });
     }
 
     /// <summary>Einen Termin löschen; mit <c>folgende=true</c> auch alle späteren Termine derselben Serie.</summary>
@@ -260,11 +342,10 @@ public sealed class EventsModul : IVereinModul
         var ids = await betroffen.Select(x => x.Id).ToListAsync(ct);
 
         // Wer den Termin per Mail bekommen hat, erfährt die Absage (und der Kalendereintrag verschwindet).
-        foreach (var weg in await db.Termine.AsNoTracking().Where(x => ids.Contains(x.Id) && !x.Abgesagt && x.Ende > clock.GetUtcNow()
-                     && db.TerminEinladungen.Any(e => e.TerminId == x.Id)).ToListAsync(ct))
-        {
-            await TerminMails.AenderungAsync(db, weg, abgesagt: true, options.Value, clock.GetUtcNow(), ct);
-        }
+        // Eine Mail je Empfänger, auch wenn mehrere Termine der Serie wegfallen.
+        var weg = await db.Termine.AsNoTracking().Where(x => ids.Contains(x.Id) && !x.Abgesagt && x.Ende > clock.GetUtcNow()
+            && db.TerminEinladungen.Any(e => e.TerminId == x.Id)).OrderBy(x => x.Beginn).ToListAsync(ct);
+        await TerminMails.AenderungAsync(db, weg, abgesagt: true, options.Value, clock.GetUtcNow(), ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Termin-Kanäle im Chat mit löschen (kein Fremdschlüssel, weil der Bezug je nach Kanalart wechselt).

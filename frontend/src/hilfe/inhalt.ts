@@ -39,10 +39,11 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'termine-anlegen', titel: 'Termine anlegen und bearbeiten', stichworte: ['neuer termin', 'serie', 'serientermin', 'löschen', 'absagen'],
+        id: 'termine-anlegen', titel: 'Termine anlegen und bearbeiten', stichworte: ['neuer termin', 'serie', 'serientermin', 'löschen', 'absagen', 'umwandeln', 'wiederholung', 'ganze serie'],
         text: [
           'Wer Termine bearbeiten darf (z. B. Vorstand, Trainingsleiter), sieht „Neuer Termin“. Titel, Beginn, Ende, Ort, Kategorie, Beschreibung und optional eine Teilnehmergrenze eintragen; ganztägige Termine sind möglich. Beim Anlegen kann ein wöchentlicher Serientermin (alle n Wochen bis zu einem Datum) erzeugt werden.',
-          '„Bearbeiten“ und „Löschen“ stehen in den Termindetails; jeder Termin einer Serie wird einzeln bearbeitet.',
+          '„Bearbeiten“ und „Löschen“ stehen in den Termindetails. Bei einem Serientermin wählst du beim Bearbeiten, ob die Änderung nur für diesen Termin oder für die ganze Serie gilt (dieser und alle noch anstehenden; vergangene bleiben, wie sie waren). Eine geänderte Uhrzeit oder ein anderer Tag wird dabei auf alle übertragen – z. B. „eine Stunde später“. Einzeln abgesagte Termine bleiben abgesagt. Wer die Termine per Mail bekommen hat, erhält eine Mail mit allen geänderten Terminen.',
+          'Einen einzelnen Termin machst du nachträglich zur Serie: „Bearbeiten“ → „In Serientermin umwandeln“, Intervall und Enddatum wählen. Der Termin bleibt der erste der Serie, die weiteren werden mit denselben Angaben angelegt.',
         ],
       },
       {
