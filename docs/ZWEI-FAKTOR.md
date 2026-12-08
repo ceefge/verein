@@ -25,7 +25,7 @@ geschützt).
 ## 3. Wer muss 2FA nutzen?
 
 Pflicht hängt an **Rechten**, nicht an Rollennamen, damit neue Rollen automatisch erfasst werden. Einstellbar unter
-Verwaltung → Protokoll → Einstellungen (Abschnitt „Zwei-Faktor-Anmeldung“), Vorgabe:
+Verwaltung → Sicherheit (eigener Reiter „Zwei-Faktor-Anmeldung“), Vorgabe:
 
 - `system.module`, `system.benutzer`, `system.mail`, `system.protokoll`
 - `mitglieder.bearbeiten`

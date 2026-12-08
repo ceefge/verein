@@ -202,7 +202,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           <strong>{{ kanal.name }}</strong>
           <span class="spacer"></span>
           <RouterLink v-if="kanal.art === 'Event' && kanal.bezugId" :to="`/termine/${kanal.bezugId}`" class="small">Zum Termin</RouterLink>
-          <RouterLink v-if="kanal.art === 'System' && auth.hat('system.protokoll')" :to="{ path: '/verwaltung/protokoll', query: { reiter: 'sperren' } }" class="small">Sperren im Protokoll</RouterLink>
+          <RouterLink v-if="kanal.art === 'System' && (auth.hat('system.protokoll') || auth.hat('system.benutzer'))" to="/verwaltung/sicherheit" class="small">Sperren unter Verwaltung → Sicherheit</RouterLink>
           <button class="link small" type="button" @click="mitgliederZeigen">Mitglieder</button>
         </header>
         <p v-if="zeigeMitglieder" class="small muted">{{ mitglieder.map((m) => m.name).join(', ') }}</p>

@@ -98,7 +98,7 @@ public sealed partial class Anmeldeschutz(VereinDbContext db, TimeProvider clock
             await HinweisAsync(
                 $"🔒 Konto {konto.Email} nach {anzahl} falschen Kennwörtern bis {Uhrzeit(bis)} gesperrt"
                 + (ipGesperrt ? $", IP {ip} ebenfalls bis {Uhrzeit(jetzt.AddMinutes(e.SperreIpMinuten))}." : ".")
-                + " Aufheben: Verwaltung → Protokoll → Sperren.", ct);
+                + " Aufheben: Verwaltung → Sicherheit.", ct);
         }
         else if (ip is not null && !await AusnahmeAsync(ip, ct))
         {
@@ -116,7 +116,7 @@ public sealed partial class Anmeldeschutz(VereinDbContext db, TimeProvider clock
             Sperren(SperrArt.Ip, ip, ip, bis, $"{anzahl} unbekannte Benutzernamen");
             await db.SaveChangesAsync(ct);
             await HinweisAsync($"🔒 IP {ip} nach {anzahl} Anmeldeversuchen mit unbekannten Benutzernamen bis {Uhrzeit(bis)} gesperrt. "
-                + "Aufheben: Verwaltung → Protokoll → Sperren.", ct);
+                + "Aufheben: Verwaltung → Sicherheit.", ct);
         }
     }
 

@@ -88,7 +88,7 @@ Entschieden (Frage 4): **beides**, also Sperre und Hinweis.
   Damit ein Angriff mit vielen IPs den Kanal nicht flutet, werden höchstens 10 Hinweise je Stunde einzeln gesendet,
   danach kommt eine Sammelmeldung.
 - **Aufheben**: In der Benutzerverwaltung zeigt ein gesperrtes Konto „gesperrt bis …“ mit dem Knopf „Sperre aufheben“.
-  Unter Verwaltung → Protokoll gibt es den Reiter **„Sperren“** mit allen aktiven IP- und Kontosperren, ebenfalls
+  Unter Verwaltung → **Sicherheit** gibt es den Reiter **„Sperren“** mit allen aktiven IP- und Kontosperren, ebenfalls
   aufhebbar. Jedes Aufheben wird protokolliert.
 - **Keine Auskunft für Angreifer**: Die Anmeldemaske antwortet bei falschem Kennwort, unbekanntem Benutzer und
   Kontosperre gleich („Anmeldung fehlgeschlagen“). Bei IP-Sperre kommt HTTP 429 mit „Zu viele Versuche, bitte später
@@ -98,7 +98,7 @@ Entschieden (Frage 4): **beides**, also Sperre und Hinweis.
 - **Richtige IP**: Hinter Caddy wird die Client-IP aus `X-Forwarded-For` übernommen. Das ist in `Program.cs` mit
   `App:TrustForwardedHeaders` schon vorgesehen und muss in Produktion aktiv sein; sonst würden alle Nutzer unter der
   IP des Caddy-Containers gesperrt. Ein Test prüft das.
-- **Einstellungen** (Verwaltung → Protokoll → Einstellungen): Schwellen 5/3, Fenster, Sperrdauer Konto und IP,
+- **Einstellungen** (Verwaltung → Sicherheit → Anmeldeschutz; Aufbewahrung unter Verwaltung → Protokoll → Aufbewahrung): Schwellen 5/3, Fenster, Sperrdauer Konto und IP,
   Liste von Ausnahme-IPs (z. B. Vereinsheim), Hinweis per Chat an/aus.
 
 ## 3. Datenmodell

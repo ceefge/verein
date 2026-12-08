@@ -36,7 +36,7 @@ public sealed class SicherheitsHinweis(VereinDbContext db, ChatService chat, Tim
 
         if (anzahl == MaxJeStunde)
         {
-            text = "⚠️ Viele Sperren in der letzten Stunde. Weitere Hinweise werden für diese Stunde zurückgehalten – bitte das Protokoll (Verwaltung → Protokoll → Sperren) ansehen.";
+            text = "⚠️ Viele Sperren in der letzten Stunde. Weitere Hinweise werden für diese Stunde zurückgehalten – bitte das Protokoll (Verwaltung → Sicherheit) ansehen.";
         }
 
         await chat.SendenAsync(kanal.Id, system.Id, text, ct);

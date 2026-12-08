@@ -115,7 +115,7 @@ public sealed class Anmeldesperre
     public bool Aktiv(DateTimeOffset jetzt) => AufgehobenAm is null && Bis > jetzt;
 }
 
-/// <summary>Aufbewahrung und Anmeldeschutz, unter Verwaltung → Protokoll → Einstellungen (eine Zeile).</summary>
+/// <summary>Aufbewahrung und Anmeldeschutz, Aufbewahrung unter Verwaltung → Protokoll, Anmeldeschutz unter Verwaltung → Sicherheit (eine Zeile).</summary>
 public sealed class ProtokollEinstellung
 {
     public const int EinzigeId = 1;

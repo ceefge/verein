@@ -5,7 +5,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     oeffentlich?: boolean;
     modul?: string;
-    recht?: string;
+    /** Erforderliches Recht; bei einer Liste genügt eines davon. */
+    recht?: string | string[];
     /** Menüpunkt für [K] Kommentare und [?] Hilfe. */
     seite?: string;
   }
@@ -49,6 +50,7 @@ export const router = createRouter({
     { path: '/verwaltung/beitragsgruppen/:id', name: 'beitragsgruppe', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { seite: 'beitragsgruppen', recht: 'mitglieder.lesen' }, props: true },
     { path: '/verwaltung/mahnwesen', name: 'mahnwesen', component: () => import('@/views/MahnEinstellungenView.vue'), meta: { seite: 'mahnwesen', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/verwaltung/benutzer', name: 'benutzer', component: () => import('@/views/BenutzerView.vue'), meta: { seite: 'benutzer', recht: 'system.benutzer' } },
+    { path: '/verwaltung/sicherheit', name: 'sicherheit', component: () => import('@/views/SicherheitView.vue'), meta: { seite: 'sicherheit', recht: ['system.benutzer', 'system.protokoll'] } },
     { path: '/verwaltung/protokoll', name: 'protokoll', component: () => import('@/views/ProtokollView.vue'), meta: { seite: 'protokoll', recht: 'system.protokoll' } },
     { path: '/verwaltung/rechtliches', name: 'rechtliches', component: () => import('@/views/RechtlichesPflegeView.vue'), meta: { seite: 'rechtliches', recht: 'system.module' } },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },
@@ -73,6 +75,7 @@ router.beforeEach(async (to) => {
   if (!auth.isLoggedIn) return { name: 'login', query: { weiter: to.fullPath } };
   if (auth.module.length === 0) await auth.ladeModule().catch(() => {});
   if (to.meta.modul && !auth.modulAktiv(to.meta.modul)) return { name: 'start' };
-  if (to.meta.recht && !auth.hat(to.meta.recht)) return { name: 'start' };
+  const recht = to.meta.recht;
+  if (recht && !(Array.isArray(recht) ? recht.some((r) => auth.hat(r)) : auth.hat(recht))) return { name: 'start' };
   return true;
 });

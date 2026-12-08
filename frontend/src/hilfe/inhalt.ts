@@ -350,12 +350,18 @@ export const hilfe: HilfeAbschnitt[] = [
           'Kennwörter erscheinen nie im Protokoll (nur „neu gesetzt“), Bankverbindungen nur gekürzt. Das Protokoll lässt sich nicht ändern; alte Einträge löscht das System nach den eingestellten Fristen.',
         ],
       },
+    ],
+  },
+  {
+    id: 'sicherheit',
+    titel: 'Sicherheit',
+    artikel: [
       {
         id: 'protokoll-sperren', titel: 'Anmeldeschutz und Sperren', stichworte: ['sperre', 'gesperrt', 'fehlversuch', 'ip', 'kennwort falsch', 'aufheben', 'sicherheit'],
         text: [
           'Nach 5 falschen Kennwörtern innerhalb einer Stunde wird das Konto vorübergehend gesperrt (Standard 1 Stunde), die IP-Adresse ebenfalls. Nach 3 Anmeldeversuchen mit unbekannten Benutzernamen wird die IP-Adresse für 1 Stunde gesperrt.',
-          'Bei jeder Sperre geht ein Hinweis in den Chat-Kanal „Sicherheit“ an alle, die Benutzer verwalten – je nach deren Chat-Einstellung auch per Mail. Unter „Sperren“ (und in der Benutzerverwaltung) lassen sich Sperren sofort aufheben.',
-          'Unter „Einstellungen“ stellst du Schwellen, Sperrdauer, Ausnahme-IPs (z. B. Vereinsheim) und die Aufbewahrungsfristen ein.',
+          'Bei jeder Sperre geht ein Hinweis in den Chat-Kanal „Sicherheit“ an alle, die Benutzer verwalten – je nach deren Chat-Einstellung auch per Mail. Unter Verwaltung → Sicherheit → „Sperren“ (und in der Benutzerverwaltung) lassen sich Sperren sofort aufheben; dafür braucht man das Recht „Benutzer verwalten“.',
+          'Unter „Anmeldeschutz“ stellst du Schwellen, Zeitfenster, Sperrdauer, Ausnahme-IPs (z. B. Vereinsheim) und den Hinweis im Chat ein (Recht „Protokoll“). Die Aufbewahrungsfristen stehen im Protokoll unter „Aufbewahrung“.',
         ],
       },
     ],

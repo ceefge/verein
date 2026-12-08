@@ -31,7 +31,10 @@ export function useVerwaltung() {
       e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
     }
     if (auth.hat('system.protokoll')) {
-      e.push({ pfad: '/verwaltung/protokoll', titel: 'Protokoll', text: 'Wer hat wann was geändert, Anmeldungen und Fehlversuche, Sperren aufheben, Aufbewahrung und Anmeldeschutz.' });
+      e.push({ pfad: '/verwaltung/protokoll', titel: 'Protokoll', text: 'Wer hat wann was geändert, Anmeldungen und Fehlversuche, Aufbewahrungsfristen.' });
+    }
+    if (auth.hat('system.benutzer') || auth.hat('system.protokoll')) {
+      e.push({ pfad: '/verwaltung/sicherheit', titel: 'Sicherheit', text: 'Gesperrte Konten und IP-Adressen ansehen und aufheben, Anmeldeschutz einstellen (Schwellen, Sperrdauer, Ausnahme-IPs).' });
     }
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/rechtliches', titel: 'Impressum und Datenschutz', text: 'Öffentliche Seiten Impressum und Datenschutzerklärung pflegen (mit Mustertexten und Vorschau).' });
