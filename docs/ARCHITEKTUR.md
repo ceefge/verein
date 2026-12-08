@@ -475,7 +475,7 @@ erDiagram
 | Tabelle | Zweck |
 |---|---|
 | `module_einstellungen` | Modul an/aus, modulbezogene Einstellungen (jsonb) |
-| `audit` | Wer, wann, welche Entität, Änderungen als jsonb (alt → neu); für Mitglieder, Bankdaten, Finanzen, Hafen |
+| `protokoll` | Wer, wann, welche Entität, Änderungen als jsonb (alt → neu); alle Fachobjekte und Anmeldungen – Konzept: [PROTOKOLL.md](PROTOKOLL.md) |
 | `jobs` | Hintergrundaufträge mit Fortschritt und Protokoll |
 | `mail_outbox` | Mailwarteschlange |
 | `dateien` | Uploads (Bootsfotos, CMS-Bilder, Importe) mit Verweis aufs Volume |
