@@ -1,7 +1,8 @@
 namespace Verein.Core.Tiden;
 
 /// <summary>
-/// Ein Hafen/Pegel im Tidenkalender. Kennung = Stations-ID des BSH (z. B. <c>cuxhaven_steubenhoeft</c>).
+/// Ein Hafen/Pegel im Tidenkalender. Kennung = Stations-ID des BSH (z. B. <c>cuxhaven_steubenhoeft</c>); Pegel, die das BSH
+/// nicht führt (z. B. Bremen-Weserwehr), haben eine eigene Kennung und rechnen nur aus PEGELONLINE.
 /// Die Daten füllt der Hintergrunddienst aus der BSH-Wasserstandsvorhersage und PEGELONLINE.
 /// </summary>
 public sealed class TidePegel
@@ -35,6 +36,14 @@ public sealed class TidePegel
     public string? BshText { get; set; }
 
     public DateTimeOffset? BshStand { get; set; }
+
+    /// <summary>Tagesverlauf (10-Minuten-Raster, JSON): BSH-Vorausberechnung und -Vorhersage der nächsten Tage, Messwerte der letzten zwei Tage.</summary>
+    public string? Kurve { get; set; }
+
+    /// <summary>Lage des Pegels (für Sonnenauf- und -untergang).</summary>
+    public double? Breite { get; set; }
+
+    public double? Laenge { get; set; }
 
     /// <summary>Harmonisches Modell (JSON) für die Tage nach der BSH-Vorhersage.</summary>
     public string? Modell { get; set; }

@@ -8,10 +8,17 @@ namespace Verein.Api.Tiden;
 /// <summary>Ein HW/NW der amtlichen BSH-Vorhersage: astronomisch vorausberechnet und (falls vorhanden) mit Windeinfluss.</summary>
 public sealed record BshEreignis(TideArt Art, DateTimeOffset Zeit, double AstroCm, double? VorhersageCm);
 
+/// <summary>Ein Punkt des Tagesverlaufs in cm über Pegelnull: Vorausberechnung, Vorhersage mit Windeinfluss, Messung.</summary>
+public sealed record KurvenPunkt(DateTimeOffset Zeit, double? Astro, double? Vorhersage, double? Messung);
+
 /// <summary>Daten einer Station der BSH-Wasserstandsvorhersage.</summary>
 public sealed record BshStation(
     string Id, string? PegelNummer, double? SknUeberPnpCm, double? MthwCm, double? MtnwCm, string? Text,
-    IReadOnlyList<BshEreignis> Ereignisse, IReadOnlyList<(DateTimeOffset Zeit, double Cm)> AstroKurve);
+    IReadOnlyList<BshEreignis> Ereignisse, IReadOnlyList<(DateTimeOffset Zeit, double Cm)> AstroKurve,
+    IReadOnlyList<KurvenPunkt> Kurve, double? Breite, double? Laenge);
+
+/// <summary>Stammdaten eines PEGELONLINE-Pegels: Pegelnull über NHN (m), mittleres Tidehoch-/-niedrigwasser (cm über Pegelnull), Lage.</summary>
+public sealed record PegelStamm(double? PegelnullNhnM, double? MthwCm, double? MtnwCm, double? Breite, double? Laenge);
 
 /// <summary>
 /// Abruf der offenen Daten: BSH-Wasserstandsvorhersage (OGC API, CC BY 4.0) und PEGELONLINE der WSV (DL-DE/Zero-2.0).
@@ -53,13 +60,26 @@ public sealed partial class TidenQuellen(HttpClient http)
         }
 
         var kurve = new List<(DateTimeOffset, double)>();
+        var voll = new List<KurvenPunkt>();
         if (p.TryGetProperty("curve", out var c) && c.ValueKind == JsonValueKind.Array)
         {
             foreach (var x in c.EnumerateArray())
             {
-                if (Zeit(x, "timestamp") is { } zeit && Zahl(x, "tidal_prediction") is { } cm && zeit.Minute % 30 == 0 && zeit.Second == 0)
+                if (Zeit(x, "timestamp") is not { } zeit)
+                {
+                    continue;
+                }
+
+                var astro = Zahl(x, "tidal_prediction");
+                if (astro is { } cm && zeit.Minute % 30 == 0 && zeit.Second == 0)
                 {
                     kurve.Add((zeit, cm));
+                }
+
+                var punkt = new KurvenPunkt(zeit, astro, Zahl(x, "automated_curve_forecast"), Zahl(x, "measurement"));
+                if (punkt.Astro is not null || punkt.Vorhersage is not null || punkt.Messung is not null)
+                {
+                    voll.Add(punkt);
                 }
             }
         }
@@ -79,13 +99,68 @@ public sealed partial class TidenQuellen(HttpClient http)
         } : null;
 
         return new BshStation(id, nummer, Zahl(p, "chartdatum_relative_to_gaugezero"), Zahl(p, "mean_high_water"), Zahl(p, "mean_low_water"),
-            string.IsNullOrWhiteSpace(text) ? null : text, ereignisse.OrderBy(e => e.Zeit).ToList(), kurve.OrderBy(k => k.Item1).ToList());
+            string.IsNullOrWhiteSpace(text) ? null : text, ereignisse.OrderBy(e => e.Zeit).ToList(), kurve.OrderBy(k => k.Item1).ToList(),
+            voll.OrderBy(k => k.Zeit).ToList(), Zahl(p, "latitude"), Zahl(p, "longitude"));
     }
 
-    /// <summary>Messwerte (Minutenwerte, cm über Pegelnull) der letzten 31 Tage, auf 10 Minuten gemittelt.</summary>
-    public async Task<IReadOnlyList<(DateTimeOffset Zeit, double Cm)>> PegelonlineAsync(string nummer, DateTimeOffset jetzt, CancellationToken ct)
+    /// <summary>Stammdaten eines Pegels bei PEGELONLINE (Pegelnull, MThw/MTnw, Lage).</summary>
+    public async Task<PegelStamm> PegelStammAsync(string nummer, CancellationToken ct)
     {
-        using var antwort = await http.GetAsync($"{PegelonlineBasis}{Uri.EscapeDataString(nummer)}/W/measurements.json?start=P31D", ct);
+        using var antwort = await http.GetAsync($"{PegelonlineBasis}{Uri.EscapeDataString(nummer)}.json?includeTimeseries=true&includeCharacteristicValues=true", ct);
+        antwort.EnsureSuccessStatusCode();
+        await using var strom = await antwort.Content.ReadAsStreamAsync(ct);
+        using var doc = await JsonDocument.ParseAsync(strom, cancellationToken: ct);
+        return PegelStammLesen(doc.RootElement);
+    }
+
+    /// <summary>Antwort von PEGELONLINE zu einer Station auswerten (öffentlich für Tests).</summary>
+    public static PegelStamm PegelStammLesen(JsonElement s)
+    {
+        double? null0 = null, mthw = null, mtnw = null;
+        if (s.TryGetProperty("timeseries", out var reihen) && reihen.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var r in reihen.EnumerateArray())
+            {
+                if (Text(r, "shortname") != "W")
+                {
+                    continue;
+                }
+
+                if (r.TryGetProperty("gaugeZero", out var gz) && gz.ValueKind == JsonValueKind.Object)
+                {
+                    null0 = Zahl(gz, "value");
+                }
+
+                if (r.TryGetProperty("characteristicValues", out var kw) && kw.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var k in kw.EnumerateArray())
+                    {
+                        switch (Text(k, "shortname"))
+                        {
+                            case "MThw":
+                                mthw = Zahl(k, "value");
+                                break;
+                            case "MTnw":
+                                mtnw = Zahl(k, "value");
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return new PegelStamm(null0, mthw, mtnw, Zahl(s, "latitude"), Zahl(s, "longitude"));
+    }
+
+    /// <summary>Messwerte (cm über Pegelnull) der letzten 31 Tage, auf 10 Minuten gemittelt – Grundlage des Modells.</summary>
+    public async Task<IReadOnlyList<(DateTimeOffset Zeit, double Cm)>> PegelonlineAsync(string nummer, DateTimeOffset jetzt, CancellationToken ct) =>
+        Harmonik.Raster(await MesswerteAsync(nummer, jetzt, 31, ct), TimeSpan.FromMinutes(10));
+
+    /// <summary>Messwerte der letzten <paramref name="tage"/> Tage, wie geliefert (meist Minutenwerte, cm über Pegelnull).</summary>
+    public async Task<IReadOnlyList<(DateTimeOffset Zeit, double Cm)>> MesswerteAsync(string nummer, DateTimeOffset jetzt, int tage, CancellationToken ct)
+    {
+        using var antwort = await http.GetAsync(
+            $"{PegelonlineBasis}{Uri.EscapeDataString(nummer)}/W/measurements.json?start=P{tage.ToString(Inv)}D", ct);
         antwort.EnsureSuccessStatusCode();
         await using var strom = await antwort.Content.ReadAsStreamAsync(ct);
         using var doc = await JsonDocument.ParseAsync(strom, cancellationToken: ct);
@@ -98,7 +173,7 @@ public sealed partial class TidenQuellen(HttpClient http)
             }
         }
 
-        return Harmonik.Raster(werte, TimeSpan.FromMinutes(10));
+        return werte;
     }
 
     private static string? Text(JsonElement e, string name) =>

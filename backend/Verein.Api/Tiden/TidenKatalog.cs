@@ -10,10 +10,16 @@ namespace Verein.Api.Tiden;
 /// </summary>
 public static class TidenKatalog
 {
-    public sealed record Eintrag(string Id, string Name, string Revier);
+    /// <param name="Pegel">Nur für Pegel, die das BSH nicht führt: PEGELONLINE-Nummer; der Kalender rechnet dann allein aus den Messwerten.</param>
+    /// <param name="SknVon">Für solche Pegel: Nachbarpegel, dessen Seekartennull (über NHN) übernommen wird.</param>
+    public sealed record Eintrag(string Id, string Name, string Revier, string? Pegel = null, string? SknVon = null)
+    {
+        public bool Bsh => Pegel is null;
+    }
 
     public static readonly IReadOnlyList<Eintrag> Haefen =
     [
+        new("bremen_weserwehr", "Bremen (Weserwehr)", "Weser", Pegel: "4910040", SknVon: "bremen_wilhelm-kaisen-bruecke"),
         new("bremen_wilhelm-kaisen-bruecke", "Bremen (Wilhelm-Kaisen-Brücke)", "Weser"),
         new("bremen_vegesack", "Bremen-Vegesack", "Weser"),
         new("elsfleth", "Elsfleth", "Weser"),
@@ -54,6 +60,8 @@ public static class TidenKatalog
         new("list_hafen", "List (Sylt)", "Helgoland und Nordfriesland"),
     ];
 
+    public static Eintrag? Finde(string id) => Haefen.FirstOrDefault(h => h.Id == id);
+
     /// <summary>Fehlende Häfen anlegen, Namen/Revier/Reihenfolge nachziehen (Aktiv bleibt unberührt).</summary>
     public static async Task AbgleichenAsync(VereinDbContext db, CancellationToken ct)
     {
@@ -67,10 +75,11 @@ public static class TidenKatalog
                 p.Name = h.Name;
                 p.Revier = h.Revier;
                 p.Reihenfolge = i;
+                p.PegelNummer = h.Pegel ?? p.PegelNummer;
             }
             else
             {
-                db.TidePegel.Add(new TidePegel { Id = h.Id, Name = h.Name, Revier = h.Revier, Reihenfolge = i });
+                db.TidePegel.Add(new TidePegel { Id = h.Id, Name = h.Name, Revier = h.Revier, Reihenfolge = i, PegelNummer = h.Pegel });
             }
         }
 

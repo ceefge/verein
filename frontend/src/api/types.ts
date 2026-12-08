@@ -1132,5 +1132,40 @@ export interface TidenKalender {
   modellStand: string | null;
   amtlichBis: string | null;
   ereignisse: TidenEreignis[];
-  mond: { phase: 'Neumond' | 'ErstesViertel' | 'Vollmond' | 'LetztesViertel'; zeit: string }[];
+  mond: TidenMond[];
+  /** „BSH“ oder der BSH-Nachbarpegel, an dem die eigene Berechnung abgeglichen ist. */
+  abgleichAn: string | null;
+}
+
+export interface TidenMond { phase: 'Neumond' | 'ErstesViertel' | 'Vollmond' | 'LetztesViertel'; zeit: string }
+
+/** Ein Punkt des Tagesverlaufs (10-Minuten-Raster), Höhen in cm über SKN. */
+export interface TidenPunkt {
+  zeit: string;
+  cm: number | null;
+  /** true: Vorausberechnung des BSH, false: zwischen HW und NW interpoliert. */
+  amtlich: boolean;
+  vorhersageCm: number | null;
+  messungCm: number | null;
+}
+
+export interface TidenTag {
+  id: string;
+  name: string;
+  revier: string;
+  bezug: 'SKN' | 'PNP';
+  datum: string;
+  mthwCm: number | null;
+  mtnwCm: number | null;
+  sonnenAufgang: string | null;
+  sonnenUntergang: string | null;
+  punkte: TidenPunkt[];
+  ereignisse: TidenEreignis[];
+  mond: TidenMond[];
+  bshText: string | null;
+  bshStand: string | null;
+  modellQuelle: 'BSH' | 'PEGELONLINE' | null;
+  modellStand: string | null;
+  amtlichBis: string | null;
+  abgleichAn: string | null;
 }

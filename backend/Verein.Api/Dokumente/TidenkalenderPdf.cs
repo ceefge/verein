@@ -109,7 +109,8 @@ public static class TidenkalenderPdf
                 c.Item().Text(x =>
                 {
                     x.DefaultTextStyle(s => s.FontSize(7).FontColor(Grau));
-                    x.Span("Ohne * : astronomische Vorausberechnung des BSH. * : eigene Berechnung (harmonische Analyse, am BSH abgeglichen) – "
+                    x.Span((k.AmtlichBis is null ? "" : "Ohne * : astronomische Vorausberechnung des BSH. ")
+                        + $"* : eigene Berechnung (harmonische Analyse, am {k.AbgleichAn ?? "BSH"} abgeglichen) – "
                         + "nicht amtlich, Abweichungen von 10–20 Minuten und Dezimetern möglich, Wind verschiebt Zeiten und Höhen zusätzlich. "
                         + "Nicht zur Navigation; maßgeblich sind die Gezeitentafeln und Wasserstandsvorhersagen des BSH. "
                         + "Daten: © Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0, verändert; PEGELONLINE (WSV), DL-DE/Zero-2.0.");

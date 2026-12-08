@@ -176,6 +176,13 @@ public interface IVereinModule
   sonst die PEGELONLINE-Messwerte. Täglicher Abgleich an der BSH-Vorausberechnung (mittlerer Versatz je HW/NW in Zeit und
   Höhe). Prüfung im Dezember 2026: 3 Tage hinter dem Abgleichsfenster meist 5–15 min und 10–20 cm Abweichung.
   Mondphasen nach Meeus (Spring-/Nipptide).
+- **Pegel ohne BSH** (z. B. Bremen-Weserwehr): Katalogeintrag mit PEGELONLINE-Nummer und BSH-Nachbarpegel. Mittleres HW/NW und
+  Lage von PEGELONLINE, Seekartennull vom Nachbarn über die Pegelnullpunkte (NHN) übertragen. Abgleich: Messwertmodell des
+  Nachbarn gegen dessen BSH-Vorausberechnung – der Versatz gilt für beide Pegel, weil beide Modelle aus denselben Messtagen stammen.
+- **Tagesverlauf** (`GET /api/tiden/{id}/tag?datum=`): 10-Minuten-Raster aus der gespeicherten BSH-Kurve (Vorausberechnung,
+  automatische Vorhersage, Messung) und den PEGELONLINE-Messwerten der letzten zwei Tage (`tiden.pegel.kurve`); sonst
+  Kosinus-Interpolation zwischen den HW/NW des Kalenders. Windeinfluss ohne BSH-Kurvenvorhersage: Abweichung der HW/NW-Vorhersage
+  linear verteilt. Sonnenauf-/-untergang aus der Lage des Pegels (`Verein.Core/Tiden/Sonne.cs`).
 - **Dienst:** `TidenDienst` alle 2 Stunden (BSH), Modell einmal täglich; Admins können unter Tiden „Jetzt aktualisieren“.
   Der Kalender reicht 31 Tage zurück und 120 Tage voraus. Anzeige stets in Europe/Berlin, Höhen über SKN.
 - Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.

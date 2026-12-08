@@ -2,19 +2,22 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { TidenEreignis, TidenKalender, TidenRevier } from '@/api/types';
+import type { TidenEreignis, TidenKalender, TidenRevier, TidenTag } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import TidenKurve from '@/components/TidenKurve.vue';
 
 /**
  * Tidenkalender: je Revier die wichtigen Häfen, je Tag Hoch- und Niedrigwasser mit Uhrzeit und Höhe über Seekartennull.
  * Die nächsten Tage stammen aus der amtlichen BSH-Vorhersage, danach rechnet die Vereinsverwaltung selbst (markiert).
+ * Alternativ zeigt der Tagesverlauf den Wasserstand eines Tages als Kurve.
  */
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
 const SPEICHER = 'verein.tiden.hafen';
+const SPEICHER_ANSICHT = 'verein.tiden.ansicht';
 const TAGE_ZURUECK = 31;
 const TAGE_VORAUS = 120;
 
@@ -23,6 +26,11 @@ const revier = ref('');
 const hafen = ref('');
 const monat = ref(ersterDesMonats(new Date()));
 const kalender = ref<TidenKalender | null>(null);
+type Ansicht = 'tabelle' | 'verlauf';
+const ansicht = ref<Ansicht>(
+  ((route.query.ansicht as string) || localStorage.getItem(SPEICHER_ANSICHT)) === 'verlauf' ? 'verlauf' : 'tabelle');
+const tag = ref(startTag());
+const tagDaten = ref<TidenTag | null>(null);
 const laedt = ref(false);
 const fehler = ref('');
 const meldung = ref('');
@@ -63,6 +71,41 @@ function monatWechseln(d: number) {
   monat.value = new Date(monat.value.getFullYear(), monat.value.getMonth() + d, 1);
 }
 
+function startTag() {
+  const q = route.query.tag as string | undefined;
+  const d = q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? new Date(`${q}T00:00:00`) : new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+const tagText = computed(() => tag.value.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+const kannTagZurueck = computed(() => tag.value.getTime() - 864e5 >= grenzeVon.getTime());
+const kannTagVor = computed(() => tag.value.getTime() + 864e5 <= grenzeBis.getTime());
+function tagWechseln(d: number) {
+  tag.value = new Date(tag.value.getFullYear(), tag.value.getMonth(), tag.value.getDate() + d);
+}
+function tagOeffnen(d: Date) {
+  tag.value = new Date(d);
+  ansichtWaehlen('verlauf');
+}
+function ansichtWaehlen(a: Ansicht) {
+  ansicht.value = a;
+  localStorage.setItem(SPEICHER_ANSICHT, a);
+  if (a === 'tabelle') monat.value = ersterDesMonats(tag.value);
+}
+
+/** Kopfangaben (Bezug, Mittelwerte, Quellen) aus der gerade gezeigten Ansicht. */
+const info = computed(() => (ansicht.value === 'verlauf' ? tagDaten.value : kalender.value));
+const tagZusatz = computed(() => {
+  const t = tagDaten.value;
+  if (!t) return '';
+  const teile: string[] = [];
+  if (t.sonnenAufgang) teile.push(`Sonnenaufgang ${uhr(t.sonnenAufgang)}`);
+  if (t.sonnenUntergang) teile.push(`Sonnenuntergang ${uhr(t.sonnenUntergang)}`);
+  for (const m of t.mond) teile.push(`${MOND[m.phase]} ${uhr(m.zeit)}`);
+  return teile.join(' · ');
+});
+
 const haefenImRevier = computed(() => reviere.value.find((r) => r.name === revier.value)?.haefen ?? []);
 
 const MOND: Record<string, string> = { Neumond: '● Neumond', ErstesViertel: '◐ erstes Viertel', Vollmond: '○ Vollmond', LetztesViertel: '◑ letztes Viertel' };
@@ -98,27 +141,46 @@ function stand(z: string | null) {
   return z ? new Date(z).toLocaleString('de-DE', { timeZone: ZONE, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
 }
 
-const hatBerechnete = computed(() => kalender.value?.ereignisse.some((e) => !e.amtlich) ?? false);
+const hatBerechnete = computed(() => info.value?.ereignisse.some((e) => !e.amtlich) ?? false);
 
 async function laden() {
   if (!hafen.value) return;
   laedt.value = true;
   fehler.value = '';
   try {
-    const { von, bis } = zeitraum.value;
-    kalender.value = await api.tidenKalender(hafen.value, iso(von), iso(bis));
+    if (ansicht.value === 'verlauf') {
+      tagDaten.value = await api.tidenTag(hafen.value, iso(tag.value));
+    } else {
+      const { von, bis } = zeitraum.value;
+      kalender.value = await api.tidenKalender(hafen.value, iso(von), iso(bis));
+    }
   } catch (e) {
     fehler.value = (e as Error).message;
     kalender.value = null;
+    tagDaten.value = null;
   } finally {
     laedt.value = false;
   }
 }
 
+function adresseNachziehen() {
+  const query: Record<string, string> = { hafen: hafen.value };
+  if (ansicht.value === 'verlauf') {
+    query.ansicht = 'verlauf';
+    query.tag = iso(tag.value);
+  }
+  void router.replace({ query });
+}
+
+function startTagHeute() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 function hafenWaehlen(id: string) {
   hafen.value = id;
   localStorage.setItem(SPEICHER, id);
-  void router.replace({ query: { hafen: id } });
 }
 
 function revierWaehlen(name: string) {
@@ -148,7 +210,10 @@ async function aktualisieren() {
   }
 }
 
-watch([hafen, monat], () => void laden());
+watch([hafen, monat, tag, ansicht], () => {
+  adresseNachziehen();
+  void laden();
+});
 
 onMounted(async () => {
   try {
@@ -183,23 +248,51 @@ onMounted(async () => {
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
 
-    <template v-if="kalender">
-      <div class="row kopf">
+    <div v-if="hafen" class="row kopf">
+      <div class="umschalter" role="group" aria-label="Ansicht">
+        <button type="button" :class="{ aktiv: ansicht === 'tabelle' }" :aria-pressed="ansicht === 'tabelle'" @click="ansichtWaehlen('tabelle')">Tabelle</button>
+        <button type="button" :class="{ aktiv: ansicht === 'verlauf' }" :aria-pressed="ansicht === 'verlauf'" @click="ansichtWaehlen('verlauf')">Tagesverlauf</button>
+      </div>
+      <template v-if="ansicht === 'tabelle'">
         <button type="button" class="btn secondary small" :disabled="!kannZurueck" title="Vormonat" @click="monatWechseln(-1)">◀</button>
         <strong class="monat">{{ monatText }}</strong>
         <button type="button" class="btn secondary small" :disabled="!kannVor" title="Folgemonat" @click="monatWechseln(1)">▶</button>
         <button type="button" class="link" @click="monat = ersterDesMonats(new Date())">Heute</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn secondary small" @click="pdf">PDF</button>
-        <button v-if="auth.hat('system.module')" type="button" class="link small" @click="aktualisieren">Jetzt aktualisieren</button>
-      </div>
+      </template>
+      <template v-else>
+        <button type="button" class="btn secondary small" :disabled="!kannTagZurueck" title="Vortag" @click="tagWechseln(-1)">◀</button>
+        <strong class="monat tag-titel">{{ tagText }}</strong>
+        <button type="button" class="btn secondary small" :disabled="!kannTagVor" title="Folgetag" @click="tagWechseln(1)">▶</button>
+        <button type="button" class="link" @click="tag = startTagHeute()">Heute</button>
+      </template>
+      <span class="spacer"></span>
+      <button v-if="ansicht === 'tabelle'" type="button" class="btn secondary small" @click="pdf">PDF</button>
+      <button v-if="auth.hat('system.module')" type="button" class="link small" @click="aktualisieren">Jetzt aktualisieren</button>
+    </div>
 
+    <template v-if="info">
       <p class="small muted">
-        Höhen in m über {{ kalender.bezug === 'SKN' ? 'Seekartennull (SKN)' : 'Pegelnull' }}
-        <template v-if="kalender.mthwCm != null && kalender.mtnwCm != null"> · mittleres Hochwasser {{ meter(kalender.mthwCm) }} m, Niedrigwasser {{ meter(kalender.mtnwCm) }} m</template>
+        Höhen in m über {{ info.bezug === 'SKN' ? 'Seekartennull (SKN)' : 'Pegelnull' }}
+        <template v-if="info.mthwCm != null && info.mtnwCm != null"> · mittleres Hochwasser {{ meter(info.mthwCm) }} m, Niedrigwasser {{ meter(info.mtnwCm) }} m</template>
         · Zeiten in gesetzlicher Zeit (MEZ/MESZ)
       </p>
-      <div v-if="kalender.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ kalender.bshText }}</div>
+      <div v-if="info.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
+    </template>
+
+    <template v-if="ansicht === 'verlauf' && tagDaten">
+      <div class="card verlauf">
+        <TidenKurve :tag="tagDaten" />
+        <p v-if="!tagDaten.punkte.some((p) => p.cm != null)" class="muted">Für diesen Tag liegen keine Daten vor.</p>
+        <p class="small muted zusatz">
+          <span v-for="e in tagDaten.ereignisse" :key="e.zeit" class="chip">
+            <span class="art" :class="e.art">{{ e.art }}</span> {{ uhr(e.zeit) }} · {{ meter(e.cm) }} m{{ e.amtlich ? '' : '*' }}
+          </span>
+        </p>
+        <p v-if="tagZusatz" class="small muted zusatz">{{ tagZusatz }}</p>
+      </div>
+    </template>
+
+    <template v-if="ansicht === 'tabelle' && kalender">
       <p v-if="zeitraum.bis < zeitraum.ende" class="small muted">Der Kalender reicht bis {{ zeitraum.bis.toLocaleDateString('de-DE') }} ({{ TAGE_VORAUS }} Tage voraus).</p>
 
       <p v-if="laedt && !tage.length" class="muted">Lade …</p>
@@ -210,7 +303,11 @@ onMounted(async () => {
           </thead>
           <tbody>
             <tr v-for="t in tage" :key="t.schluessel" :class="{ heute: t.heute, we: t.wochenende }">
-              <td class="tag-zelle">{{ t.datum.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) }}</td>
+              <td class="tag-zelle">
+                <button type="button" class="link tag-link" title="Tagesverlauf anzeigen" @click="tagOeffnen(t.datum)">
+                  {{ t.datum.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) }}
+                </button>
+              </td>
               <td v-for="i in 4" :key="i" class="ereignis">
                 <template v-if="t.ereignisse[i - 1]">
                   <span class="art" :class="t.ereignisse[i - 1]!.art">{{ t.ereignisse[i - 1]!.art }}</span>
@@ -231,16 +328,22 @@ onMounted(async () => {
           </tbody>
         </table>
       </div>
+    </template>
 
+    <template v-if="info">
       <div class="small muted hinweis">
         <p>
-          <strong>Ohne *:</strong> astronomische Vorausberechnung des BSH (bis {{ stand(kalender.amtlichBis) }}), dazu – wo vorhanden – die amtliche
-          Vorhersage mit Windeinfluss.
-          <template v-if="hatBerechnete || kalender.modellQuelle">
+          <template v-if="info.amtlichBis">
+            <strong>Ohne *:</strong> astronomische Vorausberechnung des BSH (bis {{ stand(info.amtlichBis) }}), dazu – wo vorhanden – die amtliche
+            Vorhersage mit Windeinfluss.
+          </template>
+          <template v-else>Das BSH führt für diesen Pegel keine eigene Vorhersage. </template>
+          <template v-if="hatBerechnete || info.modellQuelle">
             <strong>Mit *:</strong> eigene Berechnung aus
-            {{ kalender.modellQuelle === 'BSH' ? 'der gesammelten BSH-Vorausberechnung' : 'den Messwerten der letzten 31 Tage (PEGELONLINE)' }},
-            am BSH abgeglichen – nicht amtlich, Abweichungen von 10–20 Minuten und einigen Dezimetern sind möglich; Wind verschiebt Zeiten und
-            Höhen zusätzlich.
+            {{ info.modellQuelle === 'BSH' ? 'der gesammelten BSH-Vorausberechnung' : 'den Messwerten der letzten 31 Tage (PEGELONLINE)' }},
+            am {{ info.abgleichAn ?? 'BSH' }} abgeglichen – nicht amtlich, Abweichungen von 10–20 Minuten und einigen Dezimetern sind möglich; Wind
+            verschiebt Zeiten und Höhen zusätzlich.
+            <template v-if="ansicht === 'verlauf'">Die Kurve zwischen Hoch- und Niedrigwasser ist dort, wo das BSH keine Kurve liefert, interpoliert.</template>
           </template>
           <template v-else> Für diesen Hafen gibt es noch keine eigene Berechnung; der Kalender zeigt nur die Tage der BSH-Vorhersage.</template>
         </p>
@@ -249,7 +352,7 @@ onMounted(async () => {
           <a href="https://wasserstand.bsh.de" target="_blank" rel="noopener">BSH</a>.
           Daten: © Bundesamt für Seeschifffahrt und Hydrographie (BSH),
           <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, verändert;
-          PEGELONLINE der WSV, DL-DE/Zero-2.0. Stand BSH {{ stand(kalender.bshStand) }}, Berechnung {{ stand(kalender.modellStand) }}.
+          PEGELONLINE der WSV, DL-DE/Zero-2.0.<template v-if="info.bshStand"> Stand BSH {{ stand(info.bshStand) }},</template> Berechnung {{ stand(info.modellStand) }}.
         </p>
       </div>
     </template>
@@ -279,6 +382,15 @@ onMounted(async () => {
 .hoehe.berechnet { font-style: italic; }
 .vorhersage { display: block; font-size: .75rem; color: var(--red); }
 .hinweis { margin-top: 1rem; }
+.umschalter { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-right: .6rem; }
+.umschalter button { border: 0; background: #fff; padding: .3rem .75rem; font: inherit; font-size: .9rem; color: var(--navy); cursor: pointer; }
+.umschalter button + button { border-left: 1px solid var(--line); }
+.umschalter button.aktiv { background: var(--navy); color: #fff; }
+.tag-titel { min-width: 14rem; }
+.tag-link { font: inherit; padding: 0; text-align: left; }
+.verlauf { padding: .8rem 1rem; }
+.zusatz { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.chip { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hinweis p { margin: .3rem 0; }
 @media (max-width: 700px) {
   .ereignis { white-space: normal; }

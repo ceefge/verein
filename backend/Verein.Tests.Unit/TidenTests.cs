@@ -86,4 +86,19 @@ public class TidenTests
         var gefunden = Mond.Phasen(soll.AddDays(-2), soll.AddDays(2)).Single(p => p.Phase == phase);
         Assert.InRange(Math.Abs((gefunden.Zeit - soll).TotalMinutes), 0, 10);
     }
+
+    [Theory]
+    [InlineData("2026-06-21", "2026-06-21T04:52:00+02:00", "2026-06-21T21:53:00+02:00")]
+    [InlineData("2026-12-21", "2026-12-21T08:34:00+01:00", "2026-12-21T15:59:00+01:00")]
+    public void Sonne_Hamburg_stimmt_auf_wenige_Minuten(string tag, string auf, string unter)
+    {
+        var z = Sonne.Zeiten(DateOnly.Parse(tag, System.Globalization.CultureInfo.InvariantCulture), 53.55, 9.99);
+        Assert.NotNull(z);
+        Assert.InRange(Math.Abs((z.Value.Auf - DateTimeOffset.Parse(auf, System.Globalization.CultureInfo.InvariantCulture)).TotalMinutes), 0, 4);
+        Assert.InRange(Math.Abs((z.Value.Unter - DateTimeOffset.Parse(unter, System.Globalization.CultureInfo.InvariantCulture)).TotalMinutes), 0, 4);
+    }
+
+    [Fact]
+    public void Sonne_Polarnacht_liefert_nichts() =>
+        Assert.Null(Sonne.Zeiten(new DateOnly(2026, 12, 21), 78.2, 15.6));
 }

@@ -2314,6 +2314,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("aktiv");
 
+                    b.Property<double?>("Breite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("breite");
+
                     b.Property<string>("BshEreignisse")
                         .HasColumnType("jsonb")
                         .HasColumnName("bsh_ereignisse");
@@ -2331,6 +2335,14 @@ namespace Verein.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("fehler");
+
+                    b.Property<string>("Kurve")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("kurve");
+
+                    b.Property<double?>("Laenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("laenge");
 
                     b.Property<string>("Modell")
                         .HasColumnType("jsonb")

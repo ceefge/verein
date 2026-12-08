@@ -45,7 +45,15 @@ public sealed class TidenModul : IVereinModul
     public sealed record KalenderDto(
         string Id, string Name, string Revier, string Bezug, int? MthwCm, int? MtnwCm, string? BshText, DateTimeOffset? BshStand,
         string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, IReadOnlyList<EreignisDto> Ereignisse,
-        IReadOnlyList<MondDto> Mond);
+        IReadOnlyList<MondDto> Mond, string? AbgleichAn);
+
+    /// <summary>Ein Punkt des Tagesverlaufs (cm über SKN). Amtlich: Vorausberechnung des BSH, sonst aus HW/NW interpoliert.</summary>
+    public sealed record PunktDto(DateTimeOffset Zeit, int? Cm, bool Amtlich, int? VorhersageCm, int? MessungCm);
+
+    public sealed record TagDto(
+        string Id, string Name, string Revier, string Bezug, DateOnly Datum, int? MthwCm, int? MtnwCm, DateTimeOffset? SonnenAufgang,
+        DateTimeOffset? SonnenUntergang, IReadOnlyList<PunktDto> Punkte, IReadOnlyList<EreignisDto> Ereignisse, IReadOnlyList<MondDto> Mond,
+        string? BshText, DateTimeOffset? BshStand, string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, string? AbgleichAn);
 
     public void MapEndpoints(RouteGroupBuilder group)
     {
@@ -57,6 +65,7 @@ public sealed class TidenModul : IVereinModul
         });
         group.MapGet("/{id}", KalenderAsync);
         group.MapGet("/{id}/kalender.pdf", PdfAsync);
+        group.MapGet("/{id}/tag", TagAsync);
         group.MapPost("/aktualisieren", async (VereinDbContext db, TidenQuellen q, TimeProvider clock, CancellationToken ct) =>
             Results.Ok(new { aktualisiert = await TidenDienst.AlleAktualisierenAsync(db, q, clock.GetUtcNow(), true, ct) }))
             .RequireRecht(Rechte.SystemModule);
@@ -114,7 +123,103 @@ public sealed class TidenModul : IVereinModul
         var mond = Mond.Phasen(start, ende).Select(m => new MondDto(m.Phase.ToString(), m.Zeit)).ToList();
         return new KalenderDto(p.Id, p.Name, p.Revier, skn is null ? "PNP" : "SKN",
             p.MthwCm is { } mhw ? H(mhw) : null, p.MtnwCm is { } mnw ? H(mnw) : null, p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand,
-            amtlichBis, liste.OrderBy(e => e.Zeit).ToList(), mond);
+            amtlichBis, liste.OrderBy(e => e.Zeit).ToList(), mond, AbgleichAn(p.Id));
+    }
+
+    private static async Task<IResult> TagAsync(string id, DateOnly? datum, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    {
+        var p = await db.TidePegel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Aktiv, ct);
+        if (p is null)
+        {
+            return Results.NotFound();
+        }
+
+        var heute = zeit.Heute;
+        var d = datum ?? heute;
+        if (d < heute.AddDays(-TageZurueck) || d > heute.AddDays(TageVoraus))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["datum"] = [$"Der Tagesverlauf reicht von {TageZurueck} Tagen zurück bis {TageVoraus} Tage voraus."],
+            });
+        }
+
+        return Results.Ok(Tag(p, d, zeit.Zone));
+    }
+
+    /// <summary>
+    /// Tagesverlauf im 10-Minuten-Raster: wo vorhanden die BSH-Kurve (Vorausberechnung, Vorhersage, Messung), sonst zwischen
+    /// den Hoch- und Niedrigwassern des Kalenders mit einer Kosinuskurve interpoliert.
+    /// </summary>
+    internal static TagDto Tag(TidePegel p, DateOnly datum, TimeZoneInfo zone)
+    {
+        var start = Lokal(datum, zone);
+        var ende = Lokal(datum.AddDays(1), zone);
+        var skn = p.SknUeberPnpCm;
+        int H(double cm) => (int)Math.Round(skn is { } s ? cm - s : cm);
+
+        var k = Kalender(p, datum.AddDays(-1), datum.AddDays(1), zone);
+        var ereignisse = k.Ereignisse;
+        var kurve = TidenDienst.LeseKurve(p.Kurve).ToDictionary(x => x.Zeit.UtcTicks);
+        var punkte = new List<PunktDto>();
+        for (var t = start; t <= ende; t = t.AddMinutes(10))
+        {
+            kurve.TryGetValue(t.UtcTicks, out var bsh);
+            int? cm;
+            var amtlich = false;
+            if (bsh?.Astro is { } astro)
+            {
+                cm = H(astro);
+                amtlich = true;
+            }
+            else
+            {
+                cm = Interpolieren(ereignisse, t, e => e.Cm);
+            }
+
+            int? vorhersage = bsh?.Vorhersage is { } v ? H(v) : null;
+            if (vorhersage is null && cm is { } c && Interpolieren(ereignisse, t, e => e.VorhersageCm - e.Cm, linear: true) is { } delta)
+            {
+                // Windeinfluss: Abweichung der amtlichen HW/NW-Vorhersage zwischen den Scheiteln linear verteilt.
+                vorhersage = c + delta;
+            }
+
+            punkte.Add(new PunktDto(t, cm, amtlich, vorhersage, bsh?.Messung is { } m ? H(m) : null));
+        }
+
+        (DateTimeOffset, DateTimeOffset)? sonne = p is { Breite: { } b, Laenge: { } l } ? Sonne.Zeiten(datum, b, l) : null;
+        return new TagDto(p.Id, p.Name, p.Revier, k.Bezug, datum, k.MthwCm, k.MtnwCm, sonne?.Item1, sonne?.Item2, punkte,
+            ereignisse.Where(e => e.Zeit >= start && e.Zeit < ende).ToList(), k.Mond.Where(m => m.Zeit >= start && m.Zeit < ende).ToList(),
+            p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand, k.AmtlichBis, k.AbgleichAn);
+    }
+
+    /// <summary>Woran die eigene Berechnung abgeglichen ist: „BSH“ oder der BSH-Nachbarpegel eines Pegels, den das BSH nicht führt.</summary>
+    private static string AbgleichAn(string id) =>
+        TidenKatalog.Finde(id) is { Bsh: false, SknVon: { } n } ? $"BSH-Pegel {TidenKatalog.Finde(n)?.Name ?? n}" : "BSH";
+
+    /// <summary>Wert zwischen zwei aufeinanderfolgenden Scheiteln (Kosinus wie in Gezeitentafeln, auf Wunsch linear); null außerhalb.</summary>
+    internal static int? Interpolieren(IReadOnlyList<EreignisDto> ereignisse, DateTimeOffset t, Func<EreignisDto, int?> wert, bool linear = false)
+    {
+        for (var i = 0; i + 1 < ereignisse.Count; i++)
+        {
+            var a = ereignisse[i];
+            var b = ereignisse[i + 1];
+            if (t < a.Zeit || t > b.Zeit)
+            {
+                continue;
+            }
+
+            if (wert(a) is not { } wa || wert(b) is not { } wb)
+            {
+                return null;
+            }
+
+            var f = (t - a.Zeit) / (b.Zeit - a.Zeit);
+            var g = linear ? f : (1 - Math.Cos(Math.PI * f)) / 2;
+            return (int)Math.Round(wa + (wb - wa) * g);
+        }
+
+        return null;
     }
 
     private static DateTimeOffset Lokal(DateOnly tag, TimeZoneInfo zone)

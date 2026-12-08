@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -312,6 +312,7 @@ export const api = {
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   tidenReviere: () => json<TidenRevier[]>('GET', '/api/tiden'),
   tidenKalender: (id: string, von: string, bis: string) => json<TidenKalender>('GET', `/api/tiden/${encodeURIComponent(id)}${qs({ von, bis })}`),
+  tidenTag: (id: string, datum: string) => json<TidenTag>('GET', `/api/tiden/${encodeURIComponent(id)}/tag${qs({ datum })}`),
   tidenPdf: (id: string, monat: string) => blob(`/api/tiden/${encodeURIComponent(id)}/kalender.pdf${qs({ monat })}`),
   tidenAktualisieren: () => json<{ aktualisiert: number }>('POST', '/api/tiden/aktualisieren'),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
