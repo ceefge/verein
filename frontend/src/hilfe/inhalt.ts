@@ -106,7 +106,8 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
-          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen. „Neues Boot“ legt eines an.',
+          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen.',
+          'Jedes Mitglied sieht von jedem Boot Name, Länge, Eigner und Bilder. Alle weiteren Daten (Typ, Maße, Kennzeichen, Liegeort, Bootsleute, Schäden, Historie) sehen der Eigner, die Bootsleute und wer das Recht „Alle Bootsdaten sehen“ hat (Hafenwart, Vorstand, Admin). „Neues Boot“ legt mit dem Recht „Boote bearbeiten“ eines an.',
           'Der Filter „alle Liegeorte / mit Vereinsplatz / ohne Vereinsplatz“ grenzt die Liste ein. In der Spalte „Liegt“ stehen die Vereinsplätze; hat ein Boot keinen, steht dort der „Liegeort“ aus den Bootsdaten (z. B. „Marina Vegesack“ oder „Trailer zu Hause“), sonst „kein Vereinsplatz“.',
           '„Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname. Plätze, Lageplan, Warteliste und Abrechnung bleiben unter „Hafen“.',
         ],
@@ -123,7 +124,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Ein Klick auf ein Boot (Menü „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
           'Jedes Boot hat eine Historie: Änderungen an den Bootsdaten (alt → neu), Platzvergaben, Bootsleute und Schäden werden automatisch eingetragen. Das [K] am Boot öffnet die Historie; dort kann jeder, der das Boot sieht, freie Einträge (Kommentare) schreiben. Die Zahl am [K] zählt diese Kommentare. Eigene Kommentare kannst du löschen, der Hafenwart alle; automatische Einträge bleiben.',
-          'Das Boot sehen der Hafenwart (Recht „Hafen lesen“), der Eigner und die Bootsleute. Bearbeiten dürfen „Hafen bearbeiten“ und die Bootsleute des Bootes.',
+          'Die ganze Bootsseite sehen der Eigner, die Bootsleute und wer „Alle Bootsdaten sehen“ darf; alle anderen sehen Name, Länge, Eigner und Bilder. Bearbeiten dürfen „Boote bearbeiten“ und die Bootsleute des Bootes.',
         ],
       },
       {
@@ -150,6 +151,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'halle', 'stichtag', 'belegung', 'belegungsliste', 'pdf', 'drucken', 'frei', 'gesperrt'],
         text: [
+          'Den Hafen sehen alle Mitglieder. Telefonnummern in der Belegungsliste und die Warteliste sieht nur, wer „Mitglieder lesen“ darf.',
           'Unter „Plätze“ siehst du Hafen und Winterlager als Lageplan oder Liste. Der Lageplan zeigt die Stege wie im Luftbild (abschaltbar über „wie Luftbild gedreht“); Boote erscheinen in Originallänge, rot umrandet, wenn ein Boot länger als der Platz ist. Mit − / + / „Einpassen“ zoomst du.',
           'Der „Stichtag“ bestimmt, welche Belegung angezeigt wird – so lässt sich auch die nächste Saison planen. Ein Klick auf einen Platz öffnet Details, Belegungshistorie und „Platz vergeben“.',
           '„Belegungsliste (PDF)“ druckt die Belegung von Hafen oder Winterlager/Halle zum Stichtag: „nur Liste“ (je Steg/Halle alle Plätze mit Boot, Eigner, Telefon, Zeitraum und Hinweisen wie „Boot länger als Platz“), „Liste mit Lageplan“ (vorne der Lageplan als Grafik) oder „nur Lageplan“. Hafen oder Winterlager wählst du vorher oben.',

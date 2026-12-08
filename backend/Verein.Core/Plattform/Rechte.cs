@@ -14,6 +14,12 @@ public static class Rechte
     public const string ArbeitsstundenStundenzettel = "arbeitsstunden.stundenzettel";
     public const string HafenLesen = "hafen.lesen";
     public const string HafenBearbeiten = "hafen.bearbeiten";
+
+    /// <summary>Alle Bootsdaten (Maße, Typ, Liegeort, Bootsleute, Schäden, Historie). Ohne dieses Recht sieht jedes
+    /// Mitglied nur Name, Länge, Eigner und Bilder.</summary>
+    public const string BooteLesen = "boote.lesen";
+
+    public const string BooteBearbeiten = "boote.bearbeiten";
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
     public const string SystemModule = "system.module";
     public const string SystemMail = "system.mail";
@@ -26,7 +32,7 @@ public static class Rechte
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
     ];
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>

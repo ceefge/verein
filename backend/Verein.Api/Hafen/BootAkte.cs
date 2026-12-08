@@ -77,10 +77,10 @@ public static class BootAkte
             return null;
         }
 
-        var verwalten = user.HatRecht(Rechte.HafenBearbeiten);
+        var verwalten = user.HatRecht(Rechte.BooteBearbeiten);
         var bootsmann = await IstBootsmannAsync(db, user, bootId, heute, ct);
         var kontoId = user.KontoId();
-        var lesen = verwalten || bootsmann || user.HatRecht(Rechte.HafenLesen)
+        var lesen = verwalten || bootsmann || user.HatRecht(Rechte.BooteLesen)
             || (boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct));
         return lesen ? new Zugriff(boot, verwalten || bootsmann, verwalten) : null;
     }
@@ -128,12 +128,12 @@ public static class BootAkte
 
     public static void Map(RouteGroupBuilder g)
     {
-        g.MapGet("/boote/{id:guid}", DetailAsync);
-        g.MapGet("/boote/{id:guid}/historie", async (Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
+        g.MapGet("/{id:guid}", DetailAsync);
+        g.MapGet("/{id:guid}/historie", async (Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
             await ZugriffAsync(db, user, id, zeit.Heute, ct) is { } z ? Results.Ok(await HistorieAsync(db, user, z, ct)) : Results.NotFound());
 
         // Freier Eintrag (= [K]-Kommentar des Bootes): jeder, der das Boot sehen darf.
-        g.MapPost("/boote/{id:guid}/historie", async (Guid id, TextRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        g.MapPost("/{id:guid}/historie", async (Guid id, TextRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
             CancellationToken ct) =>
         {
             if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
@@ -153,7 +153,7 @@ public static class BootAkte
         });
 
         // Nur freie Einträge lassen sich löschen: eigene, oder alle mit hafen.bearbeiten.
-        g.MapDelete("/boote/{id:guid}/historie/{eid:guid}", async (Guid id, Guid eid, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        g.MapDelete("/{id:guid}/historie/{eid:guid}", async (Guid id, Guid eid, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
             CancellationToken ct) =>
         {
             if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
@@ -177,10 +177,10 @@ public static class BootAkte
             return Results.Ok(await HistorieAsync(db, user, z, ct));
         });
 
-        g.MapPost("/boote/{id:guid}/bootsleute", BootsmannAnlegenAsync).RequireRecht(Rechte.HafenBearbeiten);
-        g.MapPost("/boote/{id:guid}/bootsleute/{bid:guid}/beenden", BootsmannBeendenAsync).RequireRecht(Rechte.HafenBearbeiten);
-        g.MapPost("/boote/{id:guid}/schaeden", SchadenMeldenAsync);
-        g.MapPut("/boote/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
+        g.MapPost("/{id:guid}/bootsleute", BootsmannAnlegenAsync).RequireRecht(Rechte.BooteBearbeiten);
+        g.MapPost("/{id:guid}/bootsleute/{bid:guid}/beenden", BootsmannBeendenAsync).RequireRecht(Rechte.BooteBearbeiten);
+        g.MapPost("/{id:guid}/schaeden", SchadenMeldenAsync);
+        g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
     }
 
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -308,7 +308,7 @@ public static class BootAkte
         Eintragen(db, id, BootEreignisArt.Schaden, $"Schaden gemeldet: {titel}" + (beschreibung.Length > 0 ? $" – {beschreibung}" : ""), user.KontoId(),
             zeit.Jetzt, s.Id);
         await db.SaveChangesAsync(ct);
-        return Results.Created($"/api/hafen/boote/{id}/schaeden/{s.Id}", new { s.Id });
+        return Results.Created($"/api/boote/{id}/schaeden/{s.Id}", new { s.Id });
     }
 
     private static async Task<IResult> SchadenStatusAsync(Guid id, Guid sid, SchadenStatusRequest req, ClaimsPrincipal user, VereinDbContext db,

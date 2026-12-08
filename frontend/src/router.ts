@@ -28,8 +28,8 @@ export const router = createRouter({
     { path: '/mitglieder/:id', name: 'mitglied', component: () => import('@/views/MitgliedView.vue'), meta: { seite: 'mitglieder' }, props: true },
     { path: '/gruppen/:id?', redirect: (to) => `/verwaltung/gruppen${to.params.id ? `/${to.params.id}` : ''}` },
     { path: '/hafen', name: 'hafen', component: () => import('@/views/HafenView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' } },
-    { path: '/boote', name: 'boote', component: () => import('@/views/BooteView.vue'), meta: { seite: 'boote', modul: 'hafen', recht: 'hafen.lesen' } },
-    { path: '/boote/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'boote', modul: 'hafen' }, props: true },
+    { path: '/boote', name: 'boote', component: () => import('@/views/BooteView.vue'), meta: { seite: 'boote', modul: 'boote' } },
+    { path: '/boote/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'boote', modul: 'boote' }, props: true },
     // Alte Adressen (Links in Chat und E-Mails).
     { path: '/hafen/boot/:id', redirect: (to) => `/boote/${String(to.params.id)}` },
     { path: '/hafen/platz/:id', name: 'platz', component: () => import('@/views/PlatzView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' }, props: true },

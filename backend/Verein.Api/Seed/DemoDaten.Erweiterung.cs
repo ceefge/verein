@@ -86,12 +86,13 @@ public static partial class DemoDaten
             {
                 "Admin" => [.. Rechte.Alle],
                 "Vorstand" => [Rechte.MitgliederLesen, Rechte.MitgliederBearbeiten, Rechte.GruppenBearbeiten, Rechte.EventsBearbeiten,
-                    Rechte.ChatModerieren, Rechte.BeitraegeLesen, Rechte.ArbeitsstundenBestaetigen, Rechte.HafenLesen],
+                    Rechte.ChatModerieren, Rechte.BeitraegeLesen, Rechte.ArbeitsstundenBestaetigen, Rechte.HafenLesen, Rechte.BooteLesen],
                 _ => r.Rechte,
             };
         }
 
-        var hafenwart = new Rolle { Name = "Hafenwart", Rechte = [Rechte.MitgliederLesen, Rechte.HafenLesen, Rechte.HafenBearbeiten, Rechte.ArbeitsstundenBestaetigen] };
+        var hafenwart = new Rolle { Name = "Hafenwart", Rechte = [Rechte.MitgliederLesen, Rechte.HafenLesen, Rechte.HafenBearbeiten, Rechte.BooteLesen,
+            Rechte.BooteBearbeiten, Rechte.ArbeitsstundenBestaetigen] };
         var kassenwart = new Rolle { Name = "Kassenwart", Rechte = [Rechte.MitgliederLesen, Rechte.BeitraegeLesen, Rechte.BeitraegeBearbeiten] };
         db.Rollen.AddRange(hafenwart, kassenwart);
         var kVorstand = await db.Konten.FirstAsync(k => k.Email == "vorstand@verein.local", ct);

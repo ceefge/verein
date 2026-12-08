@@ -17,7 +17,7 @@ const fehler = ref('');
 const heute = heuteIso();
 
 const meldung = ref('');
-const darf = computed(() => auth.hat('hafen.bearbeiten') && !!props.eigner);
+const darf = computed(() => auth.hat('boote.bearbeiten') && !!props.eigner);
 const formular = ref<{ boot: Boot | null } | null>(null);
 
 async function laden() {

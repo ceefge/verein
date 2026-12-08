@@ -483,9 +483,20 @@ export interface Boot {
   offeneSchaeden: number;
   /** Wo das Boot liegt, wenn nicht (nur) auf einem Vereinsplatz. */
   liegeort: string;
+  hauptbildId: string | null;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden'>;
+/** Was jedes Mitglied von einem Boot sieht. */
+export interface BootKurz {
+  id: string;
+  name: string;
+  laenge: number;
+  eigner: string;
+  vereinsboot: boolean;
+  hauptbildId: string | null;
+}
+
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId'>;
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';

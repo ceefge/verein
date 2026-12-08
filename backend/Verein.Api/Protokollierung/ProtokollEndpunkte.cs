@@ -51,7 +51,7 @@ public static class ProtokollEndpunkte
     private static readonly Dictionary<string, string> LeseRecht = new(StringComparer.Ordinal)
     {
         ["Mitglied"] = Rechte.MitgliederLesen, ["Gruppe"] = Rechte.MitgliederLesen, ["Beitragsgruppe"] = Rechte.MitgliederLesen,
-        ["Boot"] = Rechte.HafenLesen, ["Platz"] = Rechte.HafenLesen, ["Bereich"] = Rechte.HafenLesen,
+        ["Boot"] = Rechte.BooteLesen, ["Platz"] = Rechte.HafenLesen, ["Bereich"] = Rechte.HafenLesen,
         ["Termin"] = Rechte.EventsBearbeiten,
         ["Stundenzettel"] = Rechte.ArbeitsstundenStundenzettel,
         ["Rechnung"] = Rechte.BeitraegeLesen, ["Mahnung"] = Rechte.BeitraegeLesen, ["Sollbuchung"] = Rechte.BeitraegeLesen,

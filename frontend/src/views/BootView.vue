@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { BootDetail, BootsmannRolle, MitgliedListe, Schaden, SchadenStatus } from '@/api/types';
+import type { BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Schaden, SchadenStatus } from '@/api/types';
 import BootFormular from '@/components/BootFormular.vue';
 import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
@@ -18,6 +18,8 @@ const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
 const router = useRouter();
 const daten = ref<BootDetail | null>(null);
+/** Grundansicht, wenn die Details nicht freigegeben sind (kein Eigner, Bootsmann oder „Boote lesen“). */
+const kurz = ref<BootKurz | null>(null);
 const fehler = ref('');
 const meldung = ref('');
 const bearbeiten = ref(false);
@@ -27,15 +29,21 @@ const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 's
 
 const boot = computed(() => daten.value?.boot ?? null);
 const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
-const zurueck = computed(() => (auth.hat('hafen.lesen') ? '/boote' : '/profil?tab=hafen'));
+const zurueck = computed(() => (auth.modulAktiv('boote') ? '/boote' : '/profil?tab=hafen'));
 
 async function laden() {
   fehler.value = '';
   try {
     daten.value = await api.boot(props.id);
+    kurz.value = null;
   } catch (e) {
     daten.value = null;
-    fehler.value = (e as Error).message;
+    try {
+      kurz.value = await api.bootKurz(props.id);
+    } catch {
+      kurz.value = null;
+      fehler.value = (e as Error).message;
+    }
   }
 }
 
@@ -109,9 +117,10 @@ async function statusSpeichern(s: Schaden) {
       {{ boot.name }}
       <span v-if="boot.vereinsboot" class="tag" style="vertical-align: middle">Vereinsboot</span>
       <BootKnopf :boot-id="boot.id" :name="boot.name" :anzahl="boot.notizen" style="margin-left: .5rem" />
-      <AenderungsHistorie v-if="auth.hat('hafen.lesen')" typ="Boot" :id="boot.id" :titel="boot.name" style="margin-left: .5rem; vertical-align: middle" />
+      <AenderungsHistorie v-if="auth.hat('boote.lesen')" typ="Boot" :id="boot.id" :titel="boot.name" style="margin-left: .5rem; vertical-align: middle" />
       <SeitenKnoepfe ohne-k />
     </h1>
+    <h1 v-else-if="kurz">{{ kurz.name }}<span v-if="kurz.vereinsboot" class="tag" style="vertical-align: middle; margin-left: .4rem">Vereinsboot</span><SeitenKnoepfe ohne-k /></h1>
     <h1 v-else>Boot<SeitenKnoepfe ohne-k /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
@@ -261,6 +270,15 @@ async function statusSpeichern(s: Schaden) {
         </p>
       </section>
       <BootHistorieDialog v-if="historieOffen" :boot-id="boot.id" :titel="boot.name" @schliessen="historieOffen = false; laden()" />
+    </template>
+    <template v-else-if="kurz">
+      <section class="card">
+        <dl class="daten">
+          <dt>Länge</dt><dd>{{ fmtZahl(kurz.laenge, 'm') }}</dd>
+          <dt>Eigner</dt><dd>{{ kurz.eigner }}</dd>
+        </dl>
+      </section>
+      <BilderGalerie typ="Boot" :objekt-id="kurz.id" :titel="`Bilder von ${kurz.name}`" />
     </template>
     <p v-else-if="!fehler" class="muted">Lade …</p>
     <p v-else><button type="button" class="btn secondary small" @click="router.push(zurueck)">Zurück</button></p>

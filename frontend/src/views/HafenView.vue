@@ -18,11 +18,14 @@ const fehler = ref('');
 const meldung = ref('');
 
 const darfAbrechnung = computed(() => auth.hat('beitraege.lesen'));
+/** Namen der Platzsuchenden: nur mit „Mitglieder lesen“ (Hafen lesen haben alle). */
+const darfWarteliste = computed(() => auth.hat('mitglieder.lesen'));
 const tab = computed({
   get: () => {
     const t = route.query.tab as string;
     if (t === 'abrechnung') return darfAbrechnung.value ? t : 'plaetze';
-    return ['warteliste', 'abrechnung'].includes(t) ? t : 'plaetze';
+    if (t === 'warteliste') return darfWarteliste.value ? t : 'plaetze';
+    return 'plaetze';
   },
   set: (t: string) => void router.replace({ query: { tab: t === 'plaetze' ? undefined : t } }),
 });
@@ -152,7 +155,7 @@ async function zurueckziehen(w: Warteeintrag) {
 
 onMounted(async () => {
   bereichListe.value = await api.bereiche().catch(() => []);
-  await Promise.all([ladePlaetze(), ladeWarteliste()]);
+  await Promise.all([ladePlaetze(), darfWarteliste.value ? ladeWarteliste() : Promise.resolve()]);
 });
 </script>
 
@@ -161,7 +164,7 @@ onMounted(async () => {
     <h1>Liegeplätze &amp; Hafen<SeitenKnoepfe /></h1>
     <nav class="tabs">
       <button type="button" :class="{ aktiv: tab === 'plaetze' }" @click="tab = 'plaetze'">Plätze</button>
-      <button type="button" :class="{ aktiv: tab === 'warteliste' }" @click="tab = 'warteliste'">Warteliste<span class="zahl">{{ warteliste.length }}</span></button>
+      <button v-if="darfWarteliste" type="button" :class="{ aktiv: tab === 'warteliste' }" @click="tab = 'warteliste'">Warteliste<span class="zahl">{{ warteliste.length }}</span></button>
       <button v-if="darfAbrechnung" type="button" :class="{ aktiv: tab === 'abrechnung' }" @click="tab = 'abrechnung'">Abrechnung</button>
     </nav>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>

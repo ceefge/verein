@@ -49,7 +49,6 @@ public static class Liegeplatzabrechnung
         group.MapPut("/tarif", TarifSpeichernAsync).RequireAuthorization();
         group.MapGet("/abrechnung", VorschauAsync).RequireRecht(Rechte.BeitraegeLesen);
         group.MapPost("/abrechnung", AbrechnenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
-        group.MapGet("/boote/liste.pdf", BootslisteAsync).RequireRecht(Rechte.HafenLesen);
     }
 
     private static List<StufeDto> Dto(IEnumerable<Tarifstufe> stufen, Anlage anlage) =>
@@ -230,7 +229,7 @@ public static class Liegeplatzabrechnung
         return Results.Ok(new { Forderungen = neu, Entwuerfe = entwuerfe });
     }
 
-    private static async Task<IResult> BootslisteAsync(string? sortierung, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
+    internal static async Task<IResult> BootslisteAsync(string? sortierung, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
     {
         var heute = zeit.Heute;
         var boote = await (from b in db.Boote.AsNoTracking()

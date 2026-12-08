@@ -22,6 +22,8 @@ public sealed class HafenModul : IVereinModul
 
     public string Name => "Liegeplätze & Hafen";
 
+    public IReadOnlyList<string> DependsOn => ["boote"];
+
     // Liegeplatz- und Winterlagergebühren laufen über die eigene Liegeplatzabrechnung, nicht mehr über den Beitragslauf.
     public void AddServices(IServiceCollection services)
     {
@@ -43,7 +45,11 @@ public sealed class HafenModul : IVereinModul
     /// <summary>Boot; <c>Bootsleute</c> = aktuell zuständige (Name, Rolle), <c>Notizen</c> = freie Historieneinträge ([K]).</summary>
     public sealed record BootDto(Guid Id, string Name, string Typ, Guid? EignerId, string Eigner, decimal Laenge, decimal Breite,
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
-        bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "");
+        bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
+        Guid? HauptbildId = null);
+
+    /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
+    public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId);
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null);
@@ -85,13 +91,6 @@ public sealed class HafenModul : IVereinModul
         group.MapPut("/plaetze/{id:guid}", (Guid id, PlatzRequest req, VereinDbContext db, CancellationToken ct) => PlatzSpeichernAsync(id, req, db, ct))
             .RequireRecht(Rechte.HafenBearbeiten);
 
-        group.MapGet("/boote", BooteAsync).RequireRecht(Rechte.HafenLesen);
-        group.MapPost("/boote", (BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
-            BootSpeichernAsync(null, req, user, db, zeit, ct)).RequireRecht(Rechte.HafenBearbeiten);
-        // Bearbeiten dürfen Hafen-Bearbeiter und die Bootsleute des Bootes (Prüfung in BootSpeichernAsync).
-        group.MapPut("/boote/{id:guid}", (Guid id, BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
-            BootSpeichernAsync(id, req, user, db, zeit, ct));
-        BootAkte.Map(group);
 
         group.MapPost("/pruefen", async (PruefRequest req, VereinDbContext db, CancellationToken ct) =>
         {
@@ -102,7 +101,8 @@ public sealed class HafenModul : IVereinModul
         group.MapPost("/belegungen", BelegenAsync).RequireRecht(Rechte.HafenBearbeiten);
         group.MapPost("/belegungen/{id:guid}/beenden", BeendenAsync).RequireRecht(Rechte.HafenBearbeiten);
 
-        group.MapGet("/warteliste", WartelisteAsync).RequireRecht(Rechte.HafenLesen);
+        // Namen der Platzsuchenden: nur mit „Mitglieder lesen“ (Hafen lesen haben alle Mitglieder).
+        group.MapGet("/warteliste", WartelisteAsync).RequireRecht(Rechte.HafenLesen).RequireRecht(Rechte.MitgliederLesen);
         group.MapPost("/warteliste", WarteAnlegenAsync).RequireRecht(Rechte.HafenBearbeiten);
         group.MapPut("/warteliste/{id:guid}/status", WarteStatusAsync).RequireRecht(Rechte.HafenBearbeiten);
 
@@ -232,6 +232,10 @@ public sealed class HafenModul : IVereinModul
 
     // ---------- Boote ----------
 
+    internal static async Task<Dictionary<Guid, Guid?>> HauptbilderAsync(VereinDbContext db, List<Guid> ids, CancellationToken ct) =>
+        await db.Bilder.Where(b => b.ObjektTyp == Bild.Boot && b.Hauptbild && ids.Contains(b.ObjektId))
+            .ToDictionaryAsync(b => b.ObjektId, b => (Guid?)b.Id, ct);
+
     internal static async Task<IReadOnlyList<BootDto>> BootDtosAsync(VereinDbContext db, IQueryable<Boot> q, DateOnly heute, CancellationToken ct)
     {
         var boote = await (from b in q.AsNoTracking()
@@ -246,6 +250,7 @@ public sealed class HafenModul : IVereinModul
                             orderby bm.Rolle, m.Nachname
                             select new { bm.BootId, bm.Rolle, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct))
             .ToLookup(x => x.BootId, x => x.Rolle == BootsmannRolle.Stellvertreter ? $"{x.Name} (Stv.)" : x.Name);
+        var bilder = await HauptbilderAsync(db, ids, ct);
         var notizen = await db.BootEreignisse.Where(e => ids.Contains(e.BootId) && e.Art == BootEreignisArt.Notiz)
             .GroupBy(e => e.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         var schaeden = await db.Schaeden.Where(s => ids.Contains(s.BootId) && s.Status != SchadenStatus.Erledigt)
@@ -258,10 +263,10 @@ public sealed class HafenModul : IVereinModul
             .ToLookup(x => x.BootId, x => x.Text);
         return boote.Select(x => new BootDto(x.b.Id, x.b.Name, x.b.Typ, x.b.EignerId, x.Eigner, x.b.Laenge, x.b.Breite, x.b.Tiefgang,
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
-            notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort)).ToList();
+            notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id))).ToList();
     }
 
-    private static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
+    internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
     {
         var q = db.Boote.AsQueryable();
         if (!string.IsNullOrWhiteSpace(suche))
@@ -277,10 +282,10 @@ public sealed class HafenModul : IVereinModul
         return Results.Ok(await BootDtosAsync(db, q, zeit.Heute, ct));
     }
 
-    private static async Task<IResult> BootSpeichernAsync(Guid? id, BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+    internal static async Task<IResult> BootSpeichernAsync(Guid? id, BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
         CancellationToken ct)
     {
-        var verwalten = user.HatRecht(Rechte.HafenBearbeiten);
+        var verwalten = user.HatRecht(Rechte.BooteBearbeiten);
         Boot? b = null;
         if (id is not null)
         {
@@ -349,7 +354,7 @@ public sealed class HafenModul : IVereinModul
             return MitgliederModul.Konflikt();
         }
 
-        return id is null ? Results.Created($"/api/hafen/boote/{b.Id}", new { b.Id }) : Results.NoContent();
+        return id is null ? Results.Created($"/api/boote/{b.Id}", new { b.Id }) : Results.NoContent();
     }
 
     // ---------- Belegung ----------

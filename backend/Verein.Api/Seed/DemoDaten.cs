@@ -54,7 +54,7 @@ public static partial class DemoDaten
         var admin = new Rolle { Name = "Admin", Rechte = [.. Rechte.Alle] };
         var vorstand = new Rolle { Name = "Vorstand", Rechte = [Rechte.MitgliederLesen, Rechte.MitgliederBearbeiten, Rechte.EventsBearbeiten, Rechte.ChatModerieren] };
         var trainer = new Rolle { Name = "Trainingsleiter", Rechte = [Rechte.MitgliederLesen, Rechte.EventsBearbeiten] };
-        var mitgliedRolle = new Rolle { Name = "Mitglied", Rechte = [] };
+        var mitgliedRolle = new Rolle { Name = "Mitglied", Rechte = [Rechte.HafenLesen] };
         db.Rollen.AddRange(admin, vorstand, trainer, mitgliedRolle);
 
         // Gruppen

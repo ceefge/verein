@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { Boot } from '@/api/types';
+import type { Boot, BootKurz } from '@/api/types';
+import BootBild from '@/components/BootBild.vue';
 import BootFormular from '@/components/BootFormular.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import { fmtZahl } from '@/format';
@@ -16,7 +17,10 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
-const darf = computed(() => auth.hat('hafen.bearbeiten'));
+const darf = computed(() => auth.hat('boote.bearbeiten'));
+/** Alle Bootsdaten nur mit „Boote lesen“; sonst Grundansicht (Name, Länge, Eigner, Bild). */
+const voll = computed(() => auth.hat('boote.lesen'));
+const kurzListe = ref<BootKurz[]>([]);
 const fehler = ref('');
 const meldung = ref('');
 
@@ -54,7 +58,8 @@ let bootTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function ladeBoote() {
   try {
-    boote.value = await api.boote(bootSuche.value);
+    if (voll.value) boote.value = await api.boote(bootSuche.value);
+    else kurzListe.value = await api.booteUebersicht(bootSuche.value);
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -84,6 +89,7 @@ onMounted(ladeBoote);
     <h1>Boote<SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
+    <template v-if="voll">
     <div class="row" style="margin-bottom: .75rem">
       <input v-model="bootSuche" placeholder="Boot, Typ oder Eigner suchen" style="max-width: 20rem" />
       <select v-model="bootSortierung" style="width: auto" aria-label="Sortierung">
@@ -118,7 +124,7 @@ onMounted(ladeBoote);
                 <div v-if="b.anzahlDesEigners > 1" class="small muted">{{ b.anzahlDesEigners }} Boote</div>
               </template>
             </td>
-            <td><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span>
+            <td><BootBild :bild-id="b.hauptbildId" :groesse="34" style="margin-right: .45rem" /><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span>
               <span v-if="b.offeneSchaeden" class="tag bad" style="margin-left: .3rem" :title="`${b.offeneSchaeden} offene Schadensmeldung(en)`">⚠ {{ b.offeneSchaeden }} Schaden</span>
               <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
               <div v-if="b.vereinsboot && b.bootsleute.length" class="small muted">Bootsleute: {{ b.bootsleute.join(', ') }}</div></td>
@@ -134,5 +140,28 @@ onMounted(ladeBoote);
         </tbody>
       </table>
     </div>
+    </template>
+
+    <!-- Grundansicht für alle Mitglieder -->
+    <template v-else>
+      <div class="row" style="margin-bottom: .75rem">
+        <input v-model="bootSuche" placeholder="Boot oder Eigner suchen" style="max-width: 20rem" />
+        <span class="small muted">{{ kurzListe.length }} Boote</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>Boot</th><th class="zahl">Länge (m)</th><th>Eigner</th></tr></thead>
+          <tbody>
+            <tr v-for="b in kurzListe" :key="b.id" class="klickbar" title="Boot öffnen" @click="router.push(`/boote/${b.id}`)">
+              <td style="width: 1%"><BootBild :bild-id="b.hauptbildId" /></td>
+              <td><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span></td>
+              <td class="zahl">{{ fmtZahl(b.laenge) }}</td>
+              <td>{{ b.eigner }}</td>
+            </tr>
+            <tr v-if="kurzListe.length === 0"><td colspan="4" class="muted">Keine Boote gefunden.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
   </div>
 </template>

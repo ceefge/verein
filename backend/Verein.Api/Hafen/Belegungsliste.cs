@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -37,8 +38,12 @@ public static class Belegungsliste
 
     private static string M(decimal d) => d.ToString("0.00", De);
 
-    private static async Task<IResult> ErzeugenAsync(Anfrage req, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o, CancellationToken ct)
+    private static async Task<IResult> ErzeugenAsync(Anfrage req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o,
+        CancellationToken ct)
     {
+        // Hafen lesen haben alle Mitglieder: Telefon nur mit „Mitglieder lesen“, Bootstyp und Maße nur mit „Boote lesen“.
+        var kontakte = user.HatRecht(Rechte.MitgliederLesen);
+        var bootsdaten = user.HatRecht(Rechte.BooteLesen);
         var inhalt = req.Inhalt ?? "liste";
         var mitGrafik = inhalt is "beides" or "grafik";
         if (inhalt is not ("liste" or "beides" or "grafik"))
@@ -120,10 +125,11 @@ public static class Belegungsliste
             var eigner = x.Vereinsboot
                 ? $"{BootAkte.Verein}{(leute[x.BootId].Any() ? " – " + string.Join(", ", leute[x.BootId].Select(l => l.Name)) : "")}"
                 : $"{x.Eigner} ({x.Nr})";
-            var telefon = x.Vereinsboot ? leute[x.BootId].Select(l => l.Telefon).FirstOrDefault(t => t.Length > 0) ?? "" : x.Telefon;
+            var telefon = !kontakte ? "" : x.Vereinsboot ? leute[x.BootId].Select(l => l.Telefon).FirstOrDefault(t => t.Length > 0) ?? "" : x.Telefon;
             var zeitraum = x.Bis is { } bis ? $"{x.Von.ToString("dd.MM.yy", De)}–{bis.ToString("dd.MM.yy", De)}" : $"seit {x.Von.ToString("dd.MM.yyyy", De)}";
             return new BelegungslistePdf.Zeile(p.Nummer, platz, string.Join(", ", aus), p.Gesperrt,
-                x.Typ.Length > 0 ? $"{x.Name} ({x.Typ})" : x.Name, $"{M(x.Laenge)} × {M(x.Breite)} × {M(x.Tiefgang)}", eigner, telefon, zeitraum,
+                x.Typ.Length > 0 && bootsdaten ? $"{x.Name} ({x.Typ})" : x.Name,
+                bootsdaten ? $"{M(x.Laenge)} × {M(x.Breite)} × {M(x.Tiefgang)}" : M(x.Laenge), eigner, telefon, zeitraum,
                 hinweis.Count > 0 ? string.Join(", ", hinweis) : null);
         }).ToList())).ToList();
 

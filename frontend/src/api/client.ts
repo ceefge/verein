@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -238,19 +238,21 @@ export const api = {
   platz: (id: string) => json<PlatzDetail>('GET', `/api/hafen/plaetze/${id}`),
   platzAnlegen: (p: PlatzEingabe) => json<{ id: string }>('POST', '/api/hafen/plaetze', p),
   platzAendern: (id: string, p: PlatzEingabe) => json<void>('PUT', `/api/hafen/plaetze/${id}`, p),
-  boote: (suche: string) => json<Boot[]>('GET', `/api/hafen/boote${qs({ suche })}`),
-  bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/hafen/boote', b),
-  bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/hafen/boote/${id}`, b),
-  boot: (id: string) => json<BootDetail>('GET', `/api/hafen/boote/${id}`),
-  bootHistorie: (id: string) => json<BootHistorieZeile[]>('GET', `/api/hafen/boote/${id}/historie`),
-  bootNotiz: (id: string, text: string) => json<BootHistorieZeile[]>('POST', `/api/hafen/boote/${id}/historie`, { text }),
-  bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/hafen/boote/${id}/historie/${eintragId}`),
+  boote: (suche: string) => json<Boot[]>('GET', `/api/boote${qs({ suche })}`),
+  booteUebersicht: (suche: string) => json<BootKurz[]>('GET', `/api/boote/uebersicht${qs({ suche })}`),
+  bootKurz: (id: string) => json<BootKurz>('GET', `/api/boote/${id}/kurz`),
+  bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/boote', b),
+  bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/boote/${id}`, b),
+  boot: (id: string) => json<BootDetail>('GET', `/api/boote/${id}`),
+  bootHistorie: (id: string) => json<BootHistorieZeile[]>('GET', `/api/boote/${id}/historie`),
+  bootNotiz: (id: string, text: string) => json<BootHistorieZeile[]>('POST', `/api/boote/${id}/historie`, { text }),
+  bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/boote/${id}/historie/${eintragId}`),
   bootsmannAnlegen: (id: string, mitgliedId: string, rolle: BootsmannRolle, von: string) =>
-    json<void>('POST', `/api/hafen/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
-  bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/hafen/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
-  schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/hafen/boote/${id}/schaeden`, { titel, beschreibung }),
+    json<void>('POST', `/api/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
+  bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
+  schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/boote/${id}/schaeden`, { titel, beschreibung }),
   schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>
-    json<void>('PUT', `/api/hafen/boote/${id}/schaeden/${schadenId}/status`, { status, bemerkung, version }),
+    json<void>('PUT', `/api/boote/${id}/schaeden/${schadenId}/status`, { status, bemerkung, version }),
   platzPruefen: (platzId: string, bootId: string, von: string, bis: string | null) =>
     json<Befund[]>('POST', '/api/hafen/pruefen', { platzId, bootId, von, bis }),
   vorschlaege: (bootId: string, von: string, bis: string | null, anlage: Anlage) =>
@@ -308,7 +310,7 @@ export const api = {
   benutzerAnlegen: (b: BenutzerEingabe) => json<{ id: string; kennwort: string }>('POST', '/api/verwaltung/benutzer', b),
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
-  bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/hafen/boote/liste.pdf${qs({ sortierung })}`),
+  bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>
     blob('/api/hafen/belegung.pdf', { anlage, stichtag, inhalt, svg }),
   rechnungFuer: (p: { mitgliedId?: string; sollIds?: string[] }) => json<{ neu: number; ergaenzt: number; ids: string[] }>('POST', '/api/beitraege/rechnungen/fuer', p),

@@ -42,7 +42,7 @@ builder.Services.AddAuthentication(TokenAuthenticationHandler.SchemeName)
 builder.Services.AddRechte();
 
 // Module: Reihenfolge = Reihenfolge im Menü. „mitglieder“ ist immer aktiv.
-builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul(), new HafenModul(), new ArbeitsstundenModul(),
+builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul(), new Verein.Api.Boote.BooteModul(), new HafenModul(), new ArbeitsstundenModul(),
     new BeitraegeModul());
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();

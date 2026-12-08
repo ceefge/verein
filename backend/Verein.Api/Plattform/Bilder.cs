@@ -74,8 +74,9 @@ public static class Bilder
             var bootsmann = await BootAkte.IstBootsmannAsync(db, user, objektId, heute, ct);
             var eigner = !b.Vereinsboot && b.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == ich, ct);
             var hochladen = b.Vereinsboot ? bootsmann || verwalten : eigner;
-            var moderieren = verwalten || user.HatRecht(Rechte.HafenBearbeiten);
-            var lesen = hochladen || moderieren || bootsmann || eigner || user.HatRecht(Rechte.HafenLesen);
+            var moderieren = verwalten || user.HatRecht(Rechte.BooteBearbeiten);
+            // Bootsbilder gehören zur Grundansicht, die jedes Mitglied sieht.
+            var lesen = true;
             return new Rechte2(lesen, hochladen, moderieren);
         }
 

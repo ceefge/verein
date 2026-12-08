@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/auth';
 const props = defineProps<{ boot?: Boot | null; eigner?: { id: string; name: string } }>();
 const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
-const verwalten = computed(() => auth.hat('hafen.bearbeiten'));
+const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
 const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', version: 0 };
 const b = props.boot;
