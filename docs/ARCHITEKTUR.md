@@ -506,8 +506,8 @@ erDiagram
   OnlineTraining). Für die Dublettenprüfung zusätzlich ein HMAC der IBAN, zur Anzeige nur die letzten vier Stellen.
   → **Der Schlüsselordner `/keys` ist damit geschäftskritisch:** Geht er verloren, sind alle Bankdaten unlesbar.
   Er wird getrennt von der Datenbank, aber mit gleicher Sorgfalt gesichert.
-- **Zwei-Faktor-Anmeldung (TOTP)** im Kern, Pflicht für alle Konten mit `finanzen.*`, `mitglieder.bearbeiten` oder
-  `system.*`.
+- **Zwei-Faktor-Anmeldung (TOTP)** im Kern, Pflicht für alle Konten mit `beitraege.bearbeiten`, `mitglieder.bearbeiten` oder
+  `system.*` – Konzept: [ZWEI-FAKTOR.md](ZWEI-FAKTOR.md).
 - **Audit-Protokoll** (Abschnitt 5.7), nur für Admin und Vorstand einsehbar, Aufbewahrung nach Löschkonzept.
 - **Datensparsamkeit in Listen:** Bankdaten und Geburtsdaten erscheinen nur in Detailansichten mit Recht, nie in
   Exporten ohne ausdrückliche Auswahl.
