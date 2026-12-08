@@ -157,6 +157,8 @@ export const api = {
   termine: (von: Date, bis: Date) =>
     json<TerminListe[]>('GET', `/api/events${qs({ von: von.toISOString(), bis: bis.toISOString() })}`),
   termin: (id: string) => json<Termin>('GET', `/api/events/${id}`),
+  kalenderPdf: (ansicht: 'Tag' | 'Woche' | 'Monat' | 'Jahr', datum: string, nurMeine: boolean) =>
+    blob(`/api/events/kalender.pdf${qs({ ansicht, datum, nurMeine: nurMeine ? 'true' : null })}`),
   terminAnlegen: (t: TerminEingabe) => json<{ id: string; anzahl: number }>('POST', '/api/events', t),
   terminAendern: (id: string, t: TerminEingabe) => json<void>('PUT', `/api/events/${id}`, t),
   terminLoeschen: (id: string, folgende: boolean) => json<{ anzahl: number }>('DELETE', `/api/events/${id}${qs({ folgende: folgende ? 'true' : null })}`),

@@ -9,7 +9,7 @@ import interactionPlugin from '@fullcalendar/interaction';
 import luxonPlugin from '@fullcalendar/luxon3';
 import deLocale from '@fullcalendar/core/locales/de';
 import type { CalendarOptions, EventInput, EventSourceFuncArg } from '@fullcalendar/core';
-import { api } from '@/api/client';
+import { api, herunterladen } from '@/api/client';
 import { kategorieFarbe, KATEGORIE_FARBEN } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
@@ -19,6 +19,9 @@ const router = useRouter();
 const fehler = ref('');
 const nurMeine = ref(false);
 const kalender = ref<InstanceType<typeof FullCalendar> | null>(null);
+type PdfAnsicht = 'Tag' | 'Woche' | 'Monat' | 'Jahr';
+const pdfAnsicht = ref<PdfAnsicht>('Monat');
+const pdfLaeuft = ref(false);
 
 // Auf dem Handy die Liste zuerst (Architektur, Abschnitt 9).
 const mobil = window.matchMedia('(max-width: 640px)');
@@ -57,18 +60,40 @@ const options: CalendarOptions = markRaw({
   // Vereinszeit unabhängig von der Zeitzone des Geräts (Luxon-Plugin).
   timeZone: 'Europe/Berlin',
   initialView: mobil.matches ? 'listMonth' : 'dayGridMonth',
-  headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listMonth' },
+  headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth' },
   buttonText: { listMonth: 'Liste' },
   height: 'auto',
   firstDay: 1,
   nowIndicator: true,
   eventTimeFormat: { hour: '2-digit', minute: '2-digit' },
   events: laden,
+  // PDF-Auswahl folgt der Ansicht im Kalender (Jahr bleibt, bis man es abwählt).
+  datesSet: (info) => {
+    const passend: PdfAnsicht = info.view.type === 'timeGridDay' ? 'Tag' : info.view.type === 'timeGridWeek' ? 'Woche' : 'Monat';
+    if (pdfAnsicht.value !== 'Jahr' && pdfAnsicht.value !== passend) pdfAnsicht.value = passend;
+  },
   eventClick: (info) => {
     info.jsEvent.preventDefault();
     void router.push(`/termine/${info.event.id}`);
   },
 });
+
+/** PDF um das Datum, das der Kalender gerade zeigt (in der Monatsansicht der angezeigte Monat). */
+async function pdf() {
+  const kal = kalender.value?.getApi();
+  if (!kal) return;
+  const d = kal.view.currentStart;
+  const datum = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  pdfLaeuft.value = true;
+  try {
+    const name = { Tag: datum, Woche: `Woche-${datum}`, Monat: datum.slice(0, 7), Jahr: datum.slice(0, 4) }[pdfAnsicht.value];
+    herunterladen(await api.kalenderPdf(pdfAnsicht.value, datum, nurMeine.value), `Kalender-${name}.pdf`);
+  } catch (e) {
+    setzeFehler((e as Error).message);
+  } finally {
+    pdfLaeuft.value = false;
+  }
+}
 
 function neuLaden() {
   kalender.value?.getApi().refetchEvents();
@@ -85,6 +110,15 @@ onUnmounted(() => mobil.removeEventListener('change', aufWechsel));
       <h1 style="margin: 0; border: 0">Termine<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <label class="check"><input v-model="nurMeine" type="checkbox" @change="neuLaden" /> nur meine Anmeldungen</label>
+      <span class="row pdf" style="gap: .3rem">
+        <select v-model="pdfAnsicht" aria-label="Zeitraum für das PDF" style="width: auto">
+          <option value="Tag">Tag</option>
+          <option value="Woche">Woche</option>
+          <option value="Monat">Monat</option>
+          <option value="Jahr">Jahr</option>
+        </select>
+        <button class="btn secondary" type="button" :disabled="pdfLaeuft" title="Den angezeigten Zeitraum als PDF herunterladen" @click="pdf">Als PDF</button>
+      </span>
       <RouterLink v-if="auth.hat('events.bearbeiten')" to="/termine/neu" class="btn">Neuer Termin</RouterLink>
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>

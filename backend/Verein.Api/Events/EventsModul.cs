@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
+using Verein.Api.Dokumente;
 using Verein.Api.Modulsystem;
 using Verein.Core.Chat;
 using Verein.Core.Events;
@@ -50,6 +51,7 @@ public sealed class EventsModul : IVereinModul
         ArgumentNullException.ThrowIfNull(group);
 
         group.MapGet("/", ListeAsync);
+        group.MapGet("/kalender.pdf", KalenderPdfAsync);
         group.MapGet("/{id:guid}", DetailAsync);
         group.MapPost("/", AnlegenAsync).RequireRecht(Rechte.EventsBearbeiten);
         group.MapPut("/{id:guid}", AendernAsync).RequireRecht(Rechte.EventsBearbeiten);
@@ -94,6 +96,50 @@ public sealed class EventsModul : IVereinModul
                 t.SerieId != null))
             .ToListAsync(ct);
         return Results.Ok(liste);
+    }
+
+    /// <summary>Kalender als PDF (Tag, Woche, Monat, Jahr) um das Datum; nur sichtbare Termine, optional nur eigene Anmeldungen.</summary>
+    private static async Task<IResult> KalenderPdfAsync(string? ansicht, DateOnly? datum, bool? nurMeine, ClaimsPrincipal user, VereinDbContext db,
+        IOptions<AppOptions> options, TimeProvider clock, CancellationToken ct)
+    {
+        var zone = options.Value.Zone;
+        var heute = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
+        var a = KalenderAnsicht.Monat;
+        if (ansicht is not null && (!Enum.TryParse(ansicht, ignoreCase: true, out a) || !Enum.IsDefined(a) || int.TryParse(ansicht, out _)))
+        {
+            return Results.Problem("Ansicht muss Tag, Woche, Monat oder Jahr sein.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var d = datum ?? heute;
+        var (von, bis) = KalenderPdf.Zeitraum(a, d);
+        DateTimeOffset Utc(DateOnly tag)
+        {
+            var lokal = tag.ToDateTime(TimeOnly.MinValue);
+            return new DateTimeOffset(lokal, zone.GetUtcOffset(lokal));
+        }
+
+        var anfang = Utc(von);
+        var ende = Utc(bis);
+        var kontoId = user.KontoId();
+        var q = (await SichtbarAsync(db, user, ct)).Where(t => t.Beginn < ende && t.Ende > anfang);
+        if (nurMeine == true)
+        {
+            q = q.Where(t => db.Anmeldungen.Any(x => x.TerminId == t.Id && x.KontoId == kontoId));
+        }
+
+        var termine = (await q.OrderBy(t => t.Beginn).ToListAsync(ct))
+            .Select(t => new KalenderPdf.Eintrag(TimeZoneInfo.ConvertTime(t.Beginn, zone).DateTime, TimeZoneInfo.ConvertTime(t.Ende, zone).DateTime,
+                t.Ganztags, t.Titel, t.Ort, t.Kategorie, t.Beschreibung, t.Abgesagt))
+            .ToList();
+        var pdf = KalenderPdf.Erzeugen(a, d, termine, nurMeine == true ? "nur meine Anmeldungen" : null, heute, options.Value.Verein);
+        var name = a switch
+        {
+            KalenderAnsicht.Tag => $"{d:yyyy-MM-dd}",
+            KalenderAnsicht.Woche => $"{von:yyyy}-KW{System.Globalization.ISOWeek.GetWeekOfYear(von.ToDateTime(TimeOnly.MinValue)):00}",
+            KalenderAnsicht.Monat => $"{von:yyyy-MM}",
+            _ => $"{von:yyyy}",
+        };
+        return Results.File(pdf, "application/pdf", $"Kalender-{name}.pdf");
     }
 
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct)
