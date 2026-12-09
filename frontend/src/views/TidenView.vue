@@ -63,13 +63,34 @@ const zeitraum = computed(() => {
   return { von, bis, ende };
 });
 
-const monatText = computed(() => monat.value.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }));
 const kannZurueck = computed(() => new Date(monat.value.getFullYear(), monat.value.getMonth(), 0) >= grenzeVon);
 const kannVor = computed(() => new Date(monat.value.getFullYear(), monat.value.getMonth() + 1, 1) <= grenzeBis);
 
 function monatWechseln(d: number) {
   monat.value = new Date(monat.value.getFullYear(), monat.value.getMonth() + d, 1);
 }
+
+/** Auswahlliste der Monate, die der Kalender liefern kann. */
+const monate = computed(() => {
+  const erg: { wert: string; text: string }[] = [];
+  for (let d = ersterDesMonats(grenzeVon); d <= grenzeBis; d = new Date(d.getFullYear(), d.getMonth() + 1, 1))
+    erg.push({ wert: iso(d).slice(0, 7), text: d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) });
+  return erg;
+});
+const monatWert = computed(() => iso(monat.value).slice(0, 7));
+function monatSetzen(wert: string) {
+  const [j, m] = wert.split('-').map(Number);
+  if (j && m) monat.value = new Date(j, m - 1, 1);
+}
+
+/** Direkte Wahl eines Tages im Kalender des Browsers, begrenzt auf den lieferbaren Zeitraum. */
+function tagSetzen(wert: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(wert)) return;
+  const d = new Date(`${wert}T00:00:00`);
+  if (d < grenzeVon || d > grenzeBis) return;
+  tag.value = d;
+}
+const wochentag = computed(() => tag.value.toLocaleDateString('de-DE', { weekday: 'short' }));
 
 function startTag() {
   const q = route.query.tag as string | undefined;
@@ -78,7 +99,6 @@ function startTag() {
   return d;
 }
 
-const tagText = computed(() => tag.value.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
 const kannTagZurueck = computed(() => tag.value.getTime() - 864e5 >= grenzeVon.getTime());
 const kannTagVor = computed(() => tag.value.getTime() + 864e5 <= grenzeBis.getTime());
 function tagWechseln(d: number) {
@@ -236,13 +256,13 @@ onMounted(async () => {
   <div class="container wide">
     <h1>Tidenkalender<SeitenKnoepfe /></h1>
 
-    <nav class="tabs">
-      <button v-for="r in reviere" :key="r.name" type="button" :class="{ aktiv: r.name === revier }" @click="revierWaehlen(r.name)">{{ r.name }}</button>
-    </nav>
-    <div class="haefen">
-      <button v-for="h in haefenImRevier" :key="h.id" type="button" class="hafen" :class="{ aktiv: h.id === hafen }" @click="hafenWaehlen(h.id)">
-        {{ h.name }}
-      </button>
+    <div v-if="reviere.length" class="auswahl">
+      <select :value="revier" aria-label="Revier" @change="revierWaehlen(($event.target as HTMLSelectElement).value)">
+        <option v-for="r in reviere" :key="r.name" :value="r.name">{{ r.name }}</option>
+      </select>
+      <select :value="hafen" aria-label="Hafen" @change="hafenWaehlen(($event.target as HTMLSelectElement).value)">
+        <option v-for="h in haefenImRevier" :key="h.id" :value="h.id">{{ h.name }}</option>
+      </select>
     </div>
 
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
@@ -254,30 +274,31 @@ onMounted(async () => {
         <button type="button" :class="{ aktiv: ansicht === 'verlauf' }" :aria-pressed="ansicht === 'verlauf'" @click="ansichtWaehlen('verlauf')">Tagesverlauf</button>
       </div>
       <template v-if="ansicht === 'tabelle'">
-        <button type="button" class="btn secondary small" :disabled="!kannZurueck" title="Vormonat" @click="monatWechseln(-1)">◀</button>
-        <strong class="monat">{{ monatText }}</strong>
-        <button type="button" class="btn secondary small" :disabled="!kannVor" title="Folgemonat" @click="monatWechseln(1)">▶</button>
-        <button type="button" class="link" @click="monat = ersterDesMonats(new Date())">Heute</button>
+        <span class="datumswahl">
+          <button type="button" class="btn secondary small" :disabled="!kannZurueck" title="Vormonat" aria-label="Vormonat" @click="monatWechseln(-1)">◀</button>
+          <select class="datum" :value="monatWert" aria-label="Monat" @change="monatSetzen(($event.target as HTMLSelectElement).value)">
+            <option v-for="m in monate" :key="m.wert" :value="m.wert">{{ m.text }}</option>
+          </select>
+          <button type="button" class="btn secondary small" :disabled="!kannVor" title="Folgemonat" aria-label="Folgemonat" @click="monatWechseln(1)">▶</button>
+          <button type="button" class="link" @click="monat = ersterDesMonats(new Date())">Heute</button>
+        </span>
       </template>
       <template v-else>
-        <button type="button" class="btn secondary small" :disabled="!kannTagZurueck" title="Vortag" @click="tagWechseln(-1)">◀</button>
-        <strong class="monat tag-titel">{{ tagText }}</strong>
-        <button type="button" class="btn secondary small" :disabled="!kannTagVor" title="Folgetag" @click="tagWechseln(1)">▶</button>
-        <button type="button" class="link" @click="tag = startTagHeute()">Heute</button>
+        <span class="datumswahl">
+          <button type="button" class="btn secondary small" :disabled="!kannTagZurueck" title="Vortag" aria-label="Vortag" @click="tagWechseln(-1)">◀</button>
+          <span class="wochentag" aria-hidden="true">{{ wochentag }}</span>
+          <input type="date" class="datum" aria-label="Tag" :value="iso(tag)" :min="iso(grenzeVon)" :max="iso(grenzeBis)"
+            @change="tagSetzen(($event.target as HTMLInputElement).value)" />
+          <button type="button" class="btn secondary small" :disabled="!kannTagVor" title="Folgetag" aria-label="Folgetag" @click="tagWechseln(1)">▶</button>
+          <button type="button" class="link" @click="tag = startTagHeute()">Heute</button>
+        </span>
       </template>
       <span class="spacer"></span>
       <button v-if="ansicht === 'tabelle'" type="button" class="btn secondary small" @click="pdf">PDF</button>
       <button v-if="auth.hat('system.module')" type="button" class="link small" @click="aktualisieren">Jetzt aktualisieren</button>
     </div>
 
-    <template v-if="info">
-      <p class="small muted">
-        Höhen in m über {{ info.bezug === 'SKN' ? 'Seekartennull (SKN)' : 'Pegelnull' }}
-        <template v-if="info.mthwCm != null && info.mtnwCm != null"> · mittleres Hochwasser {{ meter(info.mthwCm) }} m, Niedrigwasser {{ meter(info.mtnwCm) }} m</template>
-        · Zeiten in gesetzlicher Zeit (MEZ/MESZ)
-      </p>
-      <div v-if="info.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
-    </template>
+    <div v-if="info?.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
 
     <template v-if="ansicht === 'verlauf' && tagDaten">
       <div class="card verlauf">
@@ -333,6 +354,11 @@ onMounted(async () => {
     <template v-if="info">
       <div class="small muted hinweis">
         <p>
+          Höhen in m über {{ info.bezug === 'SKN' ? 'Seekartennull (SKN)' : 'Pegelnull' }}
+          <template v-if="info.mthwCm != null && info.mtnwCm != null"> · mittleres Hochwasser {{ meter(info.mthwCm) }} m, Niedrigwasser {{ meter(info.mtnwCm) }} m</template>
+          · Zeiten in gesetzlicher Zeit (MEZ/MESZ)
+        </p>
+        <p>
           <template v-if="info.amtlichBis">
             <strong>Ohne *:</strong> astronomische Vorausberechnung des BSH (bis {{ stand(info.amtlichBis) }}), dazu – wo vorhanden – die amtliche
             Vorhersage mit Windeinfluss.
@@ -361,11 +387,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.haefen { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
-.hafen { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .3rem .8rem; font: inherit; font-size: .9rem; cursor: pointer; color: var(--navy); }
-.hafen.aktiv { background: var(--navy); color: #fff; border-color: var(--navy); }
-.kopf { margin-bottom: .4rem; }
-.monat { min-width: 9.5rem; text-align: center; color: var(--navy); font-size: 1.1rem; }
+.auswahl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: .5rem; max-width: 36rem; margin-bottom: .6rem; }
+.auswahl select, .datum { padding: .35rem .5rem; color: var(--navy); }
+.kopf { margin-bottom: .6rem; gap: .5rem .75rem; }
+.datumswahl { display: inline-flex; align-items: center; gap: .4rem; }
+.datum { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.wochentag { color: var(--navy); font-weight: 600; min-width: 1.6rem; text-align: right; }
 .flach { padding: 0; }
 .tiden { width: 100%; border-collapse: collapse; }
 .tiden th { text-align: left; }
@@ -382,11 +409,10 @@ onMounted(async () => {
 .hoehe.berechnet { font-style: italic; }
 .vorhersage { display: block; font-size: .75rem; color: var(--red); }
 .hinweis { margin-top: 1rem; }
-.umschalter { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-right: .6rem; }
+.umschalter { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .umschalter button { border: 0; background: #fff; padding: .3rem .75rem; font: inherit; font-size: .9rem; color: var(--navy); cursor: pointer; }
 .umschalter button + button { border-left: 1px solid var(--line); }
 .umschalter button.aktiv { background: var(--navy); color: #fff; }
-.tag-titel { min-width: 14rem; }
 .tag-link { font: inherit; padding: 0; text-align: left; }
 .verlauf { padding: .8rem 1rem; }
 .zusatz { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
