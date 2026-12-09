@@ -206,6 +206,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.BshEreignisse).HasColumnType("jsonb");
             e.Property(x => x.Modell).HasColumnType("jsonb");
             e.Property(x => x.Kurve).HasColumnType("jsonb");
+            e.Property(x => x.Ereignisarchiv).HasColumnType("jsonb");
+            e.Property(x => x.Mondmodell).HasColumnType("jsonb");
             e.Property(x => x.ModellQuelle).HasMaxLength(20);
             e.Property(x => x.BshText).HasMaxLength(2000);
             e.Property(x => x.Fehler).HasMaxLength(500);

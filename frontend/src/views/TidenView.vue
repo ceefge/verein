@@ -161,7 +161,8 @@ function stand(z: string | null) {
   return z ? new Date(z).toLocaleString('de-DE', { timeZone: ZONE, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
 }
 
-const hatBerechnete = computed(() => info.value?.ereignisse.some((e) => !e.amtlich) ?? false);
+const hatBerechnete = computed(() => info.value?.ereignisse.some((e) => !e.amtlich && !e.mond) ?? false);
+const hatMond = computed(() => info.value?.ereignisse.some((e) => e.mond) ?? false);
 
 async function laden() {
   if (!hafen.value) return;
@@ -306,7 +307,7 @@ onMounted(async () => {
         <p v-if="!tagDaten.punkte.some((p) => p.cm != null)" class="muted">Für diesen Tag liegen keine Daten vor.</p>
         <p class="small muted zusatz">
           <span v-for="e in tagDaten.ereignisse" :key="e.zeit" class="chip">
-            <span class="art" :class="e.art">{{ e.art }}</span> {{ uhr(e.zeit) }} · {{ meter(e.cm) }} m{{ e.amtlich ? '' : '*' }}
+            <span class="art" :class="e.art">{{ e.art }}</span> {{ uhr(e.zeit) }} · {{ e.mond ? '≈' : '' }}{{ meter(e.cm) }} m{{ e.amtlich || e.mond ? '' : '*' }}
           </span>
         </p>
         <p v-if="tagZusatz" class="small muted zusatz">{{ tagZusatz }}</p>
@@ -334,7 +335,8 @@ onMounted(async () => {
                   <span class="art" :class="t.ereignisse[i - 1]!.art">{{ t.ereignisse[i - 1]!.art }}</span>
                   <span class="zeit">{{ uhr(t.ereignisse[i - 1]!.zeit) }}</span>
                   <span class="hoehe" :class="{ berechnet: !t.ereignisse[i - 1]!.amtlich }">
-                    {{ meter(t.ereignisse[i - 1]!.cm) }} m<span v-if="!t.ereignisse[i - 1]!.amtlich" title="eigene Berechnung, nicht amtlich">*</span>
+                    <span v-if="t.ereignisse[i - 1]!.mond" title="grobe Näherung aus dem Mondlauf">≈</span>{{ meter(t.ereignisse[i - 1]!.cm) }} m<span
+                      v-if="!t.ereignisse[i - 1]!.amtlich && !t.ereignisse[i - 1]!.mond" title="eigene Berechnung, nicht amtlich">*</span>
                   </span>
                   <span v-if="t.ereignisse[i - 1]!.vorhersageCm != null && t.ereignisse[i - 1]!.vorhersageCm !== t.ereignisse[i - 1]!.cm"
                     class="vorhersage" title="Amtliche Vorhersage mit Windeinfluss">
@@ -360,7 +362,7 @@ onMounted(async () => {
         </p>
         <p>
           <template v-if="info.amtlichBis">
-            <strong>Ohne *:</strong> astronomische Vorausberechnung des BSH (bis {{ stand(info.amtlichBis) }}), dazu – wo vorhanden – die amtliche
+            <strong>Ohne {{ hatMond && !hatBerechnete ? '≈' : '*' }}:</strong> astronomische Vorausberechnung des BSH (bis {{ stand(info.amtlichBis) }}), dazu – wo vorhanden – die amtliche
             Vorhersage mit Windeinfluss.
           </template>
           <template v-else>Das BSH führt für diesen Pegel keine eigene Vorhersage. </template>
@@ -371,14 +373,21 @@ onMounted(async () => {
             verschiebt Zeiten und Höhen zusätzlich.
             <template v-if="ansicht === 'verlauf'">Die Kurve zwischen Hoch- und Niedrigwasser ist dort, wo das BSH keine Kurve liefert, interpoliert.</template>
           </template>
-          <template v-else> Für diesen Hafen gibt es noch keine eigene Berechnung; der Kalender zeigt nur die Tage der BSH-Vorhersage.</template>
+          <template v-else-if="!hatMond"> Für diesen Hafen gibt es noch keine eigene Berechnung; der Kalender zeigt nur die Tage der BSH-Vorhersage.</template>
+          <template v-if="hatMond">
+            <strong>Mit ≈:</strong> grobe Näherung aus dem Mondlauf, wie in alten Gezeitentafeln – Meridiandurchgang des Mondes plus Hafenzeit,
+            dazu Spring- und Nipptide, Mondentfernung und Monddeklination; die Hafenkonstanten sind an
+            {{ info.mondTage != null ? `${Math.round(info.mondTage)} Tagen` : 'den Tagen' }} BSH-Vorhersage abgeglichen. Meist auf 15 Minuten und
+            15 cm genau, vereinzelt bis eine Stunde und einen halben Meter daneben; Wind nicht berücksichtigt.
+          </template>
         </p>
         <p>
           Nicht zur Navigation – maßgeblich sind die Gezeitentafeln und Wasserstandsvorhersagen des
           <a href="https://wasserstand.bsh.de" target="_blank" rel="noopener">BSH</a>.
           Daten: © Bundesamt für Seeschifffahrt und Hydrographie (BSH),
           <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, verändert;
-          PEGELONLINE der WSV, DL-DE/Zero-2.0.<template v-if="info.bshStand"> Stand BSH {{ stand(info.bshStand) }},</template> Berechnung {{ stand(info.modellStand) }}.
+          PEGELONLINE der WSV, DL-DE/Zero-2.0.<template v-if="info.bshStand"> Stand BSH {{ stand(info.bshStand) }}<template v-if="info.modellStand">,</template><template v-else>.</template></template><template
+            v-if="info.modellStand"> Berechnung {{ stand(info.modellStand) }}.</template>
         </p>
       </div>
     </template>

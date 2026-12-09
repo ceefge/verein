@@ -90,8 +90,8 @@ public static class TidenkalenderPdf
                         {
                             x.Span(e.Art + " ").FontColor(e.Art == "HW" ? Navy : Grau).Bold();
                             x.Span(L(e.Zeit).ToString("HH:mm", De) + " ");
-                            x.Span(M(e.Cm)).FontColor(Grau);
-                            if (!e.Amtlich)
+                            x.Span((e.Mond ? "≈" : "") + M(e.Cm)).FontColor(Grau);
+                            if (!e.Amtlich && !e.Mond)
                             {
                                 x.Span("*").FontColor(Accent);
                             }
@@ -109,9 +109,13 @@ public static class TidenkalenderPdf
                 c.Item().Text(x =>
                 {
                     x.DefaultTextStyle(s => s.FontSize(7).FontColor(Grau));
-                    x.Span((k.AmtlichBis is null ? "" : "Ohne * : astronomische Vorausberechnung des BSH. ")
-                        + $"* : eigene Berechnung (harmonische Analyse, am {k.AbgleichAn ?? "BSH"} abgeglichen) – "
-                        + "nicht amtlich, Abweichungen von 10–20 Minuten und Dezimetern möglich, Wind verschiebt Zeiten und Höhen zusätzlich. "
+                    x.Span((k.AmtlichBis is null ? "" : $"Ohne {(k.MondTage is null ? "*" : "≈")} : astronomische Vorausberechnung des BSH. ")
+                        + (k.MondTage is null
+                            ? $"* : eigene Berechnung (harmonische Analyse, am {k.AbgleichAn ?? "BSH"} abgeglichen) – "
+                              + "nicht amtlich, Abweichungen von 10–20 Minuten und Dezimetern möglich, Wind verschiebt Zeiten und Höhen zusätzlich. "
+                            : "≈ : grobe Näherung aus dem Mondlauf (Meridiandurchgang des Mondes plus Hafenzeit, Spring-/Nipptide, Mondentfernung "
+                              + "und -deklination, am BSH abgeglichen) – meist auf 15 Minuten und 15 cm, vereinzelt bis eine Stunde und einen halben Meter "
+                              + "daneben; Wind nicht berücksichtigt. ")
                         + "Nicht zur Navigation; maßgeblich sind die Gezeitentafeln und Wasserstandsvorhersagen des BSH. "
                         + "Daten: © Bundesamt für Seeschifffahrt und Hydrographie (BSH), CC BY 4.0, verändert; PEGELONLINE (WSV), DL-DE/Zero-2.0.");
                 });

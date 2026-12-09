@@ -78,7 +78,7 @@ onMounted(async () => {
         <li v-for="e in tiden.ereignisse" :key="e.zeit">
           <span class="art" :class="e.art">{{ e.art }}</span>
           <span class="wann">{{ tidenTag(e.zeit) }} <strong>{{ tidenUhr(e.zeit) }}</strong></span>
-          <span class="hoehe">{{ tidenMeter(e.vorhersageCm ?? e.cm) }} m{{ e.amtlich ? '' : '*' }}</span>
+          <span class="hoehe">{{ e.mond ? '≈' : '' }}{{ tidenMeter(e.vorhersageCm ?? e.cm) }} m{{ e.amtlich || e.mond ? '' : '*' }}</span>
         </li>
       </ul>
       <p v-else class="muted small">Für diesen Hafen liegen gerade keine Daten vor.</p>
@@ -98,7 +98,7 @@ onMounted(async () => {
         <strong>Wasserstand (BSH<template v-if="tiden.bshTextPegel">, {{ tiden.bshTextPegel }}</template>):</strong> {{ tiden.bshText }}
       </p>
       <p class="small muted quelle">
-        Höhen über {{ tiden.bezug === 'SKN' ? 'Seekartennull' : 'Pegelnull' }}, mit Windeinfluss, soweit das BSH ihn vorhersagt; * eigene Berechnung.
+        Höhen über {{ tiden.bezug === 'SKN' ? 'Seekartennull' : 'Pegelnull' }}, mit Windeinfluss, soweit das BSH ihn vorhersagt; * eigene Berechnung<template v-if="tiden.ereignisse.some((e) => e.mond)">, ≈ grobe Näherung aus dem Mondlauf</template>.
         Nicht zur Navigation.<template v-if="tiden.warnungenAn"> Warnungen: Deutscher Wetterdienst.</template>{{ ' ' }}
         <RouterLink to="/profil?tab=einstellungen">Anpassen</RouterLink>
       </p>

@@ -181,6 +181,13 @@ public interface IVereinModule
 - **Pegel ohne BSH** (z. B. Bremen-Weserwehr): Katalogeintrag mit PEGELONLINE-Nummer und BSH-Nachbarpegel. Mittleres HW/NW und
   Lage von PEGELONLINE, Seekartennull vom Nachbarn über die Pegelnullpunkte (NHN) übertragen. Abgleich: Messwertmodell des
   Nachbarn gegen dessen BSH-Vorausberechnung – der Versatz gilt für beide Pegel, weil beide Modelle aus denselben Messtagen stammen.
+- **Näherung aus dem Mondlauf** (`Verein.Core/Tiden/MondModell.cs`, `Mondlauf.cs`), wo es kein harmonisches Modell gibt
+  (Harlesiel, Bensersiel, Wyk – weder BSH-Kurve noch PEGELONLINE): HW/NW = Meridiandurchgang des Mondes + Hafenzeit, mit
+  halbmonatlicher Ungleichheit (S2/M2-Zeiger, Alter der Gezeit), Mondentfernung (Kraft ∝ Parallaxe³) und Deklination (tägliche
+  Ungleichheit). Hafenkonstanten aus den gesammelten BSH-HW/NW (`tiden.pegel.ereignisarchiv`, 62 Tage); Verhältnis, Alter und
+  tägliche Ungleichheit erst ab 14 Tagen Daten, sonst Werte der Deutschen Bucht. Prüfung im Dezember 2026 an sieben Häfen gegen
+  das harmonische Modell (drei Monate): Zeit Median 10–14 min, 90 % unter 24–36 min; Höhe Median 9–16 cm, 90 % unter 20–38 cm.
+  Markiert mit ≈.
 - **Tagesverlauf** (`GET /api/tiden/{id}/tag?datum=`): 10-Minuten-Raster aus der gespeicherten BSH-Kurve (Vorausberechnung,
   automatische Vorhersage, Messung) und den PEGELONLINE-Messwerten der letzten zwei Tage (`tiden.pegel.kurve`); sonst
   Kosinus-Interpolation zwischen den HW/NW des Kalenders. Windeinfluss ohne BSH-Kurvenvorhersage: Abweichung der HW/NW-Vorhersage

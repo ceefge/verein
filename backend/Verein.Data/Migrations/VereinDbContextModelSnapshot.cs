@@ -2345,6 +2345,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("bsh_text");
 
+                    b.Property<string>("Ereignisarchiv")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ereignisarchiv");
+
                     b.Property<string>("Fehler")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2370,6 +2374,10 @@ namespace Verein.Data.Migrations
                     b.Property<DateTimeOffset?>("ModellStand")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modell_stand");
+
+                    b.Property<string>("Mondmodell")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("mondmodell");
 
                     b.Property<double?>("MthwCm")
                         .HasColumnType("double precision")

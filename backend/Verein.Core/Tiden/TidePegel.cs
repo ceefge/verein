@@ -53,6 +53,12 @@ public sealed class TidePegel
 
     public DateTimeOffset? ModellStand { get; set; }
 
+    /// <summary>Gesammelte HW/NW der BSH-Vorausberechnung (JSON, cm über Pegelnull, rund zwei Monate) – Abgleich für <see cref="Mondmodell"/>.</summary>
+    public string? Ereignisarchiv { get; set; }
+
+    /// <summary>Näherung aus dem Mondlauf (<see cref="MondModell"/>, JSON) für Tage ohne BSH-Vorhersage und ohne harmonisches Modell.</summary>
+    public string? Mondmodell { get; set; }
+
     public string? Fehler { get; set; }
 }
 

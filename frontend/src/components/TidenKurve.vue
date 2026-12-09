@@ -125,6 +125,9 @@ const timer = window.setInterval(() => { jetzt.value = Date.now(); }, 60_000);
 onBeforeUnmount(() => window.clearInterval(timer));
 const jetztX = computed(() => (jetzt.value >= t0.value && jetzt.value <= t1.value ? x(jetzt.value) : null));
 
+/** Tage ohne harmonisches Modell: Kurve nur aus der Näherung nach dem Mondlauf. */
+const berechnetText = computed(() => (props.tag.ereignisse.some((e) => e.mond) ? 'Näherung (Mondlauf)≈' : 'eigene Berechnung*'));
+
 /** Beschriftung der Scheitel: HW oberhalb, NW unterhalb; am Rand bündig statt mittig. */
 const scheitel = computed(() => props.tag.ereignisse.map((e) => {
   const px = x(e.zeit);
@@ -177,7 +180,7 @@ const beschreibung = computed(() => {
   <div class="tiden-kurve">
     <ul class="legende">
       <li v-if="hat.amtlich"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-astro" /></svg>Vorausberechnung BSH</li>
-      <li v-if="hat.berechnet"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-astro gestrichelt" /></svg>eigene Berechnung*</li>
+      <li v-if="hat.berechnet"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-astro gestrichelt" /></svg>{{ berechnetText }}</li>
       <li v-if="hat.vorhersage"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-vorhersage" /></svg>Vorhersage mit Wind (BSH)</li>
       <li v-if="hat.messung"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-messung" /></svg>gemessen</li>
       <li v-if="tag.mthwCm != null"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" class="l-mittel" /></svg>mittleres HW/NW</li>
@@ -220,7 +223,7 @@ const beschreibung = computed(() => {
         <g v-for="s in scheitel" :key="s.zeit" class="scheitel">
           <circle :cx="s.px" :cy="s.py" r="4.5" />
           <text :x="s.px" :y="s.hw ? s.py - 22 : s.py + 18" :text-anchor="s.anker" class="s-zeit">{{ s.art }} {{ stunde(s.zeit) }}</text>
-          <text :x="s.px" :y="s.hw ? s.py - 9 : s.py + 31" :text-anchor="s.anker" class="s-hoehe">{{ meter(s.cm) }} m{{ s.amtlich ? '' : '*' }}</text>
+          <text :x="s.px" :y="s.hw ? s.py - 9 : s.py + 31" :text-anchor="s.anker" class="s-hoehe">{{ s.mond ? '≈' : '' }}{{ meter(s.cm) }} m{{ s.amtlich || s.mond ? '' : '*' }}</text>
         </g>
 
         <g v-if="aktuell" class="faden">
@@ -234,7 +237,7 @@ const beschreibung = computed(() => {
       <div v-if="aktuell" class="tip" :style="{ left: tipLinks + 'px' }" role="status">
         <div class="tip-zeit">{{ stunde(aktuell.zeit) }} Uhr</div>
         <div v-if="aktuell.cm != null"><span class="k k-astro" :class="{ gestrichelt: !aktuell.amtlich }"></span><strong>{{ meter(aktuell.cm) }} m</strong>
-          {{ aktuell.amtlich ? 'Vorausberechnung' : 'eigene Berechnung*' }}</div>
+          {{ aktuell.amtlich ? 'Vorausberechnung' : berechnetText }}</div>
         <div v-if="aktuell.vorhersageCm != null && hat.vorhersage"><span class="k k-vorhersage"></span><strong>{{ meter(aktuell.vorhersageCm) }} m</strong> Vorhersage</div>
         <div v-if="aktuell.messungCm != null"><span class="k k-messung"></span><strong>{{ meter(aktuell.messungCm) }} m</strong> gemessen</div>
       </div>

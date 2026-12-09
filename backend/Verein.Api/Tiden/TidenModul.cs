@@ -44,14 +44,15 @@ public sealed class TidenModul : IVereinModul
 
     public sealed record Revier(string Name, IReadOnlyList<PegelKurz> Haefen);
 
-    public sealed record EreignisDto(string Art, DateTimeOffset Zeit, int Cm, int? VorhersageCm, bool Amtlich);
+    /// <summary>Ein HW/NW. Amtlich: BSH; sonst eigene Berechnung – <c>Mond</c>: nur Näherung aus dem Mondlauf.</summary>
+    public sealed record EreignisDto(string Art, DateTimeOffset Zeit, int Cm, int? VorhersageCm, bool Amtlich, bool Mond = false);
 
     public sealed record MondDto(string Phase, DateTimeOffset Zeit);
 
     public sealed record KalenderDto(
         string Id, string Name, string Revier, string Bezug, int? MthwCm, int? MtnwCm, string? BshText, DateTimeOffset? BshStand,
         string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, IReadOnlyList<EreignisDto> Ereignisse,
-        IReadOnlyList<MondDto> Mond, string? AbgleichAn);
+        IReadOnlyList<MondDto> Mond, string? AbgleichAn, double? MondTage);
 
     /// <summary>Ein Punkt des Tagesverlaufs (cm über SKN). Amtlich: Vorausberechnung des BSH, sonst aus HW/NW interpoliert.</summary>
     public sealed record PunktDto(DateTimeOffset Zeit, int? Cm, bool Amtlich, int? VorhersageCm, int? MessungCm);
@@ -59,7 +60,8 @@ public sealed class TidenModul : IVereinModul
     public sealed record TagDto(
         string Id, string Name, string Revier, string Bezug, DateOnly Datum, int? MthwCm, int? MtnwCm, DateTimeOffset? SonnenAufgang,
         DateTimeOffset? SonnenUntergang, IReadOnlyList<PunktDto> Punkte, IReadOnlyList<EreignisDto> Ereignisse, IReadOnlyList<MondDto> Mond,
-        string? BshText, DateTimeOffset? BshStand, string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, string? AbgleichAn);
+        string? BshText, DateTimeOffset? BshStand, string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, string? AbgleichAn,
+        double? MondTage);
 
     /// <summary>
     /// Startseite: die nächsten Hoch- und Niedrigwasser des gewählten Hafens, auf Wunsch mit Wetterwarnungen des DWD
@@ -164,6 +166,7 @@ public sealed class TidenModul : IVereinModul
         var liste = bsh.Where(e => e.Zeit >= start && e.Zeit < ende)
             .Select(e => new EreignisDto(e.Art.ToString(), e.Zeit, H(e.AstroCm), e.VorhersageCm is { } f ? H(f) : null, true)).ToList();
 
+        double? mondTage = null;
         if (TidenDienst.LeseModell(p.Modell) is { } modell)
         {
             foreach (var e in modell.Ereignisse(start, ende))
@@ -176,11 +179,25 @@ public sealed class TidenModul : IVereinModul
                 liste.Add(new EreignisDto(e.Art.ToString(), e.Zeit, H(e.Cm), null, false));
             }
         }
+        else if (TidenDienst.LeseMond(p.Mondmodell) is { } naeherung)
+        {
+            // Ohne harmonisches Modell: Näherung aus dem Mondlauf, wo das BSH nichts liefert.
+            mondTage = naeherung.SpanneTage;
+            foreach (var e in naeherung.Ereignisse(start, ende))
+            {
+                if (amtlichVon is { } a && amtlichBis is { } z && e.Zeit >= a && e.Zeit <= z)
+                {
+                    continue;
+                }
+
+                liste.Add(new EreignisDto(e.Art.ToString(), e.Zeit, H(e.Cm), null, false, true));
+            }
+        }
 
         var mond = Mond.Phasen(start, ende).Select(m => new MondDto(m.Phase.ToString(), m.Zeit)).ToList();
         return new KalenderDto(p.Id, p.Name, p.Revier, skn is null ? "PNP" : "SKN",
             p.MthwCm is { } mhw ? H(mhw) : null, p.MtnwCm is { } mnw ? H(mnw) : null, p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand,
-            amtlichBis, liste.OrderBy(e => e.Zeit).ToList(), mond, AbgleichAn(p.Id));
+            amtlichBis, liste.OrderBy(e => e.Zeit).ToList(), mond, AbgleichAn(p.Id), mondTage);
     }
 
     private static async Task<IResult> TagAsync(string id, DateOnly? datum, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -247,7 +264,7 @@ public sealed class TidenModul : IVereinModul
         (DateTimeOffset, DateTimeOffset)? sonne = p is { Breite: { } b, Laenge: { } l } ? Sonne.Zeiten(datum, b, l) : null;
         return new TagDto(p.Id, p.Name, p.Revier, k.Bezug, datum, k.MthwCm, k.MtnwCm, sonne?.Item1, sonne?.Item2, punkte,
             ereignisse.Where(e => e.Zeit >= start && e.Zeit < ende).ToList(), k.Mond.Where(m => m.Zeit >= start && m.Zeit < ende).ToList(),
-            p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand, k.AmtlichBis, k.AbgleichAn);
+            p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand, k.AmtlichBis, k.AbgleichAn, k.MondTage);
     }
 
     /// <summary>Woran die eigene Berechnung abgeglichen ist: „BSH“ oder der BSH-Nachbarpegel eines Pegels, den das BSH nicht führt.</summary>

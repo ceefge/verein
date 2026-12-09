@@ -136,6 +136,14 @@ public sealed partial class TidenDienst(IServiceScopeFactory scopes, ModulStatus
 
         p.Kurve = JsonSerializer.Serialize(KurveFortschreiben(LeseKurve(p.Kurve), bshKurve, messung, jetzt), Json);
 
+        // HW/NW des BSH sammeln und daran die Näherung aus dem Mondlauf abgleichen (für Häfen ohne harmonisches Modell).
+        var archiv = ArchivFortschreiben(LeseArchiv(p.Ereignisarchiv), bshEreignisse, jetzt);
+        p.Ereignisarchiv = archiv.Count > 0 ? JsonSerializer.Serialize(archiv, Json) : null;
+        if (p.Laenge is { } laenge && MondModell.Anpassen(archiv, laenge) is { } mond)
+        {
+            p.Mondmodell = JsonSerializer.Serialize(mond, Json);
+        }
+
         if (modellErzwingen || p.Modell is null || p.ModellStand is null || jetzt - p.ModellStand > TimeSpan.FromHours(20))
         {
             try
@@ -298,7 +306,7 @@ public sealed partial class TidenDienst(IServiceScopeFactory scopes, ModulStatus
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            throw new ArgumentException("Kein Pegel bei PEGELONLINE – Kalender zunächst nur für die Tage der BSH-Vorhersage.", ex);
+            throw new ArgumentException("Kein Pegel bei PEGELONLINE – nach den Tagen der BSH-Vorhersage Näherung aus dem Mondlauf.", ex);
         }
 
         if (werte.Count < 2 || (werte[^1].Zeit - werte[0].Zeit).TotalHours < Harmonik.MindestStunden)
@@ -308,6 +316,21 @@ public sealed partial class TidenDienst(IServiceScopeFactory scopes, ModulStatus
 
         return (Harmonik.Analysieren(werte), "PEGELONLINE");
     }
+
+    /// <summary>Gesammelte HW/NW der BSH-Vorausberechnung: neue ersetzen alte zum selben Ereignis (±1 h), älter als 62 Tage fällt weg.</summary>
+    internal static List<TideEreignis> ArchivFortschreiben(IReadOnlyList<TideEreignis> alt, IReadOnlyList<BshEreignis> neu, DateTimeOffset jetzt)
+    {
+        var grenze = jetzt.AddDays(-62);
+        var neue = neu.Select(e => new TideEreignis(e.Art, e.Zeit.ToUniversalTime(), Math.Round(e.AstroCm, 1))).ToList();
+        return [.. alt.Where(a => a.Zeit >= grenze && !neue.Any(n => n.Art == a.Art && Math.Abs((n.Zeit - a.Zeit).TotalHours) < 1))
+            .Concat(neue).OrderBy(e => e.Zeit)];
+    }
+
+    internal static IReadOnlyList<TideEreignis> LeseArchiv(string? json) =>
+        string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<TideEreignis>>(json, Json) ?? [];
+
+    internal static MondModell? LeseMond(string? json) =>
+        string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<MondModell>(json, Json);
 
     internal static IReadOnlyList<BshEreignis> LeseBsh(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<BshEreignis>>(json, Json) ?? [];

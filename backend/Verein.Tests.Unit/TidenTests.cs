@@ -101,4 +101,68 @@ public class TidenTests
     [Fact]
     public void Sonne_Polarnacht_liefert_nichts() =>
         Assert.Null(Sonne.Zeiten(new DateOnly(2026, 12, 21), 78.2, 15.6));
+
+    [Fact]
+    public void Mondlauf_Elongation_passt_zu_den_Mondphasen()
+    {
+        foreach (var (phase, zeit) in Mond.Phasen(Start, Start.AddDays(60)))
+        {
+            var soll = phase switch { Mondphase.Neumond => 0, Mondphase.ErstesViertel => 90, Mondphase.Vollmond => 180, _ => 270 };
+            var abw = Math.Abs(((Mondlauf.Elongation(zeit) - soll + 540) % 360) - 180);
+            Assert.True(abw < 1.5, $"{phase} {zeit:u}: {abw:0.00}°");
+        }
+    }
+
+    [Fact]
+    public void Mondlauf_Durchgaenge_im_Abstand_eines_halben_Mondtags_und_bei_Vollmond_um_Mitternacht()
+    {
+        const double laenge = 8.8;
+        var d = Mondlauf.Durchgaenge(Start, Start.AddDays(30), laenge);
+        Assert.InRange(d.Count, 57, 59);
+        var mittel = (d[^1] - d[0]).TotalHours / (d.Count - 1);
+        Assert.InRange(mittel, 12.35, 12.50);
+        Assert.All(d.Zip(d.Skip(1)), x => Assert.InRange((x.Second - x.First).TotalHours, 11.9, 13.0));
+
+        // Bei Vollmond steht der Mond um Mitternacht (Ortszeit nach der Sonne) im Süden, mittags unter dem Horizont im Norden.
+        var voll = Mond.Phasen(Start, Start.AddDays(30)).First(p => p.Phase == Mondphase.Vollmond).Zeit;
+        var naechster = d.MinBy(x => Math.Abs((x - voll).TotalHours));
+        var ortszeit = (naechster.UtcDateTime.TimeOfDay.TotalHours + (laenge / 15) + 24) % 12;
+        Assert.True(ortszeit < 1 || ortszeit > 11, $"Durchgang {naechster:u}, Ortszeit mod 12 = {ortszeit:0.00} h");
+    }
+
+    [Fact]
+    public void MondModell_findet_Hafenkonstanten_wieder()
+    {
+        var soll = new MondModell(8.0, 1.5, 7.8, 0.3, 0.2, 440, 140, 15, 150, 150, -10, 0.30, 2.25, 0, 0);
+        var ereignisse = soll.Ereignisse(Start, Start.AddDays(30));
+        var ist = MondModell.Anpassen(ereignisse, 8.0);
+        Assert.NotNull(ist);
+        Assert.InRange(ist.IntervallHw, 1.5 - 0.05, 1.5 + 0.05);
+        Assert.InRange(ist.IntervallNw, 7.8 - 0.05, 7.8 + 0.05);
+        Assert.InRange(ist.Verhaeltnis, 0.28, 0.32);
+        Assert.InRange(ist.AlterTage, 2.0, 2.5);
+
+        // Vorhersage für den Folgemonat: Zeiten auf wenige Minuten, Höhen auf wenige Zentimeter.
+        var vor = ist.Ereignisse(Start.AddDays(30), Start.AddDays(60));
+        var ref2 = soll.Ereignisse(Start.AddDays(30), Start.AddDays(60));
+        Assert.Equal(ref2.Count, vor.Count);
+        Assert.All(vor.Zip(ref2), x =>
+        {
+            Assert.Equal(x.Second.Art, x.First.Art);
+            Assert.InRange(Math.Abs((x.First.Zeit - x.Second.Zeit).TotalMinutes), 0, 6);
+            Assert.InRange(Math.Abs(x.First.Cm - x.Second.Cm), 0, 5);
+        });
+    }
+
+    [Fact]
+    public void MondModell_mit_wenigen_Tagen_nimmt_uebliche_Ungleichheit()
+    {
+        var soll = new MondModell(7.5, 0.8, 7.1, 0, 0, 370, 120, 0, 120, 130, 0, 0.22, 1.75, 0, 0);
+        var ist = MondModell.Anpassen(soll.Ereignisse(Start, Start.AddDays(6)), 7.5);
+        Assert.NotNull(ist);
+        Assert.Equal(MondModell.StandardVerhaeltnis, ist.Verhaeltnis);
+        Assert.Equal(MondModell.StandardAlterTage, ist.AlterTage);
+        Assert.InRange(ist.IntervallHw, 0.8 - 0.25, 0.8 + 0.25);
+        Assert.Null(MondModell.Anpassen(soll.Ereignisse(Start, Start.AddDays(1)), 7.5));
+    }
 }

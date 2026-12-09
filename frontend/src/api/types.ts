@@ -1147,6 +1147,8 @@ export interface TidenEreignis {
   vorhersageCm: number | null;
   /** true: BSH-Vorausberechnung, false: eigene Berechnung. */
   amtlich: boolean;
+  /** Nur Näherung aus dem Mondlauf (Hafen ohne harmonisches Modell). */
+  mond?: boolean;
 }
 
 export interface TidenKalender {
@@ -1165,6 +1167,8 @@ export interface TidenKalender {
   mond: TidenMond[];
   /** „BSH“ oder der BSH-Nachbarpegel, an dem die eigene Berechnung abgeglichen ist. */
   abgleichAn: string | null;
+  /** Näherung aus dem Mondlauf: abgeglichen an so vielen Tagen BSH-Vorhersage (null: nicht verwendet). */
+  mondTage: number | null;
 }
 
 export interface TidenMond { phase: 'Neumond' | 'ErstesViertel' | 'Vollmond' | 'LetztesViertel'; zeit: string }
@@ -1198,4 +1202,6 @@ export interface TidenTag {
   modellStand: string | null;
   amtlichBis: string | null;
   abgleichAn: string | null;
+  /** Näherung aus dem Mondlauf: abgeglichen an so vielen Tagen BSH-Vorhersage (null: nicht verwendet). */
+  mondTage: number | null;
 }

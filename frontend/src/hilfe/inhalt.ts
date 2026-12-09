@@ -185,6 +185,7 @@ export const hilfe: HilfeAbschnitt[] = [
           'Für die nächsten rund sechs Tage kommen die Werte aus der amtlichen Vorausberechnung des Bundesamts für Seeschifffahrt und Hydrographie (BSH); weicht die aktuelle Wasserstandsvorhersage wegen Wind ab, steht sie rot darunter („Vorhersage …“). Darüber steht der Vorhersagetext des BSH.',
           'Werte mit * hat die Vereinsverwaltung selbst berechnet (harmonische Analyse der Messwerte bzw. der gesammelten BSH-Vorausberechnung, täglich am BSH abgeglichen). Sie sind nicht amtlich: Abweichungen von 10–20 Minuten und einigen Dezimetern sind möglich, Wind kommt hinzu. Zur Navigation gelten die Gezeitentafeln und Vorhersagen des BSH.',
           'Bremen (Weserwehr) führt das BSH nicht. Dort rechnet die Vereinsverwaltung allein aus den Messwerten von PEGELONLINE und gleicht am BSH-Pegel Wilhelm-Kaisen-Brücke ab, der nur gut drei Kilometer entfernt liegt.',
+          'Werte mit ≈ sind nur eine Näherung aus dem Mondlauf – so, wie man Gezeiten früher aus dem Mondkalender bestimmt hat: Hochwasser kommt eine feste Zeit (die Hafenzeit) nach dem Durchgang des Mondes durch den Meridian, dazu Springtide nach Voll- und Neumond, Nipptide nach den Vierteln, außerdem Mondentfernung und -höhe. Die Hafenzeit gleicht die Vereinsverwaltung an der BSH-Vorhersage ab. Das gilt für Häfen ohne eigene Messwerte (Harlesiel, Bensersiel, Wyk) nach den Tagen der BSH-Vorhersage. Meist liegen die Werte auf 15 Minuten und 15 cm richtig, vereinzelt bis eine Stunde und einen halben Meter daneben.',
         ],
       },
       {
