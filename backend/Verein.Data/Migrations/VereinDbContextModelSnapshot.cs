@@ -1872,6 +1872,20 @@ namespace Verein.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("termine_mail");
 
+                    b.Property<string>("TidenHafen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tiden_hafen");
+
+                    b.Property<bool>("TidenStart")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tiden_start");
+
+                    b.Property<bool>("TidenWarnungen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tiden_warnungen");
+
                     b.Property<DateTimeOffset?>("ZuletztAktiv")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("zuletzt_aktiv");

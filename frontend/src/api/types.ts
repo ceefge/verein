@@ -658,6 +658,9 @@ export interface Einstellungen {
   chatMailUhrzeit: string;
   email: string;
   termineMail: boolean;
+  tidenStart: boolean;
+  tidenHafen: string;
+  tidenWarnungen: boolean;
 }
 
 export interface TerminAntwortInfo {
@@ -1106,6 +1109,33 @@ export interface Portrait {
 export interface TidenRevier {
   name: string;
   haefen: { id: string; name: string; kalender: boolean; bshStand: string | null; modellQuelle: string | null }[];
+}
+
+/** Amtliche Warnung des DWD (Gemeinde oder Küstengebiet, see). */
+export interface Wetterwarnung {
+  gebiet: string;
+  ereignis: string;
+  stufe: string;
+  rang: number;
+  text: string | null;
+  hinweis: string | null;
+  beginn: string | null;
+  ende: string | null;
+  see: boolean;
+}
+
+/** Startseite: nächste Hoch- und Niedrigwasser des gewählten Hafens, auf Wunsch mit Warnungen. */
+export interface TidenStart {
+  id: string;
+  name: string;
+  bezug: string;
+  ereignisse: TidenEreignis[];
+  bshText: string | null;
+  bshTextPegel: string | null;
+  warnungenAn: boolean;
+  warnungen: Wetterwarnung[] | null;
+  warnungenFehler: boolean;
+  kueste: string;
 }
 
 export interface TidenEreignis {

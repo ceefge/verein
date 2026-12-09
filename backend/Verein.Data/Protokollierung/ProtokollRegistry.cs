@@ -162,7 +162,7 @@ public static class ProtokollRegistry
         ["Text3"] = "Text Stufe 3", ["Begruendung"] = "Begründung", ["Uebergangen"] = "Übergangen", ["WunschLaenge"] = "Wunschlänge",
         ["WunschBreite"] = "Wunschbreite", ["WunschTiefgang"] = "Wunschtiefgang", ["BisLaenge"] = "Bis Länge", ["JeMeter"] = "Je Meter",
         ["PasswordHash"] = "Kennwort", ["TokenHash"] = "Token", ["ChatMail"] = "Chat-Mail", ["ChatMailUhrzeit"] = "Chat-Mail Uhrzeit",
-        ["TermineMail"] = "Termine per Mail", ["EignerId"] = "Eigner", ["GueltigBis"] = "Gültig bis", ["ErstelltVon"] = "Erstellt von",
+        ["TermineMail"] = "Termine per Mail", ["TidenStart"] = "Tiden auf der Startseite", ["TidenHafen"] = "Hafen für die Startseite", ["TidenWarnungen"] = "Wetterwarnungen auf der Startseite", ["EignerId"] = "Eigner", ["GueltigBis"] = "Gültig bis", ["ErstelltVon"] = "Erstellt von",
         ["GeprueftVon"] = "Geprüft von", ["GeprueftAm"] = "Geprüft am", ["ErfasstVon"] = "Erfasst von", ["ErfasstAm"] = "Erfasst am",
         ["GemeldetVon"] = "Gemeldet von", ["GemeldetAm"] = "Gemeldet am", ["ErledigtAm"] = "Erledigt am", ["VersendetAm"] = "Versendet am",
         ["KarenzTage"] = "Karenz (Tage)", ["AbstandTage"] = "Abstand (Tage)", ["FristTage"] = "Frist (Tage)",

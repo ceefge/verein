@@ -48,6 +48,8 @@ flowchart LR
     vapp -.->|Kommentar-Austausch, wenn aktiv| tapp
     vapp -->|SMTP| mail[Mailserver]
     vapp -->|Pegel| pegel[PEGELONLINE]
+    vapp -->|Tiden| bsh[BSH]
+    vapp -->|Warnungen| dwd[DWD-Geodienst]
 ```
 
 - Zwei getrennte Anwendungen mit **getrennten Datenbanken**. Sie teilen Code (Kern), aber keine Tabellen.
@@ -185,6 +187,11 @@ public interface IVereinModule
   linear verteilt. Sonnenauf-/-untergang aus der Lage des Pegels (`Verein.Core/Tiden/Sonne.cs`).
 - **Dienst:** `TidenDienst` alle 2 Stunden (BSH), Modell einmal täglich; Admins können unter Tiden „Jetzt aktualisieren“.
   Der Kalender reicht 31 Tage zurück und 120 Tage voraus. Anzeige stets in Europe/Berlin, Höhen über SKN.
+- **Startseite** (`GET /api/tiden/start`): je Konto einstellbar (`platform.konten.tiden_start/_hafen/_warnungen`, Voreinstellung
+  an, Bremen-Weserwehr, mit Warnungen) – die nächsten vier HW/NW, der BSH-Vorhersagetext (bei Pegeln ohne BSH der des Nachbarn)
+  und die Warnungen des DWD: Geodienst `maps.dwd.de/geoserver` (WFS, offene Daten), Ebene `Warnungen_Gemeinden` über die Lage
+  des Hafens und `Warnungen_Kueste` über das Küstengebiet aus `TidenKatalog.Kueste`. Übertragen werden nur die Koordinaten des
+  Hafens; Antworten 10 Minuten zwischengespeichert (`DwdWarnungen`), bei Ausfall Hinweis statt Fehler.
 - Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.
 
 ### 4.2 Datenbank

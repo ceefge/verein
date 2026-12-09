@@ -10,9 +10,9 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Übersicht',
     artikel: [
       {
-        id: 'start-ueberblick', titel: 'Was zeigt die Übersicht?', stichworte: ['startseite', 'dashboard', 'moin'],
+        id: 'start-ueberblick', titel: 'Was zeigt die Übersicht?', stichworte: ['startseite', 'dashboard', 'moin', 'tide', 'wetter', 'warnung', 'dwd', 'sturm'],
         text: [
-          'Die Übersicht ist deine Startseite nach der Anmeldung. Sie zeigt die nächsten Termine, deine Anmeldungen, ungelesene Chat-Nachrichten, deinen Stand bei den Arbeitsstunden, offene Beiträge und – wenn du ein Boot hast – deinen Liegeplatz bzw. deinen Platz auf der Warteliste.',
+          'Die Übersicht ist deine Startseite nach der Anmeldung. Ganz oben stehen die nächsten Hoch- und Niedrigwasser eines Hafens (voreingestellt Bremen-Weserwehr) mit den aktuellen Wetterwarnungen des Deutschen Wetterdienstes für den Hafen und sein Küstengebiet – ob und für welchen Hafen, stellst du unter Profil → „Einstellungen“ ein („Anpassen“ in der Kachel führt direkt hin). Darunter zeigt sie die nächsten Termine, deine Anmeldungen, ungelesene Chat-Nachrichten, deinen Stand bei den Arbeitsstunden, offene Beiträge und – wenn du ein Boot hast – deinen Liegeplatz bzw. deinen Platz auf der Warteliste.',
           'Welche Kacheln erscheinen, hängt von den eingeschalteten Modulen und deinen Rechten ab. Über die Links in den Kacheln („Zum Kalender →“, „Stunden erfassen →“ …) geht es direkt weiter.',
         ],
       },
@@ -411,7 +411,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'profil-daten', titel: 'Eigene Daten und Einstellungen', stichworte: ['profil', 'adresse', 'telefon', 'benachrichtigung', 'einstellungen'],
         text: [
           'Unter deinem Namen oben rechts findest du deine Stammdaten. Kontaktdaten (Anschrift, E-Mail, Telefon) kannst du selbst ändern; Name, Eintritt, Beitragsgruppe und Gruppen pflegt der Vorstand.',
-          'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst (nie, täglich um eine Uhrzeit, sofort) und ob du neue Termine per E-Mail bekommst.',
+          'Außerdem siehst du deine Beiträge, Arbeitsstunden und Boote. Unter „Einstellungen“ legst du fest, ob und wann du per Mail über neue Chat-Nachrichten informiert wirst (nie, täglich um eine Uhrzeit, sofort) und ob du neue Termine per E-Mail bekommst. Dort wählst du auch, ob die Startseite oben die Tiden eines Hafens zeigt, welchen Hafen und ob mit Wetterwarnungen des DWD.',
         ],
       },
       {

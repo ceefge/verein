@@ -42,6 +42,18 @@ public sealed class Konto
 
     /// <summary>Tag der letzten täglichen Zusammenfassung.</summary>
     public DateOnly? ChatMailLetzterTag { get; set; }
+
+    /// <summary>Voreinstellung für <see cref="TidenHafen"/>.</summary>
+    public const string StandardTidenHafen = "bremen_weserwehr";
+
+    /// <summary>Startseite: die nächsten Hoch- und Niedrigwasser von <see cref="TidenHafen"/> ganz oben zeigen.</summary>
+    public bool TidenStart { get; set; } = true;
+
+    /// <summary>Hafen für die Startseite (Kennung aus dem Tidenkalender).</summary>
+    public string TidenHafen { get; set; } = StandardTidenHafen;
+
+    /// <summary>Startseite: dazu die amtlichen Wetterwarnungen des DWD für den Hafen und sein Küstengebiet.</summary>
+    public bool TidenWarnungen { get; set; } = true;
 }
 
 public enum ChatMail

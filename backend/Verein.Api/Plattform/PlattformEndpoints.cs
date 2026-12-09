@@ -9,9 +9,11 @@ namespace Verein.Api.Plattform;
 /// <summary>Kontoeinstellungen (Benachrichtigungen) und Postausgang in der Verwaltung.</summary>
 public static class PlattformEndpoints
 {
-    public sealed record EinstellungenDto(ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail);
+    public sealed record EinstellungenDto(
+        ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail, bool TidenStart, string TidenHafen, bool TidenWarnungen);
 
-    public sealed record EinstellungenRequest(ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail);
+    public sealed record EinstellungenRequest(
+        ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen);
 
     public sealed record MailZeile(Guid Id, string An, string AnName, string Betreff, string Anlass, MailStatus Status, int Versuche,
         string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, int Anhaenge);
@@ -31,7 +33,8 @@ public static class PlattformEndpoints
         konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
-            return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email, k.TermineMail));
+            return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email,
+                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
@@ -39,6 +42,11 @@ public static class PlattformEndpoints
             if (req.ChatMail == ChatMail.Taeglich && !TimeOnly.TryParse(req.ChatMailUhrzeit, System.Globalization.CultureInfo.InvariantCulture, out uhrzeit))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["chatMailUhrzeit"] = ["Bitte eine Uhrzeit wie 16:00 angeben."] });
+            }
+
+            if (req.TidenHafen is { } hafenWunsch && Tiden.TidenKatalog.Finde(hafenWunsch) is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["tidenHafen"] = ["Diesen Hafen gibt es im Tidenkalender nicht."] });
             }
 
             var k = await db.Konten.FirstAsync(x => x.Id == user.KontoId(), ct);
@@ -54,6 +62,10 @@ public static class PlattformEndpoints
             {
                 k.TermineMail = termine;
             }
+
+            k.TidenStart = req.TidenStart ?? k.TidenStart;
+            k.TidenHafen = req.TidenHafen ?? k.TidenHafen;
+            k.TidenWarnungen = req.TidenWarnungen ?? k.TidenWarnungen;
 
             if (req.ChatMail == ChatMail.Taeglich)
             {

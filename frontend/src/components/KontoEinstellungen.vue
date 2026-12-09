@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { api } from '@/api/client';
-import type { ChatMailModus } from '@/api/types';
+import type { ChatMailModus, TidenRevier } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 
-/** Profil: Mail-Benachrichtigungen – ungelesene Chat-Nachrichten und neue Termine (mit Zu-/Absage per Link). */
+/**
+ * Profil: Startseite (Hoch- und Niedrigwasser eines Hafens, Wetterwarnungen) und Mail-Benachrichtigungen – ungelesene
+ * Chat-Nachrichten und neue Termine (mit Zu-/Absage per Link).
+ */
 const auth = useAuthStore();
-const f = reactive({ chatMail: 'Keine' as ChatMailModus, chatMailUhrzeit: '16:00', termineMail: false });
+const f = reactive({
+  chatMail: 'Keine' as ChatMailModus, chatMailUhrzeit: '16:00', termineMail: false,
+  tidenStart: true, tidenHafen: 'bremen_weserwehr', tidenWarnungen: true,
+});
+const reviere = ref<TidenRevier[]>([]);
 const email = ref('');
 const fehler = ref('');
 const meldung = ref('');
@@ -14,8 +21,12 @@ const meldung = ref('');
 onMounted(async () => {
   try {
     const e = await api.einstellungen();
-    Object.assign(f, { chatMail: e.chatMail, chatMailUhrzeit: e.chatMailUhrzeit, termineMail: e.termineMail });
+    Object.assign(f, {
+      chatMail: e.chatMail, chatMailUhrzeit: e.chatMailUhrzeit, termineMail: e.termineMail,
+      tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen,
+    });
     email.value = e.email;
+    if (auth.modulAktiv('tiden')) reviere.value = await api.tidenReviere();
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -35,13 +46,36 @@ async function speichern() {
 
 <template>
   <form class="card" @submit.prevent="speichern">
-    <h2 style="margin-top: 0">Benachrichtigungen per E-Mail</h2>
+    <h2 style="margin-top: 0">Einstellungen</h2>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
+
+    <template v-if="auth.modulAktiv('tiden')">
+      <h3>Startseite: Tiden</h3>
+      <label class="check">
+        <input v-model="f.tidenStart" type="checkbox" />
+        <span><strong>Nächste Hoch- und Niedrigwasser</strong> ganz oben auf der Startseite zeigen</span>
+      </label>
+      <div class="field hafen-wahl">
+        <label for="tiden-hafen">Hafen</label>
+        <select id="tiden-hafen" v-model="f.tidenHafen" :disabled="!f.tidenStart">
+          <optgroup v-for="r in reviere" :key="r.name" :label="r.name">
+            <option v-for="h in r.haefen" :key="h.id" :value="h.id">{{ h.name }}</option>
+          </optgroup>
+        </select>
+      </div>
+      <label class="check">
+        <input v-model="f.tidenWarnungen" type="checkbox" :disabled="!f.tidenStart" />
+        <span><strong>Wetterwarnungen dazu</strong> – amtliche Warnungen des Deutschen Wetterdienstes für den Ort des Hafens und die
+          Seewetterwarnungen für das zugehörige Küstengebiet (z. B. Starkwind, Sturm, Gewitter, Glätte)</span>
+      </label>
+    </template>
+
+    <h3>Benachrichtigungen per E-Mail</h3>
     <p class="small muted" style="margin-top: 0">Mails gehen an <strong>{{ email }}</strong>.</p>
 
     <template v-if="auth.modulAktiv('chat')">
-      <h3>Chat</h3>
+      <h4>Chat</h4>
       <p class="small muted" style="margin-top: 0">Mail, wenn im Chat Nachrichten an dich ungelesen bleiben.</p>
       <div class="optionen">
         <label class="check"><input v-model="f.chatMail" type="radio" value="Keine" /> <span><strong>Nie</strong> – nur in der App</span></label>
@@ -56,7 +90,7 @@ async function speichern() {
     </template>
 
     <template v-if="auth.modulAktiv('events')">
-      <h3>Termine</h3>
+      <h4>Termine</h4>
       <label class="check">
         <input v-model="f.termineMail" type="checkbox" />
         <span><strong>Neue Termine per E-Mail</strong> – mit Kalenderdatei zum Übernehmen in deinen Kalender. Bei Terminen mit Anmeldung
@@ -67,3 +101,8 @@ async function speichern() {
     <button class="btn" type="submit" style="margin-top: 1rem">Speichern</button>
   </form>
 </template>
+
+<style scoped>
+.hafen-wahl { max-width: 22rem; margin: .5rem 0 .6rem 1.6rem; }
+h4 { margin: .8rem 0 .3rem; }
+</style>

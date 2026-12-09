@@ -62,6 +62,21 @@ public static class TidenKatalog
 
     public static Eintrag? Finde(string id) => Haefen.FirstOrDefault(h => h.Id == id);
 
+    /// <summary>Küstengebiet der Seewetterwarnungen des DWD (Warngebiet), das für den Hafen und seine Ausfahrt gilt.</summary>
+    public static (long WarnzellenId, string Name) Kueste(Eintrag h)
+    {
+        ArgumentNullException.ThrowIfNull(h);
+        return h.Revier switch
+        {
+            "Weser" => (501000003, "Elbe-/Wesermündung"),
+            "Jade und Ostfriesland" when h.Id is "wilhelmshaven_alter_vorhafen" or "hooksielplate" => (501000003, "Elbe-/Wesermündung"),
+            "Jade und Ostfriesland" or "Ems" => (501000001, "Ostfriesische Küste"),
+            "Elbe" => (501000004, "Elbe von Hamburg bis Cuxhaven"),
+            _ when h.Id == "helgoland_binnenhafen" => (501000002, "Helgoland"),
+            _ => (501000005, "Nordfriesische Küste"),
+        };
+    }
+
     /// <summary>Fehlende Häfen anlegen, Namen/Revier/Reihenfolge nachziehen (Aktiv bleibt unberührt).</summary>
     public static async Task AbgleichenAsync(VereinDbContext db, CancellationToken ct)
     {

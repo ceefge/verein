@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag, TidenStart,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -276,7 +276,7 @@ export const api = {
 
   // Konto, Postausgang
   einstellungen: () => json<Einstellungen>('GET', '/api/konto/einstellungen'),
-  einstellungenSpeichern: (e: { chatMail: string; chatMailUhrzeit: string; termineMail: boolean }) => json<void>('PUT', '/api/konto/einstellungen', e),
+  einstellungenSpeichern: (e: Omit<Einstellungen, 'email'>) => json<void>('PUT', '/api/konto/einstellungen', e),
   terminAntwortInfo: (t: string) => json<TerminAntwortInfo>('GET', `/api/events/antwort${qs({ t })}`),
   terminAntworten: (token: string, zusage: boolean) => json<{ status: string }>('POST', '/api/events/antwort', { token, zusage }),
   mails: (p: { status?: string; anlass?: string; suche?: string; seite?: number }) => json<MailSeite>('GET', `/api/verwaltung/mails${qs(p)}`),
@@ -310,6 +310,8 @@ export const api = {
   benutzerAnlegen: (b: BenutzerEingabe) => json<{ id: string; kennwort: string }>('POST', '/api/verwaltung/benutzer', b),
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
+  /** Leer (undefined), wenn die Anzeige auf der Startseite abgeschaltet ist. */
+  tidenStart: () => json<TidenStart | undefined>('GET', '/api/tiden/start'),
   tidenReviere: () => json<TidenRevier[]>('GET', '/api/tiden'),
   tidenKalender: (id: string, von: string, bis: string) => json<TidenKalender>('GET', `/api/tiden/${encodeURIComponent(id)}${qs({ von, bis })}`),
   tidenTag: (id: string, datum: string) => json<TidenTag>('GET', `/api/tiden/${encodeURIComponent(id)}/tag${qs({ datum })}`),

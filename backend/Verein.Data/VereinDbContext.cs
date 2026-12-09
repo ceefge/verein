@@ -105,6 +105,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Name).HasMaxLength(200);
             e.HasMany(x => x.Rollen).WithOne().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.ChatMail).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.TidenHafen).HasMaxLength(100);
         });
         b.Entity<MailAusgang>(e =>
         {

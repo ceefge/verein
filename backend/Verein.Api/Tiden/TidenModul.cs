@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
@@ -31,6 +32,11 @@ public sealed class TidenModul : IVereinModul
             c.Timeout = TimeSpan.FromSeconds(60);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
         });
+        services.AddHttpClient<DwdWarnungen>(c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(15);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
+        });
         services.AddHostedService<TidenDienst>();
     }
 
@@ -55,8 +61,17 @@ public sealed class TidenModul : IVereinModul
         DateTimeOffset? SonnenUntergang, IReadOnlyList<PunktDto> Punkte, IReadOnlyList<EreignisDto> Ereignisse, IReadOnlyList<MondDto> Mond,
         string? BshText, DateTimeOffset? BshStand, string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, string? AbgleichAn);
 
+    /// <summary>
+    /// Startseite: die nächsten Hoch- und Niedrigwasser des gewählten Hafens, auf Wunsch mit Wetterwarnungen des DWD
+    /// (<c>Warnungen</c> ist <c>null</c>, wenn sie abgeschaltet oder gerade nicht abrufbar sind – dann <c>WarnungenFehler</c>).
+    /// </summary>
+    public sealed record StartDto(
+        string Id, string Name, string Bezug, IReadOnlyList<EreignisDto> Ereignisse, string? BshText, string? BshTextPegel,
+        bool WarnungenAn, IReadOnlyList<Wetterwarnung>? Warnungen, bool WarnungenFehler, string Kueste);
+
     public void MapEndpoints(RouteGroupBuilder group)
     {
+        group.MapGet("/start", StartAsync);
         group.MapGet("", async (VereinDbContext db, CancellationToken ct) =>
         {
             var pegel = await db.TidePegel.AsNoTracking().Where(p => p.Aktiv).OrderBy(p => p.Reihenfolge).ToListAsync(ct);
@@ -69,6 +84,48 @@ public sealed class TidenModul : IVereinModul
         group.MapPost("/aktualisieren", async (VereinDbContext db, TidenQuellen q, TimeProvider clock, CancellationToken ct) =>
             Results.Ok(new { aktualisiert = await TidenDienst.AlleAktualisierenAsync(db, q, clock.GetUtcNow(), true, ct) }))
             .RequireRecht(Rechte.SystemModule);
+    }
+
+    private static async Task<IResult> StartAsync(ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, DwdWarnungen dwd,
+        CancellationToken ct)
+    {
+        var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
+        if (!k.TidenStart)
+        {
+            return Results.NoContent();
+        }
+
+        var p = await db.TidePegel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == k.TidenHafen && x.Aktiv, ct)
+                ?? await db.TidePegel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == Konto.StandardTidenHafen && x.Aktiv, ct);
+        var eintrag = p is null ? null : TidenKatalog.Finde(p.Id);
+        if (p is null || eintrag is null)
+        {
+            return Results.NoContent();
+        }
+
+        var jetzt = zeit.Jetzt;
+        var kal = Kalender(p, zeit.Heute, zeit.Heute.AddDays(2), zeit.Zone);
+        var naechste = kal.Ereignisse.Where(e => e.Zeit >= jetzt).Take(4).ToList();
+
+        // Pegel ohne eigene BSH-Vorhersage: Text des Nachbarpegels, von dem auch das Seekartennull stammt.
+        string? text = p.BshText, textPegel = null;
+        if (text is null && eintrag.SknVon is { } nachbarId
+            && await db.TidePegel.AsNoTracking().Where(x => x.Id == nachbarId).Select(x => new { x.Name, x.BshText }).FirstOrDefaultAsync(ct) is
+            { BshText: { } t } nachbar)
+        {
+            text = t;
+            textPegel = nachbar.Name;
+        }
+
+        var kueste = TidenKatalog.Kueste(eintrag);
+        IReadOnlyList<Wetterwarnung>? warnungen = null;
+        if (k.TidenWarnungen)
+        {
+            warnungen = await dwd.FuerAsync(p.Breite, p.Laenge, kueste.WarnzellenId, ct);
+        }
+
+        return Results.Ok(new StartDto(p.Id, p.Name, kal.Bezug, naechste, text, textPegel, k.TidenWarnungen, warnungen,
+            k.TidenWarnungen && warnungen is null, kueste.Name));
     }
 
     private static async Task<IResult> KalenderAsync(string id, DateOnly? von, DateOnly? bis, VereinDbContext db, Vereinszeit zeit,
