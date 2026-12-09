@@ -12,7 +12,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'start-ueberblick', titel: 'Was zeigt die Übersicht?', stichworte: ['startseite', 'dashboard', 'moin', 'tide', 'wetter', 'warnung', 'dwd', 'sturm'],
         text: [
-          'Die Übersicht ist deine Startseite nach der Anmeldung. Ganz oben stehen die nächsten Hoch- und Niedrigwasser eines Hafens (voreingestellt Bremen-Weserwehr) mit den aktuellen Wetterwarnungen des Deutschen Wetterdienstes für den Hafen und sein Küstengebiet – ob und für welchen Hafen, stellst du unter Profil → „Einstellungen“ ein („Anpassen“ in der Kachel führt direkt hin). Darunter zeigt sie die nächsten Termine, deine Anmeldungen, ungelesene Chat-Nachrichten, deinen Stand bei den Arbeitsstunden, offene Beiträge und – wenn du ein Boot hast – deinen Liegeplatz bzw. deinen Platz auf der Warteliste.',
+          'Die Übersicht ist deine Startseite nach der Anmeldung. Ganz oben stehen kurz die nächsten Hoch- und Niedrigwasser eines Hafens (voreingestellt Bremen-Weserwehr), darunter – nur wenn es welche gibt – die Wetterwarnungen des Deutschen Wetterdienstes für den Hafen und sein Küstengebiet. Ein Klick auf „Tiden …“ öffnet den Tidenkalender mit allen Erklärungen. Ob und für welchen Hafen, stellst du unter Profil → „Einstellungen“ ein. Darunter zeigt sie die nächsten Termine, deine Anmeldungen, ungelesene Chat-Nachrichten, deinen Stand bei den Arbeitsstunden, offene Beiträge und – wenn du ein Boot hast – deinen Liegeplatz bzw. deinen Platz auf der Warteliste.',
           'Welche Kacheln erscheinen, hängt von den eingeschalteten Modulen und deinen Rechten ab. Über die Links in den Kacheln („Zum Kalender →“, „Stunden erfassen →“ …) geht es direkt weiter.',
         ],
       },

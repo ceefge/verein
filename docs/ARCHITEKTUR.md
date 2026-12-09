@@ -198,7 +198,9 @@ public interface IVereinModule
   an, Bremen-Weserwehr, mit Warnungen) – die nächsten vier HW/NW, der BSH-Vorhersagetext (bei Pegeln ohne BSH der des Nachbarn)
   und die Warnungen des DWD: Geodienst `maps.dwd.de/geoserver` (WFS, offene Daten), Ebene `Warnungen_Gemeinden` über die Lage
   des Hafens und `Warnungen_Kueste` über das Küstengebiet aus `TidenKatalog.Kueste`. Übertragen werden nur die Koordinaten des
-  Hafens; Antworten 10 Minuten zwischengespeichert (`DwdWarnungen`), bei Ausfall Hinweis statt Fehler.
+  Hafens. Der Geodienst braucht je Abfrage oft 4–6 s: `DwdWarnungenDienst` holt die Warnungen der gewählten Häfen alle 10 Minuten
+  im Hintergrund (beide Abfragen parallel), die Startseite liest aus dem Zwischenspeicher; scheitert ein Abruf, gilt das letzte
+  Ergebnis noch eine Stunde. Die Kachel ist knapp gehalten (HW/NW, Warnungen nur wenn vorhanden), Erklärungen im Tidenkalender.
 - Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.
 
 ### 4.2 Datenbank

@@ -34,10 +34,11 @@ public sealed class TidenModul : IVereinModul
         });
         services.AddHttpClient<DwdWarnungen>(c =>
         {
-            c.Timeout = TimeSpan.FromSeconds(15);
+            c.Timeout = TimeSpan.FromSeconds(40);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
         });
         services.AddHostedService<TidenDienst>();
+        services.AddHostedService<DwdWarnungenDienst>();
     }
 
     public sealed record PegelKurz(string Id, string Name, bool Kalender, DateTimeOffset? BshStand, string? ModellQuelle);
@@ -123,7 +124,9 @@ public sealed class TidenModul : IVereinModul
         IReadOnlyList<Wetterwarnung>? warnungen = null;
         if (k.TidenWarnungen)
         {
-            warnungen = await dwd.FuerAsync(p.Breite, p.Laenge, kueste.WarnzellenId, ct);
+            // Normalerweise aus dem Zwischenspeicher (Hintergrunddienst); nur nach einem Hafenwechsel wird hier gewartet.
+            warnungen = DwdWarnungen.Gespeichert(p.Breite, p.Laenge, kueste.WarnzellenId, jetzt, DwdWarnungen.Anzeigbar)
+                        ?? await dwd.FuerAsync(p.Breite, p.Laenge, kueste.WarnzellenId, ct);
         }
 
         return Results.Ok(new StartDto(p.Id, p.Name, kal.Bezug, naechste, text, textPegel, k.TidenWarnungen, warnungen,

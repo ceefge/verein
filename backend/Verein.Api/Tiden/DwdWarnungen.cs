@@ -11,44 +11,79 @@ public sealed record Wetterwarnung(
 
 /// <summary>
 /// Aktuelle Warnungen des DWD aus seinem Geodienst (offene Daten, GeoNutzV): Warnungen der Gemeinde, in der ein Hafen liegt,
-/// und Seewetterwarnungen des zugehörigen Küstengebiets. Übertragen werden nur die Koordinaten des Hafens; die Antworten werden
-/// einige Minuten zwischengespeichert, damit nicht jeder Aufruf der Startseite den DWD fragt.
+/// und Seewetterwarnungen des zugehörigen Küstengebiets. Übertragen werden nur die Koordinaten des Hafens. Der Dienst antwortet
+/// oft erst nach einigen Sekunden; deshalb holt <see cref="DwdWarnungenDienst"/> die Warnungen der gewählten Häfen alle
+/// 10 Minuten im Hintergrund, und die Startseite liest sie aus dem Zwischenspeicher. Scheitert ein Abruf, gilt das letzte Ergebnis
+/// noch eine Stunde.
 /// </summary>
 public sealed partial class DwdWarnungen(HttpClient http, TimeProvider uhr, ILogger<DwdWarnungen> log)
 {
     public const string Basis = "https://maps.dwd.de/geoserver/dwd/ows";
-    private static readonly TimeSpan Gueltig = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan GueltigNachFehler = TimeSpan.FromMinutes(2);
-    private static readonly ConcurrentDictionary<string, (DateTimeOffset Zeit, IReadOnlyList<Wetterwarnung>? Liste)> Zwischenspeicher = new();
+
+    /// <summary>So lange gilt ein Ergebnis als frisch (der Hintergrunddienst holt alle 10 Minuten neu).</summary>
+    public static readonly TimeSpan Frisch = TimeSpan.FromMinutes(9);
+
+    /// <summary>So lange darf die Startseite ein Ergebnis ohne neuen Abruf zeigen.</summary>
+    public static readonly TimeSpan Anzeigbar = TimeSpan.FromMinutes(30);
+
+    /// <summary>So lange ersetzt das letzte Ergebnis einen gescheiterten Abruf.</summary>
+    private static readonly TimeSpan Ersatz = TimeSpan.FromHours(1);
+
+    private static readonly TimeSpan PauseNachFehler = TimeSpan.FromMinutes(2);
+
+    private sealed record Eintrag(IReadOnlyList<Wetterwarnung>? Liste, DateTimeOffset? Erfolg, DateTimeOffset? Fehlschlag);
+
+    private static readonly ConcurrentDictionary<string, Eintrag> Zwischenspeicher = new();
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private const string Felder = "AREADESC,EVENT,SEVERITY,STATUS,MSGTYPE,DESCRIPTION,INSTRUCTION,ONSET,EXPIRES,IDENTIFIER";
 
-    /// <summary>Warnungen für einen Hafen, nach Schwere sortiert; <c>null</c>, wenn der DWD gerade nicht erreichbar ist.</summary>
+    private static string Schluessel(double? breite, double? laenge, long kuestenZelle) =>
+        string.Create(Inv, $"{breite:0.0000}|{laenge:0.0000}|{kuestenZelle}");
+
+    /// <summary>Zwischengespeicherte Warnungen, wenn höchstens <paramref name="hoechstens"/> alt – sonst <c>null</c>.</summary>
+    public static IReadOnlyList<Wetterwarnung>? Gespeichert(double? breite, double? laenge, long kuestenZelle, DateTimeOffset jetzt,
+        TimeSpan hoechstens) =>
+        Zwischenspeicher.TryGetValue(Schluessel(breite, laenge, kuestenZelle), out var e) && e.Erfolg is { } erfolg && jetzt - erfolg <= hoechstens
+            ? Abgelaufene(e.Liste!, jetzt)
+            : null;
+
+    private static List<Wetterwarnung> Abgelaufene(IReadOnlyList<Wetterwarnung> liste, DateTimeOffset jetzt) =>
+        [.. liste.Where(w => w.Ende is null || w.Ende > jetzt)];
+
+    /// <summary>
+    /// Warnungen für einen Hafen, nach Schwere sortiert; <c>null</c>, wenn der DWD nicht erreichbar ist und auch kein Ergebnis der
+    /// letzten Stunde vorliegt.
+    /// </summary>
     public async Task<IReadOnlyList<Wetterwarnung>?> FuerAsync(double? breite, double? laenge, long kuestenZelle, CancellationToken ct)
     {
-        var schluessel = string.Create(Inv, $"{breite:0.0000}|{laenge:0.0000}|{kuestenZelle}");
+        var schluessel = Schluessel(breite, laenge, kuestenZelle);
         var jetzt = uhr.GetUtcNow();
-        if (Zwischenspeicher.TryGetValue(schluessel, out var e) && jetzt - e.Zeit < (e.Liste is null ? GueltigNachFehler : Gueltig))
+        Zwischenspeicher.TryGetValue(schluessel, out var alt);
+        if (alt?.Erfolg is { } erfolg && jetzt - erfolg < Frisch)
         {
-            return e.Liste;
+            return Abgelaufene(alt.Liste!, jetzt);
         }
 
-        IReadOnlyList<Wetterwarnung>? liste;
+        if (alt?.Fehlschlag is { } fehlschlag && jetzt - fehlschlag < PauseNachFehler)
+        {
+            return Gespeichert(breite, laenge, kuestenZelle, jetzt, Ersatz);
+        }
+
         try
         {
-            var alle = new List<Wetterwarnung>();
-            if (breite is { } b && laenge is { } l)
-            {
+            // Beide Abfragen gleichzeitig: der Dienst braucht für jede einige Sekunden.
+            var kueste = AbfragenAsync("dwd:Warnungen_Kueste", string.Create(Inv, $"WARNCELLID={kuestenZelle}"), true, ct);
+            var gemeinde = breite is { } b && laenge is { } l
                 // Achsenfolge des Dienstes in EPSG:4326: Breite, Länge.
-                alle.AddRange(await AbfragenAsync("dwd:Warnungen_Gemeinden", string.Create(Inv, $"INTERSECTS(THE_GEOM,POINT({b} {l}))"), false, ct));
-            }
-
-            alle.AddRange(await AbfragenAsync("dwd:Warnungen_Kueste", string.Create(Inv, $"WARNCELLID={kuestenZelle}"), true, ct));
-            liste = alle
-                .Where(w => w.Ende is null || w.Ende > jetzt)
+                ? AbfragenAsync("dwd:Warnungen_Gemeinden", string.Create(Inv, $"INTERSECTS(THE_GEOM,POINT({b} {l}))"), false, ct)
+                : Task.FromResult(new List<Wetterwarnung>());
+            await Task.WhenAll(kueste, gemeinde);
+            var liste = (await gemeinde).Concat(await kueste)
                 .OrderByDescending(w => w.Rang).ThenBy(w => w.See).ThenBy(w => w.Beginn)
                 .ToList();
+            Zwischenspeicher[schluessel] = new Eintrag(liste, jetzt, null);
+            return Abgelaufene(liste, jetzt);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException
                                        or InvalidOperationException)
@@ -59,11 +94,9 @@ public sealed partial class DwdWarnungen(HttpClient http, TimeProvider uhr, ILog
             }
 
             NichtAbrufbar(log, ex);
-            liste = null;
+            Zwischenspeicher[schluessel] = (alt ?? new Eintrag(null, null, null)) with { Fehlschlag = jetzt };
+            return Gespeichert(breite, laenge, kuestenZelle, jetzt, Ersatz);
         }
-
-        Zwischenspeicher[schluessel] = (jetzt, liste);
-        return liste;
     }
 
     private async Task<List<Wetterwarnung>> AbfragenAsync(string ebene, string filter, bool see, CancellationToken ct)

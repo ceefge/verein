@@ -43,7 +43,6 @@ function warnZeit(w: { beginn: string | null; ende: string | null }) {
   if (w.beginn && new Date(w.beginn) > new Date()) return w.ende ? `${t(w.beginn)} bis ${t(w.ende)}` : `ab ${t(w.beginn)}`;
   return w.ende ? `bis ${t(w.ende)}` : '';
 }
-const warnOrte = computed(() => (tiden.value ? `${tiden.value.name} und ${tiden.value.kueste}` : ''));
 
 const meinePlaetze = computed(() => hafen.value?.belegungen.filter((b) => b.von <= heute && (!b.bis || b.bis >= heute)) ?? []);
 
@@ -69,39 +68,23 @@ onMounted(async () => {
   <div class="container">
     <h1>Moin, {{ auth.konto?.name.split(' ')[0] }}!<SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
-    <section v-if="tiden" class="card tiden-start" aria-labelledby="tiden-start-titel">
-      <div class="tiden-kopf">
-        <h2 id="tiden-start-titel">Tiden {{ tiden.name }}</h2>
-        <RouterLink :to="`/tiden?hafen=${tiden.id}&ansicht=verlauf`" class="small">Tagesverlauf →</RouterLink>
-      </div>
+    <section v-if="tiden" class="card tiden-start" aria-label="Tiden">
+      <RouterLink :to="`/tiden?hafen=${tiden.id}&ansicht=verlauf`" class="tiden-kopf" title="Zum Tidenkalender">
+        Tiden {{ tiden.name }} →
+      </RouterLink>
       <ul v-if="tiden.ereignisse.length" class="tiden-liste">
         <li v-for="e in tiden.ereignisse" :key="e.zeit">
           <span class="art" :class="e.art">{{ e.art }}</span>
-          <span class="wann">{{ tidenTag(e.zeit) }} <strong>{{ tidenUhr(e.zeit) }}</strong></span>
+          <span class="wann">{{ tidenTag(e.zeit) === 'heute' ? '' : `${tidenTag(e.zeit)} ` }}<strong>{{ tidenUhr(e.zeit) }}</strong></span>
           <span class="hoehe">{{ e.mond ? '≈' : '' }}{{ tidenMeter(e.vorhersageCm ?? e.cm) }} m{{ e.amtlich || e.mond ? '' : '*' }}</span>
         </li>
       </ul>
-      <p v-else class="muted small">Für diesen Hafen liegen gerade keine Daten vor.</p>
-
-      <template v-if="tiden.warnungenAn">
-        <ul v-if="tiden.warnungen?.length" class="warnungen">
-          <li v-for="(w, i) in tiden.warnungen" :key="i" :class="`stufe-${w.rang}`">
-            <div><strong>{{ w.ereignis }}</strong> <span class="small">· {{ w.stufe }} · {{ w.gebiet }}</span></div>
-            <div v-if="w.text" class="small">{{ w.text }}</div>
-            <div v-if="warnZeit(w)" class="small muted">{{ warnZeit(w) }}</div>
-          </li>
-        </ul>
-        <p v-else-if="tiden.warnungenFehler" class="small muted">Die Warnungen des Deutschen Wetterdienstes sind gerade nicht abrufbar.</p>
-        <p v-else class="small muted">Keine Wetterwarnungen für {{ warnOrte }}.</p>
-      </template>
-      <p v-if="tiden.bshText" class="small muted bsh">
-        <strong>Wasserstand (BSH<template v-if="tiden.bshTextPegel">, {{ tiden.bshTextPegel }}</template>):</strong> {{ tiden.bshText }}
-      </p>
-      <p class="small muted quelle">
-        Höhen über {{ tiden.bezug === 'SKN' ? 'Seekartennull' : 'Pegelnull' }}, mit Windeinfluss, soweit das BSH ihn vorhersagt; * eigene Berechnung<template v-if="tiden.ereignisse.some((e) => e.mond)">, ≈ grobe Näherung aus dem Mondlauf</template>.
-        Nicht zur Navigation.<template v-if="tiden.warnungenAn"> Warnungen: Deutscher Wetterdienst.</template>{{ ' ' }}
-        <RouterLink to="/profil?tab=einstellungen">Anpassen</RouterLink>
-      </p>
+      <ul v-if="tiden.warnungen?.length" class="warnungen">
+        <li v-for="(w, i) in tiden.warnungen" :key="i" :class="`stufe-${w.rang}`" :title="w.stufe">
+          <strong>{{ w.ereignis }}</strong>{{ ' ' }}{{ w.gebiet }}<template v-if="w.text"> · {{ w.text }}</template><template
+            v-if="warnZeit(w)"> · {{ warnZeit(w) }}</template>
+        </li>
+      </ul>
     </section>
     <div class="grid">
       <section v-if="auth.modulAktiv('events')" class="card">
@@ -171,21 +154,19 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.tiden-start { margin-bottom: 1rem; }
-.tiden-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.tiden-kopf h2 { margin: 0 0 .5rem; }
-.tiden-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem 1.2rem; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); }
-.tiden-liste li { display: flex; align-items: baseline; gap: .45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.art { display: inline-block; min-width: 1.9rem; font-size: .75rem; font-weight: 700; border-radius: 4px; text-align: center; padding: 0 .2rem; }
+.tiden-start { margin-bottom: 1rem; padding: .6rem .9rem; }
+.tiden-kopf { display: inline-block; font-weight: 600; color: var(--navy); text-decoration: none; margin-bottom: .35rem; }
+.tiden-kopf:hover { text-decoration: underline; }
+.tiden-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.tiden-liste li { display: flex; align-items: baseline; gap: .3rem; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .92rem; }
+.art { display: inline-block; min-width: 1.7rem; font-size: .7rem; font-weight: 700; border-radius: 4px; text-align: center; padding: 0 .2rem; }
 .art.HW { background: var(--navy); color: #fff; }
 .art.NW { background: #dfe6eb; color: var(--navy); }
 .wann { color: var(--navy); }
 .hoehe { color: var(--muted); }
-.warnungen { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; gap: .4rem; }
-.warnungen li { border-left: 5px solid #ffeb3b; background: #fffbe6; padding: .4rem .6rem; border-radius: 0 6px 6px 0; }
+.warnungen { list-style: none; margin: .45rem 0 0; padding: 0; display: grid; gap: .25rem; }
+.warnungen li { border-left: 4px solid #ffeb3b; background: #fffbe6; padding: .2rem .5rem; border-radius: 0 6px 6px 0; font-size: .85rem; }
 .warnungen li.stufe-2 { border-left-color: #fb8c00; background: #fff3e0; }
 .warnungen li.stufe-3 { border-left-color: #e53935; background: #fdecea; }
 .warnungen li.stufe-4 { border-left-color: #880e4f; background: #f8e1ec; }
-.bsh { margin: .6rem 0 0; }
-.quelle { margin: .6rem 0 0; }
 </style>

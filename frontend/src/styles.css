@@ -54,6 +54,9 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 .75rem; }
 .card + .card { margin-top: 1rem; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .grid > .card + .card { margin-top: 0; }
+/* Lange Wörter (z. B. Links in Chat-Vorschauen) dürfen die Seite auf dem Handy nicht verbreitern. */
+.grid > * { min-width: 0; }
+.card { overflow-wrap: break-word; }
 .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .stack > * + * { margin-top: .75rem; }
