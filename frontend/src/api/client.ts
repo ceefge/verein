@@ -366,7 +366,7 @@ export const api = {
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),
-  kommentareAlle: () => json<KommentarFeed[]>('GET', '/api/kommentare/alle'),
+  kommentareAlle: (anzahl?: number) => json<KommentarFeed[]>('GET', `/api/kommentare/alle${qs({ anzahl })}`),
   kommentarSchreiben: (thema: string, text: string, elternId?: string) => json<KommentarThema>('POST', '/api/kommentare', { thema, text, elternId: elternId ?? null }),
   kommentarAendern: (id: string, text: string) => json<KommentarThema>('PUT', `/api/kommentare/${id}`, { text }),
   kommentarLoeschen: (id: string) => json<KommentarThema>('DELETE', `/api/kommentare/${id}`),

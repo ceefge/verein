@@ -66,7 +66,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
-          'Ganz oben in der Kanalliste steht „Kommentare“: Dort laufen alle Kommentare aus den [K]-Symbolen der Menüpunkte im Zeitablauf ein – älteste oben, neueste unten, mit dem Menüpunkt, zu dem sie gehören. Ein Klick auf einen Kommentar öffnet das Gespräch zum Antworten.',
+          'In der Kanalliste steht auch „Kommentare“ – eingereiht nach dem Zeitpunkt des letzten Kommentars zwischen den Kanälen, mit der Zahl neuer Kommentare. Dort laufen alle Kommentare aus den [K]-Symbolen der Menüpunkte im Zeitablauf ein, älteste oben, jeweils mit dem Menüpunkt, zu dem sie gehören; ein Klick öffnet das Gespräch zum Antworten. Unter der Kanalliste blendest du das mit „[K]-Kommentare im Chat zeigen“ für dich ein oder aus.',
           'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
         ],
       },

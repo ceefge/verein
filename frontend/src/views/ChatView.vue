@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { KommentarFeed, Nachricht, Person } from '@/api/types';
+import type { Kanal, KommentarFeed, Nachricht, Person } from '@/api/types';
 import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
@@ -31,8 +31,47 @@ const zeigeSuche = ref(false);
 
 const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
 
-/** Pseudo-Kanal „Kommentare“: alle [K]-Kommentare im Zeitablauf, älteste oben wie im Chat. */
+/** Pseudo-Kanal „Kommentare“: alle [K]-Kommentare im Zeitablauf, älteste oben wie im Chat.
+ *  Steht nach letzter Aktivität zwischen den Kanälen; jeder blendet ihn für sich ein oder aus (im Browser gemerkt). */
 const KOMMENTARE = 'kommentare';
+const kommentareImChat = ref(localStorage.getItem('verein.chat.kommentare') !== '0');
+const gesehenSeit = ref(localStorage.getItem('verein.chat.kommentare.gesehen') ?? '');
+const neueste = ref<KommentarFeed[]>([]);
+const kommentarKopf = computed(() => neueste.value[0] ?? null);
+const kommentareUngelesen = computed(() => neueste.value.filter((z) => !z.eigener && z.erstelltAm > gesehenSeit.value).length);
+
+async function kommentarVorschauLaden() {
+  if (!kommentareImChat.value) return;
+  neueste.value = await api.kommentareAlle(50).catch(() => []);
+  // Beim ersten Mal nicht alle alten als neu zählen.
+  if (!gesehenSeit.value && neueste.value[0]) kommentareGesehen();
+}
+
+function kommentareGesehen() {
+  const t = neueste.value[0]?.erstelltAm ?? kommentare.value.at(-1)?.erstelltAm ?? new Date().toISOString();
+  if (t > gesehenSeit.value) {
+    gesehenSeit.value = t;
+    localStorage.setItem('verein.chat.kommentare.gesehen', t);
+  }
+}
+
+watch(kommentareImChat, async (an) => {
+  localStorage.setItem('verein.chat.kommentare', an ? '1' : '0');
+  if (an) await kommentarVorschauLaden();
+  else if (props.kanalId === KOMMENTARE) await router.push('/chat');
+});
+
+/** Kanalliste mit eingereihtem Eintrag „Kommentare“: Vereinskanal bleibt oben, danach nach letzter Aktivität. */
+type ListenEintrag = { art: 'kanal'; kanal: Kanal } | { art: 'kommentare' };
+const kanalListe = computed<ListenEintrag[]>(() => {
+  const liste: ListenEintrag[] = chat.kanaele.map((k) => ({ art: 'kanal', kanal: k }));
+  if (!kommentareImChat.value) return liste;
+  const zeit = kommentarKopf.value?.erstelltAm ?? '';
+  let i = liste.findIndex((e) => e.art === 'kanal' && e.kanal.art !== 'Verein' && (e.kanal.letzteZeit ?? '') < zeit);
+  if (i < 0) i = liste.length;
+  liste.splice(i, 0, { art: 'kommentare' });
+  return liste;
+});
 const kommentarAnsicht = computed(() => props.kanalId === KOMMENTARE);
 const kommentare = ref<KommentarFeed[]>([]);
 const kommentarOffen = ref<{ thema: string; titel: string } | null>(null);
@@ -41,6 +80,8 @@ const kommentarTitel = (thema: string) => (thema.startsWith('seite:') ? hilfeAbs
 async function kommentareLaden(runter = true) {
   try {
     kommentare.value = (await api.kommentareAlle()).slice().reverse();
+    neueste.value = kommentare.value.slice(-50).reverse();
+    kommentareGesehen();
     if (runter) await nachUnten();
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -78,6 +119,10 @@ async function oeffnen() {
   if (!props.kanalId) return;
   if (kommentarAnsicht.value) {
     chat.aktiverKanal = null;
+    if (!kommentareImChat.value) {
+      await router.replace('/chat');
+      return;
+    }
     await kommentareLaden();
     return;
   }
@@ -183,6 +228,7 @@ onMounted(() => {
     }
   }));
   void chat.ladeKanaele();
+  void kommentarVorschauLaden();
 });
 onUnmounted(() => {
   abmelden.forEach((f) => f());
@@ -208,13 +254,22 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
       </div>
       <p v-if="!chat.verbunden" class="small muted">⚠ Keine Live-Verbindung – Nachrichten werden beim Öffnen geladen.</p>
       <ul class="liste">
-        <li :class="{ aktiv: kommentarAnsicht }">
+        <template v-for="e in kanalListe" :key="e.art === 'kanal' ? e.kanal.id : KOMMENTARE">
+        <li v-if="e.art === 'kommentare'" :class="{ aktiv: kommentarAnsicht }">
           <RouterLink :to="`/chat/${KOMMENTARE}`" class="kanal-link">
-            <span class="row" style="gap: .4rem"><strong>Kommentare</strong><span class="tag" style="margin: 0">[K]</span></span>
-            <span class="small muted vorschau">Alle Kommentare zu den Menüpunkten im Zeitablauf</span>
+            <span class="row" style="gap: .4rem">
+              <strong>Kommentare</strong>
+              <span class="tag" style="margin: 0">[K]</span>
+              <span class="spacer"></span>
+              <span v-if="kommentareUngelesen" class="badge">{{ kommentareUngelesen }}</span>
+            </span>
+            <span class="small muted vorschau">
+              <template v-if="kommentarKopf">{{ fmtRelativ(kommentarKopf.erstelltAm) }} · {{ kommentarKopf.autor }}: {{ kommentarKopf.text }}</template>
+              <template v-else>Kommentare zu den Menüpunkten</template>
+            </span>
           </RouterLink>
         </li>
-        <li v-for="k in chat.kanaele" :key="k.id" :class="{ aktiv: k.id === kanalId }">
+        <li v-else-if="e.art === 'kanal'" v-for="k in [e.kanal]" :key="k.id" :class="{ aktiv: k.id === kanalId }">
           <RouterLink :to="`/chat/${k.id}`" class="kanal-link">
             <span class="row" style="gap: .4rem">
               <strong>{{ k.name }}</strong>
@@ -227,7 +282,11 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             </span>
           </RouterLink>
         </li>
+        </template>
       </ul>
+      <label class="check small muted" style="margin-top: .75rem">
+        <input v-model="kommentareImChat" type="checkbox" /> [K]-Kommentare im Chat zeigen
+      </label>
     </aside>
 
     <section class="verlauf-box card">
