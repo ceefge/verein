@@ -2,12 +2,14 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Nachricht, Person } from '@/api/types';
+import type { KommentarFeed, Nachricht, Person } from '@/api/types';
 import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
+import KommentarDialog from '@/components/KommentarDialog.vue';
+import { hilfeAbschnitt } from '@/hilfe/inhalt';
 
 const props = defineProps<{ kanalId?: string }>();
 const auth = useAuthStore();
@@ -28,6 +30,28 @@ const treffer = ref<Person[]>([]);
 const zeigeSuche = ref(false);
 
 const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
+
+/** Pseudo-Kanal „Kommentare“: alle [K]-Kommentare im Zeitablauf, älteste oben wie im Chat. */
+const KOMMENTARE = 'kommentare';
+const kommentarAnsicht = computed(() => props.kanalId === KOMMENTARE);
+const kommentare = ref<KommentarFeed[]>([]);
+const kommentarOffen = ref<{ thema: string; titel: string } | null>(null);
+const kommentarTitel = (thema: string) => (thema.startsWith('seite:') ? hilfeAbschnitt(thema.slice(6))?.titel ?? thema : thema);
+
+async function kommentareLaden(runter = true) {
+  try {
+    kommentare.value = (await api.kommentareAlle()).slice().reverse();
+    if (runter) await nachUnten();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+function kommentarNeuerTag(i: number): boolean {
+  const a = kommentare.value[i - 1];
+  const b = kommentare.value[i];
+  return !!b && (!a || fmtDatum(a.erstelltAm) !== fmtDatum(b.erstelltAm));
+}
 const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System' };
 
 function amEnde(): boolean {
@@ -52,6 +76,11 @@ async function oeffnen() {
   zeigeMitglieder.value = false;
   fehler.value = '';
   if (!props.kanalId) return;
+  if (kommentarAnsicht.value) {
+    chat.aktiverKanal = null;
+    await kommentareLaden();
+    return;
+  }
   try {
     nachrichten.value = await api.nachrichten(props.kanalId);
     aeltereVorhanden.value = nachrichten.value.length >= 50;
@@ -179,6 +208,12 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
       </div>
       <p v-if="!chat.verbunden" class="small muted">⚠ Keine Live-Verbindung – Nachrichten werden beim Öffnen geladen.</p>
       <ul class="liste">
+        <li :class="{ aktiv: kommentarAnsicht }">
+          <RouterLink :to="`/chat/${KOMMENTARE}`" class="kanal-link">
+            <span class="row" style="gap: .4rem"><strong>Kommentare</strong><span class="tag" style="margin: 0">[K]</span></span>
+            <span class="small muted vorschau">Alle Kommentare zu den Menüpunkten im Zeitablauf</span>
+          </RouterLink>
+        </li>
         <li v-for="k in chat.kanaele" :key="k.id" :class="{ aktiv: k.id === kanalId }">
           <RouterLink :to="`/chat/${k.id}`" class="kanal-link">
             <span class="row" style="gap: .4rem">
@@ -196,7 +231,35 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
     </aside>
 
     <section class="verlauf-box card">
-      <template v-if="kanal">
+      <template v-if="kommentarAnsicht">
+        <header class="row verlauf-kopf">
+          <RouterLink to="/chat" class="zurueck">←</RouterLink>
+          <strong>Kommentare</strong>
+          <span class="spacer"></span>
+          <button class="link small" type="button" @click="kommentareLaden()">aktualisieren</button>
+        </header>
+        <div ref="verlauf" class="verlauf">
+          <p v-if="kommentare.length >= 200" class="small muted" style="text-align: center">Die letzten 200 Kommentare</p>
+          <template v-for="(z, i) in kommentare" :key="z.id">
+            <div v-if="kommentarNeuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(z.erstelltAm) }}</div>
+            <div class="nachricht kommentar" :class="{ eigene: z.eigener }" role="button" tabindex="0"
+              @click="kommentarOffen = { thema: z.thema, titel: kommentarTitel(z.thema) }"
+              @keydown.enter="kommentarOffen = { thema: z.thema, titel: kommentarTitel(z.thema) }">
+              <div class="kopf small">
+                <PortraitKreis :name="z.autor" :konto-id="z.kontoId" :groesse="22" /> <strong>{{ z.autor }}</strong> <span class="muted">{{ fmtZeit(z.erstelltAm) }}</span>
+              </div>
+              <div class="small muted">{{ z.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(z.thema) }}“</div>
+              <div class="text">{{ z.text }}</div>
+            </div>
+          </template>
+          <p v-if="kommentare.length === 0" class="muted" style="text-align: center">Noch keine Kommentare.</p>
+        </div>
+        <div v-if="fehler" class="alert error">{{ fehler }}</div>
+        <p class="small muted eingabe">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten.</p>
+        <KommentarDialog v-if="kommentarOffen" :thema="kommentarOffen.thema" :titel="kommentarOffen.titel"
+          @schliessen="kommentarOffen = null; kommentareLaden(false)" />
+      </template>
+      <template v-else-if="kanal">
         <header class="row verlauf-kopf">
           <RouterLink to="/chat" class="zurueck">←</RouterLink>
           <strong>{{ kanal.name }}</strong>
@@ -246,6 +309,8 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .verlauf { flex: 1; overflow-y: auto; padding: .75rem 0; min-height: 0; }
 .nachricht { max-width: 75%; margin: .35rem 0; padding: .45rem .7rem; border-radius: 10px; background: var(--sky); }
 .nachricht.eigene { margin-left: auto; background: #fdf3e1; }
+.nachricht.kommentar { cursor: pointer; }
+.nachricht.kommentar:hover { outline: 1px solid var(--line); }
 .nachricht .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kopf { display: flex; gap: .4rem; align-items: baseline; }
 .loeschen { margin-left: auto; text-decoration: none; color: var(--muted); visibility: hidden; }

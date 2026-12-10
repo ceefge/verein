@@ -22,7 +22,7 @@ public static partial class Kommentare
 
     public sealed record ThemaDto(string Thema, IReadOnlyList<KommentarDto> Gespraeche, int Anzahl);
 
-    public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm, DateTimeOffset? BearbeitetAm);
+    public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm, DateTimeOffset? BearbeitetAm, Guid KontoId);
 
     [GeneratedRegex(@"^[a-z0-9-]{1,30}:[A-Za-z0-9._~-]{1,120}$")]
     private static partial Regex ThemaMuster();
@@ -56,7 +56,7 @@ public static partial class Kommentare
             var zeilen = await db.Kommentare.AsNoTracking().OrderByDescending(k => k.ErstelltAm).Take(n)
                 .Join(db.Konten, k => k.KontoId, a => a.Id, (k, a) => new { k, a.Name }).ToListAsync(ct);
             return Results.Ok(zeilen.Select(x => new FeedZeile(x.k.Id, x.k.Thema, x.Name, x.k.KontoId == ich, x.k.ElternId != null, x.k.Text,
-                x.k.ErstelltAm, x.k.BearbeitetAm)));
+                x.k.ErstelltAm, x.k.BearbeitetAm, x.k.KontoId)));
         });
 
         g.MapPost("/", async (KommentarRequest req, ClaimsPrincipal user, VereinDbContext db, TimeProvider uhr, CancellationToken ct) =>

@@ -62,10 +62,11 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Chat',
     artikel: [
       {
-        id: 'chat-kanaele', titel: 'Kanäle und Nachrichten', stichworte: ['nachricht', 'kanal', 'gruppe', 'ungelesen', 'benachrichtigung', 'mail'],
+        id: 'chat-kanaele', titel: 'Kanäle und Nachrichten', stichworte: ['nachricht', 'kanal', 'gruppe', 'ungelesen', 'benachrichtigung', 'mail', 'kommentar'],
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
+          'Ganz oben in der Kanalliste steht „Kommentare“: Dort laufen alle Kommentare aus den [K]-Symbolen der Menüpunkte im Zeitablauf ein – älteste oben, neueste unten, mit dem Menüpunkt, zu dem sie gehören. Ein Klick auf einen Kommentar öffnet das Gespräch zum Antworten.',
           'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
         ],
       },

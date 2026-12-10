@@ -1055,6 +1055,7 @@ export interface KommentarFeed {
   text: string;
   erstelltAm: string;
   bearbeitetAm: string | null;
+  kontoId: string;
 }
 
 /** Änderungshistorie aus git (Hilfe → Änderungshistorie). */
