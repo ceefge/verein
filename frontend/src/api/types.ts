@@ -236,8 +236,10 @@ export interface Tor {
   beschreibung: string;
   aktiv: boolean;
   reihenfolge: number;
-  /** Anzahl der heute gültigen Freischaltungen. */
-  freigeschaltet: number;
+  /** Mitglieder, die das Tor heute öffnen können. */
+  zugang: number;
+  /** Schlüssel/Chips, die das Tor öffnen. */
+  schliessmittel: number;
 }
 
 export interface TorEingabe {
@@ -246,16 +248,21 @@ export interface TorEingabe {
   aktiv: boolean;
 }
 
-export interface TorFreischaltung {
+export interface TorKurz {
   id: string;
-  torId: string;
-  tor: string;
+  name: string;
+}
+
+export type SchliessmittelArt = 'Schluessel' | 'Chip';
+export type SchliessmittelStatus = 'Aktiv' | 'Verloren' | 'Ausgemustert';
+
+export interface SchluesselAusgabe {
+  id: string;
   mitgliedId: string;
   name: string;
   mitgliedsnummer: number;
   von: string;
   bis: string | null;
-  schluessel: string;
   bemerkung: string;
   /** Heute gültig. */
   aktiv: boolean;
@@ -263,21 +270,57 @@ export interface TorFreischaltung {
   ausgetreten: boolean;
 }
 
+/** Ein Schlüssel oder Chip; öffnet ein oder mehrere Tore. */
+export interface Schliessmittel {
+  id: string;
+  nummer: string;
+  art: SchliessmittelArt;
+  bezeichnung: string;
+  bemerkung: string;
+  status: SchliessmittelStatus;
+  tore: TorKurz[];
+  /** Laufende bzw. nächste Ausgabe; null = im Bestand. */
+  inhaber: SchluesselAusgabe | null;
+}
+
+export interface SchliessmittelEingabe {
+  nummer: string;
+  art: SchliessmittelArt;
+  bezeichnung: string;
+  bemerkung: string;
+  status: SchliessmittelStatus;
+  torIds: string[];
+}
+
+export interface SchliessmittelDetail {
+  schliessmittel: Schliessmittel;
+  ausgaben: SchluesselAusgabe[];
+}
+
+export interface TorZugang {
+  schliessmittelId: string;
+  nummer: string;
+  art: SchliessmittelArt;
+  bezeichnung: string;
+  ausgabe: SchluesselAusgabe;
+}
+
 export interface TorDetail {
   tor: Tor;
-  freischaltungen: TorFreischaltung[];
+  zugaenge: TorZugang[];
+  imBestand: Schliessmittel[];
 }
 
 export interface MitgliedSchluessel {
-  /** Alle nicht stillgelegten Tore (zum Freischalten). */
-  tore: Tor[];
-  freischaltungen: TorFreischaltung[];
+  schliessmittel: Schliessmittel[];
+  frueher: { schliessmittelId: string; nummer: string; art: SchliessmittelArt; von: string; bis: string | null }[];
+  /** Tore, die das Mitglied heute öffnen kann. */
+  zugang: TorKurz[];
 }
 
-export interface FreischaltungEingabe {
+export interface AusgabeEingabe {
   von: string;
   bis: string | null;
-  schluessel: string;
   bemerkung: string;
 }
 

@@ -34,7 +34,8 @@ export const router = createRouter({
     // Alte Adressen (Links in Chat und E-Mails).
     { path: '/tiden', name: 'tiden', component: () => import('@/views/TidenView.vue'), meta: { seite: 'tiden', modul: 'tiden' } },
     { path: '/schluessel', name: 'schluessel', component: () => import('@/views/SchluesselView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' } },
-    { path: '/schluessel/:id', name: 'tor', component: () => import('@/views/TorView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },
+    { path: '/schluessel/bestand/:id', name: 'schliessmittel', component: () => import('@/views/SchliessmittelView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },
+    { path: '/schluessel/tor/:id', name: 'tor', component: () => import('@/views/TorView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },
     { path: '/hafen/boot/:id', redirect: (to) => `/boote/${String(to.params.id)}` },
     { path: '/hafen/platz/:id', name: 'platz', component: () => import('@/views/PlatzView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' }, props: true },
     { path: '/arbeitsstunden/dienst/:id', name: 'dienst', component: () => import('@/views/DienstView.vue'), meta: { seite: 'arbeitsstunden', modul: 'arbeitsstunden' }, props: true },

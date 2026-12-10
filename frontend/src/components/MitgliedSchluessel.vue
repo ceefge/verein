@@ -1,24 +1,27 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
-import type { FreischaltungEingabe, MitgliedSchluessel, Tor, TorFreischaltung } from '@/api/types';
-import FreischaltungFormular from '@/components/FreischaltungFormular.vue';
-import { fmtTag, heuteIso } from '@/format';
+import type { AusgabeEingabe, MitgliedSchluessel, Schliessmittel } from '@/api/types';
+import AusgabeFormular from '@/components/AusgabeFormular.vue';
+import SchliessmittelFormular from '@/components/SchliessmittelFormular.vue';
+import { fmtTag, heuteIso, schliessmittelName } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
-/** Für welche Tore ein Mitglied freigeschaltet ist – je Tor einzeln freischalten bzw. beenden (mit schluessel.bearbeiten). */
+/** Schlüssel und Chips eines Mitglieds und die Tore, die es damit öffnen kann; ausgeben und zurücknehmen (schluessel.bearbeiten). */
 const props = defineProps<{ mitgliedId: string | 'ich' }>();
 const auth = useAuthStore();
 const daten = ref<MitgliedSchluessel | null>(null);
 const fehler = ref('');
 const meldung = ref('');
 const laeuft = ref(false);
-const heute = heuteIso();
 const darf = computed(() => auth.hat('schluessel.bearbeiten') && props.mitgliedId !== 'ich');
-const offen = ref<string | null>(null);
-const bearbeiten = ref<string | null>(null);
-const beenden = reactive<{ id: string | null; bis: string }>({ id: null, bis: heute });
+const lesen = computed(() => auth.hat('schluessel.lesen'));
 const alte = ref(false);
+
+/** Ausgeben: freien Schlüssel/Chip aus dem Bestand wählen oder neu anlegen. */
+const ausgabe = reactive<{ offen: boolean; neu: boolean; stueck: Schliessmittel | null; suche: string }>({ offen: false, neu: false, stueck: null, suche: '' });
+const frei = ref<Schliessmittel[]>([]);
+const rueckgabe = reactive<{ id: string | null; bis: string }>({ id: null, bis: heuteIso() });
 
 async function laden() {
   fehler.value = '';
@@ -31,53 +34,55 @@ async function laden() {
 
 watch(() => props.mitgliedId, laden, { immediate: true });
 
-const gueltig = (f: TorFreischaltung) => f.aktiv || f.von > heute;
-/** Je Tor die laufende oder künftige Freischaltung. */
-const zeilen = computed(() => {
-  const d = daten.value;
-  if (!d) return [];
-  const tore: Tor[] = [...d.tore];
-  // Freischaltungen für stillgelegte Tore trotzdem zeigen.
-  for (const f of d.freischaltungen.filter(gueltig)) {
-    if (!tore.some((t) => t.id === f.torId)) tore.push({ id: f.torId, name: f.tor, beschreibung: '', aktiv: false, reihenfolge: 9999, freigeschaltet: 0 });
-  }
-  return tore.map((t) => ({ tor: t, f: d.freischaltungen.find((f) => f.torId === t.id && gueltig(f)) ?? null }))
-    .filter((z) => darf.value || z.f);
+const freiGefiltert = computed(() => {
+  const s = ausgabe.suche.trim().toLowerCase();
+  return frei.value.filter((x) => !s || `${x.nummer} ${x.bezeichnung} ${x.tore.map((t) => t.name).join(' ')}`.toLowerCase().includes(s)).slice(0, 30);
 });
-const vergangen = computed(() => (daten.value?.freischaltungen ?? []).filter((f) => !gueltig(f)));
 
-async function ausfuehren(aktion: () => Promise<unknown>, text: string) {
+async function ausgabeOeffnen() {
+  Object.assign(ausgabe, { offen: true, neu: false, stueck: null, suche: '' });
+  try {
+    frei.value = await api.schluesselBestand({ frei: true });
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+async function ausgeben(e: AusgabeEingabe) {
+  const s = ausgabe.stueck!;
   fehler.value = '';
   meldung.value = '';
   laeuft.value = true;
   try {
-    await aktion();
-    meldung.value = text;
+    await api.schluesselAusgeben(s.id, props.mitgliedId, e);
+    meldung.value = `${schliessmittelName(s)} ausgegeben.`;
+    ausgabe.offen = false;
     await laden();
-    return true;
-  } catch (e) {
-    fehler.value = (e as Error).message;
-    return false;
+  } catch (err) {
+    fehler.value = (err as Error).message;
   } finally {
     laeuft.value = false;
   }
 }
 
-async function freischalten(t: Tor, e: FreischaltungEingabe) {
-  if (await ausfuehren(() => api.freischalten(t.id, props.mitgliedId, e), `Für „${t.name}“ freigeschaltet.`)) offen.value = null;
+function rueckgabeOeffnen(s: Schliessmittel) {
+  Object.assign(rueckgabe, { id: s.inhaber!.id, bis: heuteIso() < s.inhaber!.von ? s.inhaber!.von : heuteIso() });
 }
 
-async function aendern(f: TorFreischaltung, e: FreischaltungEingabe) {
-  if (await ausfuehren(() => api.freischaltungAendern(f.id, e), 'Gespeichert.')) bearbeiten.value = null;
-}
-
-async function beendenSpeichern(f: TorFreischaltung) {
-  if (await ausfuehren(() => api.freischaltungBeenden(f.id, beenden.bis), `Freischaltung für „${f.tor}“ beendet.`)) beenden.id = null;
-}
-
-function beendenOeffnen(f: TorFreischaltung) {
-  Object.assign(beenden, { id: f.id, bis: heute < f.von ? f.von : heute });
-  bearbeiten.value = null;
+async function zuruecknehmen(s: Schliessmittel) {
+  fehler.value = '';
+  meldung.value = '';
+  laeuft.value = true;
+  try {
+    await api.ausgabeZurueck(s.inhaber!.id, rueckgabe.bis);
+    meldung.value = `${schliessmittelName(s)} zurückgenommen.`;
+    rueckgabe.id = null;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    laeuft.value = false;
+  }
 }
 </script>
 
@@ -86,50 +91,71 @@ function beendenOeffnen(f: TorFreischaltung) {
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="daten">
-      <p v-if="zeilen.length === 0" class="muted">
-        {{ props.mitgliedId === 'ich' ? 'Du bist für kein Tor freigeschaltet.' : daten.tore.length ? 'Für kein Tor freigeschaltet.' : 'Es sind noch keine Tore angelegt.' }}
+      <p>
+        <span class="muted">Zugang zu:</span>
+        <span v-for="t in daten.zugang" :key="t.id" class="tag ok" style="margin-left: .3rem">{{ t.name }}</span>
+        <span v-if="!daten.zugang.length"> keinem Tor</span>
       </p>
+
+      <div class="row" style="justify-content: space-between">
+        <h3 style="margin: 0">{{ props.mitgliedId === 'ich' ? 'Meine Schlüssel und Chips' : 'Schlüssel und Chips' }}</h3>
+        <button v-if="darf && !ausgabe.offen" type="button" class="btn small" @click="ausgabeOeffnen">Schlüssel / Chip ausgeben</button>
+      </div>
+
+      <div v-if="ausgabe.offen" class="einschub">
+        <template v-if="ausgabe.stueck">
+          <p><strong>{{ schliessmittelName(ausgabe.stueck) }}</strong> – öffnet {{ ausgabe.stueck.tore.map((t) => t.name).join(', ') || 'noch kein Tor' }}
+            <button class="link small" type="button" @click="ausgabe.stueck = null">ändern</button></p>
+          <AusgabeFormular knopf="Ausgeben" :laeuft="laeuft" @speichern="ausgeben" @abbrechen="ausgabe.offen = false" />
+        </template>
+        <SchliessmittelFormular v-else-if="ausgabe.neu" @gespeichert="(s) => (ausgabe.stueck = s)" @abbrechen="ausgabe.neu = false" />
+        <template v-else>
+          <div class="field">
+            <label for="frei-suche">Freien Schlüssel oder Chip aus dem Bestand wählen</label>
+            <input id="frei-suche" v-model="ausgabe.suche" placeholder="Nummer oder Tor" />
+          </div>
+          <ul class="frei">
+            <li v-for="s in freiGefiltert" :key="s.id">
+              <button type="button" class="link" @click="ausgabe.stueck = s">{{ schliessmittelName(s) }}</button>
+              <span class="small muted"> {{ s.bezeichnung ? `${s.bezeichnung} · ` : '' }}{{ s.tore.map((t) => t.name).join(', ') || (s.art === 'Chip' ? 'nicht programmiert' : 'kein Tor') }}</span>
+            </li>
+            <li v-if="!freiGefiltert.length" class="small muted">Nichts Passendes im Bestand.</li>
+          </ul>
+          <div class="row">
+            <button type="button" class="btn secondary small" @click="ausgabe.neu = true">Neuen Schlüssel / Chip anlegen</button>
+            <button type="button" class="btn secondary small" @click="ausgabe.offen = false">Abbrechen</button>
+          </div>
+        </template>
+      </div>
+
+      <p v-if="!daten.schliessmittel.length" class="muted">{{ props.mitgliedId === 'ich' ? 'Du hast keinen Schlüssel und keinen Chip.' : 'Kein Schlüssel und kein Chip.' }}</p>
       <div v-else class="table-wrap">
         <table>
-          <thead><tr><th>Tor</th><th>Freigeschaltet</th><th v-if="darf"></th></tr></thead>
+          <thead><tr><th>Schlüssel/Chip</th><th>Öffnet</th><th v-if="darf"></th></tr></thead>
           <tbody>
-            <template v-for="z in zeilen" :key="z.tor.id">
-              <tr :style="z.f ? '' : 'color: var(--muted)'">
-                <td><strong>{{ z.tor.name }}</strong><span v-if="!z.tor.aktiv" class="tag" style="margin-left: .3rem">stillgelegt</span>
-                  <div v-if="z.tor.beschreibung" class="small muted">{{ z.tor.beschreibung }}</div></td>
-                <td class="small">
-                  <template v-if="z.f">
-                    <span class="tag" :class="z.f.aktiv ? 'ok' : ''">{{ z.f.aktiv ? 'ja' : 'künftig' }}</span>
-                    ab {{ fmtTag(z.f.von) }}<template v-if="z.f.bis"> bis {{ fmtTag(z.f.bis) }}</template>
-                    <div v-if="z.f.schluessel">Schlüssel/Chip <strong style="white-space: nowrap">{{ z.f.schluessel }}</strong></div>
-                    <div v-if="z.f.bemerkung" class="muted">{{ z.f.bemerkung }}</div>
-                  </template>
-                  <template v-else>nein</template>
+            <template v-for="s in daten.schliessmittel" :key="s.id">
+              <tr>
+                <td>
+                  <RouterLink v-if="lesen" :to="`/schluessel/bestand/${s.id}`" style="white-space: nowrap">{{ schliessmittelName(s) }}</RouterLink>
+                  <strong v-else style="white-space: nowrap">{{ schliessmittelName(s) }}</strong>
+                  <div v-if="s.bezeichnung" class="small muted">{{ s.bezeichnung }}</div>
+                  <div class="small">{{ s.inhaber!.aktiv ? 'seit' : 'ab' }} {{ fmtTag(s.inhaber!.von) }}<template v-if="s.inhaber!.bis"> bis {{ fmtTag(s.inhaber!.bis) }}</template></div>
+                  <div v-if="s.inhaber!.bemerkung" class="small muted">{{ s.inhaber!.bemerkung }}</div>
                 </td>
+                <td><span v-for="t in s.tore" :key="t.id" class="tag">{{ t.name }}</span>
+                  <span v-if="!s.tore.length" class="small muted">{{ s.art === 'Chip' ? 'nicht programmiert' : 'kein Tor' }}</span></td>
                 <td v-if="darf" class="small aktionen">
-                  <template v-if="z.f">
-                    <button class="link" type="button" @click="bearbeiten = bearbeiten === z.f.id ? null : z.f.id; beenden.id = null">korrigieren</button>
-                    <button class="link" type="button" @click="beendenOeffnen(z.f)">beenden</button>
-                  </template>
-                  <button v-else-if="z.tor.aktiv" class="btn small" type="button" @click="offen = offen === z.tor.id ? null : z.tor.id">Freischalten</button>
+                  <RouterLink :to="`/schluessel/bestand/${s.id}`">{{ s.art === 'Chip' ? 'programmieren' : 'bearbeiten' }}</RouterLink>
+                  <button class="link" type="button" @click="rueckgabeOeffnen(s)">zurücknehmen</button>
                 </td>
               </tr>
-              <tr v-if="darf && !z.f && offen === z.tor.id">
-                <td colspan="4"><FreischaltungFormular knopf="Freischalten" :laeuft="laeuft" @speichern="(e) => freischalten(z.tor, e)" @abbrechen="offen = null" /></td>
-              </tr>
-              <tr v-if="z.f && bearbeiten === z.f.id">
-                <td colspan="4">
-                  <FreischaltungFormular :wert="{ von: z.f.von, bis: z.f.bis, schluessel: z.f.schluessel, bemerkung: z.f.bemerkung }" knopf="Speichern"
-                    :laeuft="laeuft" @speichern="(e) => aendern(z.f!, e)" @abbrechen="bearbeiten = null" />
-                </td>
-              </tr>
-              <tr v-if="z.f && beenden.id === z.f.id">
-                <td colspan="4">
-                  <form class="row" @submit.prevent="beendenSpeichern(z.f!)">
-                    <label :for="`ende-${z.f.id}`">Letzter Tag (Schlüssel zurück)</label>
-                    <input :id="`ende-${z.f.id}`" v-model="beenden.bis" type="date" required style="width: auto" />
-                    <button class="btn small" type="submit" :disabled="laeuft">Beenden</button>
-                    <button class="btn secondary small" type="button" @click="beenden.id = null">Abbrechen</button>
+              <tr v-if="rueckgabe.id === s.inhaber!.id">
+                <td colspan="3">
+                  <form class="row" @submit.prevent="zuruecknehmen(s)">
+                    <label :for="`rueck-${s.id}`">Letzter Tag (zurückgegeben)</label>
+                    <input :id="`rueck-${s.id}`" v-model="rueckgabe.bis" type="date" required style="width: auto" />
+                    <button class="btn small" type="submit" :disabled="laeuft">Zurücknehmen</button>
+                    <button class="btn secondary small" type="button" @click="rueckgabe.id = null">Abbrechen</button>
                   </form>
                 </td>
               </tr>
@@ -137,11 +163,12 @@ function beendenOeffnen(f: TorFreischaltung) {
           </tbody>
         </table>
       </div>
-      <template v-if="vergangen.length">
+
+      <template v-if="daten.frueher.length">
         <button class="link small" type="button" style="margin-top: .75rem" @click="alte = !alte">
-          {{ alte ? 'Frühere ausblenden' : `Frühere Freischaltungen (${vergangen.length})` }}</button>
+          {{ alte ? 'Frühere ausblenden' : `Frühere Schlüssel und Chips (${daten.frueher.length})` }}</button>
         <ul v-if="alte" class="small muted" style="margin-top: .4rem">
-          <li v-for="f in vergangen" :key="f.id">{{ f.tor }}: {{ fmtTag(f.von) }} – {{ fmtTag(f.bis) }}<template v-if="f.schluessel"> · {{ f.schluessel }}</template></li>
+          <li v-for="f in daten.frueher" :key="`${f.schliessmittelId}-${f.von}`">{{ schliessmittelName(f) }}: {{ fmtTag(f.von) }} – {{ fmtTag(f.bis) }}</li>
         </ul>
       </template>
     </template>
@@ -149,5 +176,7 @@ function beendenOeffnen(f: TorFreischaltung) {
 </template>
 
 <style scoped>
-.aktionen button { display: block; margin: 0 0 .3rem; white-space: nowrap; }
+.aktionen > * { display: block; margin: 0 0 .3rem; white-space: nowrap; }
+.frei { list-style: none; padding: 0; margin: .25rem 0 .75rem; max-height: 16rem; overflow-y: auto; }
+.frei li { padding: .2rem 0; }
 </style>

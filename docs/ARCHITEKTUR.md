@@ -205,15 +205,17 @@ public interface IVereinModule
 
 ### 4.1b Schlüssel & Tore (Modul `schluessel`)
 
-- Schema `schluessel`: `tore` (Name eindeutig, Beschreibung, Aktiv = nicht stillgelegt, Reihenfolge) und `freischaltungen`
-  (Tor × Mitglied, Von/Bis wie bei Bootsleuten, Schlüssel-/Chipnummer, Bemerkung). Je Tor und Mitglied dürfen sich Zeiträume
-  nicht überschneiden; Tore mit Freischaltungen werden stillgelegt statt gelöscht.
-- Freischalten und Beenden schreiben in die Mitgliederhistorie (`EreignisArt.Schluessel`); Korrekturen und Löschen nur ins
-  Änderungsprotokoll (Bezug Mitglied und Tor).
-- Rechte `schluessel.lesen` / `schluessel.bearbeiten` (Migration: Admin, Vorstand, Hafenwart, Geschäftsstelle); jedes Mitglied
-  liest seine eigenen Freischaltungen (`/api/schluessel/ich`). Oberfläche: Menü „Schlüssel“ (Tore, je Tor die Freigeschalteten)
-  und Reiter „Schlüssel“ im Mitglied (alle Tore mit „Freischalten“/„beenden“). Ausgetretene, noch freigeschaltete Mitglieder
-  werden im Tor hervorgehoben.
+- Schema `schluessel`: `tore` (Name eindeutig, Beschreibung, Aktiv = nicht stillgelegt, Reihenfolge), `schliessmittel`
+  (Schlüssel oder Chip: Nummer eindeutig sofern gesetzt, Art, Bezeichnung, Status Aktiv/Verloren/Ausgemustert),
+  `schliessmittel_tore` (welche Tore ein Stück öffnet – Kombi-/Generalschlüssel, programmierbare Chips) und `ausgaben`
+  (Schließmittel × Mitglied, Von/Bis, Bemerkung; je Stück keine überlappenden Zeiträume).
+- Zugang eines Mitglieds wird **abgeleitet**: Vereinigung der Tore aller aktiven Schließmittel, die es gerade hat. Keine eigene
+  Freischaltungstabelle mehr (die frühere `freischaltungen` wurde in der Migration `Schliessmittel` in Stücke + Ausgaben umgewandelt).
+- Ausgeben, Zurücknehmen, Umprogrammieren eines ausgegebenen Stücks und Verlust schreiben in die Mitgliederhistorie
+  (`EreignisArt.Schluessel`); Korrekturen und Löschen nur ins Änderungsprotokoll. „Verloren“/„Ausgemustert“ beendet die Ausgabe.
+- Rechte `schluessel.lesen` / `schluessel.bearbeiten` (Admin, Vorstand, Hafenwart, Geschäftsstelle); jedes Mitglied liest
+  seine eigenen Schlüssel (`/api/schluessel/ich`). Oberfläche: Menü „Schlüssel“ (Reiter Bestand und Tore, Seite je Stück und
+  je Tor) und Reiter „Schlüssel“ im Mitglied.
 
 ### 4.2 Datenbank
 

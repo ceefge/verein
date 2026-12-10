@@ -38,7 +38,8 @@ public static class ProtokollEndpunkte
         ["Mitglied"] = "Mitglied", ["GruppenZugehoerigkeit"] = "Gruppenzugehörigkeit", ["Gruppe"] = "Gruppe", ["Beitragsgruppe"] = "Beitragsgruppe",
         ["Boot"] = "Boot", ["Platz"] = "Platz", ["Bereich"] = "Hafenbereich", ["Belegung"] = "Belegung", ["Bootsmann"] = "Bootsmann/Crew",
         ["Wartelisteneintrag"] = "Warteliste", ["Schaden"] = "Schaden", ["Tarifstufe"] = "Tarifstufe",
-        ["Tor"] = "Tor", ["TorFreischaltung"] = "Tor-Freischaltung",
+        ["Tor"] = "Tor", ["TorFreischaltung"] = "Tor-Freischaltung (alt)", ["Schliessmittel"] = "Schlüssel/Chip",
+        ["SchliessmittelTor"] = "Schlüssel/Chip öffnet Tor", ["SchluesselAusgabe"] = "Schlüsselausgabe",
         ["Termin"] = "Termin", ["Anmeldung"] = "Terminanmeldung",
         ["Stundenzettel"] = "Stundenzettel", ["Arbeitseinsatz"] = "Arbeitsstunden",
         ["Rechnung"] = "Rechnung", ["Sollbuchung"] = "Sollbuchung", ["Zahlung"] = "Zahlung", ["Mahnung"] = "Mahnung",
@@ -53,7 +54,7 @@ public static class ProtokollEndpunkte
     {
         ["Mitglied"] = Rechte.MitgliederLesen, ["Gruppe"] = Rechte.MitgliederLesen, ["Beitragsgruppe"] = Rechte.MitgliederLesen,
         ["Boot"] = Rechte.BooteLesen, ["Platz"] = Rechte.HafenLesen, ["Bereich"] = Rechte.HafenLesen,
-        ["Termin"] = Rechte.EventsBearbeiten, ["Tor"] = Rechte.SchluesselLesen,
+        ["Termin"] = Rechte.EventsBearbeiten, ["Tor"] = Rechte.SchluesselLesen, ["Schliessmittel"] = Rechte.SchluesselLesen,
         ["Stundenzettel"] = Rechte.ArbeitsstundenStundenzettel,
         ["Rechnung"] = Rechte.BeitraegeLesen, ["Mahnung"] = Rechte.BeitraegeLesen, ["Sollbuchung"] = Rechte.BeitraegeLesen,
         ["Konto"] = Rechte.SystemBenutzer, ["Rolle"] = Rechte.SystemBenutzer,

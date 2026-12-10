@@ -62,7 +62,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Wartelisteneintrag> Warteliste => Set<Wartelisteneintrag>();
 
     public DbSet<Tor> Tore => Set<Tor>();
-    public DbSet<TorFreischaltung> TorFreischaltungen => Set<TorFreischaltung>();
+    public DbSet<Schliessmittel> Schliessmittelbestand => Set<Schliessmittel>();
+    public DbSet<SchliessmittelTor> SchliessmittelTore => Set<SchliessmittelTor>();
+    public DbSet<SchluesselAusgabe> SchluesselAusgaben => Set<SchluesselAusgabe>();
 
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
@@ -109,14 +111,31 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Name).HasMaxLength(Tor.MaxName);
             e.Property(x => x.Beschreibung).HasMaxLength(Tor.MaxBeschreibung);
         });
-        b.Entity<TorFreischaltung>(e =>
+        b.Entity<Schliessmittel>(e =>
         {
-            e.ToTable("freischaltungen", "schluessel");
-            e.HasIndex(x => new { x.TorId, x.Von });
-            e.HasIndex(x => x.MitgliedId);
-            e.Property(x => x.Schluessel).HasMaxLength(TorFreischaltung.MaxSchluessel);
-            e.Property(x => x.Bemerkung).HasMaxLength(TorFreischaltung.MaxBemerkung);
+            e.ToTable("schliessmittel", "schluessel");
+            e.HasIndex(x => x.Nummer).IsUnique().HasFilter("nummer <> ''");
+            e.Property(x => x.Nummer).HasMaxLength(Schliessmittel.MaxNummer);
+            e.Property(x => x.Bezeichnung).HasMaxLength(Schliessmittel.MaxBezeichnung);
+            e.Property(x => x.Bemerkung).HasMaxLength(Schliessmittel.MaxBemerkung);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<SchliessmittelTor>(e =>
+        {
+            e.ToTable("schliessmittel_tore", "schluessel");
+            e.HasIndex(x => new { x.SchliessmittelId, x.TorId }).IsUnique();
+            e.HasIndex(x => x.TorId);
+            e.HasOne<Schliessmittel>().WithMany().HasForeignKey(x => x.SchliessmittelId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Tor>().WithMany().HasForeignKey(x => x.TorId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<SchluesselAusgabe>(e =>
+        {
+            e.ToTable("ausgaben", "schluessel");
+            e.HasIndex(x => new { x.SchliessmittelId, x.Von });
+            e.HasIndex(x => x.MitgliedId);
+            e.Property(x => x.Bemerkung).HasMaxLength(SchluesselAusgabe.MaxBemerkung);
+            e.HasOne<Schliessmittel>().WithMany().HasForeignKey(x => x.SchliessmittelId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
         });
     }

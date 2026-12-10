@@ -18,7 +18,7 @@ import type {
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
   Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag, TidenStart,
-  Tor, TorEingabe, TorDetail, MitgliedSchluessel, FreischaltungEingabe,
+  Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -377,12 +377,23 @@ export const api = {
   torSpeichern: (id: string | null, t: TorEingabe) =>
     json<Tor>(id ? 'PUT' : 'POST', id ? `/api/schluessel/tore/${id}` : '/api/schluessel/tore', t),
   torLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/tore/${id}`),
+  schluesselBestand: (f: { suche?: string; frei?: boolean; tor?: string } = {}) => {
+    const q = new URLSearchParams();
+    if (f.suche) q.set('suche', f.suche);
+    if (f.frei) q.set('frei', 'true');
+    if (f.tor) q.set('tor', f.tor);
+    return json<Schliessmittel[]>('GET', `/api/schluessel/bestand?${q}`);
+  },
+  schliessmittel: (id: string) => json<SchliessmittelDetail>('GET', `/api/schluessel/bestand/${id}`),
+  schliessmittelSpeichern: (id: string | null, e: SchliessmittelEingabe) =>
+    json<Schliessmittel>(id ? 'PUT' : 'POST', id ? `/api/schluessel/bestand/${id}` : '/api/schluessel/bestand', e),
+  schliessmittelLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/bestand/${id}`),
+  schluesselAusgeben: (id: string, mitgliedId: string, e: AusgabeEingabe) =>
+    json<void>('POST', `/api/schluessel/bestand/${id}/ausgeben`, { mitgliedId, ...e }),
+  ausgabeAendern: (id: string, e: AusgabeEingabe) => json<void>('PUT', `/api/schluessel/ausgaben/${id}`, e),
+  ausgabeZurueck: (id: string, bis: string) => json<void>('POST', `/api/schluessel/ausgaben/${id}/zurueck`, { bis }),
+  ausgabeLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/ausgaben/${id}`),
   schluesselMitglied: (id: string | 'ich') =>
     json<MitgliedSchluessel>('GET', id === 'ich' ? '/api/schluessel/ich' : `/api/schluessel/mitglied/${id}`),
-  freischalten: (torId: string, mitgliedId: string, e: FreischaltungEingabe) =>
-    json<void>('POST', '/api/schluessel/freischaltungen', { torId, mitgliedId, ...e }),
-  freischaltungAendern: (id: string, e: FreischaltungEingabe) => json<void>('PUT', `/api/schluessel/freischaltungen/${id}`, e),
-  freischaltungBeenden: (id: string, bis: string) => json<void>('POST', `/api/schluessel/freischaltungen/${id}/beenden`, { bis }),
-  freischaltungLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/freischaltungen/${id}`),
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
 };

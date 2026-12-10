@@ -20,7 +20,7 @@ public static class Rechte
     public const string BooteLesen = "boote.lesen";
 
     public const string BooteBearbeiten = "boote.bearbeiten";
-    /// <summary>Tore und alle Freischaltungen (wer welchen Schlüssel hat) sehen.</summary>
+    /// <summary>Tore, Schlüssel/Chips und wer welchen Schlüssel hat sehen.</summary>
     public const string SchluesselLesen = "schluessel.lesen";
 
     /// <summary>Tore anlegen und Mitglieder für Tore freischalten (Schlüssel ausgeben und zurücknehmen).</summary>

@@ -178,12 +178,20 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Schlüssel & Tore',
     artikel: [
       {
-        id: 'schluessel-tore', titel: 'Tore und Freischaltungen', stichworte: ['schlüssel', 'tor', 'chip', 'transponder', 'zugang', 'freischalten', 'pforte', 'steg', 'clubhaus', 'halle', 'rückgabe'],
+        id: 'schluessel-bestand', titel: 'Schlüssel und Chips', stichworte: ['schlüssel', 'chip', 'transponder', 'kombischlüssel', 'generalschlüssel', 'programmieren', 'ausgeben', 'rückgabe', 'verloren', 'pfand', 'bestand'],
         text: [
-          'Unter „Schlüssel“ stehen alle Tore und Türen mit Schließanlage (z. B. Haupttor, Steganlage, Clubhaus) mit der Zahl der freigeschalteten Mitglieder. „Neues Tor“ legt eins an; ein Klick auf ein Tor zeigt, wer es öffnen darf – mit Schlüssel- bzw. Chipnummer und Zeitraum.',
-          'Mitglieder werden je Tor einzeln freigeschaltet: im Tor mit „Mitglied freischalten“ oder im Mitglied unter dem Reiter „Schlüssel“, wo alle Tore mit „Freischalten“ untereinander stehen. Die Nummer des ausgegebenen Schlüssels oder Chips und eine Bemerkung (z. B. Pfand) sind freiwillig; ein „bis“ befristet die Freischaltung.',
-          '„beenden“ trägt den letzten Tag ein, etwa bei Rückgabe des Schlüssels; die Freischaltung bleibt als frühere sichtbar. „korrigieren“ ändert Nummer, Daten oder Bemerkung, „löschen“ ist nur für Fehleingaben gedacht. Freischalten und Beenden stehen auch in der Historie des Mitglieds. Ist ein Mitglied ausgetreten und noch freigeschaltet, weist das Tor darauf hin, damit der Schlüssel zurückgeholt wird.',
-          'Ein Tor, das nicht mehr genutzt wird, wird unter „Tor bearbeiten“ stillgelegt; löschen lässt es sich nur, solange niemand freigeschaltet war. Jedes Mitglied sieht seine eigenen Freischaltungen unter Profil → „Schlüssel“. Verwalten dürfen zunächst Vorstand, Hafenwart, Geschäftsstelle und Admin (Rechte „Tore und Schlüssel sehen“ und „Für Tore freischalten“).',
+          'Unter „Schlüssel“ → „Schlüssel & Chips“ steht der ganze Bestand: jeder Schlüssel und jeder Chip mit Nummer, den Toren, die er öffnet, und bei wem er gerade ist. Ein Schlüssel oder Chip kann mehrere Tore öffnen (Kombi- oder Generalschlüssel); bei einem Chip heißt das „programmiert für“. Filtern lässt sich nach Tor und nach „ausgegeben“, „im Bestand“ oder „verloren / ausgemustert“.',
+          '„Neuer Schlüssel / Chip“ legt ein Stück an: Art, Nummer (eindeutig, z. B. die eingravierte Nummer), optional eine Bezeichnung wie „Kombi Steg + Clubhaus“ und die Tore, die er öffnet. Wird ein Chip später umprogrammiert, ändert man auf seiner Seite unter „Programmieren / bearbeiten“ die Tore; ist er gerade ausgegeben, steht die Änderung auch in der Historie des Mitglieds.',
+          'Ausgeben geht auf der Seite des Schlüssels („Ausgeben an …“) oder im Mitglied unter dem Reiter „Schlüssel“ mit „Schlüssel / Chip ausgeben“ – dort wählt man einen freien aus dem Bestand oder legt gleich einen neuen an. Ab, optional bis und eine Bemerkung (z. B. Pfand) werden eingetragen. „Zurücknehmen“ setzt den letzten Tag; der Schlüssel ist danach wieder im Bestand. „korrigieren“ und „löschen“ sind für Fehleingaben gedacht.',
+          'Geht ein Schlüssel verloren, wird er unter „bearbeiten“ auf „verloren“ gesetzt (ausrangierte auf „ausgemustert“): Die Ausgabe endet damit, und er zählt nicht mehr als Zugang. Löschen lässt sich ein Schlüssel nur, solange er nie ausgegeben war.',
+        ],
+      },
+      {
+        id: 'schluessel-tore', titel: 'Tore und Zugang', stichworte: ['tor', 'zugang', 'pforte', 'steg', 'clubhaus', 'halle', 'stilllegen', 'ausgetreten'],
+        text: [
+          'Unter „Tore“ stehen alle Tore und Türen mit Schließanlage mit der Zahl der Mitglieder, die sie öffnen können, und der Schlüssel/Chips dafür. Ein Klick auf ein Tor zeigt, wer Zugang hat und über welchen Schlüssel, sowie die freien Schlüssel im Bestand, die es öffnen. Ist ein Mitglied ausgetreten und hat noch einen Schlüssel, weist das Tor darauf hin.',
+          'Der Zugang eines Mitglieds ergibt sich allein aus den Schlüsseln und Chips, die es hat – im Mitglied unter „Schlüssel“ steht oben „Zugang zu: …“. Jedes Mitglied sieht seine eigenen Schlüssel unter Profil → „Schlüssel“.',
+          'Ein Tor, das nicht mehr genutzt wird, wird unter „Tor bearbeiten“ stillgelegt; löschen lässt es sich nur, solange kein Schlüssel es öffnet. Verwalten dürfen zunächst Vorstand, Hafenwart, Geschäftsstelle und Admin (Rechte „Tore und Schlüssel sehen“ und „Schlüssel und Chips verwalten“).',
         ],
       },
     ],

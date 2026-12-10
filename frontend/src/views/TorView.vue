@@ -2,30 +2,24 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { FreischaltungEingabe, MitgliedListe, TorDetail, TorFreischaltung } from '@/api/types';
-import FreischaltungFormular from '@/components/FreischaltungFormular.vue';
-import MitgliedSuche from '@/components/MitgliedSuche.vue';
-import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import type { Schliessmittel, TorDetail } from '@/api/types';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
-import { fmtTag, heuteIso } from '@/format';
+import SchliessmittelFormular from '@/components/SchliessmittelFormular.vue';
+import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import { fmtTag, schliessmittelName } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
-/** Ein Tor: wer freigeschaltet ist (mit Schlüssel-/Chipnummer), freischalten, beenden (Rückgabe), Tor bearbeiten. */
+/** Ein Tor: wer es öffnen kann (über welchen Schlüssel oder Chip), freie Schlüssel/Chips dafür, Tor bearbeiten. */
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
 const router = useRouter();
 const daten = ref<TorDetail | null>(null);
 const fehler = ref('');
 const meldung = ref('');
-const laeuft = ref(false);
 const darf = computed(() => auth.hat('schluessel.bearbeiten'));
-const alle = ref(false);
 const suche = ref('');
-
+const neuesStueck = ref(false);
 const torForm = reactive({ offen: false, name: '', beschreibung: '', aktiv: true });
-const neu = reactive<{ offen: boolean; mitglied: MitgliedListe | null }>({ offen: false, mitglied: null });
-const bearbeiten = ref<string | null>(null);
-const beenden = reactive<{ id: string | null; bis: string }>({ id: null, bis: heuteIso() });
 
 async function laden() {
   fehler.value = '';
@@ -40,28 +34,9 @@ watch(() => props.id, laden, { immediate: true });
 
 const sichtbar = computed(() => {
   const s = suche.value.trim().toLowerCase();
-  return (daten.value?.freischaltungen ?? []).filter((f) => (alle.value || f.aktiv || f.von > heuteIso())
-    && (!s || `${f.name} ${f.mitgliedsnummer} ${f.schluessel}`.toLowerCase().includes(s)));
+  return (daten.value?.zugaenge ?? []).filter((z) => !s || `${z.ausgabe.name} ${z.ausgabe.mitgliedsnummer} ${z.nummer}`.toLowerCase().includes(s));
 });
-const beendete = computed(() => (daten.value?.freischaltungen ?? []).filter((f) => !f.aktiv && f.von <= heuteIso()).length);
-const ausgetreten = computed(() => (daten.value?.freischaltungen ?? []).filter((f) => f.aktiv && f.ausgetreten).length);
-
-async function ausfuehren(aktion: () => Promise<unknown>, text: string) {
-  fehler.value = '';
-  meldung.value = '';
-  laeuft.value = true;
-  try {
-    await aktion();
-    meldung.value = text;
-    await laden();
-    return true;
-  } catch (e) {
-    fehler.value = (e as Error).message;
-    return false;
-  } finally {
-    laeuft.value = false;
-  }
-}
+const ausgetreten = computed(() => (daten.value?.zugaenge ?? []).filter((z) => z.ausgabe.ausgetreten).length);
 
 function torBearbeiten() {
   const t = daten.value!.tor;
@@ -69,8 +44,16 @@ function torBearbeiten() {
 }
 
 async function torSpeichern() {
-  if (await ausfuehren(() => api.torSpeichern(props.id, { name: torForm.name, beschreibung: torForm.beschreibung, aktiv: torForm.aktiv }),
-    'Tor gespeichert.')) torForm.offen = false;
+  fehler.value = '';
+  meldung.value = '';
+  try {
+    await api.torSpeichern(props.id, { name: torForm.name, beschreibung: torForm.beschreibung, aktiv: torForm.aktiv });
+    torForm.offen = false;
+    meldung.value = 'Tor gespeichert.';
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
 }
 
 async function torLoeschen() {
@@ -78,43 +61,23 @@ async function torLoeschen() {
   fehler.value = '';
   try {
     await api.torLoeschen(props.id);
-    await router.replace('/schluessel');
+    await router.replace('/schluessel?ansicht=tore');
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
 
-async function freischalten(e: FreischaltungEingabe) {
-  const m = neu.mitglied!;
-  if (await ausfuehren(() => api.freischalten(props.id, m.id, e), `${m.vorname} ${m.nachname} freigeschaltet.`)) {
-    Object.assign(neu, { offen: false, mitglied: null });
-  }
-}
-
-async function aendern(f: TorFreischaltung, e: FreischaltungEingabe) {
-  if (await ausfuehren(() => api.freischaltungAendern(f.id, e), 'Gespeichert.')) bearbeiten.value = null;
-}
-
-function beendenOeffnen(f: TorFreischaltung) {
-  Object.assign(beenden, { id: f.id, bis: heuteIso() < f.von ? f.von : heuteIso() });
-}
-
-async function beendenSpeichern(f: TorFreischaltung) {
-  if (await ausfuehren(() => api.freischaltungBeenden(f.id, beenden.bis), `Freischaltung für ${f.name} beendet.`)) beenden.id = null;
-}
-
-async function loeschen(f: TorFreischaltung) {
-  if (!window.confirm(`Freischaltung für ${f.name} ganz löschen? Nur für Fehleingaben – sonst „beenden“.`)) return;
-  await ausfuehren(() => api.freischaltungLoeschen(f.id), 'Gelöscht.');
+async function stueckAngelegt(s: Schliessmittel) {
+  neuesStueck.value = false;
+  await router.push(`/schluessel/bestand/${s.id}`);
 }
 </script>
 
 <template>
   <div class="container medium">
-    <p class="small"><RouterLink to="/schluessel">← Alle Tore</RouterLink></p>
+    <p class="small"><RouterLink to="/schluessel?ansicht=tore">← Alle Tore</RouterLink></p>
     <h1 v-if="daten">{{ daten.tor.name }}<span v-if="!daten.tor.aktiv" class="tag" style="margin-left: .5rem; vertical-align: middle">stillgelegt</span>
-      <AenderungsHistorie v-if="auth.hat('schluessel.lesen')" typ="Tor" :id="daten.tor.id" :titel="daten.tor.name"
-        style="margin-left: .5rem; vertical-align: middle" /><SeitenKnoepfe /></h1>
+      <AenderungsHistorie typ="Tor" :id="daten.tor.id" :titel="daten.tor.name" style="margin-left: .5rem; vertical-align: middle" /><SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="daten">
@@ -130,83 +93,57 @@ async function loeschen(f: TorFreischaltung) {
         </div>
         <label class="check"><input v-model="torForm.aktiv" type="checkbox" /> in Betrieb (stillgelegte Tore stehen nicht mehr zur Auswahl)</label>
         <div class="row" style="margin-top: .5rem">
-          <button class="btn small" type="submit" :disabled="laeuft">Speichern</button>
+          <button class="btn small" type="submit">Speichern</button>
           <button class="btn secondary small" type="button" @click="torForm.offen = false">Abbrechen</button>
           <span class="spacer"></span>
-          <button class="btn danger small" type="button" title="Nur möglich, solange niemand freigeschaltet war" @click="torLoeschen">Löschen</button>
+          <button class="btn danger small" type="button" title="Nur möglich, solange kein Schlüssel/Chip dieses Tor öffnet" @click="torLoeschen">Löschen</button>
         </div>
       </form>
 
-      <div class="row" style="justify-content: space-between; margin-top: 1rem">
-        <h3 style="margin: 0">Freigeschaltet <span class="muted small">{{ daten.tor.freigeschaltet }}</span></h3>
-        <button v-if="darf && daten.tor.aktiv && !neu.offen" type="button" class="btn small" @click="neu.offen = true">Mitglied freischalten</button>
-      </div>
+      <h3 style="margin-top: 1rem">Zugang <span class="muted small">{{ daten.tor.zugang }} Mitglieder</span></h3>
       <div v-if="ausgetreten" class="alert warn" style="margin-top: .5rem">
-        {{ ausgetreten }} ausgetretene{{ ausgetreten === 1 ? 's Mitglied ist' : ' Mitglieder sind' }} noch freigeschaltet – Schlüssel zurückholen und beenden.
-      </div>
-      <div v-if="neu.offen" class="einschub">
-        <div class="field">
-          <label>Mitglied</label>
-          <div v-if="neu.mitglied" class="row"><strong>{{ neu.mitglied.vorname }} {{ neu.mitglied.nachname }}</strong>
-            <button class="link small" type="button" @click="neu.mitglied = null">ändern</button></div>
-          <MitgliedSuche v-else :ausschliessen="daten.freischaltungen.filter((f) => f.aktiv).map((f) => f.mitgliedId)"
-            @waehlen="(m) => (neu.mitglied = m)" />
-        </div>
-        <FreischaltungFormular v-if="neu.mitglied" knopf="Freischalten" :laeuft="laeuft" @speichern="freischalten"
-          @abbrechen="Object.assign(neu, { offen: false, mitglied: null })" />
-        <button v-else class="btn secondary small" type="button" @click="neu.offen = false">Abbrechen</button>
+        {{ ausgetreten }} ausgetretene{{ ausgetreten === 1 ? 's Mitglied hat' : ' Mitglieder haben' }} noch einen Schlüssel oder Chip für dieses Tor.
       </div>
       <div class="row" style="margin: .75rem 0">
         <input v-model="suche" placeholder="Name, Nr. oder Schlüssel suchen" style="max-width: 18rem" />
-        <label v-if="beendete" class="check"><input v-model="alle" type="checkbox" /> auch beendete ({{ beendete }})</label>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Mitglied</th><th>Schlüssel/Chip, Zeitraum</th><th v-if="darf"></th></tr></thead>
+          <thead><tr><th>Mitglied</th><th>über</th></tr></thead>
           <tbody>
-            <template v-for="f in sichtbar" :key="f.id">
-              <tr :style="f.aktiv ? '' : 'color: var(--muted)'">
-                <td>
-                  <RouterLink v-if="auth.hat('mitglieder.lesen')" :to="`/mitglieder/${f.mitgliedId}?tab=schluessel`">{{ f.name }}</RouterLink>
-                  <template v-else>{{ f.name }}</template>
-                  <span class="small muted" style="white-space: nowrap"> Nr. {{ f.mitgliedsnummer }}</span>
-                  <span v-if="f.ausgetreten && f.aktiv" class="tag bad" style="margin-left: .3rem">ausgetreten</span>
-                  <span v-if="f.von > heuteIso()" class="tag" style="margin-left: .3rem">künftig</span>
-                  <div v-if="f.bemerkung" class="small muted">{{ f.bemerkung }}</div>
-                </td>
-                <td><strong style="white-space: nowrap">{{ f.schluessel || '–' }}</strong>
-                  <div class="small">ab {{ fmtTag(f.von) }}<template v-if="f.bis"> bis {{ fmtTag(f.bis) }}</template></div></td>
-                <td v-if="darf" class="small aktionen">
-                  <button class="link" type="button" @click="bearbeiten = bearbeiten === f.id ? null : f.id">korrigieren</button>
-                  <button v-if="!f.bis || f.bis >= heuteIso()" class="link" type="button" @click="beendenOeffnen(f)">beenden</button>
-                  <button class="link" type="button" @click="loeschen(f)">löschen</button>
-                </td>
-              </tr>
-              <tr v-if="beenden.id === f.id">
-                <td colspan="4">
-                  <form class="row" @submit.prevent="beendenSpeichern(f)">
-                    <label :for="`ende-${f.id}`">Letzter Tag (Schlüssel zurück)</label>
-                    <input :id="`ende-${f.id}`" v-model="beenden.bis" type="date" required style="width: auto" />
-                    <button class="btn small" type="submit" :disabled="laeuft">Beenden</button>
-                    <button class="btn secondary small" type="button" @click="beenden.id = null">Abbrechen</button>
-                  </form>
-                </td>
-              </tr>
-              <tr v-if="bearbeiten === f.id">
-                <td colspan="4">
-                  <FreischaltungFormular :wert="{ von: f.von, bis: f.bis, schluessel: f.schluessel, bemerkung: f.bemerkung }" knopf="Speichern"
-                    :laeuft="laeuft" @speichern="(e) => aendern(f, e)" @abbrechen="bearbeiten = null" />
-                </td>
-              </tr>
-            </template>
-            <tr v-if="sichtbar.length === 0"><td :colspan="darf ? 3 : 2" class="muted">Niemand freigeschaltet.</td></tr>
+            <tr v-for="z in sichtbar" :key="z.schliessmittelId" :style="z.ausgabe.aktiv ? '' : 'color: var(--muted)'">
+              <td>
+                <RouterLink v-if="auth.hat('mitglieder.lesen')" :to="`/mitglieder/${z.ausgabe.mitgliedId}?tab=schluessel`">{{ z.ausgabe.name }}</RouterLink>
+                <template v-else>{{ z.ausgabe.name }}</template>
+                <span class="small muted" style="white-space: nowrap"> Nr. {{ z.ausgabe.mitgliedsnummer }}</span>
+                <span v-if="z.ausgabe.ausgetreten" class="tag bad" style="margin-left: .3rem">ausgetreten</span>
+                <span v-if="!z.ausgabe.aktiv" class="tag" style="margin-left: .3rem">ab {{ fmtTag(z.ausgabe.von) }}</span>
+              </td>
+              <td><RouterLink :to="`/schluessel/bestand/${z.schliessmittelId}`" style="white-space: nowrap">{{ schliessmittelName(z) }}</RouterLink>
+                <div v-if="z.bezeichnung" class="small muted">{{ z.bezeichnung }}</div></td>
+            </tr>
+            <tr v-if="sichtbar.length === 0"><td colspan="2" class="muted">Niemand hat Zugang.</td></tr>
           </tbody>
         </table>
       </div>
+
+      <div class="row" style="justify-content: space-between; margin-top: 1.25rem">
+        <h3 style="margin: 0">Im Bestand <span class="muted small">{{ daten.imBestand.length }}</span></h3>
+        <button v-if="darf && daten.tor.aktiv && !neuesStueck" type="button" class="btn small" @click="neuesStueck = true">Neuer Schlüssel / Chip</button>
+      </div>
+      <SchliessmittelFormular v-if="neuesStueck" :vorbelegt-tor="daten.tor.id" @gespeichert="stueckAngelegt" @abbrechen="neuesStueck = false" />
+      <p v-if="!daten.imBestand.length" class="muted small">Kein freier Schlüssel oder Chip für dieses Tor.</p>
+      <ul v-else class="bestand">
+        <li v-for="s in daten.imBestand" :key="s.id">
+          <RouterLink :to="`/schluessel/bestand/${s.id}`">{{ schliessmittelName(s) }}</RouterLink>
+          <span class="small muted"> öffnet {{ s.tore.map((t) => t.name).join(', ') }}</span>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
 
 <style scoped>
-.aktionen button { display: block; margin: 0 0 .3rem; white-space: nowrap; }
+.bestand { padding-left: 1.1rem; margin: .5rem 0; }
+.bestand li { margin: .2rem 0; }
 </style>

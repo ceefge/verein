@@ -2296,6 +2296,123 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Schluessel.Schliessmittel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bezeichnung");
+
+                    b.Property<string>("Nummer")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("nummer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schliessmittel");
+
+                    b.HasIndex("Nummer")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schliessmittel_nummer")
+                        .HasFilter("nummer <> ''");
+
+                    b.ToTable("schliessmittel", "schluessel");
+                });
+
+            modelBuilder.Entity("Verein.Core.Schluessel.SchliessmittelTor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("SchliessmittelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schliessmittel_id");
+
+                    b.Property<Guid>("TorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schliessmittel_tore");
+
+                    b.HasIndex("TorId")
+                        .HasDatabaseName("ix_schliessmittel_tore_tor_id");
+
+                    b.HasIndex("SchliessmittelId", "TorId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schliessmittel_tore_schliessmittel_id_tor_id");
+
+                    b.ToTable("schliessmittel_tore", "schluessel");
+                });
+
+            modelBuilder.Entity("Verein.Core.Schluessel.SchluesselAusgabe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<DateOnly?>("Bis")
+                        .HasColumnType("date")
+                        .HasColumnName("bis");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<Guid>("SchliessmittelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schliessmittel_id");
+
+                    b.Property<DateOnly>("Von")
+                        .HasColumnType("date")
+                        .HasColumnName("von");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ausgaben");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_ausgaben_mitglied_id");
+
+                    b.HasIndex("SchliessmittelId", "Von")
+                        .HasDatabaseName("ix_ausgaben_schliessmittel_id_von");
+
+                    b.ToTable("ausgaben", "schluessel");
+                });
+
             modelBuilder.Entity("Verein.Core.Schluessel.Tor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2331,53 +2448,6 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_tore_name");
 
                     b.ToTable("tore", "schluessel");
-                });
-
-            modelBuilder.Entity("Verein.Core.Schluessel.TorFreischaltung", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Bemerkung")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("bemerkung");
-
-                    b.Property<DateOnly?>("Bis")
-                        .HasColumnType("date")
-                        .HasColumnName("bis");
-
-                    b.Property<Guid>("MitgliedId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("mitglied_id");
-
-                    b.Property<string>("Schluessel")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("schluessel");
-
-                    b.Property<Guid>("TorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tor_id");
-
-                    b.Property<DateOnly>("Von")
-                        .HasColumnType("date")
-                        .HasColumnName("von");
-
-                    b.HasKey("Id")
-                        .HasName("pk_freischaltungen");
-
-                    b.HasIndex("MitgliedId")
-                        .HasDatabaseName("ix_freischaltungen_mitglied_id");
-
-                    b.HasIndex("TorId", "Von")
-                        .HasDatabaseName("ix_freischaltungen_tor_id_von");
-
-                    b.ToTable("freischaltungen", "schluessel");
                 });
 
             modelBuilder.Entity("Verein.Core.Tiden.TideAstroWert", b =>
@@ -2899,21 +2969,38 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_mail_anhaenge_mail_ausgang_mail_id");
                 });
 
-            modelBuilder.Entity("Verein.Core.Schluessel.TorFreischaltung", b =>
+            modelBuilder.Entity("Verein.Core.Schluessel.SchliessmittelTor", b =>
                 {
-                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                    b.HasOne("Verein.Core.Schluessel.Schliessmittel", null)
                         .WithMany()
-                        .HasForeignKey("MitgliedId")
+                        .HasForeignKey("SchliessmittelId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_freischaltungen_mitglieder_mitglied_id");
+                        .HasConstraintName("fk_schliessmittel_tore_schliessmittel_schliessmittel_id");
 
                     b.HasOne("Verein.Core.Schluessel.Tor", null)
                         .WithMany()
                         .HasForeignKey("TorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_freischaltungen_tore_tor_id");
+                        .HasConstraintName("fk_schliessmittel_tore_tore_tor_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Schluessel.SchluesselAusgabe", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ausgaben_mitglieder_mitglied_id");
+
+                    b.HasOne("Verein.Core.Schluessel.Schliessmittel", null)
+                        .WithMany()
+                        .HasForeignKey("SchliessmittelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ausgaben_schliessmittel_schliessmittel_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Mahnung", b =>

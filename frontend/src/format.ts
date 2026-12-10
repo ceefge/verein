@@ -174,3 +174,12 @@ export function objektPfad(typ: string | null, id: string | null): string | null
     default: return null;
   }
 }
+
+/** „Chip C-126“ bzw. „Schlüssel ohne Nr.“ */
+export function schliessmittelName(s: { art: string; nummer: string }): string {
+  return `${s.art === 'Chip' ? 'Chip' : 'Schlüssel'} ${s.nummer || 'ohne Nr.'}`;
+}
+
+export const SCHLIESSMITTEL_STATUS: Record<string, { text: string; klasse: string }> = {
+  Aktiv: { text: 'aktiv', klasse: 'ok' }, Verloren: { text: 'verloren', klasse: 'bad' }, Ausgemustert: { text: 'ausgemustert', klasse: '' },
+};

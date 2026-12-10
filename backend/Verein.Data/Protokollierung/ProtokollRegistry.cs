@@ -93,8 +93,12 @@ public static class ProtokollRegistry
         [typeof(Tarifstufe)] = Typ<Tarifstufe>((t, _, _) => $"Tarif {t.Anlage} bis {(t.BisLaenge is { } l ? Z(l) + " m" : "∞")}"),
 
         [typeof(Tor)] = Typ<Tor>((t, _, _) => $"Tor {t.Name}"),
-        [typeof(TorFreischaltung)] = Typ<TorFreischaltung>((f, n, _) => $"{n(typeof(Tor), f.TorId)}: {n(typeof(Mitglied), f.MitgliedId)}",
-            f => (typeof(Mitglied), f.MitgliedId), f => (typeof(Tor), f.TorId)),
+        [typeof(Schliessmittel)] = Typ<Schliessmittel>((s, _, _) =>
+            $"{(s.Art == SchliessmittelArt.Chip ? "Chip" : "Schlüssel")} {(s.Nummer.Length > 0 ? s.Nummer : "ohne Nr.")}"),
+        [typeof(SchliessmittelTor)] = Typ<SchliessmittelTor>((s, n, _) => $"{n(typeof(Schliessmittel), s.SchliessmittelId)} öffnet {n(typeof(Tor), s.TorId)}",
+            s => (typeof(Schliessmittel), s.SchliessmittelId), s => (typeof(Tor), s.TorId)),
+        [typeof(SchluesselAusgabe)] = Typ<SchluesselAusgabe>((a, n, _) => $"{n(typeof(Schliessmittel), a.SchliessmittelId)} an {n(typeof(Mitglied), a.MitgliedId)}",
+            a => (typeof(Mitglied), a.MitgliedId), a => (typeof(Schliessmittel), a.SchliessmittelId)),
 
         [typeof(Termin)] = Typ<Termin>((t, _, z) => $"{t.Titel} ({T(t.Beginn, z)})"),
         [typeof(Anmeldung)] = Typ<Anmeldung>((a, n, _) => $"{n(typeof(Termin), a.TerminId)}: {n(typeof(Konto), a.KontoId)}",
@@ -180,7 +184,8 @@ public static class ProtokollRegistry
         ["SchwelleBenutzer"] = "Schwelle unbekannte Benutzer", ["FensterMinuten"] = "Zeitfenster (Min.)",
         ["SperreKontoMinuten"] = "Kontosperre (Min.)", ["SperreIpMinuten"] = "IP-Sperre (Min.)", ["AusnahmeIps"] = "Ausnahme-IPs",
         ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["PortraitZeigen"] = "Portrait in Liste und Chat zeigen", ["Unterschrift"] = "Bildunterschrift",
-        ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor",
+        ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor", ["SchliessmittelId"] = "Schlüssel/Chip", ["Nummer"] = "Nummer",
+        ["Bezeichnung"] = "Bezeichnung",
         ["Reihenfolge"] = "Reihenfolge",
     };
 
