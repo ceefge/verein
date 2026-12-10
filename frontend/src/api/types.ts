@@ -217,7 +217,7 @@ export interface BeitragsgruppeMitglied {
 
 export type EreignisArt =
   | 'Eintritt' | 'Austritt' | 'Aenderung' | 'GruppeBeigetreten' | 'GruppeVerlassen' | 'Notiz' | 'Kontakt'
-  | 'Beitrag' | 'Zahlung' | 'Arbeitsstunden' | 'Liegeplatz';
+  | 'Beitrag' | 'Zahlung' | 'Arbeitsstunden' | 'Liegeplatz' | 'Schluessel';
 
 export interface Ereignis {
   id: string;
@@ -226,6 +226,59 @@ export interface Ereignis {
   text: string;
   von: string | null;
   erstellt: string;
+}
+
+// ---------- Schlüssel & Tore ----------
+
+export interface Tor {
+  id: string;
+  name: string;
+  beschreibung: string;
+  aktiv: boolean;
+  reihenfolge: number;
+  /** Anzahl der heute gültigen Freischaltungen. */
+  freigeschaltet: number;
+}
+
+export interface TorEingabe {
+  name: string;
+  beschreibung: string;
+  aktiv: boolean;
+}
+
+export interface TorFreischaltung {
+  id: string;
+  torId: string;
+  tor: string;
+  mitgliedId: string;
+  name: string;
+  mitgliedsnummer: number;
+  von: string;
+  bis: string | null;
+  schluessel: string;
+  bemerkung: string;
+  /** Heute gültig. */
+  aktiv: boolean;
+  /** Mitglied ist ausgetreten (Schlüssel zurückholen). */
+  ausgetreten: boolean;
+}
+
+export interface TorDetail {
+  tor: Tor;
+  freischaltungen: TorFreischaltung[];
+}
+
+export interface MitgliedSchluessel {
+  /** Alle nicht stillgelegten Tore (zum Freischalten). */
+  tore: Tor[];
+  freischaltungen: TorFreischaltung[];
+}
+
+export interface FreischaltungEingabe {
+  von: string;
+  bis: string | null;
+  schluessel: string;
+  bemerkung: string;
 }
 
 // ---------- Beiträge ----------

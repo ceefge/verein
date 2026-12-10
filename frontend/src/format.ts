@@ -114,6 +114,7 @@ export const EREIGNIS: Record<string, { text: string; farbe: string }> = {
   Zahlung: { text: 'Zahlung', farbe: '#1f8a4c' },
   Arbeitsstunden: { text: 'Arbeitsstunden', farbe: '#6b4f2a' },
   Liegeplatz: { text: 'Hafen', farbe: '#012a3f' },
+  Schluessel: { text: 'Schlüssel', farbe: '#5b4a8b' },
 };
 
 export const SCHADEN_STATUS: Record<string, { text: string; klasse: string }> = {

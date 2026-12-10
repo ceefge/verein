@@ -6,6 +6,7 @@ using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
+using Verein.Core.Schluessel;
 using Verein.Core.Tiden;
 
 namespace Verein.Data.Protokollierung;
@@ -91,6 +92,10 @@ public static class ProtokollRegistry
         [typeof(Schaden)] = Typ<Schaden>((s, n, _) => $"{n(typeof(Boot), s.BootId)}: {s.Titel}", s => (typeof(Boot), s.BootId)),
         [typeof(Tarifstufe)] = Typ<Tarifstufe>((t, _, _) => $"Tarif {t.Anlage} bis {(t.BisLaenge is { } l ? Z(l) + " m" : "∞")}"),
 
+        [typeof(Tor)] = Typ<Tor>((t, _, _) => $"Tor {t.Name}"),
+        [typeof(TorFreischaltung)] = Typ<TorFreischaltung>((f, n, _) => $"{n(typeof(Tor), f.TorId)}: {n(typeof(Mitglied), f.MitgliedId)}",
+            f => (typeof(Mitglied), f.MitgliedId), f => (typeof(Tor), f.TorId)),
+
         [typeof(Termin)] = Typ<Termin>((t, _, z) => $"{t.Titel} ({T(t.Beginn, z)})"),
         [typeof(Anmeldung)] = Typ<Anmeldung>((a, n, _) => $"{n(typeof(Termin), a.TerminId)}: {n(typeof(Konto), a.KontoId)}",
             a => (typeof(Termin), a.TerminId), a => (typeof(Konto), a.KontoId)),
@@ -175,7 +180,8 @@ public static class ProtokollRegistry
         ["SchwelleBenutzer"] = "Schwelle unbekannte Benutzer", ["FensterMinuten"] = "Zeitfenster (Min.)",
         ["SperreKontoMinuten"] = "Kontosperre (Min.)", ["SperreIpMinuten"] = "IP-Sperre (Min.)", ["AusnahmeIps"] = "Ausnahme-IPs",
         ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["PortraitZeigen"] = "Portrait in Liste und Chat zeigen", ["Unterschrift"] = "Bildunterschrift",
-        ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe",
+        ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor",
+        ["Reihenfolge"] = "Reihenfolge",
     };
 
     /// <summary>Anzeigename eines Felds: Wörterbuch, sonst ohne „Id“-Endung.</summary>

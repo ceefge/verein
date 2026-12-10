@@ -174,6 +174,21 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'schluessel',
+    titel: 'Schlüssel & Tore',
+    artikel: [
+      {
+        id: 'schluessel-tore', titel: 'Tore und Freischaltungen', stichworte: ['schlüssel', 'tor', 'chip', 'transponder', 'zugang', 'freischalten', 'pforte', 'steg', 'clubhaus', 'halle', 'rückgabe'],
+        text: [
+          'Unter „Schlüssel“ stehen alle Tore und Türen mit Schließanlage (z. B. Haupttor, Steganlage, Clubhaus) mit der Zahl der freigeschalteten Mitglieder. „Neues Tor“ legt eins an; ein Klick auf ein Tor zeigt, wer es öffnen darf – mit Schlüssel- bzw. Chipnummer und Zeitraum.',
+          'Mitglieder werden je Tor einzeln freigeschaltet: im Tor mit „Mitglied freischalten“ oder im Mitglied unter dem Reiter „Schlüssel“, wo alle Tore mit „Freischalten“ untereinander stehen. Die Nummer des ausgegebenen Schlüssels oder Chips und eine Bemerkung (z. B. Pfand) sind freiwillig; ein „bis“ befristet die Freischaltung.',
+          '„beenden“ trägt den letzten Tag ein, etwa bei Rückgabe des Schlüssels; die Freischaltung bleibt als frühere sichtbar. „korrigieren“ ändert Nummer, Daten oder Bemerkung, „löschen“ ist nur für Fehleingaben gedacht. Freischalten und Beenden stehen auch in der Historie des Mitglieds. Ist ein Mitglied ausgetreten und noch freigeschaltet, weist das Tor darauf hin, damit der Schlüssel zurückgeholt wird.',
+          'Ein Tor, das nicht mehr genutzt wird, wird unter „Tor bearbeiten“ stillgelegt; löschen lässt es sich nur, solange niemand freigeschaltet war. Jedes Mitglied sieht seine eigenen Freischaltungen unter Profil → „Schlüssel“. Verwalten dürfen zunächst Vorstand, Hafenwart, Geschäftsstelle und Admin (Rechte „Tore und Schlüssel sehen“ und „Für Tore freischalten“).',
+        ],
+      },
+    ],
+  },
+  {
     id: 'tiden',
     titel: 'Tidenkalender',
     artikel: [

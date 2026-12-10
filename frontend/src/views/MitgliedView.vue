@@ -7,6 +7,7 @@ import KontoEinstellungen from '@/components/KontoEinstellungen.vue';
 import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
 import MitgliedBenutzer from '@/components/MitgliedBenutzer.vue';
 import MitgliedHafen from '@/components/MitgliedHafen.vue';
+import MitgliedSchluessel from '@/components/MitgliedSchluessel.vue';
 import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
 import MitgliedStunden from '@/components/MitgliedStunden.vue';
 import { fmtEuro } from '@/format';
@@ -45,6 +46,7 @@ const reiter = computed(() => {
   if (auth.modulAktiv('beitraege') && (props.ich || auth.hat('beitraege.lesen'))) r.push({ key: 'beitraege', text: 'Beiträge' });
   if (auth.modulAktiv('arbeitsstunden')) r.push({ key: 'stunden', text: 'Arbeitsstunden' });
   if (auth.modulAktiv('hafen')) r.push({ key: 'hafen', text: 'Boote & Plätze' });
+  if (auth.modulAktiv('schluessel') && (props.ich || auth.hat('schluessel.lesen'))) r.push({ key: 'schluessel', text: 'Schlüssel' });
   if (props.ich) r.push({ key: 'einstellungen', text: 'Einstellungen' });
   return r;
 });
@@ -129,6 +131,7 @@ function gruppeUmschalten(id: string, an: boolean) {
     <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
     <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" :mitgliedsnummer="mitglied?.mitgliedsnummer" />
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
+    <MitgliedSchluessel v-else-if="tab === 'schluessel' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef"
       :eigner="mitglied ? { id: mitglied.id, name: `${mitglied.vorname} ${mitglied.nachname}` } : undefined" />
     <template v-else-if="neu || mitglied">

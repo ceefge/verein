@@ -32,9 +32,10 @@ public static partial class DemoDaten
         var zusatz = new Dictionary<string, string[]>
         {
             ["Admin"] = [.. Rechte.Alle],
-            ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel, Rechte.SystemProtokoll, Rechte.BilderVerwalten],
-            [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll, Rechte.BilderVerwalten],
-            ["Hafenwart"] = [Rechte.ArbeitsdienstEinladen],
+            ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel, Rechte.SystemProtokoll, Rechte.BilderVerwalten,
+                Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten],
+            [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll, Rechte.BilderVerwalten, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten],
+            ["Hafenwart"] = [Rechte.ArbeitsdienstEinladen, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten],
             ["Trainingsleiter"] = [Rechte.ArbeitsdienstEinladen],
         };
         foreach (var r in await db.Rollen.ToListAsync(ct))

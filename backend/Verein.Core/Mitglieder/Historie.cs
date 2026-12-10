@@ -13,6 +13,7 @@ public enum EreignisArt
     Zahlung,
     Arbeitsstunden,
     Liegeplatz,
+    Schluessel,
 }
 
 /// <summary>

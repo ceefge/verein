@@ -17,6 +17,7 @@ const FILTER = [
   { wert: 'geld', text: 'Beiträge & Zahlungen' },
   { wert: 'Arbeitsstunden', text: 'Arbeitsstunden' },
   { wert: 'Liegeplatz', text: 'Hafen' },
+  { wert: 'Schluessel', text: 'Schlüssel' },
   { wert: 'notizen', text: 'Notizen & Kontakte' },
 ];
 const GRUPPEN: Record<string, string[]> = {

@@ -18,6 +18,7 @@ import type {
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
   Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Tor, TorEingabe, TorDetail, MitgliedSchluessel, FreischaltungEingabe,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -370,5 +371,18 @@ export const api = {
   kommentarAendern: (id: string, text: string) => json<KommentarThema>('PUT', `/api/kommentare/${id}`, { text }),
   kommentarLoeschen: (id: string) => json<KommentarThema>('DELETE', `/api/kommentare/${id}`),
 
+  // Schlüssel & Tore
+  tore: () => json<Tor[]>('GET', '/api/schluessel/tore'),
+  tor: (id: string) => json<TorDetail>('GET', `/api/schluessel/tore/${id}`),
+  torSpeichern: (id: string | null, t: TorEingabe) =>
+    json<Tor>(id ? 'PUT' : 'POST', id ? `/api/schluessel/tore/${id}` : '/api/schluessel/tore', t),
+  torLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/tore/${id}`),
+  schluesselMitglied: (id: string | 'ich') =>
+    json<MitgliedSchluessel>('GET', id === 'ich' ? '/api/schluessel/ich' : `/api/schluessel/mitglied/${id}`),
+  freischalten: (torId: string, mitgliedId: string, e: FreischaltungEingabe) =>
+    json<void>('POST', '/api/schluessel/freischaltungen', { torId, mitgliedId, ...e }),
+  freischaltungAendern: (id: string, e: FreischaltungEingabe) => json<void>('PUT', `/api/schluessel/freischaltungen/${id}`, e),
+  freischaltungBeenden: (id: string, bis: string) => json<void>('POST', `/api/schluessel/freischaltungen/${id}/beenden`, { bis }),
+  freischaltungLoeschen: (id: string) => json<void>('DELETE', `/api/schluessel/freischaltungen/${id}`),
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
 };

@@ -6,6 +6,7 @@ using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
+using Verein.Core.Schluessel;
 using Verein.Core.Tiden;
 
 namespace Verein.Data;
@@ -60,6 +61,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Belegung> Belegungen => Set<Belegung>();
     public DbSet<Wartelisteneintrag> Warteliste => Set<Wartelisteneintrag>();
 
+    public DbSet<Tor> Tore => Set<Tor>();
+    public DbSet<TorFreischaltung> TorFreischaltungen => Set<TorFreischaltung>();
+
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
 
@@ -93,6 +97,28 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         FinanzenModell(modelBuilder);
         ArbeitsdienstModell(modelBuilder);
         HafenModell(modelBuilder);
+        SchluesselModell(modelBuilder);
+    }
+
+    private static void SchluesselModell(ModelBuilder b)
+    {
+        b.Entity<Tor>(e =>
+        {
+            e.ToTable("tore", "schluessel");
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(Tor.MaxName);
+            e.Property(x => x.Beschreibung).HasMaxLength(Tor.MaxBeschreibung);
+        });
+        b.Entity<TorFreischaltung>(e =>
+        {
+            e.ToTable("freischaltungen", "schluessel");
+            e.HasIndex(x => new { x.TorId, x.Von });
+            e.HasIndex(x => x.MitgliedId);
+            e.Property(x => x.Schluessel).HasMaxLength(TorFreischaltung.MaxSchluessel);
+            e.Property(x => x.Bemerkung).HasMaxLength(TorFreischaltung.MaxBemerkung);
+            e.HasOne<Tor>().WithMany().HasForeignKey(x => x.TorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void Plattform(ModelBuilder b)

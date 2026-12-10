@@ -203,6 +203,18 @@ public interface IVereinModule
   Ergebnis noch eine Stunde. Die Kachel ist knapp gehalten (HW/NW, Warnungen nur wenn vorhanden), Erklärungen im Tidenkalender.
 - Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.
 
+### 4.1b Schlüssel & Tore (Modul `schluessel`)
+
+- Schema `schluessel`: `tore` (Name eindeutig, Beschreibung, Aktiv = nicht stillgelegt, Reihenfolge) und `freischaltungen`
+  (Tor × Mitglied, Von/Bis wie bei Bootsleuten, Schlüssel-/Chipnummer, Bemerkung). Je Tor und Mitglied dürfen sich Zeiträume
+  nicht überschneiden; Tore mit Freischaltungen werden stillgelegt statt gelöscht.
+- Freischalten und Beenden schreiben in die Mitgliederhistorie (`EreignisArt.Schluessel`); Korrekturen und Löschen nur ins
+  Änderungsprotokoll (Bezug Mitglied und Tor).
+- Rechte `schluessel.lesen` / `schluessel.bearbeiten` (Migration: Admin, Vorstand, Hafenwart, Geschäftsstelle); jedes Mitglied
+  liest seine eigenen Freischaltungen (`/api/schluessel/ich`). Oberfläche: Menü „Schlüssel“ (Tore, je Tor die Freigeschalteten)
+  und Reiter „Schlüssel“ im Mitglied (alle Tore mit „Freischalten“/„beenden“). Ausgetretene, noch freigeschaltete Mitglieder
+  werden im Tor hervorgehoben.
+
 ### 4.2 Datenbank
 
 - **Eine** PostgreSQL-Datenbank, **ein Schema je Modul** (`mitglieder`, `finanzen`, `hafen`, `events`, `chat`,
@@ -533,6 +545,7 @@ erDiagram
 | `finanzen.lesen` / `.bearbeiten` | ✓ | lesen | ✓ | – | – | eigene |
 | `finanzen.bankdaten` | ✓ | – | ✓ | – | – | eigene |
 | `boote.*`, `hafen.*` | ✓ | lesen | lesen | ✓ | – | eigene Boote |
+| `schluessel.lesen` / `.bearbeiten` | ✓ | ✓ | – | ✓ | – | eigene Freischaltungen |
 | `events.bearbeiten` | ✓ | ✓ | – | Krantage | ✓ | – |
 | `cms.bearbeiten` | ✓ | ✓ | – | – | eigene Bereiche | – |
 | `chat.moderieren` | ✓ | ✓ | – | – | eigene Kanäle | – |

@@ -2296,6 +2296,90 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Schluessel.Tor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aktiv");
+
+                    b.Property<string>("Beschreibung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("beschreibung");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Reihenfolge")
+                        .HasColumnType("integer")
+                        .HasColumnName("reihenfolge");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tore");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tore_name");
+
+                    b.ToTable("tore", "schluessel");
+                });
+
+            modelBuilder.Entity("Verein.Core.Schluessel.TorFreischaltung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<DateOnly?>("Bis")
+                        .HasColumnType("date")
+                        .HasColumnName("bis");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("Schluessel")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("schluessel");
+
+                    b.Property<Guid>("TorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tor_id");
+
+                    b.Property<DateOnly>("Von")
+                        .HasColumnType("date")
+                        .HasColumnName("von");
+
+                    b.HasKey("Id")
+                        .HasName("pk_freischaltungen");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_freischaltungen_mitglied_id");
+
+                    b.HasIndex("TorId", "Von")
+                        .HasDatabaseName("ix_freischaltungen_tor_id_von");
+
+                    b.ToTable("freischaltungen", "schluessel");
+                });
+
             modelBuilder.Entity("Verein.Core.Tiden.TideAstroWert", b =>
                 {
                     b.Property<string>("PegelId")
@@ -2813,6 +2897,23 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_mail_anhaenge_mail_ausgang_mail_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Schluessel.TorFreischaltung", b =>
+                {
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_freischaltungen_mitglieder_mitglied_id");
+
+                    b.HasOne("Verein.Core.Schluessel.Tor", null)
+                        .WithMany()
+                        .HasForeignKey("TorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_freischaltungen_tore_tor_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Mahnung", b =>
