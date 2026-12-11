@@ -22,6 +22,32 @@ const laeuft = ref(false);
 const filter = ref<'alle' | 'kommentare' | 'logbuch'>('alle');
 const art = ref<'Notiz' | 'Logbuch'>('Notiz');
 const logbuch = reactive({ oeffentlich: false, datei: null as File | null, foto: null as FotoDaten | null, zeitUebernehmen: true, positionUebernehmen: true });
+/** Aktuelle Position des Geräts (Standortabfrage des Browsers, nur auf Knopfdruck; braucht HTTPS und die Erlaubnis). */
+const standort = reactive({ breite: null as number | null, laenge: null as number | null, genauigkeit: 0, laedt: false, fehler: '' });
+const kannStandort = 'geolocation' in navigator;
+const fotoPosition = computed(() => !!logbuch.foto && logbuch.positionUebernehmen && logbuch.foto.breite !== null && logbuch.foto.laenge !== null);
+
+function standortAbfragen() {
+  standort.fehler = '';
+  if (!window.isSecureContext) {
+    standort.fehler = 'Die Position lässt sich nur über eine sichere Verbindung (https) abfragen.';
+    return;
+  }
+  standort.laedt = true;
+  navigator.geolocation.getCurrentPosition((p) => {
+    Object.assign(standort, { breite: p.coords.latitude, laenge: p.coords.longitude, genauigkeit: Math.round(p.coords.accuracy), laedt: false });
+  }, (e) => {
+    standort.laedt = false;
+    standort.fehler = e.code === e.PERMISSION_DENIED
+      ? 'Standort nicht erlaubt – in den Browser-Einstellungen für diese Seite freigeben.'
+      : 'Position konnte nicht bestimmt werden (kein GPS-Empfang?).';
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+}
+
+function standortEntfernen() {
+  Object.assign(standort, { breite: null, laenge: null, genauigkeit: 0, fehler: '' });
+}
+
 const fmtAufnahme = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Aufnahmezeit und GPS-Position aus dem Foto lesen, bevor es beim Verkleinern ohne Metadaten neu kodiert wird. */
@@ -78,10 +104,11 @@ async function senden() {
     ok = await ausfuehren(async () => {
       const d = logbuch.datei ? await dateiAlsBase64(logbuch.datei) : null;
       const f = logbuch.foto;
-      const pos = f && logbuch.positionUebernehmen && f.breite !== null && f.laenge !== null;
+      // Position: aus dem Foto (wenn übernommen), sonst die abgefragte aktuelle Position.
+      const pos = fotoPosition.value && f ? { breite: f.breite, laenge: f.laenge } : { breite: standort.breite, laenge: standort.laenge };
       return api.bootLogbuch(props.bootId, {
         text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null,
-        aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos ? f.breite : null, laenge: pos ? f.laenge : null,
+        aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos.breite, laenge: pos.laenge,
       });
     });
   }
@@ -89,6 +116,7 @@ async function senden() {
     text.value = '';
     logbuch.datei = null;
     logbuch.foto = null;
+    standortEntfernen();
     if (dateiFeld.value) dateiFeld.value.value = '';
   }
 }
@@ -165,6 +193,17 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
           </div>
           <p v-else-if="logbuch.datei && logbuch.datei.type.startsWith('image/')" class="small muted" style="margin: 0">
             Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).</p>
+          <div v-if="kannStandort && !fotoPosition" class="bh-standort small">
+            <template v-if="standort.breite !== null && standort.laenge !== null">
+              <span>📍 Position {{ positionText(standort.breite, standort.laenge) }}
+                <span class="muted">(±{{ standort.genauigkeit }} m)</span></span>
+              <a :href="kartenLink(standort.breite, standort.laenge)" target="_blank" rel="noopener">Karte</a>
+              <button type="button" class="k-link" @click="standortEntfernen">entfernen</button>
+            </template>
+            <button v-else type="button" class="btn secondary small" :disabled="standort.laedt" @click="standortAbfragen">
+              {{ standort.laedt ? 'Position wird bestimmt …' : '📍 Aktuelle Position übernehmen' }}</button>
+            <span v-if="standort.fehler" class="muted">{{ standort.fehler }}</span>
+          </div>
           <label class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
             öffentlich – alle, die das Boot sehen, und im Chat unter „Logbuch [L]“</label>
         </div>
@@ -219,6 +258,7 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
 .bh-logbuch { display: grid; gap: .3rem; margin-top: .4rem; }
 .bh-logbuch input[type=file] { max-width: 100%; }
 .bh-fotodaten { display: grid; gap: .15rem; padding: .3rem .5rem; border-left: 3px solid var(--line); }
+.bh-standort { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .bh-ort { margin: .2rem 0 0; display: flex; gap: .8rem; flex-wrap: wrap; }
 .bh-liste { list-style: none; margin: 0; padding: 0; }
 .bh-liste li { border-top: 1px solid var(--line); padding: .4rem .5rem; }
