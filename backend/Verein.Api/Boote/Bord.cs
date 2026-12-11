@@ -10,7 +10,7 @@ namespace Verein.Api.Boote;
 /// <summary>
 /// An Bord: Jedes Mitglied steigt bei jedem Boot ein und aus (Zeitpunkt änderbar, optional Position) – außer der Verwalter
 /// hat das in den Bootsdaten auf Verwalter beschränkt. Verwalter (Eigner, Bootsverwalter, Bootsleute, Crew) tragen
-/// Mitfahrer ein: Mitglieder oder Gäste mit freiem Namen. Jeder Wechsel steht im Logbuch des Bootes (Art „An Bord“).
+/// Mitfahrer ein und beenden die Fahrt („Fahrt Ende“: alle von Bord). Jeder Wechsel steht im Logbuch des Bootes (Art „An Bord“).
 /// </summary>
 public static class Bord
 {
@@ -33,6 +33,7 @@ public static class Bord
         g.MapPost("/{id:guid}/bord/aussteigen", AussteigenAsync);
         g.MapPost("/{id:guid}/bord", MitfahrerAsync);
         g.MapPost("/{id:guid}/bord/{fid:guid}/aussteigen", MitfahrerAussteigenAsync);
+        g.MapPost("/{id:guid}/bord/ende", FahrtEndeAsync);
     }
 
     private sealed record Lage(Boot Boot, bool Verwalter, Guid? MitgliedId, string Name);
@@ -228,6 +229,58 @@ public static class Bord
         return !l.Verwalter && (l.MitgliedId is null || f.MitgliedId != l.MitgliedId)
             ? Results.Forbid()
             : await BeendenAsync(f, req, user, db, zeit, ct);
+    }
+
+    /// <summary>
+    /// Fahrt Ende: Ein Fahrer (Eigner, Verwalter, Bootsleute, Eingewiesene) bringt alle an Bord zugleich von Bord – ein
+    /// Logbucheintrag mit allen Namen.
+    /// </summary>
+    private static async Task<IResult> FahrtEndeAsync(Guid id, SteigenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
+    {
+        if (await LageAsync(db, user, id, zeit, ct) is not { } l)
+        {
+            return Results.NotFound();
+        }
+
+        if (!l.Verwalter)
+        {
+            return Results.Forbid();
+        }
+
+        var t = req.Zeit ?? zeit.Jetzt;
+        if ((ZeitFehler(t, zeit.Jetzt) ?? PositionFehler(req.Breite, req.Laenge)) is { } fehler)
+        {
+            return Results.ValidationProblem(Fehler("zeit", fehler));
+        }
+
+        var liste = await (from f in db.Mitfahrten
+                           join m in db.Mitglieder on f.MitgliedId equals m.Id into mm
+                           from m in mm.DefaultIfEmpty()
+                           where f.BootId == id && f.Aus == null
+                           orderby f.Ein
+                           select new { f, Name = m != null ? m.Vorname + " " + m.Nachname : f.Gast + " (Gast)" }).ToListAsync(ct);
+        if (liste.Count == 0)
+        {
+            return Results.ValidationProblem(Fehler("bootId", "Es ist niemand an Bord."));
+        }
+
+        if (t < liste.Max(x => x.f.Ein))
+        {
+            return Results.ValidationProblem(Fehler("zeit", "Das Fahrtende kann nicht vor dem letzten Einsteigen liegen."));
+        }
+
+        foreach (var x in liste)
+        {
+            x.f.Aus = t;
+            x.f.AusBreite = Runden(req.Breite);
+            x.f.AusLaenge = Runden(req.Laenge);
+        }
+
+        Eintragen(db, id, $"⛵ Fahrt Ende – von Bord: {string.Join(", ", liste.Select(x => x.Name))}", user.KontoId(), t, req.Breite, req.Laenge,
+            zeit.Jetzt);
+        await db.SaveChangesAsync(ct);
+        return await StandAsync(id, user, db, zeit, ct);
     }
 
     private static async Task<IResult> BeendenAsync(Mitfahrt f, SteigenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,

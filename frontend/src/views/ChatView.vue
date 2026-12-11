@@ -9,6 +9,8 @@ import { useChatStore } from '@/stores/chat';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
+import ChatAnhaenge from '@/components/ChatAnhaenge.vue';
+import { dateiAlsBase64 } from '@/bild';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
 import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
 
@@ -346,7 +348,25 @@ async function positionUmschalten() {
   }
 }
 
-const kannSenden = computed(() => !!text.value.trim() || !!position.value);
+/** Gewählte Fotos und Dokumente für die nächste Nachricht (Fotos werden beim Senden verkleinert, ohne GPS-Daten). */
+const dateien = ref<File[]>([]);
+const dateiWahl = ref<HTMLInputElement | null>(null);
+const sendetDateien = ref(false);
+const MAX_DATEI = 10_000_000;
+const MAX_DATEIEN = 10;
+
+function dateienGewaehlt(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const neu = [...(input.files ?? [])];
+  input.value = '';
+  fehler.value = '';
+  // Fotos werden verkleinert – nur Dokumente vorab auf die Größe prüfen.
+  const zuGross = neu.filter((f) => !f.type.startsWith('image/') && f.size > MAX_DATEI);
+  if (zuGross.length) fehler.value = `Zu groß (höchstens 10 MB): ${zuGross.map((f) => f.name).join(', ')}`;
+  dateien.value = [...dateien.value, ...neu.filter((f) => !zuGross.includes(f))].slice(0, MAX_DATEIEN);
+}
+
+const kannSenden = computed(() => (!!text.value.trim() || !!position.value || dateien.value.length > 0) && !sendetDateien.value);
 
 async function senden() {
   const t = text.value.trim();
@@ -354,9 +374,16 @@ async function senden() {
   fehler.value = '';
   const boot = bootId.value;
   const pos = position.value;
+  const gewaehlt = dateien.value;
   try {
+    sendetDateien.value = gewaehlt.length > 0;
+    const anhaenge = await Promise.all(gewaehlt.map(async (f) => {
+      const d = await dateiAlsBase64(f);
+      return { daten: d.daten, dateiname: d.name };
+    }));
     text.value = '';
-    const n = await api.senden(props.kanalId, t, { bootId: boot, breite: pos?.breite ?? null, laenge: pos?.laenge ?? null });
+    dateien.value = [];
+    const n = await api.senden(props.kanalId, t, { bootId: boot, breite: pos?.breite ?? null, laenge: pos?.laenge ?? null, anhaenge });
     // Die eigene Nachricht kommt auch über den Hub; doppelte vermeiden.
     if (!nachrichten.value.some((x) => x.id === n.id)) nachrichten.value.push(n);
     // Position gilt für eine Nachricht; das Boot bleibt gewählt und rückt in der Auswahl nach oben.
@@ -365,7 +392,10 @@ async function senden() {
     await nachUnten();
   } catch (e) {
     text.value = t;
+    dateien.value = gewaehlt;
     fehler.value = (e as Error).message;
+  } finally {
+    sendetDateien.value = false;
   }
 }
 
@@ -572,6 +602,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                   <a v-if="e.n.breite !== null && e.n.laenge !== null" :href="kartenLink(e.n.breite, e.n.laenge)" target="_blank" rel="noopener"
                     @click.stop>📍 {{ positionText(e.n.breite, e.n.laenge) }}</a>
                 </div>
+                <ChatAnhaenge v-if="e.n.anhaenge?.length" :anhaenge="e.n.anhaenge" />
               </template>
             </div>
             <div v-else class="nachricht kommentar" :class="{ eigene: e.f.eigener }" role="button" tabindex="0"
@@ -627,6 +658,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                     <template v-else>{{ n.bootName }}</template></template>
                   <a v-if="n.breite !== null && n.laenge !== null" :href="kartenLink(n.breite, n.laenge)" target="_blank" rel="noopener">📍 {{ positionText(n.breite, n.laenge) }}</a>
                 </div>
+                <ChatAnhaenge v-if="n.anhaenge?.length" :anhaenge="n.anhaenge" />
               </template>
             </div>
           </template>
@@ -647,7 +679,15 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             title="[P] Eigene Position (GPS) mitsenden" @click="positionUmschalten">{{ positionLaedt ? '[P] …' : '[P] 📍' }}</button>
           <a v-if="position" :href="kartenLink(position.breite, position.laenge)" target="_blank" rel="noopener" class="muted">
             {{ positionText(position.breite, position.laenge) }}</a><span v-if="position" class="muted">±{{ position.genauigkeit }} m</span>
+          <button type="button" class="umschalter" :class="{ an: dateien.length }" title="Fotos oder Dokumente anhängen" @click="dateiWahl?.click()">📎</button>
+          <input ref="dateiWahl" type="file" multiple hidden
+            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.gpx,.kml,.kmz,.zip" @change="dateienGewaehlt" />
           <span v-if="gewaehltesBoot" class="muted">→ auch privat ins Logbuch</span>
+        </div>
+        <div v-if="dateien.length" class="row small gewaehlt">
+          <span v-for="(f, i) in dateien" :key="i" class="tag">📎 {{ f.name }}
+            <button type="button" class="link" :title="`${f.name} entfernen`" @click="dateien.splice(i, 1)">×</button></span>
+          <span v-if="sendetDateien" class="muted">wird hochgeladen …</span>
         </div>
         <form class="eingabe" @submit.prevent="senden">
           <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
@@ -693,6 +733,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .zusatz-wahl + .eingabe { border-top: 0; padding-top: .3rem; }
 .umschalter { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 999px; padding: .1rem .55rem; cursor: pointer; font: inherit; }
 .umschalter.an { background: var(--navy); border-color: var(--navy); color: #fff; }
+.gewaehlt { gap: .3rem; flex-wrap: wrap; margin: .2rem 0; }
 .boot-wahl { width: auto; padding: .1rem .3rem; }
 .zusatz { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .15rem; }
 @media (max-width: 760px) {

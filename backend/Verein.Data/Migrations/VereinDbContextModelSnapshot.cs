@@ -278,6 +278,51 @@ namespace Verein.Data.Migrations
                     b.ToTable("nachrichten", "chat");
                 });
 
+            modelBuilder.Entity("Verein.Core.Chat.NachrichtAnhang", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<int>("Groesse")
+                        .HasColumnType("integer")
+                        .HasColumnName("groesse");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<Guid>("NachrichtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("nachricht_id");
+
+                    b.Property<int>("Nr")
+                        .HasColumnType("integer")
+                        .HasColumnName("nr");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nachricht_anhaenge");
+
+                    b.HasIndex("NachrichtId", "Nr")
+                        .HasDatabaseName("ix_nachricht_anhaenge_nachricht_id_nr");
+
+                    b.ToTable("nachricht_anhaenge", "chat");
+                });
+
             modelBuilder.Entity("Verein.Core.Events.Anmeldung", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2942,6 +2987,16 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_nachrichten_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Chat.NachrichtAnhang", b =>
+                {
+                    b.HasOne("Verein.Core.Chat.Nachricht", null)
+                        .WithMany()
+                        .HasForeignKey("NachrichtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nachricht_anhaenge_nachrichten_nachricht_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Events.Anmeldung", b =>

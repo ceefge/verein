@@ -185,8 +185,10 @@ export const api = {
   chatAusgeblendet: () => json<string[]>('GET', '/api/chat/ausgeblendet'),
   chatAusgeblendetSpeichern: (eintraege: string[]) => json<string[]>('PUT', '/api/chat/ausgeblendet', { eintraege }),
   nachrichten: (kanalId: string, vor?: string) => json<Nachricht[]>('GET', `/api/chat/kanaele/${kanalId}/nachrichten${qs({ vor })}`),
-  senden: (kanalId: string, text: string, zusatz: { bootId?: string | null; breite?: number | null; laenge?: number | null } = {}) =>
-    json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text, ...zusatz }),
+  senden: (kanalId: string, text: string, zusatz: {
+    bootId?: string | null; breite?: number | null; laenge?: number | null; anhaenge?: { daten: string; dateiname: string }[];
+  } = {}) => json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text, ...zusatz }),
+  chatAnhang: (id: string) => blob(`/api/chat/anhaenge/${id}`),
   booteZugeordnet: () => json<ZugeordnetesBoot[]>('GET', '/api/boote/zugeordnet'),
   gelesen: (kanalId: string, nachrichtId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/gelesen`, { nachrichtId }),
   nachrichtLoeschen: (id: string) => json<void>('DELETE', `/api/chat/nachrichten/${id}`),
@@ -288,6 +290,7 @@ export const api = {
   aussteigen: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/aussteigen`, s),
   mitfahrerEintragen: (id: string, d: Steigen & { kontoId?: string | null; gast?: string | null }) => json<BordStand>('POST', `/api/boote/${id}/bord`, d),
   mitfahrerAussteigen: (id: string, mitfahrtId: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/${mitfahrtId}/aussteigen`, s),
+  fahrtEnde: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/ende`, s),
   bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
   schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/boote/${id}/schaeden`, { titel, beschreibung }),
   schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>

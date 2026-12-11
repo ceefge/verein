@@ -7,7 +7,8 @@ import { kartenLink, positionText, standortBestimmen, type Standort } from '@/ex
 
 /**
  * An Bord: wer gerade auf dem Boot ist. Jedes Mitglied steigt selbst ein und aus (Zeitpunkt änderbar, [P] Position) –
- * außer der Verwalter hat es beschränkt; Verwalter tragen Mitfahrer ein (Mitglied oder Gast).
+ * außer der Verwalter hat es beschränkt; Verwalter tragen Mitfahrer ein (Mitglied oder Gast) und beenden die Fahrt
+ * („Fahrt Ende“: alle von Bord). Steigt ein Fahrer aus, während noch andere an Bord sind, wird gefragt, ob die Fahrt endet.
  */
 const props = defineProps<{ bootId: string }>();
 const emit = defineEmits<{ geaendert: [] }>();
@@ -18,7 +19,7 @@ const laeuft = ref(false);
 
 /** Offene Aktion: selbst ein-/aussteigen, Mitfahrer von Bord bringen oder Mitfahrer eintragen. */
 const aktion = reactive({
-  art: null as null | 'ein' | 'aus' | 'mitfahrer',
+  art: null as null | 'ein' | 'aus' | 'mitfahrer' | 'ende',
   mitfahrtId: null as string | null,
   name: '',
   zeit: '',
@@ -45,7 +46,7 @@ async function laden() {
 }
 onMounted(laden);
 
-function oeffnen(art: 'ein' | 'aus' | 'mitfahrer', mitfahrtId: string | null = null, name = '') {
+function oeffnen(art: 'ein' | 'aus' | 'mitfahrer' | 'ende', mitfahrtId: string | null = null, name = '') {
   fehler.value = '';
   Object.assign(aktion, { art, mitfahrtId, name, zeit: '', position: null, suche: '', treffer: [], person: null, gast: '' });
 }
@@ -73,12 +74,17 @@ watch(() => aktion.suche, (s) => {
   }, 200);
 });
 
-async function ausfuehren() {
+/** Ich (als Fahrer) steige aus, und es sind noch andere an Bord: Fahrt Ende anbieten. */
+const andereAnBord = () => !!stand.value && stand.value.darfEintragen && stand.value.anBord.some((m) => m.id !== stand.value?.ich);
+
+async function ausfuehren(alle = false) {
+  if (alle) aktion.art = 'ende';
   const s = { zeit: aktion.zeit ? new Date(aktion.zeit).toISOString() : null, breite: aktion.position?.breite ?? null, laenge: aktion.position?.laenge ?? null };
   fehler.value = '';
   laeuft.value = true;
   try {
     if (aktion.art === 'ein') stand.value = await api.einsteigen(props.bootId, s);
+    else if (aktion.art === 'ende') stand.value = await api.fahrtEnde(props.bootId, s);
     else if (aktion.art === 'aus' && aktion.mitfahrtId) stand.value = await api.mitfahrerAussteigen(props.bootId, aktion.mitfahrtId, s);
     else if (aktion.art === 'mitfahrer') {
       stand.value = await api.mitfahrerEintragen(props.bootId, { ...s, kontoId: aktion.person?.kontoId ?? null, gast: aktion.person ? null : aktion.gast.trim() });
@@ -102,12 +108,14 @@ async function ausfuehren() {
         <button v-if="stand.darfSelbst && !stand.ich && !stand.woandersAnBord && aktion.art !== 'ein'" type="button" class="btn small" @click="oeffnen('ein')">Einsteigen</button>
         <button v-if="stand.ich && aktion.art !== 'aus'" type="button" class="btn small secondary" @click="oeffnen('aus', stand.ich, 'dich')">Aussteigen</button>
         <button v-if="stand.darfEintragen && aktion.art !== 'mitfahrer'" type="button" class="btn small secondary" @click="oeffnen('mitfahrer')">Mitfahrer eintragen</button>
+        <button v-if="stand.darfEintragen && stand.anBord.length && !aktion.art" type="button" class="btn small secondary"
+          title="Alle steigen aus" @click="oeffnen('ende')">Fahrt Ende</button>
       </span>
     </div>
     <p v-if="stand.woandersAnBord" class="small muted">Du bist gerade an Bord von „{{ stand.woandersAnBord }}“ – dort zuerst aussteigen.</p>
     <p v-else-if="stand.nurVerwalter && !stand.darfEintragen" class="small muted">Bei diesem Boot tragen die Bootsverwalter ein, wer an Bord ist.</p>
 
-    <form v-if="aktion.art" class="einschub" @submit.prevent="ausfuehren">
+    <form v-if="aktion.art" class="einschub" @submit.prevent="ausfuehren()">
       <template v-if="aktion.art === 'mitfahrer'">
         <div class="field">
           <label for="bk-suche">Mitglied (mit Zugang zur App)</label>
@@ -125,8 +133,12 @@ async function ausfuehren() {
           <input id="bk-gast" v-model="aktion.gast" maxlength="100" placeholder="z. B. Hans Meier" />
         </div>
       </template>
+      <p v-else-if="aktion.art === 'ende'" class="small" style="margin: 0 0 .4rem">
+        Fahrt Ende – alle steigen aus: {{ stand.anBord.map((m) => m.name).join(', ') }}</p>
       <p v-else class="small" style="margin: 0 0 .4rem">
         {{ aktion.art === 'ein' ? 'Einsteigen' : aktion.name === 'dich' ? 'Aussteigen' : `${aktion.name} von Bord` }}</p>
+      <p v-if="aktion.art === 'aus' && aktion.name === 'dich' && andereAnBord()" class="alert" style="margin: 0 0 .4rem">
+        Es sind noch andere an Bord. Endet die Fahrt? Dann steigen alle aus.</p>
       <div class="row small" style="gap: .5rem">
         <label for="bk-zeit" style="margin: 0">Zeitpunkt</label>
         <input id="bk-zeit" v-model="aktion.zeit" type="datetime-local" :max="jetztLokal()" style="width: auto" />
@@ -137,8 +149,11 @@ async function ausfuehren() {
           {{ positionText(aktion.position.breite, aktion.position.laenge) }}</a>
       </div>
       <div class="row" style="margin-top: .5rem">
-        <button class="btn small" type="submit" :disabled="laeuft || (aktion.art === 'mitfahrer' && !aktion.person && !aktion.gast.trim())">
-          {{ aktion.art === 'ein' ? 'Einsteigen' : aktion.art === 'aus' ? 'Von Bord' : 'Eintragen' }}</button>
+        <button v-if="aktion.art === 'aus' && aktion.name === 'dich' && andereAnBord()" class="btn small" type="button" :disabled="laeuft"
+          @click="ausfuehren(true)">Fahrt Ende – alle von Bord</button>
+        <button class="btn small" :class="{ secondary: aktion.art === 'aus' && aktion.name === 'dich' && andereAnBord() }" type="submit"
+          :disabled="laeuft || (aktion.art === 'mitfahrer' && !aktion.person && !aktion.gast.trim())">
+          {{ aktion.art === 'ein' ? 'Einsteigen' : aktion.art === 'ende' ? 'Fahrt Ende – alle von Bord' : aktion.art === 'aus' ? (aktion.name === 'dich' && andereAnBord() ? 'Nur ich von Bord' : 'Von Bord') : 'Eintragen' }}</button>
         <button class="btn secondary small" type="button" @click="aktion.art = null">Abbrechen</button>
       </div>
     </form>

@@ -25,7 +25,11 @@ public sealed class ChatModul : IVereinModul
         string? LetzterAutor, DateTimeOffset? LetzteZeit);
 
     /// <summary><c>BootId</c> = [B] (zusätzlich privater Logbucheintrag), <c>Breite</c>/<c>Laenge</c> = [P] eigene Position.</summary>
-    public sealed record SendenRequest(string? Text, Guid? BootId = null, double? Breite = null, double? Laenge = null);
+    public sealed record SendenRequest(string? Text, Guid? BootId = null, double? Breite = null, double? Laenge = null,
+        List<AnhangRequest>? Anhaenge = null);
+
+    /// <summary>Anhang zum Senden: Inhalt als Base64 (Fotos verkleinert der Browser vorher).</summary>
+    public sealed record AnhangRequest(string? Daten, string? Dateiname);
 
     public sealed record AusgeblendetRequest(List<string>? Eintraege);
 
@@ -59,6 +63,7 @@ public sealed class ChatModul : IVereinModul
         });
         group.MapPost("/kanaele/{id:guid}/nachrichten", SendenAsync);
         group.MapPost("/kanaele/{id:guid}/gelesen", GelesenAsync);
+        group.MapGet("/anhaenge/{id:guid}", AnhangAsync);
         group.MapGet("/kanaele/{id:guid}/mitglieder", async (Guid id, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
             await chat.IstMitgliedAsync(id, user.KontoId(), ct)
                 ? Results.Ok(await db.Konten.Where(k => db.KanalMitglieder.Any(m => m.KanalId == id && m.KontoId == k.Id))
@@ -144,14 +149,14 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null))
             .ToListAsync(ct);
         seite.Reverse();
-        return Results.Ok(seite);
+        return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
     }
 
     /// <summary>Mischsicht: neueste Nachrichten mehrerer Kanäle (nur solche, in denen das Konto Mitglied ist), zeitlich geordnet.</summary>
-    private static async Task<IResult> MischungAsync(Guid[]? kanaele, Guid? vor, int? anzahl, ClaimsPrincipal user, VereinDbContext db,
+    private static async Task<IResult> MischungAsync(Guid[]? kanaele, Guid? vor, int? anzahl, ClaimsPrincipal user, VereinDbContext db, ChatService chat,
         CancellationToken ct)
     {
         var ich = user.KontoId();
@@ -166,10 +171,10 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null))
             .ToListAsync(ct);
         seite.Reverse();
-        return Results.Ok(seite);
+        return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
     }
 
     private static async Task<IResult> SendenAsync(Guid id, SendenRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db,
@@ -182,7 +187,41 @@ public sealed class ChatModul : IVereinModul
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["breite"] = ["Ungültige Position."] });
         }
 
-        if (text.Length == 0 && req.Breite is null)
+        var anhaenge = new List<NeuerAnhang>();
+        foreach (var a in req.Anhaenge ?? [])
+        {
+            var name = Path.GetFileName((a.Dateiname ?? "").Trim().Replace('\\', '/'));
+            name = name.Length > NachrichtAnhang.MaxDateiname ? name[^NachrichtAnhang.MaxDateiname..] : name;
+            byte[] daten;
+            try
+            {
+                daten = Convert.FromBase64String(a.Daten ?? "");
+            }
+            catch (FormatException)
+            {
+                daten = [];
+            }
+
+            if (daten.Length == 0 || daten.Length > NachrichtAnhang.MaxBytes || NachrichtAnhang.Format(daten, name) is not { } mime)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["anhaenge"] = [$"„{name}“: erlaubt sind Fotos, PDF, Office- und Textdateien bis {NachrichtAnhang.MaxBytes / 1_000_000} MB."],
+                });
+            }
+
+            anhaenge.Add(new NeuerAnhang(daten, mime, name.Length > 0 ? name : "Anhang"));
+        }
+
+        if (anhaenge.Count > NachrichtAnhang.MaxAnzahl || anhaenge.Sum(a => (long)a.Daten.Length) > NachrichtAnhang.MaxGesamt)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["anhaenge"] = [$"Höchstens {NachrichtAnhang.MaxAnzahl} Anhänge mit zusammen {NachrichtAnhang.MaxGesamt / 1_000_000} MB je Nachricht."],
+            });
+        }
+
+        if (text.Length == 0 && req.Breite is null && anhaenge.Count == 0)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = ["Die Nachricht ist leer."] });
         }
@@ -208,17 +247,50 @@ public sealed class ChatModul : IVereinModul
             }
 
             bootName = z.Boot.Name.Length > Nachricht.MaxBootName ? z.Boot.Name[..Nachricht.MaxBootName] : z.Boot.Name;
-            var eintrag = text.Length > 0 ? text : "📍 Position";
-            db.BootEreignisse.Add(new BootEreignis
+            // Das Logbuch nimmt einen Anhang je Eintrag: das erste Foto bzw. PDF.
+            var fuersLogbuch = anhaenge.FirstOrDefault(a => NachrichtAnhang.Anzeigbar(a.MimeTyp) && a.MimeTyp != "image/gif");
+            var eintrag = text.Length > 0 ? text : position is null ? "" : "📍 Position";
+            var e = new BootEreignis
             {
                 BootId = bootId, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Oeffentlich = false,
                 Text = eintrag.Length > BootEreignis.MaxText ? eintrag[..BootEreignis.MaxText] : eintrag,
                 Breite = position?.Item1, Laenge = position?.Item2,
-            });
+            };
+            if (fuersLogbuch is not null && fuersLogbuch.Daten.Length <= BootAnhang.MaxBytes)
+            {
+                db.BootEreignisse.Add(e);
+                db.BootAnhaenge.Add(new BootAnhang { EreignisId = e.Id, Daten = fuersLogbuch.Daten, MimeTyp = fuersLogbuch.MimeTyp, Dateiname = fuersLogbuch.Dateiname });
+            }
+            else if (eintrag.Length > 0)
+            {
+                db.BootEreignisse.Add(e);
+            }
         }
 
         // Speichert auch den Logbucheintrag (gleicher DbContext).
-        return Results.Ok(await chat.SendenAsync(id, ich, text, ct, req.BootId, bootName, position));
+        return Results.Ok(await chat.SendenAsync(id, ich, text, ct, req.BootId, bootName, position, anhaenge));
+    }
+
+    /// <summary>
+    /// Inhalt eines Anhangs für Mitglieder des Kanals. Fotos und PDF zeigt der Browser an, alles andere wird nur
+    /// heruntergeladen (nie als Seite gedeutet).
+    /// </summary>
+    private static async Task<IResult> AnhangAsync(Guid id, HttpContext http, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        var a = await (from x in db.NachrichtAnhaenge.AsNoTracking()
+                       join n in db.Nachrichten on x.NachrichtId equals n.Id
+                       where x.Id == id && n.Geloescht == null && db.KanalMitglieder.Any(m => m.KanalId == n.KanalId && m.KontoId == ich)
+                       select x).FirstOrDefaultAsync(ct);
+        if (a is null)
+        {
+            return Results.NotFound();
+        }
+
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        return NachrichtAnhang.Anzeigbar(a.MimeTyp)
+            ? Results.File(a.Daten, a.MimeTyp)
+            : Results.File(a.Daten, a.MimeTyp, a.Dateiname);
     }
 
     private static async Task<IResult> GelesenAsync(Guid id, GelesenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)

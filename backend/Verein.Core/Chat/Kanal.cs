@@ -75,3 +75,114 @@ public sealed class Nachricht
 
     public const int MaxBootName = 100;
 }
+
+/// <summary>
+/// Anhang einer Chatnachricht: Foto (im Browser verkleinert, ohne Metadaten) oder Dokument. Getrennt gespeichert, damit
+/// die Nachrichtenliste ohne Dateiinhalt lädt. Erlaubt sind nur Formate, die sich an ihren ersten Bytes erkennen lassen.
+/// </summary>
+public sealed class NachrichtAnhang
+{
+    public const int MaxBytes = 10_000_000;
+
+    /// <summary>Alle Anhänge einer Nachricht zusammen (Kestrel nimmt höchstens rund 30 MB als Base64-JSON an).</summary>
+    public const int MaxGesamt = 20_000_000;
+
+    public const int MaxAnzahl = 10;
+
+    public const int MaxDateiname = 200;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid NachrichtId { get; set; }
+
+    public required byte[] Daten { get; set; }
+
+    public required string MimeTyp { get; set; }
+
+    public string Dateiname { get; set; } = "";
+
+    public int Groesse { get; set; }
+
+    /// <summary>Reihenfolge innerhalb der Nachricht.</summary>
+    public int Nr { get; set; }
+
+    /// <summary>Wird im Browser direkt angezeigt (Foto, PDF); alles andere wird heruntergeladen.</summary>
+    public static bool Anzeigbar(string mime) => mime.StartsWith("image/", StringComparison.Ordinal) || mime == "application/pdf";
+
+    /// <summary>
+    /// Format aus den ersten Bytes, bei Office-Dateien (ZIP bzw. altes OLE-Format) und Text zusätzlich aus der Endung;
+    /// <c>null</c> = nicht erlaubt.
+    /// </summary>
+    public static string? Format(ReadOnlySpan<byte> b, string dateiname)
+    {
+        var endung = Path.GetExtension(dateiname).ToLowerInvariant();
+        if (b.Length > 4 && b[..5].SequenceEqual("%PDF-"u8))
+        {
+            return "application/pdf";
+        }
+
+        if (Plattform.Bild.Format(b) is { } bild)
+        {
+            return bild;
+        }
+
+        if (b.Length > 6 && (b[..6].SequenceEqual("GIF87a"u8) || b[..6].SequenceEqual("GIF89a"u8)))
+        {
+            return "image/gif";
+        }
+
+        if (b.Length > 4 && b[..4].SequenceEqual("PK\u0003\u0004"u8))
+        {
+            return endung switch
+            {
+                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                ".odt" => "application/vnd.oasis.opendocument.text",
+                ".ods" => "application/vnd.oasis.opendocument.spreadsheet",
+                ".odp" => "application/vnd.oasis.opendocument.presentation",
+                ".kmz" => "application/vnd.google-earth.kmz",
+                ".zip" => "application/zip",
+                _ => null,
+            };
+        }
+
+        if (b.Length > 8 && b[..8].SequenceEqual(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 }))
+        {
+            return endung switch
+            {
+                ".doc" => "application/msword",
+                ".xls" => "application/vnd.ms-excel",
+                ".ppt" => "application/vnd.ms-powerpoint",
+                _ => null,
+            };
+        }
+
+        // Text (ohne Nullbytes, gültiges UTF-8): wird immer heruntergeladen, nie als Seite angezeigt.
+        if (endung is ".txt" or ".csv" or ".gpx" or ".kml" && !b.Contains((byte)0) && Utf8(b))
+        {
+            return endung switch
+            {
+                ".csv" => "text/csv",
+                ".txt" => "text/plain",
+                ".gpx" => "application/gpx+xml",
+                _ => "application/vnd.google-earth.kml+xml",
+            };
+        }
+
+        return null;
+    }
+
+    private static bool Utf8(ReadOnlySpan<byte> b)
+    {
+        try
+        {
+            _ = new System.Text.UTF8Encoding(false, true).GetCharCount(b);
+            return true;
+        }
+        catch (System.Text.DecoderFallbackException)
+        {
+            return false;
+        }
+    }
+}

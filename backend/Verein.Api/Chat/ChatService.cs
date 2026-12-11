@@ -7,7 +7,13 @@ using Verein.Data;
 namespace Verein.Api.Chat;
 
 public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht,
-    Guid? BootId, string BootName, double? Breite, double? Laenge);
+    Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge);
+
+/// <summary>Anhang einer Nachricht ohne Inhalt (der kommt über <c>GET /chat/anhaenge/{id}</c>).</summary>
+public sealed record AnhangDto(Guid Id, string Dateiname, string MimeTyp, int Groesse);
+
+/// <summary>Ein hochgeladener Anhang: Inhalt als Base64.</summary>
+public sealed record NeuerAnhang(byte[] Daten, string MimeTyp, string Dateiname);
 
 /// <summary>Kanalmitgliedschaften abgleichen und Nachrichten verteilen.</summary>
 public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, TimeProvider clock)
@@ -101,8 +107,23 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
     public Task<bool> IstMitgliedAsync(Guid kanalId, Guid kontoId, CancellationToken ct) =>
         db.KanalMitglieder.AnyAsync(m => m.KanalId == kanalId && m.KontoId == kontoId, ct);
 
+    /// <summary>Anhänge (ohne Inhalt) zu einer Seite Nachrichten ergänzen.</summary>
+    public async Task<List<NachrichtDto>> MitAnhaengenAsync(List<NachrichtDto> seite, CancellationToken ct)
+    {
+        var ids = seite.Where(n => !n.Geloescht).Select(n => n.Id).ToList();
+        if (ids.Count == 0)
+        {
+            return seite;
+        }
+
+        var anhaenge = (await db.NachrichtAnhaenge.AsNoTracking().Where(a => ids.Contains(a.NachrichtId)).OrderBy(a => a.Nr)
+                .Select(a => new { a.NachrichtId, Dto = new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse) }).ToListAsync(ct))
+            .ToLookup(a => a.NachrichtId, a => a.Dto);
+        return seite.Select(n => anhaenge.Contains(n.Id) ? n with { Anhaenge = anhaenge[n.Id].ToList() } : n).ToList();
+    }
+
     public async Task<NachrichtDto> SendenAsync(Guid kanalId, Guid kontoId, string text, CancellationToken ct,
-        Guid? bootId = null, string? bootName = null, (double Breite, double Laenge)? position = null)
+        Guid? bootId = null, string? bootName = null, (double Breite, double Laenge)? position = null, IReadOnlyList<NeuerAnhang>? anhaenge = null)
     {
         var jetzt = clock.GetUtcNow();
         // ID aus demselben Zeitstempel wie „Erstellt“, damit Sortierung nach ID und Zeit übereinstimmen.
@@ -112,13 +133,19 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
             BootId = bootId, BootName = bootName ?? "", Breite = position?.Breite, Laenge = position?.Laenge,
         };
         db.Nachrichten.Add(n);
+        var liste = (anhaenge ?? []).Select((a, i) => new NachrichtAnhang
+        {
+            NachrichtId = n.Id, Daten = a.Daten, MimeTyp = a.MimeTyp, Dateiname = a.Dateiname, Groesse = a.Daten.Length, Nr = i,
+        }).ToList();
+        db.NachrichtAnhaenge.AddRange(liste);
         // Eigene Nachricht gilt als gelesen.
         await db.KanalMitglieder.Where(m => m.KanalId == kanalId && m.KontoId == kontoId)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.ZuletztGelesen, n.Id), ct);
         await db.SaveChangesAsync(ct);
 
         var autor = await db.Konten.Where(k => k.Id == kontoId).Select(k => k.Name).FirstAsync(ct);
-        var dto = new NachrichtDto(n.Id, kanalId, kontoId, autor, n.Text, n.Erstellt, false, n.BootId, n.BootName, n.Breite, n.Laenge);
+        var dto = new NachrichtDto(n.Id, kanalId, kontoId, autor, n.Text, n.Erstellt, false, n.BootId, n.BootName, n.Breite, n.Laenge,
+            liste.Count == 0 ? null : liste.Select(a => new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse)).ToList());
         await VerteilenAsync(kanalId, "nachricht", dto, ct);
         return dto;
     }
@@ -135,6 +162,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         n.Text = string.Empty;
         n.Breite = null;
         n.Laenge = null;
+        await db.NachrichtAnhaenge.Where(a => a.NachrichtId == n.Id).ExecuteDeleteAsync(ct);
         await db.SaveChangesAsync(ct);
         await VerteilenAsync(n.KanalId, "geloescht", new { n.Id, n.KanalId }, ct);
         return true;

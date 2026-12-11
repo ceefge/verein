@@ -120,7 +120,7 @@ public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulSta
             foreach (var n in kanal.TakeLast(5))
             {
                 var zeit = TimeZoneInfo.ConvertTime(n.Erstellt, o.Zone).ToString("dd.MM. HH:mm", De);
-                var text = n.Text.ReplaceLineEndings(" ");
+                var text = n.Text.Length == 0 ? "(Foto, Dokument oder Position)" : n.Text.ReplaceLineEndings(" ");
                 sb.Append(CultureInfo.InvariantCulture, $"  {n.Autor}, {zeit}: {(text.Length > 200 ? text[..200] + " …" : text)}\n");
             }
 

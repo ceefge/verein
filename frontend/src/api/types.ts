@@ -170,7 +170,11 @@ export interface Nachricht {
   /** [P]: Position des Schreibenden. */
   breite: number | null;
   laenge: number | null;
+  /** Fotos und Dokumente (ohne Inhalt; der kommt über api.chatAnhang). */
+  anhaenge: ChatAnhang[] | null;
 }
+
+export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number }
 
 /** Boot, für das ich Logbuch schreibe (Chat [B]); das zuletzt benutzte zuerst. */
 export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean; anBord: boolean }
