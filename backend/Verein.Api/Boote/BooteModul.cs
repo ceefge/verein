@@ -36,6 +36,7 @@ public sealed class BooteModul : IVereinModul
         Haftpflicht.Map(group);
         Fremdboote.Map(group);
         Bord.Map(group);
+        Polare.Map(group);
     }
 
     private static IQueryable<HafenModul.BootKurzDto> Kurz(VereinDbContext db, IQueryable<Core.Hafen.Boot> q) =>

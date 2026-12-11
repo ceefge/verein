@@ -7,6 +7,7 @@ import BootFormular from '@/components/BootFormular.vue';
 import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import BordKarte from '@/components/BordKarte.vue';
+import BootPolare from '@/components/BootPolare.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
@@ -31,7 +32,7 @@ const heute = heuteIso();
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 
 const boot = computed(() => daten.value?.boot ?? null);
-const k = computed(() => boot.value?.kennung ?? { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null });
+const k = computed(() => boot.value?.kennung ?? { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' });
 const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
 const zurueck = computed(() => (auth.modulAktiv('boote') ? '/boote' : '/profil?tab=hafen'));
 
@@ -224,6 +225,7 @@ async function statusSpeichern(s: Schaden) {
               <span v-if="k.atis"><template v-if="k.eni || k.mmsi || k.rufzeichen"> · </template>ATIS {{ k.atis }}</span></dd></template>
           <template v-if="k.baujahr || k.werft"><dt>Bau</dt><dd>{{ [k.werft, k.baujahr].filter(Boolean).join(', ') }}</dd></template>
           <template v-if="k.masthoehe"><dt>Masthöhe</dt><dd>{{ fmtZahl(k.masthoehe, 'm') }} über Wasser</dd></template>
+          <template v-if="k.yardstick"><dt>Yardstick</dt><dd>{{ k.yardstick }}<span v-if="k.yardstickQuelle" class="small muted"> ({{ k.yardstickQuelle }})</span></dd></template>
           <dt>Gasprüfung</dt>
           <dd><template v-if="k.gaspruefungBis">gültig bis {{ fmtTag(k.gaspruefungBis) }}
             <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="muted">–</span></dd>
@@ -237,6 +239,7 @@ async function statusSpeichern(s: Schaden) {
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
       <BordKarte :boot-id="boot.id" @geaendert="laden" />
+      <BootPolare :boot-id="boot.id" />
 
       <!-- Bootsverwalter (privates Boot, Fremdboot) -->
       <section v-if="!boot.vereinsboot && (boot.fremdboot || daten.darfBootsleute || daten.bootsleute.length)" class="card">
@@ -479,6 +482,7 @@ async function statusSpeichern(s: Schaden) {
         </dl>
       </section>
       <BordKarte :boot-id="kurz.id" @geaendert="laden" />
+      <BootPolare :boot-id="kurz.id" />
       <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->
       <section v-if="kurz.vereinsboot" class="card">
         <div class="row" style="justify-content: space-between">

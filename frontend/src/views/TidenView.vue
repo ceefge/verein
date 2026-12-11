@@ -19,7 +19,6 @@ const auth = useAuthStore();
 const SPEICHER = 'verein.tiden.hafen';
 const SPEICHER_ANSICHT = 'verein.tiden.ansicht';
 const TAGE_ZURUECK = 31;
-const TAGE_VORAUS = 120;
 
 const reviere = ref<TidenRevier[]>([]);
 const revier = ref('');
@@ -53,7 +52,8 @@ function iso(d: Date) {
 const heute = new Date();
 heute.setHours(0, 0, 0, 0);
 const grenzeVon = new Date(heute.getTime() - TAGE_ZURUECK * 864e5);
-const grenzeBis = new Date(heute.getTime() + TAGE_VORAUS * 864e5);
+/** Voraus bis Ende des nächsten Jahres; mehr als zwei Monate voraus mit Hinweis (langfristige Vorausberechnung). */
+const grenzeBis = new Date(heute.getFullYear() + 1, 11, 31);
 
 /** Angezeigter Zeitraum: der Monat, beschnitten auf das, was der Kalender liefern kann. */
 const zeitraum = computed(() => {
@@ -116,6 +116,25 @@ function ansichtWaehlen(a: Ansicht) {
 
 /** Kopfangaben (Bezug, Mittelwerte, Quellen) aus der gerade gezeigten Ansicht. */
 const info = computed(() => (ansicht.value === 'verlauf' ? tagDaten.value : kalender.value));
+
+/** Angezeigter Tag bzw. Monat reicht in die langfristige Vorausberechnung (ab diesem Tag, sonst null). */
+const langfrist = computed(() => {
+  const ab = info.value?.langfristAb;
+  if (!ab) return null;
+  const bis = ansicht.value === 'verlauf' ? iso(tag.value) : iso(zeitraum.value.bis);
+  if (bis < ab) return null;
+  const von = ansicht.value === 'verlauf' ? iso(tag.value) : iso(zeitraum.value.von);
+  return von >= ab ? 'ganz' : new Date(ab).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+});
+
+const jahre = [heute.getFullYear(), heute.getFullYear() + 1];
+async function jahrPdf(j: number) {
+  try {
+    herunterladen(await api.tidenJahrPdf(hafen.value, j), `Tidenkalender-${kalender.value?.name ?? hafen.value}-${j}.pdf`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
 const tagZusatz = computed(() => {
   const t = tagDaten.value;
   if (!t) return '';
@@ -295,8 +314,19 @@ onMounted(async () => {
         </span>
       </template>
       <span class="spacer"></span>
-      <button v-if="ansicht === 'tabelle'" type="button" class="btn secondary small" @click="pdf">PDF</button>
+      <button v-if="ansicht === 'tabelle'" type="button" class="btn secondary small" title="Angezeigter Monat als PDF" @click="pdf">PDF</button>
+      <template v-if="ansicht === 'tabelle'">
+        <button v-for="j in jahre" :key="j" type="button" class="btn secondary small" :title="`Ganzes Jahr ${j} als PDF (eine Seite je Monat)`"
+          @click="jahrPdf(j)">Jahr {{ j }}</button>
+      </template>
       <button v-if="auth.hat('system.module')" type="button" class="link small" @click="aktualisieren">Jetzt aktualisieren</button>
+    </div>
+    <div v-if="langfrist" class="alert langfrist small">
+      <strong>{{ langfrist === 'ganz' ? 'Langfristige Vorausberechnung' : `Ab ${langfrist} langfristige Vorausberechnung` }}:</strong>
+      Mehr als zwei Monate voraus rechnet der Kalender mit dem Modell aus den Daten der letzten rund 30 Tage weiter. Jahreszeitliche Schwankungen
+      des mittleren Wasserstands (an der Nordsee etwa ±15 cm) und die Veränderung der Springtiden im Jahresverlauf sind darin nicht enthalten –
+      Abweichungen bis etwa 45 Minuten und 3 Dezimeter sind möglich, Wind und Oberwasser kommen hinzu. Zur Planung geeignet, nicht zur Navigation:
+      kurz vorher die aktuelle Vorhersage prüfen.
     </div>
 
     <div v-if="info?.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
@@ -315,7 +345,7 @@ onMounted(async () => {
     </template>
 
     <template v-if="ansicht === 'tabelle' && kalender">
-      <p v-if="zeitraum.bis < zeitraum.ende" class="small muted">Der Kalender reicht bis {{ zeitraum.bis.toLocaleDateString('de-DE') }} ({{ TAGE_VORAUS }} Tage voraus).</p>
+      <p v-if="zeitraum.bis < zeitraum.ende" class="small muted">Der Kalender reicht bis {{ zeitraum.bis.toLocaleDateString('de-DE') }}.</p>
 
       <p v-if="laedt && !tage.length" class="muted">Lade …</p>
       <div v-else class="table-wrap card flach">
@@ -369,7 +399,7 @@ onMounted(async () => {
           <template v-if="hatBerechnete || info.modellQuelle">
             <strong>Mit *:</strong> eigene Berechnung aus
             {{ info.modellQuelle === 'BSH' ? 'der gesammelten BSH-Vorausberechnung' : 'den Messwerten der letzten 31 Tage (PEGELONLINE)' }},
-            am {{ info.abgleichAn ?? 'BSH' }} abgeglichen – nicht amtlich, Abweichungen von 10–20 Minuten und einigen Dezimetern sind möglich; Wind
+            am {{ info.abgleichAn ?? 'BSH' }} abgeglichen – nicht amtlich, meist 10–20 Minuten, zeitweise bis 40 Minuten und einige Dezimeter daneben; Wind
             verschiebt Zeiten und Höhen zusätzlich.
             <template v-if="ansicht === 'verlauf'">Die Kurve zwischen Hoch- und Niedrigwasser ist dort, wo das BSH keine Kurve liefert, interpoliert.</template>
           </template>
@@ -418,6 +448,7 @@ onMounted(async () => {
 .hoehe.berechnet { font-style: italic; }
 .vorhersage { display: block; font-size: .75rem; color: var(--red); }
 .hinweis { margin-top: 1rem; }
+.langfrist { background: #fdf3e7; border: 1px solid #ecc999; color: inherit; margin: .6rem 0; }
 .umschalter { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .umschalter button { border: 0; background: #fff; padding: .3rem .75rem; font: inherit; font-size: .9rem; color: var(--navy); cursor: pointer; }
 .umschalter button + button { border-left: 1px solid var(--line); }

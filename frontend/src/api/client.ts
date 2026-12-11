@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -285,6 +285,8 @@ export const api = {
     json<void>('PUT', `/api/boote/${id}/bootsleute/${bootsmannId}/rolle`, { rolle }),
   fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
     json<{ id: string }>('POST', '/api/boote/fremd', d),
+  bootPolare: (id: string) => json<PolareStand>('GET', `/api/boote/${id}/polare`),
+  bootPolareSpeichern: (id: string, text: string) => json<PolareStand>('PUT', `/api/boote/${id}/polare`, { text }),
   bord: (id: string) => json<BordStand>('GET', `/api/boote/${id}/bord`),
   einsteigen: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/einsteigen`, s),
   aussteigen: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/aussteigen`, s),
@@ -358,6 +360,7 @@ export const api = {
   tidenKalender: (id: string, von: string, bis: string) => json<TidenKalender>('GET', `/api/tiden/${encodeURIComponent(id)}${qs({ von, bis })}`),
   tidenTag: (id: string, datum: string) => json<TidenTag>('GET', `/api/tiden/${encodeURIComponent(id)}/tag${qs({ datum })}`),
   tidenPdf: (id: string, monat: string) => blob(`/api/tiden/${encodeURIComponent(id)}/kalender.pdf${qs({ monat })}`),
+  tidenJahrPdf: (id: string, jahr: number) => blob(`/api/tiden/${encodeURIComponent(id)}/jahr.pdf${qs({ jahr: String(jahr) })}`),
   tidenAktualisieren: () => json<{ aktualisiert: number }>('POST', '/api/tiden/aktualisieren'),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>

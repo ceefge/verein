@@ -1115,6 +1115,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<string>("Polare")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("polare");
+
                     b.Property<string>("Rufzeichen")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1153,6 +1159,16 @@ namespace Verein.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("werft");
+
+                    b.Property<int?>("Yardstick")
+                        .HasColumnType("integer")
+                        .HasColumnName("yardstick");
+
+                    b.Property<string>("YardstickQuelle")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("yardstick_quelle");
 
                     b.HasKey("Id")
                         .HasName("pk_boote");

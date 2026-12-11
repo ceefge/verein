@@ -148,6 +148,17 @@ public sealed class Boot
     /// <summary>Gasprüfung (G 608) gültig bis.</summary>
     public DateOnly? GaspruefungBis { get; set; }
 
+    /// <summary>Yardstickzahl für Regatten (z. B. aus der DSV-Liste).</summary>
+    public int? Yardstick { get; set; }
+
+    /// <summary>Herkunft der Yardstickzahl, z. B. „DSV 2026“ oder „Vermessung 2025“.</summary>
+    public string YardstickQuelle { get; set; } = string.Empty;
+
+    /// <summary>Polardiagramm in der Textform von <see cref="Polardiagramm.Text"/>; leer = keins.</summary>
+    public string Polare { get; set; } = string.Empty;
+
+    public const int MaxYardstickQuelle = 50;
+
     public uint Version { get; set; }
 }
 

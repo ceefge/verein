@@ -24,6 +24,9 @@ public static class BootAkte
 
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
+    private static string Yardstick(Boot b) =>
+        b.Yardstick is not { } y ? "" : b.YardstickQuelle.Length > 0 ? $"{y} ({b.YardstickQuelle})" : y.ToString(De);
+
     internal static string TrackingText(AisTracking t) => t switch
     {
         AisTracking.Privat => "privat",
@@ -183,6 +186,7 @@ public static class BootAkte
         Feld("Baujahr", vorher.Baujahr?.ToString(De) ?? "", nachher.Baujahr?.ToString(De) ?? "");
         Feld("Werft", vorher.Werft, nachher.Werft);
         Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
+        Feld("Yardstick", Yardstick(vorher), Yardstick(nachher));
         Feld("Ein-/Aussteigen", vorher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder", nachher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder");
         Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId || vorher.FremdEigner != nachher.FremdEigner)
@@ -410,6 +414,7 @@ public static class BootAkte
                 Wenn("Baujahr", k.Baujahr?.ToString(De));
                 Wenn("Werft", k.Werft);
                 Wenn("Masthöhe", k.Masthoehe is { } mh ? $"{M(mh)} über Wasser" : null);
+                Wenn("Yardstick", k.Yardstick is { } ys ? (string.IsNullOrEmpty(k.YardstickQuelle) ? ys.ToString(De) : $"{ys} ({k.YardstickQuelle})") : null);
                 stammdaten.Add(new("Gasprüfung", k.GaspruefungBis is { } gb ? $"gültig bis {Tag(gb)}{(gb < zeit.Heute ? " – fällig" : "")}" : "–"));
             }
 

@@ -21,9 +21,25 @@ public sealed class TidenModul : IVereinModul
 
     public string Name => "Tidenkalender";
 
-    /// <summary>So weit zurück bzw. voraus lässt sich der Kalender abrufen.</summary>
+    /// <summary>So weit zurück lässt sich der Kalender abrufen; voraus bis Ende des nächsten Jahres (<see cref="LetzterTag"/>).</summary>
     public const int TageZurueck = 31;
-    public const int TageVoraus = 120;
+
+    /// <summary>Bis so viele Tage voraus gilt die eigene Berechnung als kurzfristig; danach <see cref="LangfristHinweis"/>.</summary>
+    public const int TageKurzfristig = 62;
+
+    public static DateOnly LetzterTag(DateOnly heute) => new(heute.Year + 1, 12, 31);
+
+    public static DateOnly LangfristAb(DateOnly heute) => heute.AddDays(TageKurzfristig + 1);
+
+    /// <summary>
+    /// Das eigene Modell stammt aus rund 30 Tagen Daten: jahreszeitliche Schwankungen des mittleren Wasserstands, der Wechsel
+    /// der Springtiden über das Jahr (S2/K2, K1/P1) und der 18,6-jährige Mondknoten fehlen.
+    /// </summary>
+    public const string LangfristHinweis =
+        "Mehr als zwei Monate voraus rechnet der Kalender mit dem Modell aus den Daten der letzten rund 30 Tage weiter. Jahreszeitliche "
+        + "Schwankungen des mittleren Wasserstands (an der Nordsee etwa ±15 cm) und die Veränderung der Springtiden im Jahresverlauf "
+        + "sind darin nicht enthalten – Abweichungen bis etwa 45 Minuten und 3 Dezimeter sind möglich, Wind und Oberwasser kommen hinzu. "
+        + "Zur Planung geeignet, nicht zur Navigation: kurz vorher die aktuelle Vorhersage prüfen.";
 
     public void AddServices(IServiceCollection services)
     {
@@ -53,7 +69,7 @@ public sealed class TidenModul : IVereinModul
     public sealed record KalenderDto(
         string Id, string Name, string Revier, string Bezug, int? MthwCm, int? MtnwCm, string? BshText, DateTimeOffset? BshStand,
         string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, IReadOnlyList<EreignisDto> Ereignisse,
-        IReadOnlyList<MondDto> Mond, string? AbgleichAn, double? MondTage);
+        IReadOnlyList<MondDto> Mond, string? AbgleichAn, double? MondTage, DateOnly? LangfristAb = null);
 
     /// <summary>Ein Punkt des Tagesverlaufs (cm über SKN). Amtlich: Vorausberechnung des BSH, sonst aus HW/NW interpoliert.</summary>
     public sealed record PunktDto(DateTimeOffset Zeit, int? Cm, bool Amtlich, int? VorhersageCm, int? MessungCm);
@@ -62,7 +78,7 @@ public sealed class TidenModul : IVereinModul
         string Id, string Name, string Revier, string Bezug, DateOnly Datum, int? MthwCm, int? MtnwCm, DateTimeOffset? SonnenAufgang,
         DateTimeOffset? SonnenUntergang, IReadOnlyList<PunktDto> Punkte, IReadOnlyList<EreignisDto> Ereignisse, IReadOnlyList<MondDto> Mond,
         string? BshText, DateTimeOffset? BshStand, string? ModellQuelle, DateTimeOffset? ModellStand, DateTimeOffset? AmtlichBis, string? AbgleichAn,
-        double? MondTage);
+        double? MondTage, DateOnly? LangfristAb = null);
 
     /// <summary>
     /// Startseite: die nächsten Hoch- und Niedrigwasser des gewählten Hafens, auf Wunsch mit Wetterwarnungen des DWD
@@ -83,6 +99,7 @@ public sealed class TidenModul : IVereinModul
         });
         group.MapGet("/{id}", KalenderAsync);
         group.MapGet("/{id}/kalender.pdf", PdfAsync);
+        group.MapGet("/{id}/jahr.pdf", JahrPdfAsync);
         group.MapGet("/{id}/tag", TagAsync);
         group.MapPost("/aktualisieren", async (VereinDbContext db, TidenQuellen q, TimeProvider clock, CancellationToken ct) =>
             Results.Ok(new { aktualisiert = await TidenDienst.AlleAktualisierenAsync(db, q, clock.GetUtcNow(), true, ct) }))
@@ -145,15 +162,15 @@ public sealed class TidenModul : IVereinModul
         var heute = zeit.Heute;
         var v = von ?? heute;
         var b = bis ?? v.AddDays(14);
-        if (b < v || b.DayNumber - v.DayNumber > 62 || v < heute.AddDays(-TageZurueck) || b > heute.AddDays(TageVoraus))
+        if (b < v || b.DayNumber - v.DayNumber > 62 || v < heute.AddDays(-TageZurueck) || b > LetzterTag(heute))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["zeitraum"] = [$"Höchstens 62 Tage, von {TageZurueck} Tagen zurück bis {TageVoraus} Tage voraus."],
+                ["zeitraum"] = [$"Höchstens 62 Tage, von {TageZurueck} Tagen zurück bis Ende {LetzterTag(heute).Year}."],
             });
         }
 
-        return Results.Ok(Kalender(p, v, b, zeit.Zone));
+        return Results.Ok(Kalender(p, v, b, zeit.Zone) with { LangfristAb = LangfristAb(heute) });
     }
 
     internal static KalenderDto Kalender(TidePegel p, DateOnly von, DateOnly bis, TimeZoneInfo zone)
@@ -213,15 +230,15 @@ public sealed class TidenModul : IVereinModul
 
         var heute = zeit.Heute;
         var d = datum ?? heute;
-        if (d < heute.AddDays(-TageZurueck) || d > heute.AddDays(TageVoraus))
+        if (d < heute.AddDays(-TageZurueck) || d > LetzterTag(heute))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["datum"] = [$"Der Tagesverlauf reicht von {TageZurueck} Tagen zurück bis {TageVoraus} Tage voraus."],
+                ["datum"] = [$"Der Tagesverlauf reicht von {TageZurueck} Tagen zurück bis Ende {LetzterTag(heute).Year}."],
             });
         }
 
-        return Results.Ok(Tag(p, d, zeit.Zone));
+        return Results.Ok(Tag(p, d, zeit.Zone) with { LangfristAb = LangfristAb(heute) });
     }
 
     /// <summary>
@@ -321,19 +338,56 @@ public sealed class TidenModul : IVereinModul
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["monat"] = ["Format JJJJ-MM."] });
         }
 
-        var letzter = erster.AddMonths(1).AddDays(-1);
-        var v = erster < heute.AddDays(-TageZurueck) ? heute.AddDays(-TageZurueck) : erster;
-        var b = letzter > heute.AddDays(TageVoraus) ? heute.AddDays(TageVoraus) : letzter;
-        if (b < v)
+        if (Ausschnitt(erster, heute) is not { } m)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["monat"] = [$"Der Kalender reicht von {TageZurueck} Tagen zurück bis {TageVoraus} Tage voraus."],
+                ["monat"] = [$"Der Kalender reicht von {TageZurueck} Tagen zurück bis Ende {LetzterTag(heute).Year}."],
             });
         }
 
-        var k = Kalender(p, v, b, zeit.Zone);
-        var pdf = Dokumente.TidenkalenderPdf.Erzeugen(k, erster, v, b, zeit.Zone, o.Value.Verein);
+        var k = Kalender(p, m.Von, m.Bis, zeit.Zone) with { LangfristAb = LangfristAb(heute) };
+        var pdf = Dokumente.TidenkalenderPdf.Erzeugen(k, erster, m.Von, m.Bis, zeit.Zone, o.Value.Verein);
         return Results.File(pdf, "application/pdf", $"Tidenkalender-{p.Id}-{erster:yyyy-MM}.pdf");
+    }
+
+    /// <summary>Lieferbarer Teil eines Monats; <c>null</c>, wenn er ganz außerhalb liegt.</summary>
+    private static (DateOnly Von, DateOnly Bis)? Ausschnitt(DateOnly erster, DateOnly heute)
+    {
+        var letzter = erster.AddMonths(1).AddDays(-1);
+        var v = erster < heute.AddDays(-TageZurueck) ? heute.AddDays(-TageZurueck) : erster;
+        var b = letzter > LetzterTag(heute) ? LetzterTag(heute) : letzter;
+        return b < v ? null : (v, b);
+    }
+
+    /// <summary>Jahreskalender (dieses oder nächstes Jahr) als PDF, eine Seite je Monat; Vergangenes nur bis 31 Tage zurück.</summary>
+    private static async Task<IResult> JahrPdfAsync(string id, int? jahr, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o,
+        CancellationToken ct)
+    {
+        var p = await db.TidePegel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Aktiv, ct);
+        if (p is null)
+        {
+            return Results.NotFound();
+        }
+
+        var heute = zeit.Heute;
+        var j = jahr ?? heute.Year;
+        if (j < heute.Year || j > LetzterTag(heute).Year)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["jahr"] = [$"Nur {heute.Year} oder {heute.Year + 1}."] });
+        }
+
+        var monate = new List<Dokumente.TidenkalenderPdf.Monat>();
+        for (var mo = 1; mo <= 12; mo++)
+        {
+            var erster = new DateOnly(j, mo, 1);
+            if (Ausschnitt(erster, heute) is { } m)
+            {
+                monate.Add(new(Kalender(p, m.Von, m.Bis, zeit.Zone) with { LangfristAb = LangfristAb(heute) }, erster, m.Von, m.Bis));
+            }
+        }
+
+        var pdf = Dokumente.TidenkalenderPdf.Erzeugen(monate, zeit.Zone, o.Value.Verein);
+        return Results.File(pdf, "application/pdf", $"Tidenkalender-{p.Id}-{j}.pdf");
     }
 }

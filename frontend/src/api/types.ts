@@ -637,7 +637,14 @@ export interface BootKennung {
   werft: string;
   masthoehe: number | null;
   gaspruefungBis: string | null;
+  /** Yardstickzahl für Regatten und ihre Herkunft (z. B. „DSV 2026“). */
+  yardstick: number | null;
+  yardstickQuelle: string | null;
 }
+
+/** Polardiagramm: Bootsgeschwindigkeit (kn) je wahrem Windwinkel (Zeile) und wahrer Windgeschwindigkeit (Spalte); null = kein Wert. */
+export interface Polardiagramm { winde: number[]; zeilen: { winkel: number; fahrt: (number | null)[] }[] }
+export interface PolareStand { diagramm: Polardiagramm | null; text: string; darfAendern: boolean }
 
 export type HaftpflichtStand = 'Keine' | 'Offen' | 'Abgelehnt' | 'Abgelaufen' | 'Gueltig';
 export type VersicherungStatus = 'Offen' | 'Verifiziert' | 'Abgelehnt';
@@ -1396,6 +1403,8 @@ export interface TidenKalender {
   abgleichAn: string | null;
   /** Näherung aus dem Mondlauf: abgeglichen an so vielen Tagen BSH-Vorhersage (null: nicht verwendet). */
   mondTage: number | null;
+  /** Ab diesem Tag langfristige Vorausberechnung (mit Hinweis). */
+  langfristAb: string | null;
 }
 
 export interface TidenMond { phase: 'Neumond' | 'ErstesViertel' | 'Vollmond' | 'LetztesViertel'; zeit: string }
@@ -1431,4 +1440,5 @@ export interface TidenTag {
   abgleichAn: string | null;
   /** Näherung aus dem Mondlauf: abgeglichen an so vielen Tagen BSH-Vorhersage (null: nicht verwendet). */
   mondTage: number | null;
+  langfristAb: string | null;
 }

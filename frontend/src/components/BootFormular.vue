@@ -17,7 +17,7 @@ const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
 const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0,
-  kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null } };
+  kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' } };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
@@ -33,7 +33,7 @@ async function speichern() {
   try {
     const k = form.kennung;
     const leerNull = <T,>(v: T | '' | null) => (v === '' || v === null ? null : v);
-    const kennung = { ...k, baujahr: leerNull(k.baujahr), masthoehe: leerNull(k.masthoehe), gaspruefungBis: leerNull(k.gaspruefungBis) };
+    const kennung = { ...k, baujahr: leerNull(k.baujahr), masthoehe: leerNull(k.masthoehe), gaspruefungBis: leerNull(k.gaspruefungBis), yardstick: leerNull(k.yardstick) };
     const daten = { ...form, kennung, gewichtKg: form.gewichtKg || null, eignerId: form.vereinsboot ? null : form.eignerId };
     if (b) await api.bootAendern(b.id, daten);
     else await api.bootAnlegen(daten);
@@ -104,6 +104,12 @@ async function speichern() {
       <div class="field"><label for="bmh">Masthöhe über Wasser (m)</label><input id="bmh" v-model.number="form.kennung.masthoehe" type="number" step="0.01" min="0" max="150" /></div>
       <div class="field"><label for="bgas">Gasprüfung (G 608) gültig bis</label><input id="bgas" v-model="form.kennung.gaspruefungBis" type="date" /></div>
     </div>
+    <h4 class="abschnitt">Regatta</h4>
+    <div class="fields">
+      <div class="field"><label for="bys">Yardstickzahl</label><input id="bys" v-model.number="form.kennung.yardstick" type="number" min="30" max="250" step="1" placeholder="z. B. 101" /></div>
+      <div class="field"><label for="bysq">Quelle</label><input id="bysq" v-model="form.kennung.yardstickQuelle" maxlength="50" placeholder="z. B. DSV-Liste 2026" /></div>
+    </div>
+    <p class="small muted" style="margin-top: -.3rem">Das Polardiagramm wird auf der Bootsseite unter „Polardiagramm“ gepflegt.</p>
     <div class="row">
       <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot && !b?.fremdboot) || laeuft">Speichern</button>
       <button class="btn secondary small" type="button" @click="emit('abbrechen')">Abbrechen</button>
