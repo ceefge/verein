@@ -258,7 +258,7 @@ public sealed class HafenModul : IVereinModul
         var ids = boote.Select(x => x.b.Id).ToList();
         var leute = (await (from bm in db.Bootsleute
                             join m in db.Mitglieder on bm.MitgliedId equals m.Id
-                            where ids.Contains(bm.BootId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+                            where ids.Contains(bm.BootId) && bm.Rolle != BootsmannRolle.Eingewiesen && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
                             orderby bm.Rolle, m.Nachname
                             select new { bm.BootId, bm.Rolle, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct))
             .ToLookup(x => x.BootId, x => x.Rolle switch

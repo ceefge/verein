@@ -242,7 +242,7 @@ public static class Liegeplatzabrechnung
         // Vereinsboote: Bootsleute als Ansprechpartner (Bootsmann zuerst).
         var leute = (await (from bm in db.Bootsleute
                             join m in db.Mitglieder on bm.MitgliedId equals m.Id
-                            where bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+                            where bm.Rolle != BootsmannRolle.Eingewiesen && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
                             orderby bm.Rolle, m.Nachname
                             select new { bm.BootId, Name = m.Vorname + " " + m.Nachname, m.Telefon, m.Email }).ToListAsync(ct))
             .ToLookup(x => x.BootId);

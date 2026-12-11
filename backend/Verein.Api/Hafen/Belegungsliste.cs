@@ -76,7 +76,7 @@ public static class Belegungsliste
         var bootIds = belegt.Values.Where(x => x.Vereinsboot).Select(x => x.BootId).ToList();
         var leute = (await (from bm in db.Bootsleute
                             join m in db.Mitglieder on bm.MitgliedId equals m.Id
-                            where bootIds.Contains(bm.BootId) && bm.Von <= tag && (bm.Bis == null || bm.Bis >= tag)
+                            where bootIds.Contains(bm.BootId) && bm.Rolle != BootsmannRolle.Eingewiesen && bm.Von <= tag && (bm.Bis == null || bm.Bis >= tag)
                             orderby bm.Rolle, m.Nachname
                             select new { bm.BootId, Name = m.Vorname + " " + m.Nachname, m.Telefon }).ToListAsync(ct))
             .ToLookup(x => x.BootId);

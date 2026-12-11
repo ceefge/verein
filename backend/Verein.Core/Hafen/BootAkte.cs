@@ -10,6 +10,9 @@ public enum BootsmannRolle
 
     /// <summary>Miteigentümer eines privaten Bootes: Rechte wie ein Bootsverwalter, darf zusätzlich weitere Verwalter und Miteigentümer eintragen.</summary>
     Miteigentuemer,
+
+    /// <summary>Vereinsboot: ins Boot eingewiesen (Mitverwalter); <c>Von</c> = Tag der Einweisung, <c>EinweiserId</c> = wer eingewiesen hat.</summary>
+    Eingewiesen,
 }
 
 /// <summary>
@@ -30,6 +33,9 @@ public sealed class Bootsmann
 
     /// <summary>Letzter Tag (einschließlich); <c>null</c> = aktuell.</summary>
     public DateOnly? Bis { get; set; }
+
+    /// <summary>Nur Rolle Eingewiesen: Mitglied, das eingewiesen hat.</summary>
+    public Guid? EinweiserId { get; set; }
 
     public bool Aktiv(DateOnly tag) => Von <= tag && (Bis is null || Bis >= tag);
 }

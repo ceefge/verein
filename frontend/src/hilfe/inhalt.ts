@@ -140,6 +140,7 @@ export const hilfe: HilfeAbschnitt[] = [
           'Beim Anlegen oder Bearbeiten eines Bootes macht „Vereinsboot“ den Verein zum Eigner. Für Vereinsboote entsteht keine Liegeplatzrechnung; in Bootsliste und PDF stehen die Bootsleute als Ansprechpartner. In der Liste „Boote“ filtert „nur Vereinsboote“.',
           'Auf der Bootsseite trägt der Hafenwart unter „Bootsleute“ Bootsmann oder Stellvertretung mit Startdatum ein und beendet die Zuordnung mit „beenden“. Wechsel stehen in der Historie des Bootes und des Mitglieds.',
           'Bootsleute dürfen die Bootsdaten ihres Bootes ändern und Schadensmeldungen bearbeiten; Eigner und Liegeplatz bleiben beim Hafenwart. Ihre Boote finden sie unter „Profil → Boote & Plätze“.',
+          'Einweisung: Wer in ein Vereinsboot eingewiesen ist, ist dessen Mitverwalter – mit denselben Rechten wie die Bootsleute (Bootsdaten, Logbuch, Ein- und Aussteigen auch bei Beschränkung auf Verwalter, Mitfahrer eintragen). Bootsmann, Stellvertretung und Hafenwart tragen unter „Bootsleute“ mit „Einweisung eintragen“ ein, wer wann von wem eingewiesen wurde (Einweiser: man selbst oder eine andere Person). Das steht in der Liste „Eingewiesen“ sowie in der Historie des Bootes und des Mitglieds; „beenden“ nimmt die Rechte wieder weg.',
         ],
       },
       {

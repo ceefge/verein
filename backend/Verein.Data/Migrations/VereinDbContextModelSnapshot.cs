@@ -1316,6 +1316,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("boot_id");
 
+                    b.Property<Guid?>("EinweiserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("einweiser_id");
+
                     b.Property<Guid>("MitgliedId")
                         .HasColumnType("uuid")
                         .HasColumnName("mitglied_id");
@@ -1335,6 +1339,9 @@ namespace Verein.Data.Migrations
 
                     b.HasIndex("BootId")
                         .HasDatabaseName("ix_bootsleute_boot_id");
+
+                    b.HasIndex("EinweiserId")
+                        .HasDatabaseName("ix_bootsleute_einweiser_id");
 
                     b.HasIndex("MitgliedId")
                         .HasDatabaseName("ix_bootsleute_mitglied_id");
@@ -3131,6 +3138,12 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bootsleute_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("EinweiserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_bootsleute_mitglieder_einweiser_id");
 
                     b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
                         .WithMany()

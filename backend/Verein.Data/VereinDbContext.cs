@@ -557,6 +557,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         b.Entity<Bootsmann>(e =>
         {
             e.ToTable("bootsleute", "hafen");
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EinweiserId).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(x => x.BootId);
             e.HasIndex(x => x.MitgliedId);
             e.Property(x => x.Rolle).HasConversion<string>().HasMaxLength(20);

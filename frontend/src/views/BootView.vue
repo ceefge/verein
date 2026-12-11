@@ -73,6 +73,31 @@ async function gespeichert(name: string) {
   await laden();
 }
 
+// ---------- Einweisungen (Vereinsboot): Eingewiesene sind Mitverwalter; Einweiser und Datum werden festgehalten ----------
+const einweisung = reactive({ offen: false, suche: '', treffer: [] as Person[], person: null as Person | null,
+  einweiserSuche: '', einweiserTreffer: [] as Person[], einweiser: null as Person | null, datum: heute });
+let einweisungTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => [einweisung.suche, einweisung.einweiserSuche], ([s, w]) => {
+  clearTimeout(einweisungTimer);
+  einweisungTimer = setTimeout(async () => {
+    einweisung.treffer = (s ?? '').trim().length < 2 ? [] : await api.personen(s!).catch(() => []);
+    einweisung.einweiserTreffer = (w ?? '').trim().length < 2 ? [] : await api.personen(w!).catch(() => []);
+  }, 200);
+});
+const eingewiesene = computed(() => (daten.value?.bootsleute ?? []).filter((b) => b.rolle === 'Eingewiesen'));
+const bootsleuteOhneEingewiesene = computed(() => (daten.value?.bootsleute ?? []).filter((b) => b.rolle !== 'Eingewiesen'));
+
+function einweisungOeffnen() {
+  Object.assign(einweisung, { offen: true, suche: '', treffer: [], person: null, einweiserSuche: '', einweiserTreffer: [], einweiser: null, datum: heute });
+}
+
+async function einweisungEintragen() {
+  const p = einweisung.person;
+  if (!p) return;
+  if (await ausfuehren(() => api.einweisungEintragen(props.id, p.kontoId, einweisung.einweiser?.kontoId ?? null, einweisung.datum),
+    `${p.name} ist als eingewiesen eingetragen.`)) einweisung.offen = false;
+}
+
 // ---------- Bootsleute ----------
 const neuLeute = reactive({ offen: false, mitglied: null as MitgliedListe | null, rolle: 'Bootsmann' as BootsmannRolle, von: heute });
 const beendenId = ref<string | null>(null);
@@ -276,8 +301,45 @@ async function statusSpeichern(s: Schaden) {
       <section v-if="boot.vereinsboot" class="card">
         <div class="row" style="justify-content: space-between">
           <h3 style="margin: 0">Bootsleute</h3>
-          <button v-if="daten.darfBootsleute && !neuLeute.offen" type="button" class="btn small" @click="neuLeute.offen = true">Bootsmann eintragen</button>
+          <span class="row" style="gap: .4rem">
+            <button v-if="daten.darfEinweisen && !einweisung.offen" type="button" class="btn small secondary" @click="einweisungOeffnen">Einweisung eintragen</button>
+            <button v-if="daten.darfBootsleute && !neuLeute.offen" type="button" class="btn small" @click="neuLeute.offen = true">Bootsmann eintragen</button>
+          </span>
         </div>
+        <form v-if="einweisung.offen" class="einschub" @submit.prevent="einweisungEintragen">
+          <div class="field">
+            <label for="ew-suche">Eingewiesen wurde</label>
+            <div v-if="einweisung.person" class="row"><strong>{{ einweisung.person.name }}</strong>
+              <button class="link small" type="button" @click="einweisung.person = null">ändern</button></div>
+            <template v-else>
+              <input id="ew-suche" v-model="einweisung.suche" placeholder="Name eingeben …" autocomplete="off" />
+              <ul v-if="einweisung.treffer.length" class="liste small">
+                <li v-for="p in einweisung.treffer" :key="p.kontoId"><button class="link" type="button" @click="einweisung.person = p">{{ p.name }}</button></li>
+              </ul>
+            </template>
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label for="ew-einweiser">Eingewiesen durch</label>
+              <div v-if="!einweisung.einweiser && !einweisung.einweiserSuche" class="row"><span>mich ({{ auth.konto?.name }})</span>
+                <button class="link small" type="button" @click="einweisung.einweiserSuche = ' '">andere Person</button></div>
+              <div v-else-if="einweisung.einweiser" class="row"><strong>{{ einweisung.einweiser.name }}</strong>
+                <button class="link small" type="button" @click="einweisung.einweiser = null; einweisung.einweiserSuche = ''">ändern</button></div>
+              <template v-else>
+                <input id="ew-einweiser" v-model="einweisung.einweiserSuche" placeholder="Name eingeben …" autocomplete="off" />
+                <ul v-if="einweisung.einweiserTreffer.length" class="liste small">
+                  <li v-for="p in einweisung.einweiserTreffer" :key="p.kontoId">
+                    <button class="link" type="button" @click="einweisung.einweiser = p">{{ p.name }}</button></li>
+                </ul>
+              </template>
+            </div>
+            <div class="field"><label for="ew-datum">am</label><input id="ew-datum" v-model="einweisung.datum" type="date" :max="heute" required /></div>
+          </div>
+          <div class="row">
+            <button class="btn small" type="submit" :disabled="!einweisung.person">Eintragen</button>
+            <button class="btn secondary small" type="button" @click="einweisung.offen = false">Abbrechen</button>
+          </div>
+        </form>
         <form v-if="neuLeute.offen" class="einschub" @submit.prevent="bootsmannAnlegen">
           <div class="field">
             <label>Mitglied</label>
@@ -297,12 +359,12 @@ async function statusSpeichern(s: Schaden) {
             <button class="btn secondary small" type="button" @click="neuLeute.offen = false">Abbrechen</button>
           </div>
         </form>
-        <p v-if="!daten.bootsleute.length" class="muted">Noch keine Bootsleute eingetragen.</p>
+        <p v-if="!bootsleuteOhneEingewiesene.length" class="muted">Noch keine Bootsleute eingetragen.</p>
         <div v-else class="table-wrap">
           <table>
             <thead><tr><th>Name</th><th>Rolle</th><th>Kontakt</th><th>Zeitraum</th><th v-if="daten.darfBootsleute"></th></tr></thead>
             <tbody>
-              <template v-for="b in daten.bootsleute" :key="b.id">
+              <template v-for="b in bootsleuteOhneEingewiesene" :key="b.id">
                 <tr :style="aktiv(b) ? '' : 'color: var(--muted)'">
                   <td>
                     <RouterLink v-if="auth.hat('mitglieder.lesen')" :to="`/mitglieder/${b.mitgliedId}?tab=hafen`">{{ b.name }}</RouterLink>
@@ -333,6 +395,27 @@ async function statusSpeichern(s: Schaden) {
             </tbody>
           </table>
         </div>
+        <h4 style="margin: 1rem 0 .3rem">Eingewiesen <span class="small muted" style="font-weight: normal">– Mitverwalter des Bootes</span></h4>
+        <p v-if="!eingewiesene.length" class="small muted" style="margin: 0">Noch niemand eingewiesen.</p>
+        <ul v-else class="liste">
+          <li v-for="b in eingewiesene" :key="b.id" :style="aktiv(b) ? '' : 'color: var(--muted)'">
+            <div class="row">
+              <strong>{{ b.name }}</strong>
+              <span class="small muted">eingewiesen am {{ fmtTag(b.von) }}<template v-if="b.einweiser"> durch {{ b.einweiser }}</template><template v-if="b.bis"> · bis {{ fmtTag(b.bis) }}</template></span>
+              <span class="spacer"></span>
+              <button v-if="(daten.darfBootsleute || daten.darfEinweisen) && (!b.bis || b.bis >= heute) && beendenId !== b.id" class="link small" type="button"
+                @click="beendenId = b.id; beendenBis = heute < b.von ? b.von : heute">beenden</button>
+            </div>
+            <form v-if="beendenId === b.id" class="row" @submit.prevent="bootsmannBeenden(b.id)">
+              <label :for="`ew-bis-${b.id}`" style="margin: 0">letzter Tag</label>
+              <input :id="`ew-bis-${b.id}`" v-model="beendenBis" type="date" style="width: auto" required />
+              <button class="btn small" type="submit">Beenden</button>
+              <button class="btn secondary small" type="button" @click="beendenId = null">Abbrechen</button>
+            </form>
+          </li>
+        </ul>
+        <p class="small muted" style="margin-bottom: 0">Eingewiesene haben am Boot dieselben Rechte wie die Bootsleute (Bootsdaten, Logbuch, Ein- und Aussteigen,
+          Mitfahrer eintragen). Einweisungen tragen Bootsmann, Stellvertretung und der Hafenwart ein.</p>
       </section>
 
       <!-- Schäden -->

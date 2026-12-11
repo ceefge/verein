@@ -692,7 +692,7 @@ export interface BootKurz {
 export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bordNurVerwalter'>
   & { fremdEigner?: string; bordNurVerwalter?: boolean };
 
-export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer';
+export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer' | 'Eingewiesen';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
 export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch' | 'Bord';
 
@@ -703,8 +703,11 @@ export interface Bootsmann {
   telefon: string;
   email: string;
   rolle: BootsmannRolle;
+  /** Bei Eingewiesen: Tag der Einweisung. */
   von: string;
   bis: string | null;
+  /** Nur Eingewiesen: wer eingewiesen hat. */
+  einweiser: string;
 }
 
 export interface Schaden {
@@ -726,6 +729,8 @@ export interface BootDetail {
   darfVerwalten: boolean;
   /** Bootsleute (Vereinsboot) bzw. Bootsverwalter (Privatboot) eintragen und beenden – Boote-Bearbeiter und der Eigner. */
   darfBootsleute: boolean;
+  /** Vereinsboot: Einweisungen eintragen (Boote-Bearbeiter, Bootsmann, Stellvertretung). */
+  darfEinweisen: boolean;
   /** Ich bin gerade an Bord. */
   ichAnBord: boolean;
 }

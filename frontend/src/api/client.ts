@@ -277,6 +277,8 @@ export const api = {
     json<void>('POST', `/api/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
   bootsverwalterAnlegen: (id: string, kontoId: string, von: string, rolle: BootsmannRolle = 'Verwalter') =>
     json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle, von }),
+  einweisungEintragen: (id: string, kontoId: string, einweiserKontoId: string | null, datum: string) =>
+    json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle: 'Eingewiesen', von: datum, einweiserKontoId }),
   bootsmannRolle: (id: string, bootsmannId: string, rolle: BootsmannRolle) =>
     json<void>('PUT', `/api/boote/${id}/bootsleute/${bootsmannId}/rolle`, { rolle }),
   fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
