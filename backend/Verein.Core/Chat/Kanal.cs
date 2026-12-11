@@ -60,5 +60,18 @@ public sealed class Nachricht
     /// <summary>Gelöschte Nachrichten bleiben als Platzhalter stehen.</summary>
     public DateTimeOffset? Geloescht { get; set; }
 
+    /// <summary>[B]: Boot, von dem aus geschrieben wurde (die Nachricht steht zusätzlich privat in dessen Logbuch).</summary>
+    public Guid? BootId { get; set; }
+
+    /// <summary>Name des Bootes zum Zeitpunkt der Nachricht (lesbar auch für Mitglieder ohne Zugriff auf das Boot).</summary>
+    public string BootName { get; set; } = "";
+
+    /// <summary>[P]: eigene Position (WGS84).</summary>
+    public double? Breite { get; set; }
+
+    public double? Laenge { get; set; }
+
     public const int MaxLaenge = 4000;
+
+    public const int MaxBootName = 100;
 }

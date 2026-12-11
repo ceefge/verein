@@ -86,7 +86,7 @@ async function bootsmannAnlegen() {
 }
 
 // ---------- Bootsverwalter (privates Boot): der Eigner trägt Mitglieder mit Zugang ein ----------
-const neuVerwalter = reactive({ offen: false, suche: '', treffer: [] as Person[], person: null as Person | null });
+const neuVerwalter = reactive({ offen: false, suche: '', treffer: [] as Person[], person: null as Person | null, rolle: 'Verwalter' as BootsmannRolle });
 let verwalterTimer: ReturnType<typeof setTimeout> | undefined;
 watch(() => neuVerwalter.suche, (s) => {
   clearTimeout(verwalterTimer);
@@ -98,9 +98,17 @@ watch(() => neuVerwalter.suche, (s) => {
 async function verwalterAnlegen() {
   const p = neuVerwalter.person;
   if (!p) return;
-  if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute), boot.value?.fremdboot ? `${p.name} ist jetzt an Bord.` : `${p.name} ist jetzt Bootsverwalter.`)) {
-    Object.assign(neuVerwalter, { offen: false, suche: '', treffer: [], person: null });
+  const rolle = boot.value?.fremdboot ? 'Verwalter' : neuVerwalter.rolle;
+  if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute, rolle),
+    boot.value?.fremdboot ? `${p.name} ist jetzt an Bord.` : `${p.name} ist jetzt ${rolle === 'Miteigentuemer' ? 'Miteigentümer' : 'Bootsverwalter'}.`)) {
+    Object.assign(neuVerwalter, { offen: false, suche: '', treffer: [], person: null, rolle: 'Verwalter' });
   }
+}
+
+/** Bootsverwalter ↔ Miteigentümer (privates Boot). */
+function rolleUmstellen(b: { id: string; name: string; rolle: BootsmannRolle }) {
+  const neu: BootsmannRolle = b.rolle === 'Miteigentuemer' ? 'Verwalter' : 'Miteigentuemer';
+  return ausfuehren(() => api.bootsmannRolle(props.id, b.id, neu), `${b.name} ist jetzt ${neu === 'Miteigentuemer' ? 'Miteigentümer' : 'Bootsverwalter'}.`);
 }
 
 async function bootsmannBeenden(id: string) {
@@ -220,7 +228,7 @@ async function statusSpeichern(s: Schaden) {
         <p v-if="boot.fremdboot" class="small muted">Vereinsfremdes Boot (Charter, Mitfahrt). Wer an Bord ist, pflegt Bootsdaten und Bilder,
           schreibt Logbuch und holt weitere Mitglieder dazu. „Aussteigen“ beendet das; Boot und Logbuch bleiben für den nächsten Törn.</p>
         <p v-else class="small muted">Bootsverwalter haben für dieses Boot dieselben Rechte wie der Eigner: Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte.
-          Eintragen und beenden kann der Eigner.</p>
+          Eintragen und beenden können der Eigner und die Miteigentümer.</p>
         <form v-if="neuVerwalter.offen" class="einschub" @submit.prevent="verwalterAnlegen">
           <div class="field">
             <label for="bv-suche">Mitglied (mit Zugang zur App)</label>
@@ -234,6 +242,13 @@ async function statusSpeichern(s: Schaden) {
               </ul>
             </template>
           </div>
+          <div v-if="!boot.fremdboot" class="field">
+            <label for="bv-rolle">Rolle</label>
+            <select id="bv-rolle" v-model="neuVerwalter.rolle" style="width: auto">
+              <option value="Verwalter">Bootsverwalter</option>
+              <option value="Miteigentuemer">Miteigentümer (darf auch Verwalter eintragen)</option>
+            </select>
+          </div>
           <div class="row">
             <button class="btn small" type="submit" :disabled="!neuVerwalter.person">Eintragen</button>
             <button class="btn secondary small" type="button" @click="neuVerwalter.offen = false">Abbrechen</button>
@@ -244,8 +259,11 @@ async function statusSpeichern(s: Schaden) {
           <li v-for="b in daten.bootsleute" :key="b.id" :style="aktiv(b) ? '' : 'color: var(--muted)'">
             <div class="row">
               <strong>{{ b.name }}</strong>
+              <span v-if="b.rolle === 'Miteigentuemer'" class="tag">Miteigentümer</span>
               <span class="small muted">ab {{ fmtTag(b.von) }}<template v-if="b.bis"> bis {{ fmtTag(b.bis) }}</template></span>
               <span class="spacer"></span>
+              <button v-if="!boot.fremdboot && daten.darfBootsleute && (!b.bis || b.bis >= heute) && beendenId !== b.id" class="link small" type="button"
+                @click="rolleUmstellen(b)">{{ b.rolle === 'Miteigentuemer' ? 'nur Verwalter' : 'zum Miteigentümer' }}</button>
               <button v-if="daten.darfBootsleute && (!b.bis || b.bis >= heute) && beendenId !== b.id" class="link small" type="button"
                 @click="beendenId = b.id; beendenBis = heute < b.von ? b.von : heute">beenden</button>
             </div>

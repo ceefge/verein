@@ -6,7 +6,8 @@ using Verein.Data;
 
 namespace Verein.Api.Chat;
 
-public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht);
+public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht,
+    Guid? BootId, string BootName, double? Breite, double? Laenge);
 
 /// <summary>Kanalmitgliedschaften abgleichen und Nachrichten verteilen.</summary>
 public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, TimeProvider clock)
@@ -100,11 +101,16 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
     public Task<bool> IstMitgliedAsync(Guid kanalId, Guid kontoId, CancellationToken ct) =>
         db.KanalMitglieder.AnyAsync(m => m.KanalId == kanalId && m.KontoId == kontoId, ct);
 
-    public async Task<NachrichtDto> SendenAsync(Guid kanalId, Guid kontoId, string text, CancellationToken ct)
+    public async Task<NachrichtDto> SendenAsync(Guid kanalId, Guid kontoId, string text, CancellationToken ct,
+        Guid? bootId = null, string? bootName = null, (double Breite, double Laenge)? position = null)
     {
         var jetzt = clock.GetUtcNow();
         // ID aus demselben Zeitstempel wie „Erstellt“, damit Sortierung nach ID und Zeit übereinstimmen.
-        var n = new Nachricht { Id = Guid.CreateVersion7(jetzt), KanalId = kanalId, KontoId = kontoId, Text = text, Erstellt = jetzt };
+        var n = new Nachricht
+        {
+            Id = Guid.CreateVersion7(jetzt), KanalId = kanalId, KontoId = kontoId, Text = text, Erstellt = jetzt,
+            BootId = bootId, BootName = bootName ?? "", Breite = position?.Breite, Laenge = position?.Laenge,
+        };
         db.Nachrichten.Add(n);
         // Eigene Nachricht gilt als gelesen.
         await db.KanalMitglieder.Where(m => m.KanalId == kanalId && m.KontoId == kontoId)
@@ -112,7 +118,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         await db.SaveChangesAsync(ct);
 
         var autor = await db.Konten.Where(k => k.Id == kontoId).Select(k => k.Name).FirstAsync(ct);
-        var dto = new NachrichtDto(n.Id, kanalId, kontoId, autor, n.Text, n.Erstellt, false);
+        var dto = new NachrichtDto(n.Id, kanalId, kontoId, autor, n.Text, n.Erstellt, false, n.BootId, n.BootName, n.Breite, n.Laenge);
         await VerteilenAsync(kanalId, "nachricht", dto, ct);
         return dto;
     }
@@ -127,6 +133,8 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
 
         n.Geloescht = clock.GetUtcNow();
         n.Text = string.Empty;
+        n.Breite = null;
+        n.Laenge = null;
         await db.SaveChangesAsync(ct);
         await VerteilenAsync(n.KanalId, "geloescht", new { n.Id, n.KanalId }, ct);
         return true;

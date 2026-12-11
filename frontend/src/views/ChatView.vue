@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Kanal, KommentarFeed, Nachricht, Person } from '@/api/types';
+import type { Kanal, KommentarFeed, Nachricht, Person, ZugeordnetesBoot } from '@/api/types';
 import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
@@ -10,7 +10,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
-import { kartenLink, positionText } from '@/exif';
+import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
 
 /**
  * Chat: Kanalliste mit den Pseudo-Kanälen [K] (Kommentare zu Menüpunkten) und [L] (öffentliche Logbucheinträge der Boote),
@@ -302,15 +302,50 @@ function beimScrollen() {
   else void aeltereLaden();
 }
 
+// ---------- [B] eigenes Boot, [P] eigene Position ----------
+/** Boote, für die ich Logbuch schreibe; das zuletzt benutzte steht oben. */
+const meineBoote = ref<ZugeordnetesBoot[]>([]);
+const bootId = ref<string | null>(null);
+const position = ref<Standort | null>(null);
+const positionLaedt = ref(false);
+const gewaehltesBoot = computed(() => meineBoote.value.find((b) => b.id === bootId.value) ?? null);
+
+function bootUmschalten() {
+  bootId.value = bootId.value ? null : meineBoote.value[0]?.id ?? null;
+}
+
+async function positionUmschalten() {
+  if (position.value) {
+    position.value = null;
+    return;
+  }
+  fehler.value = '';
+  positionLaedt.value = true;
+  try {
+    position.value = await standortBestimmen();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    positionLaedt.value = false;
+  }
+}
+
+const kannSenden = computed(() => !!text.value.trim() || !!position.value);
+
 async function senden() {
   const t = text.value.trim();
-  if (!t || !props.kanalId) return;
+  if (!kannSenden.value || !props.kanalId) return;
   fehler.value = '';
+  const boot = bootId.value;
+  const pos = position.value;
   try {
     text.value = '';
-    const n = await api.senden(props.kanalId, t);
+    const n = await api.senden(props.kanalId, t, { bootId: boot, breite: pos?.breite ?? null, laenge: pos?.laenge ?? null });
     // Die eigene Nachricht kommt auch über den Hub; doppelte vermeiden.
     if (!nachrichten.value.some((x) => x.id === n.id)) nachrichten.value.push(n);
+    // Position gilt für eine Nachricht; das Boot bleibt gewählt und rückt in der Auswahl nach oben.
+    position.value = null;
+    if (boot) meineBoote.value = [...meineBoote.value.filter((b) => b.id === boot), ...meineBoote.value.filter((b) => b.id !== boot)];
     await nachUnten();
   } catch (e) {
     text.value = t;
@@ -382,6 +417,7 @@ onMounted(() => {
     }
   }));
   void chat.ladeKanaele().then(vorschauLaden);
+  api.booteZugeordnet().then((b) => (meineBoote.value = b)).catch(() => { /* ohne Bootsmodul: kein [B] */ });
 });
 onUnmounted(() => {
   abmelden.forEach((f) => f());
@@ -513,7 +549,14 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                 <span class="tag herkunft">{{ kanalName(e.n.kanalId) }}</span>
               </div>
               <div v-if="e.n.geloescht" class="text muted"><em>Nachricht gelöscht</em></div>
-              <div v-else class="text">{{ e.n.text }}</div>
+              <template v-else>
+                <div v-if="e.n.text" class="text">{{ e.n.text }}</div>
+                <div v-if="e.n.bootName || e.n.breite !== null" class="small muted zusatz">
+                  <template v-if="e.n.bootName">⛵ {{ e.n.bootName }}</template>
+                  <a v-if="e.n.breite !== null && e.n.laenge !== null" :href="kartenLink(e.n.breite, e.n.laenge)" target="_blank" rel="noopener"
+                    @click.stop>📍 {{ positionText(e.n.breite, e.n.laenge) }}</a>
+                </div>
+              </template>
             </div>
             <div v-else class="nachricht kommentar" :class="{ eigene: e.f.eigener }" role="button" tabindex="0"
               @click="mischOeffnen(e)" @keydown.enter="mischOeffnen(e)">
@@ -561,15 +604,35 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                   type="button" title="Löschen" @click="loeschen(n)">×</button>
               </div>
               <div v-if="n.geloescht" class="text muted"><em>Nachricht gelöscht</em></div>
-              <div v-else class="text">{{ n.text }}</div>
+              <template v-else>
+                <div v-if="n.text" class="text">{{ n.text }}</div>
+                <div v-if="n.bootName || n.breite !== null" class="small muted zusatz">
+                  <template v-if="n.bootName">⛵ <RouterLink v-if="n.kontoId === auth.konto?.id && n.bootId" :to="`/boote/${n.bootId}`">{{ n.bootName }}</RouterLink>
+                    <template v-else>{{ n.bootName }}</template></template>
+                  <a v-if="n.breite !== null && n.laenge !== null" :href="kartenLink(n.breite, n.laenge)" target="_blank" rel="noopener">📍 {{ positionText(n.breite, n.laenge) }}</a>
+                </div>
+              </template>
             </div>
           </template>
           <p v-if="nachrichten.length === 0" class="muted" style="text-align: center">Noch keine Nachrichten.</p>
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
+        <div class="zusatz-wahl row small">
+          <button v-if="meineBoote.length" type="button" class="umschalter" :class="{ an: bootId }" :aria-pressed="!!bootId"
+            title="[B] Eigenes Boot mitsenden – die Nachricht steht zusätzlich privat in dessen Logbuch" @click="bootUmschalten">[B] ⛵</button>
+          <select v-if="bootId && meineBoote.length > 1" v-model="bootId" aria-label="Boot" class="boot-wahl">
+            <option v-for="b in meineBoote" :key="b.id" :value="b.id">{{ b.name }}{{ b.fremdboot ? ' (vereinsfremd)' : '' }}</option>
+          </select>
+          <span v-else-if="gewaehltesBoot" class="muted">{{ gewaehltesBoot.name }}</span>
+          <button type="button" class="umschalter" :class="{ an: position }" :aria-pressed="!!position" :disabled="positionLaedt"
+            title="[P] Eigene Position (GPS) mitsenden" @click="positionUmschalten">{{ positionLaedt ? '[P] …' : '[P] 📍' }}</button>
+          <a v-if="position" :href="kartenLink(position.breite, position.laenge)" target="_blank" rel="noopener" class="muted">
+            {{ positionText(position.breite, position.laenge) }}</a><span v-if="position" class="muted">±{{ position.genauigkeit }} m</span>
+          <span v-if="gewaehltesBoot" class="muted">→ auch privat ins Logbuch</span>
+        </div>
         <form class="eingabe" @submit.prevent="senden">
           <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
-          <button class="btn" type="submit" :disabled="!text.trim()">Senden</button>
+          <button class="btn" type="submit" :disabled="!kannSenden">Senden</button>
         </form>
       </template>
       <p v-else class="muted">Wähle links einen Kanal.</p>
@@ -607,6 +670,12 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .tag-trenner { text-align: center; margin: .75rem 0 .25rem; }
 .eingabe { display: flex; gap: .5rem; align-items: flex-end; border-top: 1px solid var(--line); padding-top: .6rem; }
 .eingabe textarea { resize: vertical; }
+.zusatz-wahl { gap: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+.zusatz-wahl + .eingabe { border-top: 0; padding-top: .3rem; }
+.umschalter { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 999px; padding: .1rem .55rem; cursor: pointer; font: inherit; }
+.umschalter.an { background: var(--navy); border-color: var(--navy); color: #fff; }
+.boot-wahl { width: auto; padding: .1rem .3rem; }
+.zusatz { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .15rem; }
 @media (max-width: 760px) {
   .chat { grid-template-columns: 1fr; height: calc(100vh - 80px); }
   .chat.kanal-offen .kanaele { display: none; }

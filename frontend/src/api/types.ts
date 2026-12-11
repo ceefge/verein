@@ -164,7 +164,16 @@ export interface Nachricht {
   text: string;
   erstellt: string;
   geloescht: boolean;
+  /** [B]: Boot, von dem aus geschrieben wurde. */
+  bootId: string | null;
+  bootName: string;
+  /** [P]: Position des Schreibenden. */
+  breite: number | null;
+  laenge: number | null;
 }
+
+/** Boot, für das ich Logbuch schreibe (Chat [B]); das zuletzt benutzte zuerst. */
+export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean }
 
 export interface Person {
   kontoId: string;
@@ -677,7 +686,7 @@ export interface BootKurz {
 export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner'>
   & { fremdEigner?: string };
 
-export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter';
+export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
 export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch';
 

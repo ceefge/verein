@@ -60,6 +60,7 @@ public static class BootAkte
     {
         BootsmannRolle.Bootsmann => "Bootsmann",
         BootsmannRolle.Stellvertreter => "Stellvertretung",
+        BootsmannRolle.Miteigentuemer => "Miteigentümer",
         _ => "Bootsverwalter",
     };
 
@@ -111,9 +112,13 @@ public static class BootAkte
         // Eigner eines privaten Bootes: bearbeitet es und trägt Bootsverwalter ein (die dann dieselben Rechte am Boot haben).
         // Fremdboot: jeder aus der Crew (aktive Verwalter) darf alles, auch weitere Mitglieder eintragen.
         var eigner = !boot.Vereinsboot && boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct);
+        // Miteigentümer (privates Boot) tragen wie der Eigner weitere Verwalter ein.
+        var miteigner = bootsmann && !boot.Vereinsboot && !boot.Fremdboot && await db.Bootsleute.AnyAsync(bm => bm.BootId == bootId
+            && bm.Rolle == BootsmannRolle.Miteigentuemer && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+            && db.Mitglieder.Any(m => m.Id == bm.MitgliedId && m.KontoId == kontoId), ct);
         // Fremdboote sieht jedes angemeldete Mitglied (um mitzufahren); Kontaktdaten der Crew nur mit Bearbeiten-Recht (DetailAsync).
         var lesen = verwalten || bootsmann || eigner || boot.Fremdboot || user.HatRecht(Rechte.BooteLesen);
-        var leute = verwalten || (eigner && !boot.Vereinsboot) || (boot.Fremdboot && bootsmann);
+        var leute = verwalten || (eigner && !boot.Vereinsboot) || miteigner || (boot.Fremdboot && bootsmann);
         return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner, verwalten, leute) : null;
     }
 
@@ -174,6 +179,7 @@ public static class BootAkte
     public static void Map(RouteGroupBuilder g)
     {
         g.MapGet("/{id:guid}", DetailAsync);
+        g.MapGet("/zugeordnet", ZugeordnetAsync);
         g.MapGet("/{id:guid}/akte.pdf", AktePdfAsync);
         g.MapGet("/{id:guid}/historie", async (Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
             await ZugriffAsync(db, user, id, zeit.Heute, ct) is { } z ? Results.Ok(await HistorieAsync(db, user, z, ct)) : Results.NotFound());
@@ -261,8 +267,33 @@ public static class BootAkte
         // Bootsleute (Vereinsboot) trägt der Boote-Bearbeiter ein, Bootsverwalter (Privatboot) auch der Eigner – Prüfung im Handler.
         g.MapPost("/{id:guid}/bootsleute", BootsmannAnlegenAsync);
         g.MapPost("/{id:guid}/bootsleute/{bid:guid}/beenden", BootsmannBeendenAsync);
+        g.MapPut("/{id:guid}/bootsleute/{bid:guid}/rolle", BootsmannRolleAsync);
         g.MapPost("/{id:guid}/schaeden", SchadenMeldenAsync);
         g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
+    }
+
+    public sealed record ZugeordnetesBoot(Guid Id, string Name, bool Fremdboot);
+
+    /// <summary>
+    /// Boote, für die ich Logbuch schreibe (Chat [B]): eigene Privatboote und laufende Zuordnungen (Verwalter, Miteigentümer, Bootsleute, Crew).
+    /// Das zuletzt benutzte (eigener letzter Logbucheintrag) steht oben.
+    /// </summary>
+    private static async Task<IResult> ZugeordnetAsync(ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        var heute = zeit.Heute;
+        var meine = db.Mitglieder.Where(m => m.KontoId == ich).Select(m => m.Id);
+        var liste = await db.Boote.AsNoTracking()
+            .Where(b => (!b.Vereinsboot && !b.Fremdboot && b.EignerId != null && meine.Contains(b.EignerId.Value))
+                || db.Bootsleute.Any(bm => bm.BootId == b.Id && meine.Contains(bm.MitgliedId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)))
+            .Select(b => new
+            {
+                b.Id, b.Name, b.Fremdboot,
+                Zuletzt = db.BootEreignisse.Where(e => e.BootId == b.Id && e.KontoId == ich && e.Art == BootEreignisArt.Logbuch)
+                    .Max(e => (DateTimeOffset?)e.Zeit),
+            }).ToListAsync(ct);
+        return Results.Ok(liste.OrderByDescending(x => x.Zuletzt ?? DateTimeOffset.MinValue).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot)));
     }
 
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -626,12 +657,10 @@ public static class BootAkte
         }
 
         var boot = z.Boot;
-        // Vereinsboote haben Bootsmann/Stellvertretung, private Boote Bootsverwalter.
-        if (boot.Vereinsboot == (req.Rolle == BootsmannRolle.Verwalter))
+        // Vereinsboote haben Bootsmann/Stellvertretung, private Boote Bootsverwalter oder Miteigentümer, Fremdboote Crew (Verwalter).
+        if (RolleFehler(boot, req.Rolle) is { } rf)
         {
-            return Results.ValidationProblem(Fehler("rolle", boot.Vereinsboot
-                ? "Für Vereinsboote: Bootsmann oder Stellvertretung."
-                : "Für private Boote gibt es Bootsverwalter."));
+            return Results.ValidationProblem(Fehler("rolle", rf));
         }
 
         var m = await db.Mitglieder.AsNoTracking()
@@ -658,6 +687,53 @@ public static class BootAkte
         var art = boot.Vereinsboot ? "das Vereinsboot" : "das Boot";
         Eintragen(db, id, BootEreignisArt.Bootsleute, $"{rolle}: {name} ab {Historie.Tag(von)}.", user.KontoId(), zeit.Jetzt);
         Historie.Eintragen(db, m.Id, von, EreignisArt.Liegeplatz, $"{rolle} für {art} „{boot.Name}“ ab {Historie.Tag(von)}.", user.KontoId(), zeit.Jetzt);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    private static string? RolleFehler(Boot boot, BootsmannRolle rolle) =>
+        boot.Vereinsboot ? (rolle is BootsmannRolle.Bootsmann or BootsmannRolle.Stellvertreter ? null : "Für Vereinsboote: Bootsmann oder Stellvertretung.")
+        : boot.Fremdboot ? (rolle == BootsmannRolle.Verwalter ? null : "Vereinsfremde Boote haben eine Crew.")
+        : rolle is BootsmannRolle.Verwalter or BootsmannRolle.Miteigentuemer ? null : "Für private Boote gibt es Bootsverwalter und Miteigentümer.";
+
+    public sealed record RolleRequest(BootsmannRolle Rolle);
+
+    /// <summary>Rolle einer laufenden Zuordnung ändern, z. B. Bootsverwalter zum Miteigentümer machen.</summary>
+    private static async Task<IResult> BootsmannRolleAsync(Guid id, Guid bid, RolleRequest req, ClaimsPrincipal user, VereinDbContext db,
+        Vereinszeit zeit, CancellationToken ct)
+    {
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        {
+            return Results.NotFound();
+        }
+
+        if (!z.Bootsleute)
+        {
+            return Results.Forbid();
+        }
+
+        if (RolleFehler(z.Boot, req.Rolle) is { } rf)
+        {
+            return Results.ValidationProblem(Fehler("rolle", rf));
+        }
+
+        var bm = await db.Bootsleute.FirstOrDefaultAsync(x => x.Id == bid && x.BootId == id && (x.Bis == null || x.Bis >= zeit.Heute), ct);
+        if (bm is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (bm.Rolle == req.Rolle)
+        {
+            return Results.NoContent();
+        }
+
+        var name = await db.Mitglieder.Where(m => m.Id == bm.MitgliedId).Select(m => m.Vorname + " " + m.Nachname).FirstAsync(ct);
+        var text = $"{name}: {RolleText(bm.Rolle)} → {RolleText(req.Rolle)} ({Historie.Tag(zeit.Heute)}).";
+        bm.Rolle = req.Rolle;
+        Eintragen(db, id, BootEreignisArt.Bootsleute, text, user.KontoId(), zeit.Jetzt);
+        Historie.Eintragen(db, bm.MitgliedId, zeit.Heute, EreignisArt.Liegeplatz, $"Boot „{z.Boot.Name}“: {RolleText(req.Rolle)} ab {Historie.Tag(zeit.Heute)}.",
+            user.KontoId(), zeit.Jetzt);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }

@@ -385,6 +385,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             // Paging je Kanal über die sortierbare UUIDv7.
             e.HasIndex(x => new { x.KanalId, x.Id });
             e.Property(x => x.Text).HasMaxLength(Nachricht.MaxLaenge);
+            e.Property(x => x.BootName).HasMaxLength(Nachricht.MaxBootName);
             e.HasOne<Kanal>().WithMany().HasForeignKey(x => x.KanalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Restrict);
         });

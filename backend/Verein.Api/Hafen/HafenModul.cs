@@ -264,6 +264,7 @@ public sealed class HafenModul : IVereinModul
             {
                 BootsmannRolle.Stellvertreter => $"{x.Name} (Stv.)",
                 BootsmannRolle.Verwalter => $"{x.Name} (Verwalter)",
+                BootsmannRolle.Miteigentuemer => $"{x.Name} (Miteigentümer)",
                 _ => x.Name,
             });
         var bilder = await HauptbilderAsync(db, ids, ct);

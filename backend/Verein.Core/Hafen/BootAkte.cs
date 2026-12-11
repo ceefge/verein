@@ -7,6 +7,9 @@ public enum BootsmannRolle
 
     /// <summary>Bootsverwalter eines privaten Bootes: vom Eigner eingetragen, hat für das Boot dieselben Rechte wie der Eigner.</summary>
     Verwalter,
+
+    /// <summary>Miteigentümer eines privaten Bootes: Rechte wie ein Bootsverwalter, darf zusätzlich weitere Verwalter und Miteigentümer eintragen.</summary>
+    Miteigentuemer,
 }
 
 /// <summary>

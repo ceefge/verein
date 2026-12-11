@@ -124,6 +124,24 @@ export function positionText(breite: number, laenge: number): string {
   return `${teil(breite, 'N', 'S')} ${teil(laenge, 'E', 'W')}`;
 }
 
+export interface Standort { breite: number; laenge: number; genauigkeit: number }
+
+/** Aktuelle Position des Geräts (GPS); wirft eine verständliche Meldung, wenn es nicht geht. */
+export function standortBestimmen(): Promise<Standort> {
+  return new Promise((ok, fehler) => {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      fehler(new Error('Die Position lässt sich nur über eine sichere Verbindung (https) abfragen.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => ok({ breite: p.coords.latitude, laenge: p.coords.longitude, genauigkeit: Math.round(p.coords.accuracy) }),
+      (e) => fehler(new Error(e.code === e.PERMISSION_DENIED
+        ? 'Standort nicht erlaubt – in den Browser-Einstellungen für diese Seite freigeben.'
+        : 'Position konnte nicht bestimmt werden (kein GPS-Empfang?).')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  });
+}
+
 export function kartenLink(breite: number, laenge: number): string {
   return `https://www.openstreetmap.org/?mlat=${breite.toFixed(5)}&mlon=${laenge.toFixed(5)}#map=14/${breite.toFixed(5)}/${laenge.toFixed(5)}`;
 }

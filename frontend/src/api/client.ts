@@ -5,6 +5,7 @@ import type {
   BenutzerEingabe,
   BenutzerZeile,
   KommentarFeed,
+  ZugeordnetesBoot,
   KommentarThema,
   EntwurfErgebnis,
   RolleInfo,
@@ -184,7 +185,9 @@ export const api = {
   chatAusgeblendet: () => json<string[]>('GET', '/api/chat/ausgeblendet'),
   chatAusgeblendetSpeichern: (eintraege: string[]) => json<string[]>('PUT', '/api/chat/ausgeblendet', { eintraege }),
   nachrichten: (kanalId: string, vor?: string) => json<Nachricht[]>('GET', `/api/chat/kanaele/${kanalId}/nachrichten${qs({ vor })}`),
-  senden: (kanalId: string, text: string) => json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text }),
+  senden: (kanalId: string, text: string, zusatz: { bootId?: string | null; breite?: number | null; laenge?: number | null } = {}) =>
+    json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text, ...zusatz }),
+  booteZugeordnet: () => json<ZugeordnetesBoot[]>('GET', '/api/boote/zugeordnet'),
   gelesen: (kanalId: string, nachrichtId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/gelesen`, { nachrichtId }),
   nachrichtLoeschen: (id: string) => json<void>('DELETE', `/api/chat/nachrichten/${id}`),
   kanalMitglieder: (kanalId: string) => json<Person[]>('GET', `/api/chat/kanaele/${kanalId}/mitglieder`),
@@ -272,8 +275,10 @@ export const api = {
   bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/boote/${id}/historie/${eintragId}`),
   bootsmannAnlegen: (id: string, mitgliedId: string, rolle: BootsmannRolle, von: string) =>
     json<void>('POST', `/api/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
-  bootsverwalterAnlegen: (id: string, kontoId: string, von: string) =>
-    json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle: 'Verwalter', von }),
+  bootsverwalterAnlegen: (id: string, kontoId: string, von: string, rolle: BootsmannRolle = 'Verwalter') =>
+    json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle, von }),
+  bootsmannRolle: (id: string, bootsmannId: string, rolle: BootsmannRolle) =>
+    json<void>('PUT', `/api/boote/${id}/bootsleute/${bootsmannId}/rolle`, { rolle }),
   fremdboote: (suche: string) => json<FremdbootZeile[]>('GET', `/api/boote/fremd${qs({ suche })}`),
   fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
     json<{ id: string }>('POST', '/api/boote/fremd', d),

@@ -226,6 +226,20 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<string>("BootName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("boot_name");
+
+                    b.Property<double?>("Breite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("breite");
+
                     b.Property<DateTimeOffset>("Erstellt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("erstellt");
@@ -241,6 +255,10 @@ namespace Verein.Data.Migrations
                     b.Property<Guid>("KontoId")
                         .HasColumnType("uuid")
                         .HasColumnName("konto_id");
+
+                    b.Property<double?>("Laenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("laenge");
 
                     b.Property<string>("Text")
                         .IsRequired()

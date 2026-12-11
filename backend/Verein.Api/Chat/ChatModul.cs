@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
 using Verein.Api.Events;
+using Verein.Api.Hafen;
 using Verein.Api.Modulsystem;
 using Verein.Core.Chat;
+using Verein.Core.Hafen;
 using Verein.Core.Plattform;
 using Verein.Data;
 
@@ -22,7 +24,8 @@ public sealed class ChatModul : IVereinModul
     public sealed record KanalDto(Guid Id, KanalArt Art, string Name, Guid? BezugId, int Ungelesen, string? LetzteNachricht,
         string? LetzterAutor, DateTimeOffset? LetzteZeit);
 
-    public sealed record SendenRequest(string? Text);
+    /// <summary><c>BootId</c> = [B] (zusätzlich privater Logbucheintrag), <c>Breite</c>/<c>Laenge</c> = [P] eigene Position.</summary>
+    public sealed record SendenRequest(string? Text, Guid? BootId = null, double? Breite = null, double? Laenge = null);
 
     public sealed record AusgeblendetRequest(List<string>? Eintraege);
 
@@ -140,7 +143,8 @@ public sealed class ChatModul : IVereinModul
         }
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
-            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null))
+            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
+                x.BootId, x.BootName, x.Breite, x.Laenge))
             .ToListAsync(ct);
         seite.Reverse();
         return Results.Ok(seite);
@@ -161,17 +165,24 @@ public sealed class ChatModul : IVereinModul
         }
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
-            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null))
+            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
+                x.BootId, x.BootName, x.Breite, x.Laenge))
             .ToListAsync(ct);
         seite.Reverse();
         return Results.Ok(seite);
     }
 
-    private static async Task<IResult> SendenAsync(Guid id, SendenRequest req, ClaimsPrincipal user, ChatService chat, CancellationToken ct)
+    private static async Task<IResult> SendenAsync(Guid id, SendenRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db,
+        Vereinszeit zeit, CancellationToken ct)
     {
         var ich = user.KontoId();
         var text = (req.Text ?? "").Trim();
-        if (text.Length == 0)
+        if (req.Breite is < -90 or > 90 || req.Laenge is < -180 or > 180 || (req.Breite is null) != (req.Laenge is null))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["breite"] = ["Ungültige Position."] });
+        }
+
+        if (text.Length == 0 && req.Breite is null)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = ["Die Nachricht ist leer."] });
         }
@@ -186,7 +197,28 @@ public sealed class ChatModul : IVereinModul
             return Results.NotFound();
         }
 
-        return Results.Ok(await chat.SendenAsync(id, ich, text, ct));
+        var position = req.Breite is { } br && req.Laenge is { } la ? (Math.Round(br, 6), Math.Round(la, 6)) : ((double, double)?)null;
+        string? bootName = null;
+        if (req.BootId is { } bootId)
+        {
+            // [B]: nur von eigenen Booten (Eigner, Verwalter, Bootsleute, Crew); die Nachricht steht zusätzlich privat im Logbuch.
+            if (await BootAkte.ZugriffAsync(db, user, bootId, zeit.Heute, ct) is not { Bearbeiten: true } z)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["bootId"] = ["Für dieses Boot kannst du kein Logbuch schreiben."] });
+            }
+
+            bootName = z.Boot.Name.Length > Nachricht.MaxBootName ? z.Boot.Name[..Nachricht.MaxBootName] : z.Boot.Name;
+            var eintrag = text.Length > 0 ? text : "📍 Position";
+            db.BootEreignisse.Add(new BootEreignis
+            {
+                BootId = bootId, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Oeffentlich = false,
+                Text = eintrag.Length > BootEreignis.MaxText ? eintrag[..BootEreignis.MaxText] : eintrag,
+                Breite = position?.Item1, Laenge = position?.Item2,
+            });
+        }
+
+        // Speichert auch den Logbucheintrag (gleicher DbContext).
+        return Results.Ok(await chat.SendenAsync(id, ich, text, ct, req.BootId, bootName, position));
     }
 
     private static async Task<IResult> GelesenAsync(Guid id, GelesenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
