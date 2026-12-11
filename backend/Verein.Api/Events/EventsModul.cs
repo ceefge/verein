@@ -98,9 +98,13 @@ public sealed class EventsModul : IVereinModul
         return Results.Ok(liste);
     }
 
-    /// <summary>Kalender als PDF (Tag, Woche, Monat, Jahr) um das Datum; nur sichtbare Termine, optional nur eigene Anmeldungen.</summary>
-    private static async Task<IResult> KalenderPdfAsync(string? ansicht, DateOnly? datum, bool? nurMeine, ClaimsPrincipal user, VereinDbContext db,
-        IOptions<AppOptions> options, TimeProvider clock, CancellationToken ct)
+    /// <summary>
+    /// Kalender als PDF (Tag, Woche, Monat, Jahr) um das Datum; nur sichtbare Termine, optional nur eigene Anmeldungen. Mit
+    /// <paramref name="reservierungen"/> (und aktivem Modul Boote) stehen die sichtbaren Bootsreservierungen dabei, optional nur eigene.
+    /// </summary>
+    private static async Task<IResult> KalenderPdfAsync(string? ansicht, DateOnly? datum, bool? nurMeine, bool? reservierungen,
+        bool? nurMeineReservierungen, ClaimsPrincipal user, VereinDbContext db, ModulStatus module, IOptions<AppOptions> options, TimeProvider clock,
+        CancellationToken ct)
     {
         var zone = options.Value.Zone;
         var heute = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
@@ -131,7 +135,22 @@ public sealed class EventsModul : IVereinModul
             .Select(t => new KalenderPdf.Eintrag(TimeZoneInfo.ConvertTime(t.Beginn, zone).DateTime, TimeZoneInfo.ConvertTime(t.Ende, zone).DateTime,
                 t.Ganztags, t.Titel, t.Ort, t.Kategorie, t.Beschreibung, t.Abgesagt))
             .ToList();
-        var pdf = KalenderPdf.Erzeugen(a, d, termine, nurMeine == true ? "nur meine Anmeldungen" : null, heute, options.Value.Verein);
+        var hinweise = new List<string>();
+        if (nurMeine == true)
+        {
+            hinweise.Add("nur meine Anmeldungen");
+        }
+
+        if (reservierungen == true && module.IstAktiv("boote"))
+        {
+            var res = await Boote.Reservierungen.KalenderAsync(db, user, anfang, ende, nurMeineReservierungen == true, heute, ct);
+            termine.AddRange(res.Select(r => new KalenderPdf.Eintrag(TimeZoneInfo.ConvertTime(r.Von, zone).DateTime,
+                TimeZoneInfo.ConvertTime(r.Bis, zone).DateTime, false, $"{r.Boot} – {r.Name}", "", KalenderPdf.Reservierung, r.Bemerkung, false)));
+            termine = termine.OrderBy(t => t.Beginn).ToList();
+            hinweise.Add(nurMeineReservierungen == true ? "mit meinen Bootsreservierungen" : "mit Bootsreservierungen");
+        }
+
+        var pdf = KalenderPdf.Erzeugen(a, d, termine, hinweise.Count > 0 ? string.Join(", ", hinweise) : null, heute, options.Value.Verein);
         var name = a switch
         {
             KalenderAnsicht.Tag => $"{d:yyyy-MM-dd}",

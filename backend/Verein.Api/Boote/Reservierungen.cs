@@ -26,11 +26,17 @@ public static class Reservierungen
     public sealed record ListeDto(IReadOnlyList<ReservierungDto> Reservierungen, bool DarfReservieren, bool DarfFuerAndere, Guid? Ich,
         IReadOnlyList<PersonDto> Berechtigte);
 
+    /// <summary>Reservierung im Vereinskalender: mit Boot, damit sie neben den Terminen steht.</summary>
+    public sealed record KalenderDto(Guid Id, Guid BootId, string Boot, Guid MitgliedId, string Name, DateTimeOffset Von, DateTimeOffset Bis,
+        string Bemerkung, bool Eigene);
+
     public sealed record AnlegenRequest(DateTimeOffset Von, DateTimeOffset Bis, Guid? MitgliedId = null, string? Bemerkung = null);
 
     public static void Map(RouteGroupBuilder g)
     {
         ArgumentNullException.ThrowIfNull(g);
+        g.MapGet("/reservierungen", (DateTimeOffset von, DateTimeOffset bis, bool? nurMeine, ClaimsPrincipal user, VereinDbContext db,
+            Vereinszeit zeit, CancellationToken ct) => KalenderListeAsync(von, bis, nurMeine == true, user, db, zeit, ct));
         g.MapGet("/{id:guid}/reservierungen", ListeAsync);
         g.MapPost("/{id:guid}/reservierungen", AnlegenAsync);
         g.MapDelete("/{id:guid}/reservierungen/{rid:guid}", LoeschenAsync);
@@ -89,6 +95,44 @@ public static class Reservierungen
 
         return leute.DistinctBy(p => p.MitgliedId).OrderBy(p => p.Nachname, StringComparer.CurrentCulture)
             .ThenBy(p => p.Vorname, StringComparer.CurrentCulture).ToList();
+    }
+
+    private static async Task<IResult> KalenderListeAsync(DateTimeOffset von, DateTimeOffset bis, bool nurMeine, ClaimsPrincipal user,
+        VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
+        bis <= von || bis - von > TimeSpan.FromDays(400)
+            ? Results.Problem("Ungültiger Zeitraum.", statusCode: StatusCodes.Status400BadRequest)
+            : Results.Ok(await KalenderAsync(db, user, von, bis, nurMeine, zeit.Heute, ct));
+
+    /// <summary>
+    /// Reservierungen im Zeitraum, die der Benutzer sehen darf: an reservierbaren Vereinsbooten alle, an anderen Booten nur, wenn er
+    /// das Boot sieht (Eigner, Mit-Verwalter, Boote-Leser). <paramref name="nurMeine"/>: nur Reservierungen für ihn selbst.
+    /// </summary>
+    internal static async Task<List<KalenderDto>> KalenderAsync(VereinDbContext db, ClaimsPrincipal user, DateTimeOffset von, DateTimeOffset bis,
+        bool nurMeine, DateOnly heute, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var konto = user.KontoId();
+        var ich = await db.Mitglieder.Where(m => m.KontoId == konto).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
+        if (nurMeine && ich is null)
+        {
+            return [];
+        }
+
+        var liste = await (from r in db.Reservierungen.AsNoTracking()
+                           join b in db.Boote on r.BootId equals b.Id
+                           join m in db.Mitglieder on r.MitgliedId equals m.Id
+                           where b.Reservierbar && r.Von < bis && r.Bis > von && (!nurMeine || r.MitgliedId == ich)
+                           orderby r.Von
+                           select new { r, Boot = b.Name, b.Vereinsboot, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct);
+        var sichtbar = new Dictionary<Guid, bool>();
+        foreach (var bootId in liste.Where(x => !x.Vereinsboot).Select(x => x.r.BootId).Distinct())
+        {
+            sichtbar[bootId] = await BootAkte.ZugriffAsync(db, user, bootId, heute, ct) is not null;
+        }
+
+        return liste.Where(x => x.Vereinsboot || sichtbar[x.r.BootId])
+            .Select(x => new KalenderDto(x.r.Id, x.r.BootId, x.Boot, x.r.MitgliedId, x.Name, x.r.Von, x.r.Bis, x.r.Bemerkung, x.r.MitgliedId == ich))
+            .ToList();
     }
 
     private static async Task<IResult> ListeAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)

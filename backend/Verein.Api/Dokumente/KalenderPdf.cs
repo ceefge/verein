@@ -36,7 +36,13 @@ public static class KalenderPdf
     public sealed record Eintrag(DateTime Beginn, DateTime Ende, bool Ganztags, string Titel, string Ort, string Kategorie, string Beschreibung,
         bool Abgesagt);
 
-    private static string Farbe(string kategorie) => Farben.GetValueOrDefault(kategorie, "#66707a");
+    /// <summary>Kategorie für Bootsreservierungen (keine Terminkategorie; erscheint nur, wenn Reservierungen im PDF stehen).</summary>
+    public const string Reservierung = "Reservierung";
+
+    private const string ReservierungFarbe = "#0e7c86";
+
+    private static string Farbe(string kategorie) =>
+        kategorie == Reservierung ? ReservierungFarbe : Farben.GetValueOrDefault(kategorie, "#66707a");
 
     /// <summary>Zeitraum der Ansicht (Ende exklusiv), z. B. die Woche Mo–So um das Datum.</summary>
     public static (DateOnly Von, DateOnly Bis) Zeitraum(KalenderAnsicht ansicht, DateOnly datum) => ansicht switch
@@ -91,7 +97,11 @@ public static class KalenderPdf
             KalenderAnsicht.Monat => von.ToString("MMMM yyyy", De),
             _ => $"Jahresübersicht {von.Year}",
         };
-        var untertitel = $"{verein.Name} · {termine.Count} {(termine.Count == 1 ? "Termin" : "Termine")}{(hinweis is null ? "" : $" · {hinweis}")} · Stand {stand:dd.MM.yyyy}";
+        var res = termine.Count(t => t.Kategorie == Reservierung);
+        var anzahl = termine.Count - res;
+        var untertitel = $"{verein.Name} · {anzahl} {(anzahl == 1 ? "Termin" : "Termine")}"
+            + (res > 0 ? $" · {res} {(res == 1 ? "Reservierung" : "Reservierungen")}" : "")
+            + $"{(hinweis is null ? "" : $" · {hinweis}")} · Stand {stand:dd.MM.yyyy}";
 
         return Document.Create(doc => doc.Page(page =>
         {
@@ -138,6 +148,12 @@ public static class KalenderPdf
                     {
                         t.Span("■ ").FontColor(farbe);
                         t.Span($"{name}   ");
+                    }
+
+                    if (termine.Any(x => x.Kategorie == Reservierung))
+                    {
+                        t.Span("■ ").FontColor(ReservierungFarbe);
+                        t.Span("Bootsreservierung");
                     }
                 });
                 r.AutoItem().AlignRight().Text(t =>

@@ -31,12 +31,13 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Termine',
     artikel: [
       {
-        id: 'termine-kalender', titel: 'Kalender und Anmeldung', stichworte: ['kalender', 'pdf', 'drucken', 'jahresplaner', 'wochenplan', 'veranstaltung', 'anmelden', 'abmelden', 'warteliste', 'teilnehmer'],
+        id: 'termine-kalender', titel: 'Kalender und Anmeldung', stichworte: ['kalender', 'reservierung', 'bootsreservierung', 'pdf', 'drucken', 'jahresplaner', 'wochenplan', 'veranstaltung', 'anmelden', 'abmelden', 'warteliste', 'teilnehmer'],
         text: [
           'Unter „Termine“ siehst du alle Vereinstermine im Kalender (Monat, Woche, Tag oder Liste; auf dem Handy zuerst die Liste). Ein Klick auf einen Termin öffnet die Details mit Ort, Zeit, Beschreibung und Teilnehmern.',
           'Mit „Anmelden“ meldest du dich an, optional mit einem Kommentar. Ist der Termin voll, landest du auf der Warteliste und rückst automatisch nach, wenn jemand absagt. „Abmelden“ nimmt die Anmeldung zurück.',
           'Über „Chat zum Termin“ geht es in den Chat-Kanal der Teilnehmer.',
           'Als PDF: oben rechts Tag, Woche, Monat oder Jahr wählen und „Als PDF“ klicken. Gedruckt wird der Zeitraum, den der Kalender gerade zeigt – Tag als Terminliste mit Ort und Beschreibung, Woche in sieben Spalten, Monat als Raster, Jahr als Jahresplaner (12 Monate × 31 Tage, Wochenenden grau). Es erscheinen nur Termine, die du sehen darfst; mit „nur meine Anmeldungen“ nur deine.',
+          'Bootsreservierungen: Mit dem Häkchen „Bootsreservierungen“ stehen die Reservierungen reservierbarer Boote mit ⛵ im Kalender (Boot – für wen, ggf. Bemerkung), über mehrere Tage als durchgehender Balken. Du siehst die Reservierungen aller Vereinsboote und die privater Boote, die du sehen darfst (als Eigner oder Mit-Verwalter). „nur meine Reservierungen“ zeigt nur die für dich. Ein Klick führt zur Bootsseite. Beide Häkchen gelten auch für das PDF und bleiben im Browser gespeichert.',
         ],
       },
       {

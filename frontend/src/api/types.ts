@@ -1393,6 +1393,19 @@ export interface Reservierung {
   darfLoeschen: boolean;
 }
 
+/** Bootsreservierung im Vereinskalender. */
+export interface KalenderReservierung {
+  id: string;
+  bootId: string;
+  boot: string;
+  mitgliedId: string;
+  name: string;
+  von: string;
+  bis: string;
+  bemerkung: string;
+  eigene: boolean;
+}
+
 export interface ReservierungListe {
   reservierungen: Reservierung[];
   darfReservieren: boolean;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { markRaw, onMounted, onUnmounted, ref } from 'vue';
+import { computed, markRaw, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import FullCalendar from '@fullcalendar/vue3';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -18,6 +18,11 @@ const auth = useAuthStore();
 const router = useRouter();
 const fehler = ref('');
 const nurMeine = ref(false);
+// Bootsreservierungen als eigene Ebene (Modul Boote); Auswahl bleibt im Browser gespeichert.
+const booteAn = computed(() => auth.modulAktiv('boote'));
+const mitReservierungen = ref(localStorage.getItem('verein.kalender.reservierungen') === '1');
+const nurMeineReservierungen = ref(localStorage.getItem('verein.kalender.nurMeineReservierungen') === '1');
+const RESERVIERUNG_FARBE = '#0e7c86';
 const kalender = ref<InstanceType<typeof FullCalendar> | null>(null);
 type PdfAnsicht = 'Tag' | 'Woche' | 'Monat' | 'Jahr';
 const pdfAnsicht = ref<PdfAnsicht>('Monat');
@@ -33,7 +38,8 @@ function setzeFehler(text: string) {
 
 async function laden(arg: EventSourceFuncArg): Promise<EventInput[]> {
   try {
-    const termine = await api.termine(arg.start, arg.end);
+    const [termine, reservierungen] = await Promise.all([api.termine(arg.start, arg.end),
+      mitReservierungen.value && booteAn.value ? api.kalenderReservierungen(arg.start, arg.end, nurMeineReservierungen.value) : Promise.resolve([])]);
     const liste: EventInput[] = termine
       .filter((t) => !nurMeine.value || t.meinStatus)
       .map((t) => ({
@@ -46,6 +52,19 @@ async function laden(arg: EventSourceFuncArg): Promise<EventInput[]> {
         borderColor: kategorieFarbe(t.kategorie),
         classNames: [t.abgesagt ? 'termin-abgesagt' : '', t.meinStatus ? 'termin-mein' : ''].filter(Boolean),
       }));
+    for (const r of reservierungen) {
+      liste.push({
+        id: `r:${r.id}`,
+        title: `⛵ ${r.boot} – ${r.name}${r.bemerkung ? ` (${r.bemerkung})` : ''}`,
+        start: r.von,
+        end: r.bis,
+        allDay: false,
+        backgroundColor: RESERVIERUNG_FARBE,
+        borderColor: RESERVIERUNG_FARBE,
+        classNames: ['reservierung', r.eigene ? 'termin-mein' : ''].filter(Boolean),
+        extendedProps: { bootId: r.bootId },
+      });
+    }
     setzeFehler('');
     return liste;
   } catch (e) {
@@ -74,7 +93,8 @@ const options: CalendarOptions = markRaw({
   },
   eventClick: (info) => {
     info.jsEvent.preventDefault();
-    void router.push(`/termine/${info.event.id}`);
+    const bootId = info.event.extendedProps.bootId as string | undefined;
+    void router.push(bootId ? `/boote/${bootId}` : `/termine/${info.event.id}`);
   },
 });
 
@@ -87,7 +107,7 @@ async function pdf() {
   pdfLaeuft.value = true;
   try {
     const name = { Tag: datum, Woche: `Woche-${datum}`, Monat: datum.slice(0, 7), Jahr: datum.slice(0, 4) }[pdfAnsicht.value];
-    herunterladen(await api.kalenderPdf(pdfAnsicht.value, datum, nurMeine.value), `Kalender-${name}.pdf`);
+    herunterladen(await api.kalenderPdf(pdfAnsicht.value, datum, nurMeine.value, mitReservierungen.value && booteAn.value, nurMeineReservierungen.value), `Kalender-${name}.pdf`);
   } catch (e) {
     setzeFehler((e as Error).message);
   } finally {
@@ -96,6 +116,8 @@ async function pdf() {
 }
 
 function neuLaden() {
+  localStorage.setItem('verein.kalender.reservierungen', mitReservierungen.value ? '1' : '0');
+  localStorage.setItem('verein.kalender.nurMeineReservierungen', nurMeineReservierungen.value ? '1' : '0');
   kalender.value?.getApi().refetchEvents();
 }
 
@@ -110,6 +132,10 @@ onUnmounted(() => mobil.removeEventListener('change', aufWechsel));
       <h1 style="margin: 0; border: 0">Termine<SeitenKnoepfe /></h1>
       <span class="spacer"></span>
       <label class="check"><input v-model="nurMeine" type="checkbox" @change="neuLaden" /> nur meine Anmeldungen</label>
+      <label v-if="booteAn" class="check"><input v-model="mitReservierungen" type="checkbox" @change="neuLaden" /> Bootsreservierungen</label>
+      <label v-if="booteAn && mitReservierungen" class="check">
+        <input v-model="nurMeineReservierungen" type="checkbox" @change="neuLaden" /> nur meine Reservierungen
+      </label>
       <span class="row pdf" style="gap: .3rem">
         <select v-model="pdfAnsicht" aria-label="Zeitraum für das PDF" style="width: auto">
           <option value="Tag">Tag</option>
@@ -129,6 +155,7 @@ onUnmounted(() => mobil.removeEventListener('change', aufWechsel));
       <span v-for="(farbe, name) in KATEGORIE_FARBEN" :key="name" style="margin-right: 1rem">
         <span class="dot" :style="{ background: farbe }"></span>{{ name }}
       </span>
+      <span v-if="booteAn && mitReservierungen"><span class="dot" :style="{ background: RESERVIERUNG_FARBE }"></span>⛵ Bootsreservierung</span>
     </p>
   </div>
 </template>

@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -172,8 +172,9 @@ export const api = {
   termine: (von: Date, bis: Date) =>
     json<TerminListe[]>('GET', `/api/events${qs({ von: von.toISOString(), bis: bis.toISOString() })}`),
   termin: (id: string) => json<Termin>('GET', `/api/events/${id}`),
-  kalenderPdf: (ansicht: 'Tag' | 'Woche' | 'Monat' | 'Jahr', datum: string, nurMeine: boolean) =>
-    blob(`/api/events/kalender.pdf${qs({ ansicht, datum, nurMeine: nurMeine ? 'true' : null })}`),
+  kalenderPdf: (ansicht: 'Tag' | 'Woche' | 'Monat' | 'Jahr', datum: string, nurMeine: boolean, reservierungen = false, nurMeineReservierungen = false) =>
+    blob(`/api/events/kalender.pdf${qs({ ansicht, datum, nurMeine: nurMeine ? 'true' : null, reservierungen: reservierungen ? 'true' : null,
+      nurMeineReservierungen: reservierungen && nurMeineReservierungen ? 'true' : null })}`),
   terminAnlegen: (t: TerminEingabe) => json<{ id: string; anzahl: number }>('POST', '/api/events', t),
   terminAendern: (id: string, t: TerminEingabe) => json<void>('PUT', `/api/events/${id}`, t),
   terminLoeschen: (id: string, folgende: boolean) => json<{ anzahl: number }>('DELETE', `/api/events/${id}${qs({ folgende: folgende ? 'true' : null })}`),
@@ -355,6 +356,8 @@ export const api = {
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   /** Leer (undefined), wenn die Anzeige auf der Startseite abgeschaltet ist. */
+  kalenderReservierungen: (von: Date, bis: Date, nurMeine: boolean) =>
+    json<KalenderReservierung[]>('GET', `/api/boote/reservierungen${qs({ von: von.toISOString(), bis: bis.toISOString(), nurMeine: nurMeine ? 'true' : null })}`),
   reservierungen: (bootId: string) => json<ReservierungListe>('GET', `/api/boote/${bootId}/reservierungen`),
   reservieren: (bootId: string, r: { von: string; bis: string; mitgliedId?: string | null; bemerkung?: string }) =>
     json<{ id: string }>('POST', `/api/boote/${bootId}/reservierungen`, r),
