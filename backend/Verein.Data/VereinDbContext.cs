@@ -526,6 +526,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Atis).HasMaxLength(10);
             e.Property(x => x.Segelnummer).HasMaxLength(20);
             e.Property(x => x.Werft).HasMaxLength(100);
+            e.Property(x => x.FremdEigner).HasMaxLength(100);
             e.Property(x => x.Masthoehe).HasPrecision(5, 2);
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EignerId).OnDelete(DeleteBehavior.Restrict);

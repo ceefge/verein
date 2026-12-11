@@ -19,6 +19,9 @@ public static class BootAkte
     /// <summary>Anzeige als Eigner bei Vereinsbooten.</summary>
     public const string Verein = "Verein";
 
+    /// <summary>Anzeige als Eigner bei Fremdbooten ohne angegebenen Eigner/Vercharterer.</summary>
+    public const string Vereinsfremd = "vereinsfremd";
+
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
     internal static string TrackingText(AisTracking t) => t switch
@@ -34,7 +37,7 @@ public static class BootAkte
         DateTimeOffset? ErledigtAm, uint Version);
 
     public sealed record BootDetail(HafenModul.BootDto Boot, IReadOnlyList<BootsmannDto> Bootsleute, IReadOnlyList<SchadenDto> Schaeden,
-        bool DarfBearbeiten, bool DarfVerwalten, bool DarfBootsleute = false);
+        bool DarfBearbeiten, bool DarfVerwalten, bool DarfBootsleute = false, bool IchAnBord = false);
 
     public sealed record HistorieZeile(Guid Id, DateTimeOffset Zeit, BootEreignisArt Art, string Text, string Autor, bool Eigener, bool DarfLoeschen,
         Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null, DateTimeOffset? AufnahmeZeit = null, double? Breite = null,
@@ -103,9 +106,12 @@ public static class BootAkte
         var bootsmann = await IstBootsmannAsync(db, user, bootId, heute, ct);
         var kontoId = user.KontoId();
         // Eigner eines privaten Bootes: bearbeitet es und trägt Bootsverwalter ein (die dann dieselben Rechte am Boot haben).
+        // Fremdboot: jeder aus der Crew (aktive Verwalter) darf alles, auch weitere Mitglieder eintragen.
         var eigner = !boot.Vereinsboot && boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct);
-        var lesen = verwalten || bootsmann || eigner || user.HatRecht(Rechte.BooteLesen);
-        return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner, verwalten, verwalten || (eigner && !boot.Vereinsboot)) : null;
+        // Fremdboote sieht jedes angemeldete Mitglied (um mitzufahren); Kontaktdaten der Crew nur mit Bearbeiten-Recht (DetailAsync).
+        var lesen = verwalten || bootsmann || eigner || boot.Fremdboot || user.HatRecht(Rechte.BooteLesen);
+        var leute = verwalten || (eigner && !boot.Vereinsboot) || (boot.Fremdboot && bootsmann);
+        return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner, verwalten, leute) : null;
     }
 
     /// <summary>Text für die Historie: was sich an den Stammdaten geändert hat (<c>null</c> = nichts).</summary>
@@ -113,7 +119,9 @@ public static class BootAkte
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(nachher);
-        async Task<string> EignerAsync(Boot b) => b.Vereinsboot || b.EignerId is null
+        async Task<string> EignerAsync(Boot b) => b.Fremdboot
+            ? (b.FremdEigner.Length > 0 ? b.FremdEigner : Vereinsfremd)
+            : b.Vereinsboot || b.EignerId is null
             ? Verein
             : await db.Mitglieder.Where(m => m.Id == b.EignerId).Select(m => m.Vorname + " " + m.Nachname).FirstOrDefaultAsync(ct) ?? "?";
         string M(decimal d) => d.ToString("0.00", De) + " m";
@@ -152,7 +160,7 @@ public static class BootAkte
         Feld("Werft", vorher.Werft, nachher.Werft);
         Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
         Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
-        if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId)
+        if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId || vorher.FremdEigner != nachher.FremdEigner)
         {
             Feld("Eigner", await EignerAsync(vorher), await EignerAsync(nachher));
         }
@@ -274,7 +282,16 @@ public static class BootAkte
                               orderby s.Status == SchadenStatus.Erledigt, s.GemeldetAm descending
                               select new SchadenDto(s.Id, s.Titel, s.Beschreibung, s.Status, k == null ? "" : k.Name, s.GemeldetAm, s.ErledigtAm, s.Version))
             .ToListAsync(ct);
-        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten, z.Bootsleute));
+        if (boot.Fremdboot && !z.Bearbeiten && !user.HatRecht(Rechte.BooteLesen))
+        {
+            leute = [.. leute.Select(l => l with { Telefon = "", Email = "" })];
+        }
+
+        var konto = user.KontoId();
+        var heute = zeit.Heute;
+        var anBord = boot.Fremdboot && await db.Bootsleute.AnyAsync(bm => bm.BootId == id && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+            && db.Mitglieder.Any(m => m.Id == bm.MitgliedId && m.KontoId == konto), ct);
+        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten, z.Bootsleute, anBord));
     }
 
     private static readonly Dictionary<BootEreignisArt, string> ArtText = new()
@@ -307,10 +324,10 @@ public static class BootAkte
             stammdaten = [new("Name", b.Name), new("Typ", b.Typ.Length > 0 ? b.Typ : "–"),
                 new("Maße", $"{M(b.Laenge)} × {M(b.Breite)}, Tiefgang {M(b.Tiefgang)}{(b.Kiel ? ", Kielboot" : ", ohne Kiel")}"),
                 new("Gewicht", b.GewichtKg is { } g ? $"{g.ToString("N0", De)} kg" : "–"), new("Kennzeichen", b.Kennzeichen.Length > 0 ? b.Kennzeichen : "–"),
-                new("Eigner", b.Vereinsboot ? Verein : b.Eigner)];
+                new(b.Fremdboot ? "Eigner / Vercharterer" : "Eigner", b.Vereinsboot ? Verein : b.Eigner)];
             if (b.Bootsleute is { Count: > 0 } leute)
             {
-                stammdaten.Add(new("Bootsleute", string.Join(", ", leute)));
+                stammdaten.Add(new(b.Fremdboot ? "Crew" : b.Vereinsboot ? "Bootsleute" : "Bootsverwalter", string.Join(", ", leute)));
             }
 
             stammdaten.Add(new("Platz", b.Plaetze.Count > 0 ? string.Join(", ", b.Plaetze) : b.Liegeort.Length > 0 ? b.Liegeort : "kein Vereinsplatz"));

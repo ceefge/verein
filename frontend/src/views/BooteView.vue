@@ -6,6 +6,7 @@ import type { Boot, BootKurz } from '@/api/types';
 import BootBild from '@/components/BootBild.vue';
 import BootFormular from '@/components/BootFormular.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
+import FremdbootListe from '@/components/FremdbootListe.vue';
 import { fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
@@ -91,6 +92,7 @@ onMounted(ladeBoote);
       <RouterLink to="/boote/haftpflicht">Haftpflicht der Lieger prüfen und erinnern →</RouterLink></p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
+    <FremdbootListe />
     <template v-if="voll">
     <div class="row" style="margin-bottom: .75rem">
       <input v-model="bootSuche" placeholder="Boot, Typ oder Eigner suchen" style="max-width: 20rem" />

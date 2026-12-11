@@ -232,7 +232,7 @@ public static class Haftpflicht
         var ids = belegt.Select(x => x.BootId).Distinct().ToList();
         var plaetze = belegt.ToLookup(x => x.BootId, x => x.Text);
         var boote = await (from b in db.Boote.AsNoTracking()
-                           where ids.Contains(b.Id)
+                           where ids.Contains(b.Id) && !b.Fremdboot
                            join m in db.Mitglieder on b.EignerId equals (Guid?)m.Id into mm
                            from m in mm.DefaultIfEmpty()
                            select new

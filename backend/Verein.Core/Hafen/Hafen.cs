@@ -91,6 +91,15 @@ public sealed class Boot
     /// <summary>Boot gehört dem Verein: keine Liegeplatzrechnung, betreut von Bootsleuten (<see cref="Bootsmann"/>).</summary>
     public bool Vereinsboot { get; set; }
 
+    /// <summary>
+    /// Vereinsfremdes Boot (Charter, Mitfahrt): kein Mitglied als Eigner, keine Liegeplätze. Mitglieder steigen als Verwalter (Crew)
+    /// ein und wieder aus; das Boot bleibt zum Wiederverwenden im Bestand.
+    /// </summary>
+    public bool Fremdboot { get; set; }
+
+    /// <summary>Nur Fremdboot: Eigner bzw. Vercharterer als Freitext.</summary>
+    public string FremdEigner { get; set; } = string.Empty;
+
     public decimal Laenge { get; set; }
 
     public decimal Breite { get; set; }

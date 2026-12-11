@@ -21,7 +21,7 @@ const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: fals
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
-      kennung: { ...leer.kennung, ...(b.kennung ?? {}) } }
+      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner }
   : { ...leer, eignerId: props.eigner?.id ?? null });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -50,10 +50,15 @@ async function speichern() {
   <form class="card" style="margin-bottom: 1rem" @submit.prevent="speichern">
     <h3 style="margin-top: 0">{{ b ? `Boot „${b.name}“ bearbeiten` : 'Neues Boot' }}</h3>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
-    <label v-if="verwalten && !eigner" class="check" style="margin-bottom: .5rem">
+    <label v-if="verwalten && !eigner && !b?.fremdboot" class="check" style="margin-bottom: .5rem">
       <input v-model="form.vereinsboot" type="checkbox" /> Vereinsboot (gehört dem Verein, keine Liegeplatzrechnung, betreut von Bootsleuten)
     </label>
-    <div class="field">
+    <div v-if="b?.fremdboot" class="field">
+      <label for="bfe">Eigner / Vercharterer</label>
+      <input id="bfe" v-model="form.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller, Heiligenhafen" />
+      <p class="small muted" style="margin: .2rem 0 0">Vereinsfremdes Boot – nicht in der Bootsliste des Vereins, keine Vereinsplätze.</p>
+    </div>
+    <div v-else class="field">
       <label>Eigner</label>
       <div v-if="form.vereinsboot" class="row"><strong>Verein</strong></div>
       <div v-else-if="form.eignerId" class="row"><strong>{{ eignerName }}</strong>
@@ -63,8 +68,8 @@ async function speichern() {
     <div class="fields">
       <div class="field"><label for="bn">Name</label><input id="bn" v-model="form.name" required maxlength="100" /></div>
       <div class="field"><label for="bt">Typ</label><input id="bt" v-model="form.typ" maxlength="100" placeholder="z. B. Hanse 315" /></div>
-      <div class="field"><label for="bl">Länge (m)</label><input id="bl" v-model.number="form.laenge" type="number" step="0.01" min="1" max="40" required /></div>
-      <div class="field"><label for="bb">Breite (m)</label><input id="bb" v-model.number="form.breite" type="number" step="0.01" min="0.5" max="12" required /></div>
+      <div class="field"><label for="bl">Länge (m)</label><input id="bl" v-model.number="form.laenge" type="number" step="0.01" :min="b?.fremdboot ? 0 : 1" max="40" required /></div>
+      <div class="field"><label for="bb">Breite (m)</label><input id="bb" v-model.number="form.breite" type="number" step="0.01" :min="b?.fremdboot ? 0 : 0.5" max="12" required /></div>
       <div class="field"><label for="btg">Tiefgang (m)</label><input id="btg" v-model.number="form.tiefgang" type="number" step="0.01" min="0" max="6" required /></div>
       <div class="field"><label for="bg">Gewicht (kg)</label><input id="bg" v-model.number="form.gewichtKg" type="number" min="0" /></div>
       <div class="field"><label for="bk">Kennzeichen</label><input id="bk" v-model="form.kennzeichen" maxlength="50" /></div>
@@ -97,7 +102,7 @@ async function speichern() {
       <div class="field"><label for="bgas">Gasprüfung (G 608) gültig bis</label><input id="bgas" v-model="form.kennung.gaspruefungBis" type="date" /></div>
     </div>
     <div class="row">
-      <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot) || laeuft">Speichern</button>
+      <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot && !b?.fremdboot) || laeuft">Speichern</button>
       <button class="btn secondary small" type="button" @click="emit('abbrechen')">Abbrechen</button>
     </div>
   </form>

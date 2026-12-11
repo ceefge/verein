@@ -17,7 +17,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, FremdbootZeile, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -272,6 +272,11 @@ export const api = {
     json<void>('POST', `/api/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
   bootsverwalterAnlegen: (id: string, kontoId: string, von: string) =>
     json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle: 'Verwalter', von }),
+  fremdboote: (suche: string) => json<FremdbootZeile[]>('GET', `/api/boote/fremd${qs({ suche })}`),
+  fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
+    json<{ id: string }>('POST', '/api/boote/fremd', d),
+  fremdbootMitfahren: (id: string) => json<void>('POST', `/api/boote/${id}/mitfahren`),
+  fremdbootAussteigen: (id: string) => json<void>('POST', `/api/boote/${id}/aussteigen`),
   bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
   schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/boote/${id}/schaeden`, { titel, beschreibung }),
   schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>

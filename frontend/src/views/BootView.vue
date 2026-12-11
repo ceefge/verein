@@ -98,7 +98,7 @@ watch(() => neuVerwalter.suche, (s) => {
 async function verwalterAnlegen() {
   const p = neuVerwalter.person;
   if (!p) return;
-  if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute), `${p.name} ist jetzt Bootsverwalter.`)) {
+  if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute), boot.value?.fremdboot ? `${p.name} ist jetzt an Bord.` : `${p.name} ist jetzt Bootsverwalter.`)) {
     Object.assign(neuVerwalter, { offen: false, suche: '', treffer: [], person: null });
   }
 }
@@ -106,6 +106,17 @@ async function verwalterAnlegen() {
 async function bootsmannBeenden(id: string) {
   if (await ausfuehren(() => api.bootsmannBeenden(props.id, id, beendenBis.value), 'Zuordnung beendet.')) beendenId.value = null;
 }
+
+/** Maße; bei Fremdbooten dürfen Werte fehlen (0 = nicht angegeben). */
+function masse(b: { laenge: number; breite: number; tiefgang: number; kiel: boolean; fremdboot: boolean }) {
+  const m = (v: number) => (v ? fmtZahl(v, 'm') : '–');
+  return `${m(b.laenge)} × ${m(b.breite)}, Tiefgang ${m(b.tiefgang)}${b.kiel ? ', Kielboot' : ', ohne Kiel'}`;
+}
+
+// ---------- Fremdboot (Charter, Mitfahrt): selbst ein- und aussteigen ----------
+const mitfahren = () => ausfuehren(() => api.fremdbootMitfahren(props.id), 'Du bist jetzt Crew auf diesem Boot – mit Logbuch, Bildern und Bootsdaten.');
+const aussteigen = () => ausfuehren(() => api.fremdbootAussteigen(props.id),
+  'Ausgestiegen. Boot und Logbuch bleiben; über „Charter & Mitfahrt“ kannst du jederzeit wieder einsteigen.');
 
 // ---------- Schäden ----------
 const neuSchaden = reactive({ offen: false, titel: '', beschreibung: '' });
@@ -137,6 +148,7 @@ async function statusSpeichern(s: Schaden) {
     <h1 v-if="boot">
       {{ boot.name }}
       <span v-if="boot.vereinsboot" class="tag" style="vertical-align: middle">Vereinsboot</span>
+      <span v-if="boot.fremdboot" class="tag" style="vertical-align: middle">vereinsfremd</span>
       <BootKnopf :boot-id="boot.id" :name="boot.name" :anzahl="boot.notizen" style="margin-left: .5rem" />
       <AenderungsHistorie v-if="auth.hat('boote.lesen')" typ="Boot" :id="boot.id" :titel="boot.name" style="margin-left: .5rem; vertical-align: middle" />
       <SeitenKnoepfe ohne-k />
@@ -159,17 +171,18 @@ async function statusSpeichern(s: Schaden) {
         </div>
         <dl class="daten">
           <dt>Typ</dt><dd>{{ boot.typ || '–' }}</dd>
-          <dt>Maße</dt><dd>{{ fmtZahl(boot.laenge, 'm') }} × {{ fmtZahl(boot.breite, 'm') }}, Tiefgang {{ fmtZahl(boot.tiefgang, 'm') }}{{ boot.kiel ? ', Kielboot' : ', ohne Kiel' }}</dd>
+          <dt>Maße</dt><dd v-if="boot.fremdboot && !boot.laenge" class="muted">nicht angegeben</dd><dd v-else>{{ masse(boot) }}</dd>
           <dt>Gewicht</dt><dd>{{ boot.gewichtKg ? fmtZahl(boot.gewichtKg, 'kg') : '–' }}</dd>
           <dt>Kennzeichen</dt><dd>{{ boot.kennzeichen || '–' }}</dd>
-          <dt>Eigner</dt>
+          <dt>{{ boot.fremdboot ? 'Eigner / Vercharterer' : 'Eigner' }}</dt>
           <dd>
             <template v-if="boot.vereinsboot">Verein</template>
+            <template v-else-if="boot.fremdboot">{{ boot.fremdEigner || '–' }}</template>
             <RouterLink v-else-if="boot.eignerId && auth.hat('mitglieder.lesen')" :to="`/mitglieder/${boot.eignerId}?tab=hafen`">{{ boot.eigner }}</RouterLink>
             <template v-else>{{ boot.eigner }}</template>
           </dd>
-          <dt>Platz</dt>
-          <dd><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">kein Vereinsplatz</span></dd>
+          <template v-if="!boot.fremdboot"><dt>Platz</dt></template>
+          <dd v-if="!boot.fremdboot"><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">kein Vereinsplatz</span></dd>
           <template v-if="boot.liegeort"><dt>Liegeort</dt><dd>{{ boot.liegeort }}</dd></template>
           <dt>AIS</dt>
           <dd><template v-if="boot.ais">vorhanden · Tracking {{ AIS_TRACKING[boot.aisTracking]?.text }}
@@ -185,21 +198,28 @@ async function statusSpeichern(s: Schaden) {
           <dd><template v-if="k.gaspruefungBis">gültig bis {{ fmtTag(k.gaspruefungBis) }}
             <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="muted">–</span></dd>
         </dl>
-        <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
+        <p v-if="daten.darfBearbeiten && !daten.darfVerwalten && !boot.fremdboot" class="small muted" style="margin-bottom: 0">
           Du kannst die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
         </p>
       </section>
-      <BootHaftpflicht :boot-id="boot.id" />
+      <BootHaftpflicht v-if="!boot.fremdboot" :boot-id="boot.id" />
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
-        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
+        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder lädt die Crew hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
       <!-- Bootsverwalter (privates Boot) -->
-      <section v-if="!boot.vereinsboot && (daten.darfBootsleute || daten.bootsleute.length)" class="card">
+      <section v-if="!boot.vereinsboot && (boot.fremdboot || daten.darfBootsleute || daten.bootsleute.length)" class="card">
         <div class="row" style="justify-content: space-between">
-          <h3 style="margin: 0">Bootsverwalter</h3>
-          <button v-if="daten.darfBootsleute && !neuVerwalter.offen" type="button" class="btn small" @click="neuVerwalter.offen = true">Verwalter eintragen</button>
+          <h3 style="margin: 0">{{ boot.fremdboot ? 'Crew' : 'Bootsverwalter' }}</h3>
+          <span class="row" style="gap: .4rem">
+            <button v-if="boot.fremdboot && !daten.ichAnBord" type="button" class="btn small" @click="mitfahren">Mitfahren</button>
+            <button v-if="boot.fremdboot && daten.ichAnBord" type="button" class="btn small secondary" @click="aussteigen">Aussteigen</button>
+            <button v-if="daten.darfBootsleute && !neuVerwalter.offen" type="button" class="btn small" :class="{ secondary: boot.fremdboot }"
+              @click="neuVerwalter.offen = true">{{ boot.fremdboot ? 'Mitglied an Bord holen' : 'Verwalter eintragen' }}</button>
+          </span>
         </div>
-        <p class="small muted">Bootsverwalter haben für dieses Boot dieselben Rechte wie der Eigner: Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte.
+        <p v-if="boot.fremdboot" class="small muted">Vereinsfremdes Boot (Charter, Mitfahrt). Wer an Bord ist, pflegt Bootsdaten und Bilder,
+          schreibt Logbuch und holt weitere Mitglieder dazu. „Aussteigen“ beendet das; Boot und Logbuch bleiben für den nächsten Törn.</p>
+        <p v-else class="small muted">Bootsverwalter haben für dieses Boot dieselben Rechte wie der Eigner: Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte.
           Eintragen und beenden kann der Eigner.</p>
         <form v-if="neuVerwalter.offen" class="einschub" @submit.prevent="verwalterAnlegen">
           <div class="field">
@@ -219,7 +239,7 @@ async function statusSpeichern(s: Schaden) {
             <button class="btn secondary small" type="button" @click="neuVerwalter.offen = false">Abbrechen</button>
           </div>
         </form>
-        <p v-if="!daten.bootsleute.length" class="muted" style="margin-bottom: 0">Noch keine Bootsverwalter eingetragen.</p>
+        <p v-if="!daten.bootsleute.length" class="muted" style="margin-bottom: 0">{{ boot.fremdboot ? 'Niemand an Bord.' : 'Noch keine Bootsverwalter eingetragen.' }}</p>
         <ul v-else class="liste">
           <li v-for="b in daten.bootsleute" :key="b.id" :style="aktiv(b) ? '' : 'color: var(--muted)'">
             <div class="row">

@@ -585,6 +585,27 @@ export interface Boot {
   /** Wer die AIS-Position sehen darf: niemand, Eigner und Bootsleute, alle Mitglieder. */
   aisTracking: AisTracking;
   kennung: BootKennung;
+  /** Vereinsfremdes Boot (Charter, Mitfahrt): kein Mitgliedseigner, keine Vereinsplätze, Crew statt Eigner. */
+  fremdboot: boolean;
+  /** Nur Fremdboot: Eigner bzw. Vercharterer als Text. */
+  fremdEigner: string;
+}
+
+/** Vereinsfremdes Boot in der Liste „Charter & Mitfahrt“. */
+export interface FremdbootZeile {
+  id: string;
+  name: string;
+  typ: string;
+  fremdEigner: string;
+  liegeort: string;
+  laenge: number;
+  hauptbildId: string | null;
+  /** Mitglieder, die gerade an Bord (Crew) sind. */
+  crew: number;
+  ich: boolean;
+  /** Ich war früher schon an Bord. */
+  frueher: boolean;
+  zuletztGenutzt: string | null;
 }
 
 /** Kennung, Funk und Bau eines Bootes. */
@@ -653,7 +674,8 @@ export interface BootKurz {
   hauptbildId: string | null;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId'>;
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner'>
+  & { fremdEigner?: string };
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
@@ -689,6 +711,8 @@ export interface BootDetail {
   darfVerwalten: boolean;
   /** Bootsleute (Vereinsboot) bzw. Bootsverwalter (Privatboot) eintragen und beenden – Boote-Bearbeiter und der Eigner. */
   darfBootsleute: boolean;
+  /** Fremdboot: ich bin gerade Crew. */
+  ichAnBord: boolean;
 }
 
 export interface BootHistorieZeile {

@@ -46,7 +46,8 @@ public sealed class HafenModul : IVereinModul
     public sealed record BootDto(Guid Id, string Name, string Typ, Guid? EignerId, string Eigner, decimal Laenge, decimal Breite,
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
-        Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null);
+        Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null,
+        bool Fremdboot = false, string FremdEigner = "");
 
     /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
     public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
@@ -57,7 +58,7 @@ public sealed class HafenModul : IVereinModul
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
-        bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null);
+        bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null, string? FremdEigner = null);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -247,7 +248,12 @@ public sealed class HafenModul : IVereinModul
                            join m in db.Mitglieder on b.EignerId equals m.Id into mm
                            from m in mm.DefaultIfEmpty()
                            orderby b.Name
-                           select new { b, Eigner = m == null ? BootAkte.Verein : m.Vorname + " " + m.Nachname }).ToListAsync(ct);
+                           select new
+                           {
+                               b,
+                               Eigner = m != null ? m.Vorname + " " + m.Nachname
+                                   : b.Fremdboot ? (b.FremdEigner != "" ? b.FremdEigner : BootAkte.Vereinsfremd) : BootAkte.Verein,
+                           }).ToListAsync(ct);
         var ids = boote.Select(x => x.b.Id).ToList();
         var leute = (await (from bm in db.Bootsleute
                             join m in db.Mitglieder on bm.MitgliedId equals m.Id
@@ -275,12 +281,13 @@ public sealed class HafenModul : IVereinModul
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
             x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
-                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis))).ToList();
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis), x.b.Fremdboot, x.b.FremdEigner)).ToList();
     }
 
     internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
     {
-        var q = db.Boote.AsQueryable();
+        // Fremdboote (Charter, Mitfahrt) stehen nicht in der Bootsliste des Vereins.
+        var q = db.Boote.Where(b => !b.Fremdboot);
         if (!string.IsNullOrWhiteSpace(suche))
         {
             var muster = $"%{suche.Trim().Replace("%", "", StringComparison.Ordinal)}%";
@@ -310,7 +317,9 @@ public sealed class HafenModul : IVereinModul
         }
 
         var name = (req.Name ?? "").Trim();
-        if (name.Length is 0 or > 100 || req.Laenge is <= 0 or > 40 || req.Breite is <= 0 or > 15 || req.Tiefgang is < 0 or > 5)
+        var ohneMasse = b?.Fremdboot == true; // Fremdboot: Maße dürfen unbekannt (0) sein
+        if (name.Length is 0 or > 100 || req.Laenge is < 0 or > 40 || req.Breite is < 0 or > 15 || req.Tiefgang is < 0 or > 5
+            || (!ohneMasse && (req.Laenge == 0 || req.Breite == 0)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Bitte Name sowie Länge, Breite und Tiefgang (Meter) angeben."] });
         }
@@ -353,9 +362,10 @@ public sealed class HafenModul : IVereinModul
         }
 
         // Eigner und Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Boote-Bearbeiter fest.
-        var vereinsboot = verwalten ? req.Vereinsboot : b!.Vereinsboot;
-        var eignerId = verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
-        if (!vereinsboot && (eignerId is null || !await db.Mitglieder.AnyAsync(m => m.Id == eignerId, ct)))
+        var fremd = b?.Fremdboot ?? false;
+        var vereinsboot = !fremd && (verwalten ? req.Vereinsboot : b!.Vereinsboot);
+        var eignerId = fremd ? null : verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
+        if (!fremd && !vereinsboot && (eignerId is null || !await db.Mitglieder.AnyAsync(m => m.Id == eignerId, ct)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Bitte einen Eigner wählen oder „Vereinsboot“ ankreuzen."] });
         }
@@ -366,7 +376,7 @@ public sealed class HafenModul : IVereinModul
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
             Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
             Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
-            GaspruefungBis = b.GaspruefungBis,
+            GaspruefungBis = b.GaspruefungBis, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner,
         };
         if (b is null)
         {
@@ -402,6 +412,10 @@ public sealed class HafenModul : IVereinModul
         b.Werft = Kurz(k.Werft, 100);
         b.Masthoehe = k.Masthoehe;
         b.GaspruefungBis = k.GaspruefungBis;
+        if (fremd)
+        {
+            b.FremdEigner = Kurz(req.FremdEigner ?? b.FremdEigner, 100);
+        }
 
         var text = await BootAkte.AenderungsTextAsync(db, vorher, b, ct);
         if (text is not null)
@@ -435,6 +449,10 @@ public sealed class HafenModul : IVereinModul
 
         var andere = await db.Belegungen.AsNoTracking().Where(b => b.PlatzId == platzId).ToListAsync(ct);
         var befunde = PlatzPruefung.Pruefe(platz, boot, andere, von, bis).ToList();
+        if (boot.Fremdboot)
+        {
+            befunde.Insert(0, new Befund(Schwere.Fehler, "Vereinsfremde Boote (Charter, Mitfahrt) bekommen keinen Vereinsplatz."));
+        }
 
         // Ein Boot liegt nicht gleichzeitig auf zwei Plätzen derselben Anlage.
         var anlage = await db.Bereiche.Where(b => b.Id == platz.BereichId).Select(b => b.Anlage).FirstAsync(ct);

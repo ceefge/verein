@@ -233,6 +233,7 @@ public static class Liegeplatzabrechnung
     {
         var heute = zeit.Heute;
         var boote = await (from b in db.Boote.AsNoTracking()
+                           where !b.Fremdboot
                            join m in db.Mitglieder on b.EignerId equals (Guid?)m.Id into mm
                            from m in mm.DefaultIfEmpty()
                            select new BootslistePdf.Eintrag(b.Id, b.Name, b.Typ, b.Kennzeichen, b.Laenge, b.Breite, b.Tiefgang,

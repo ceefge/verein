@@ -992,6 +992,16 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("eni");
 
+                    b.Property<string>("FremdEigner")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("fremd_eigner");
+
+                    b.Property<bool>("Fremdboot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fremdboot");
+
                     b.Property<DateOnly?>("GaspruefungBis")
                         .HasColumnType("date")
                         .HasColumnName("gaspruefung_bis");
