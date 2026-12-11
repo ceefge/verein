@@ -66,7 +66,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
-          '[B] ⛵ über dem Eingabefeld nimmt dein Boot mit in die Nachricht (eigenes Boot, Boot als Verwalter/Miteigentümer/Bootsmann oder Charter, auf dem du an Bord bist). Die Nachricht steht dann zusätzlich als privater Eintrag im Logbuch des Bootes. Hast du mehrere Boote, wählst du es aus der Liste – das zuletzt benutzte steht oben. [P] 📍 hängt deine aktuelle GPS-Position an (Handy, Standortfreigabe nötig); mit [B] landet sie auch im Logbucheintrag. Mit Position darf der Text leer bleiben.',
+          '[B] ⛵ über dem Eingabefeld nimmt dein Boot mit in die Nachricht (eigenes Boot, Boot als Verwalter/Miteigentümer/Bootsmann oder ein Boot, auf dem du gerade an Bord bist). Die Nachricht steht dann zusätzlich als privater Eintrag im Logbuch des Bootes. Hast du mehrere Boote, wählst du es aus der Liste – das Boot, auf dem du bist, und sonst das zuletzt benutzte steht oben. Daneben geht „an Bord“ per Tipp an Bord bzw. wieder von Bord. [P] 📍 hängt deine aktuelle GPS-Position an (Handy, Standortfreigabe nötig); mit [B] landet sie auch im Logbucheintrag. Mit Position darf der Text leer bleiben.',
           'In der Kanalliste stehen auch „Kommentare [K]“ (alle Kommentare aus den [K]-Symbolen der Menüpunkte) und „Logbuch [L]“ (öffentliche Logbucheinträge der Boote) – wie Kanäle nach dem letzten Eintrag eingereiht, mit der Zahl neuer Einträge. Ein Klick auf einen Kommentar öffnet das Gespräch zum Antworten, ein Logbucheintrag führt zum Boot.',
           '„Kanäle wählen“ über der Liste: Häkchen weg blendet einen Kanal (auch [K] oder [L]) aus – er verschwindet aus der Liste und zählt nicht mehr zu den ungelesenen Nachrichten. Die Auswahl gilt für dein Konto auf allen Geräten; „Fertig“ schließt sie.',
           '„Alle gewählten“ ganz oben ist die Mischsicht: alle eingeblendeten Kanäle samt [K] und [L] in einer Liste, zeitlich geordnet; jeder Eintrag zeigt, woher er kommt. Ein Tipp darauf öffnet den Kanal bzw. das Gespräch zum Antworten. Was die Mischsicht zeigt, gilt als gelesen.',
@@ -110,8 +110,8 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'ais', 'tracking', 'transponder', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
-          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen.',
-          'Jedes Mitglied sieht von jedem Boot Name, Länge, Eigner und Bilder. Alle weiteren Daten (Typ, Maße, Kennzeichen, Liegeort, Bootsleute, Schäden, Historie) sehen der Eigner, die Bootsleute und wer das Recht „Alle Bootsdaten sehen“ hat (Hafenwart, Vorstand, Admin). „Neues Boot“ legt mit dem Recht „Boote bearbeiten“ eines an.',
+          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen – und vereinsfremde Boote (Charter, Mitfahrt). „[+] Boot anlegen“ oben klappt das Anlegen auf: Charterboote kann jedes Mitglied anlegen, Vereins- und Mitgliedsboote wer „Boote bearbeiten“ darf.',
+          'Jedes Mitglied sieht von jedem Boot Name, Länge, Eigner und Bilder. Alle weiteren Daten (Typ, Maße, Kennzeichen, Liegeort, Bootsleute, Schäden, Historie) sehen der Eigner, die Bootsleute und wer das Recht „Alle Bootsdaten sehen“ hat (Hafenwart, Vorstand, Admin).',
           'Der Filter „alle Liegeorte / mit Vereinsplatz / ohne Vereinsplatz“ grenzt die Liste ein. In der Spalte „Liegt“ stehen die Vereinsplätze; hat ein Boot keinen, steht dort der „Liegeort“ aus den Bootsdaten (z. B. „Marina Vegesack“ oder „Trailer zu Hause“), sonst „kein Vereinsplatz“.',
           'In den Bootsdaten steht auch, ob ein AIS-Transponder an Bord ist. Mit AIS legt der Eigner (oder ein Bootsmann) unter „AIS-Tracking“ fest, wer die Position des Bootes im Verein sehen darf: „aus“ – niemand, „privat“ – nur Eigner und Bootsleute, „öffentlich“ – alle Mitglieder. Ohne AIS ist das Tracking immer aus.',
           '„Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname. Plätze, Lageplan, Warteliste und Abrechnung bleiben unter „Hafen“.',
@@ -143,9 +143,18 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'boote-charter', titel: 'Charter & Mitfahrt', stichworte: ['charter', 'mitfahrt', 'mitsegeln', 'vereinsfremd', 'crew', 'fremdboot'],
+        id: 'boote-charter', titel: 'Charter & Mitfahrt', stichworte: ['charter', 'mitfahrt', 'mitsegeln', 'vereinsfremd', 'fremdboot', 'anlegen'],
         text: [
-          'Charter & Mitfahrt: Oben in „Boote“ stehen vereinsfremde Boote – gechartert oder zum Mitsegeln. „Boot hinzufügen“ legt eins an (Name genügt) und bringt dich gleich an Bord; bei einem vorhandenen Boot reicht „Mitfahren“. Wer an Bord ist (Crew), pflegt Bootsdaten und Bilder, schreibt Logbuch und holt mit „Mitglied an Bord holen“ weitere Mitglieder dazu. „Aussteigen“ beendet das – Boot und Logbuch bleiben für den nächsten Törn. Vereinsfremde Boote erscheinen nicht in der Bootsliste des Vereins und bekommen keinen Vereinsplatz.',
+          'Vereinsfremde Boote – gechartert oder zum Mitsegeln – stehen mit dem Zeichen „Charter“ in der normalen Bootsliste; oft genutzte findest du über die Suche wieder. Neu anlegen: oben auf „[+] Boot anlegen“ tippen, „Charter / vereinsfremd“, Name genügt. Wer anlegt, wird Verwalter des Bootes. Verwalter und wer gerade an Bord ist pflegen Bootsdaten und Bilder und tragen weitere Verwalter ein. Für Liegeplätze, Rechnungen und Haftpflicht zählen diese Boote nicht.',
+        ],
+      },
+      {
+        id: 'boote-bord', titel: 'An Bord: Ein- und Aussteigen, Mitfahrer', stichworte: ['an bord', 'einsteigen', 'aussteigen', 'mitfahrer', 'gast', 'crew', 'törn', 'position'],
+        text: [
+          'Auf der Seite jedes Bootes zeigt „An Bord“, wer gerade auf dem Boot ist. Mit „Einsteigen“ gehst du an Bord, mit „Aussteigen“ wieder von Bord. Der Zeitpunkt ist änderbar (leer = jetzt), mit [P] 📍 kommt deine aktuelle Position dazu. Beides steht im Logbuch des Bootes („An Bord“). Du kannst immer nur auf einem Boot zugleich sein.',
+          'Solange du an Bord bist, siehst du das Boot und schreibst Logbuch – auch bei Vereinsbooten und Booten anderer Mitglieder. Bei Charterbooten pflegst du dann auch Bootsdaten und Bilder.',
+          'Bootsverwalter (Eigner, Verwalter, Miteigentümer, Bootsleute) tragen mit „Mitfahrer eintragen“ Vereinsmitglieder oder Gäste (freier Name) ein und bringen sie mit „von Bord“ wieder herunter. In den Bootsdaten („Bearbeiten“) lässt sich festlegen: „Ein- und Aussteigen nur durch Verwalter“ – dann können andere Mitglieder nicht selbst einsteigen.',
+          'Im Chat: Ist [B] mit einem Boot gewählt, steht daneben „an Bord“ – ein Tipp geht an Bord (mit Position, wenn [P] an ist), „✓ an Bord“ heißt, du bist an Bord; erneut tippen steigt aus.',
         ],
       },
       {

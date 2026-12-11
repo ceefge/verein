@@ -202,7 +202,7 @@ public sealed class ChatModul : IVereinModul
         if (req.BootId is { } bootId)
         {
             // [B]: nur von eigenen Booten (Eigner, Verwalter, Bootsleute, Crew); die Nachricht steht zusätzlich privat im Logbuch.
-            if (await BootAkte.ZugriffAsync(db, user, bootId, zeit.Heute, ct) is not { Bearbeiten: true } z)
+            if (await BootAkte.ZugriffAsync(db, user, bootId, zeit.Heute, ct) is not { } z || !(z.Bearbeiten || z.AnBord))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["bootId"] = ["Für dieses Boot kannst du kein Logbuch schreiben."] });
             }

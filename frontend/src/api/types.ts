@@ -173,7 +173,7 @@ export interface Nachricht {
 }
 
 /** Boot, für das ich Logbuch schreibe (Chat [B]); das zuletzt benutzte zuerst. */
-export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean }
+export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean; anBord: boolean }
 
 export interface Person {
   kontoId: string;
@@ -598,24 +598,29 @@ export interface Boot {
   fremdboot: boolean;
   /** Nur Fremdboot: Eigner bzw. Vercharterer als Text. */
   fremdEigner: string;
+  /** Ein- und Aussteigen nur durch Verwalter (die Mitfahrer eintragen). */
+  bordNurVerwalter: boolean;
 }
 
-/** Vereinsfremdes Boot in der Liste „Charter & Mitfahrt“. */
-export interface FremdbootZeile {
-  id: string;
-  name: string;
-  typ: string;
-  fremdEigner: string;
-  liegeort: string;
-  laenge: number;
-  hauptbildId: string | null;
-  /** Mitglieder, die gerade an Bord (Crew) sind. */
-  crew: number;
-  ich: boolean;
-  /** Ich war früher schon an Bord. */
-  frueher: boolean;
-  zuletztGenutzt: string | null;
+/** Wer gerade an Bord ist. */
+export interface Mitfahrer { id: string; name: string; gast: boolean; mitgliedId: string | null; ein: string; breite: number | null; laenge: number | null }
+
+/** Stand „An Bord“ eines Bootes aus meiner Sicht. */
+export interface BordStand {
+  anBord: Mitfahrer[];
+  /** Meine laufende Mitfahrt auf diesem Boot. */
+  ich: string | null;
+  /** Ich darf selbst ein- und aussteigen. */
+  darfSelbst: boolean;
+  /** Ich darf Mitfahrer eintragen (Verwalter). */
+  darfEintragen: boolean;
+  nurVerwalter: boolean;
+  /** Name des Bootes, auf dem ich gerade (stattdessen) an Bord bin. */
+  woandersAnBord: string | null;
 }
+
+/** Ein-/Aussteigen: Zeitpunkt (leer = jetzt) und optional Position. */
+export interface Steigen { zeit?: string | null; breite?: number | null; laenge?: number | null }
 
 /** Kennung, Funk und Bau eines Bootes. */
 export interface BootKennung {
@@ -681,14 +686,15 @@ export interface BootKurz {
   eigner: string;
   vereinsboot: boolean;
   hauptbildId: string | null;
+  fremdboot: boolean;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner'>
-  & { fremdEigner?: string };
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bordNurVerwalter'>
+  & { fremdEigner?: string; bordNurVerwalter?: boolean };
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
-export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch';
+export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch' | 'Bord';
 
 export interface Bootsmann {
   id: string;
@@ -720,7 +726,7 @@ export interface BootDetail {
   darfVerwalten: boolean;
   /** Bootsleute (Vereinsboot) bzw. Bootsverwalter (Privatboot) eintragen und beenden – Boote-Bearbeiter und der Eigner. */
   darfBootsleute: boolean;
-  /** Fremdboot: ich bin gerade Crew. */
+  /** Ich bin gerade an Bord. */
   ichAnBord: boolean;
 }
 

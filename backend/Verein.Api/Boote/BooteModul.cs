@@ -35,6 +35,7 @@ public sealed class BooteModul : IVereinModul
         BootAkte.Map(group);
         Haftpflicht.Map(group);
         Fremdboote.Map(group);
+        Bord.Map(group);
     }
 
     private static IQueryable<HafenModul.BootKurzDto> Kurz(VereinDbContext db, IQueryable<Core.Hafen.Boot> q) =>
@@ -45,11 +46,11 @@ public sealed class BooteModul : IVereinModul
         select new HafenModul.BootKurzDto(b.Id, b.Name, b.Laenge,
             m != null ? m.Vorname + " " + m.Nachname : b.Fremdboot ? (b.FremdEigner != "" ? b.FremdEigner : BootAkte.Vereinsfremd) : BootAkte.Verein,
             b.Vereinsboot,
-            db.Bilder.Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == b.Id && x.Hauptbild).Select(x => (Guid?)x.Id).FirstOrDefault());
+            db.Bilder.Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == b.Id && x.Hauptbild).Select(x => (Guid?)x.Id).FirstOrDefault(), b.Fremdboot);
 
     private static async Task<IResult> UebersichtAsync(string? suche, VereinDbContext db, CancellationToken ct)
     {
-        var q = db.Boote.Where(b => !b.Fremdboot);
+        var q = db.Boote.AsQueryable();
         if (!string.IsNullOrWhiteSpace(suche))
         {
             var muster = $"%{suche.Trim().Replace("%", "", StringComparison.Ordinal)}%";

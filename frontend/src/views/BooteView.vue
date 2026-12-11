@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
 import type { Boot, BootKurz } from '@/api/types';
 import BootBild from '@/components/BootBild.vue';
-import BootFormular from '@/components/BootFormular.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
-import FremdbootListe from '@/components/FremdbootListe.vue';
+import BootAnlegen from '@/components/BootAnlegen.vue';
 import { fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
@@ -18,7 +17,6 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
-const darf = computed(() => auth.hat('boote.bearbeiten'));
 /** Alle Bootsdaten nur mit „Boote lesen“; sonst Grundansicht (Name, Länge, Eigner, Bild). */
 const voll = computed(() => auth.hat('boote.lesen'));
 const kurzListe = ref<BootKurz[]>([]);
@@ -54,7 +52,6 @@ async function bootslistePdf() {
     fehler.value = (e as Error).message;
   }
 }
-const bootForm = reactive<{ offen: boolean; id: string | null; boot: Boot | null }>({ offen: false, id: null, boot: null });
 let bootTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function ladeBoote() {
@@ -71,14 +68,9 @@ watch(bootSuche, () => {
   bootTimer = setTimeout(ladeBoote, 250);
 });
 
-function bootBearbeiten(b: Boot | null) {
-  Object.assign(bootForm, { offen: true, id: b?.id ?? null, boot: b });
-}
-
 async function bootGespeichert(name: string) {
   fehler.value = '';
   meldung.value = `Boot „${name}“ gespeichert.`;
-  bootForm.offen = false;
   await ladeBoote();
 }
 
@@ -92,7 +84,7 @@ onMounted(ladeBoote);
       <RouterLink to="/boote/haftpflicht">Haftpflicht der Lieger prüfen und erinnern →</RouterLink></p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
-    <FremdbootListe />
+    <BootAnlegen @angelegt="bootGespeichert" />
     <template v-if="voll">
     <div class="row" style="margin-bottom: .75rem">
       <input v-model="bootSuche" placeholder="Boot, Typ oder Eigner suchen" style="max-width: 20rem" />
@@ -108,10 +100,7 @@ onMounted(ladeBoote);
       <span class="small muted">{{ boote.length }} Boote · {{ eignerAnzahl }} Eigner · {{ vereinsboote }} Vereinsboote · {{ ohnePlatz }} ohne Vereinsplatz</span>
       <span class="spacer"></span>
       <button type="button" class="btn secondary small" @click="bootslistePdf">Bootsliste (PDF)</button>
-      <button v-if="darf" type="button" class="btn small" @click="bootBearbeiten(null)">Neues Boot</button>
     </div>
-    <BootFormular v-if="bootForm.offen" :key="bootForm.id ?? 'neu'" :boot="bootForm.boot"
-      @gespeichert="bootGespeichert" @abbrechen="bootForm.offen = false" />
     <div class="table-wrap">
       <table>
         <thead>
@@ -129,6 +118,7 @@ onMounted(ladeBoote);
               </template>
             </td>
             <td><BootBild :bild-id="b.hauptbildId" :groesse="34" style="margin-right: .45rem" /><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span>
+              <span v-if="b.fremdboot" class="tag" style="margin-left: .3rem">Charter</span>
               <span v-if="b.offeneSchaeden" class="tag bad" style="margin-left: .3rem" :title="`${b.offeneSchaeden} offene Schadensmeldung(en)`">⚠ {{ b.offeneSchaeden }} Schaden</span>
               <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
               <div v-if="b.vereinsboot && b.bootsleute.length" class="small muted">Bootsleute: {{ b.bootsleute.join(', ') }}</div></td>
@@ -158,7 +148,7 @@ onMounted(ladeBoote);
           <tbody>
             <tr v-for="b in kurzListe" :key="b.id" class="klickbar" title="Boot öffnen" @click="router.push(`/boote/${b.id}`)">
               <td style="width: 1%"><BootBild :bild-id="b.hauptbildId" /></td>
-              <td><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span></td>
+              <td><strong>{{ b.name }}</strong><span v-if="b.vereinsboot" class="tag" style="margin-left: .3rem">Vereinsboot</span><span v-if="b.fremdboot" class="tag" style="margin-left: .3rem">Charter</span></td>
               <td class="zahl">{{ fmtZahl(b.laenge) }}</td>
               <td>{{ b.eigner }}</td>
             </tr>

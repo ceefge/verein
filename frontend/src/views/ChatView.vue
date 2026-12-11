@@ -310,6 +310,22 @@ const position = ref<Standort | null>(null);
 const positionLaedt = ref(false);
 const gewaehltesBoot = computed(() => meineBoote.value.find((b) => b.id === bootId.value) ?? null);
 
+/** „an Bord“ am gewählten Boot: einsteigen (mit [P]-Position, falls gesetzt) bzw. aussteigen. */
+async function bordUmschalten() {
+  const b = gewaehltesBoot.value;
+  if (!b) return;
+  if (b.anBord && !window.confirm(`Von Bord der „${b.name}“ gehen?`)) return;
+  fehler.value = '';
+  const s = { breite: position.value?.breite ?? null, laenge: position.value?.laenge ?? null };
+  try {
+    if (b.anBord) await api.aussteigen(b.id, s);
+    else await api.einsteigen(b.id, s);
+    meineBoote.value = await api.booteZugeordnet();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
 function bootUmschalten() {
   bootId.value = bootId.value ? null : meineBoote.value[0]?.id ?? null;
 }
@@ -624,6 +640,9 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             <option v-for="b in meineBoote" :key="b.id" :value="b.id">{{ b.name }}{{ b.fremdboot ? ' (vereinsfremd)' : '' }}</option>
           </select>
           <span v-else-if="gewaehltesBoot" class="muted">{{ gewaehltesBoot.name }}</span>
+          <button v-if="gewaehltesBoot" type="button" class="umschalter" :class="{ an: gewaehltesBoot.anBord }" :aria-pressed="gewaehltesBoot.anBord"
+            :title="gewaehltesBoot.anBord ? 'Du bist an Bord – Klick: aussteigen' : 'Klick: an Bord gehen (mit Position, wenn [P] an ist)'"
+            @click="bordUmschalten">{{ gewaehltesBoot.anBord ? '✓ an Bord' : 'an Bord' }}</button>
           <button type="button" class="umschalter" :class="{ an: position }" :aria-pressed="!!position" :disabled="positionLaedt"
             title="[P] Eigene Position (GPS) mitsenden" @click="positionUmschalten">{{ positionLaedt ? '[P] …' : '[P] 📍' }}</button>
           <a v-if="position" :href="kartenLink(position.breite, position.laenge)" target="_blank" rel="noopener" class="muted">

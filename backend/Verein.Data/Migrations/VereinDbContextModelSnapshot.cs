@@ -995,6 +995,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("baujahr");
 
+                    b.Property<bool>("BordNurVerwalter")
+                        .HasColumnType("boolean")
+                        .HasColumnName("bord_nur_verwalter");
+
                     b.Property<decimal>("Breite")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -1336,6 +1340,67 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_bootsleute_mitglied_id");
 
                     b.ToTable("bootsleute", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Mitfahrt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("Aus")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aus");
+
+                    b.Property<double?>("AusBreite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("aus_breite");
+
+                    b.Property<double?>("AusLaenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("aus_laenge");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<DateTimeOffset>("Ein")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ein");
+
+                    b.Property<double?>("EinBreite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("ein_breite");
+
+                    b.Property<double?>("EinLaenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("ein_laenge");
+
+                    b.Property<string>("Gast")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("gast");
+
+                    b.Property<Guid?>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<Guid?>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mitfahrten");
+
+                    b.HasIndex("BootId", "Aus")
+                        .HasDatabaseName("ix_mitfahrten_boot_id_aus");
+
+                    b.HasIndex("MitgliedId", "Aus")
+                        .HasDatabaseName("ix_mitfahrten_mitglied_id_aus");
+
+                    b.ToTable("mitfahrten", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>
@@ -3073,6 +3138,22 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bootsleute_mitglieder_mitglied_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Mitfahrt", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mitfahrten_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_mitfahrten_mitglieder_mitglied_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Platz", b =>

@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, FremdbootZeile, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -279,11 +279,13 @@ export const api = {
     json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle, von }),
   bootsmannRolle: (id: string, bootsmannId: string, rolle: BootsmannRolle) =>
     json<void>('PUT', `/api/boote/${id}/bootsleute/${bootsmannId}/rolle`, { rolle }),
-  fremdboote: (suche: string) => json<FremdbootZeile[]>('GET', `/api/boote/fremd${qs({ suche })}`),
   fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
     json<{ id: string }>('POST', '/api/boote/fremd', d),
-  fremdbootMitfahren: (id: string) => json<void>('POST', `/api/boote/${id}/mitfahren`),
-  fremdbootAussteigen: (id: string) => json<void>('POST', `/api/boote/${id}/aussteigen`),
+  bord: (id: string) => json<BordStand>('GET', `/api/boote/${id}/bord`),
+  einsteigen: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/einsteigen`, s),
+  aussteigen: (id: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/aussteigen`, s),
+  mitfahrerEintragen: (id: string, d: Steigen & { kontoId?: string | null; gast?: string | null }) => json<BordStand>('POST', `/api/boote/${id}/bord`, d),
+  mitfahrerAussteigen: (id: string, mitfahrtId: string, s: Steigen = {}) => json<BordStand>('POST', `/api/boote/${id}/bord/${mitfahrtId}/aussteigen`, s),
   bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
   schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/boote/${id}/schaeden`, { titel, beschreibung }),
   schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>

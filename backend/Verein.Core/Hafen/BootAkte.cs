@@ -56,6 +56,42 @@ public enum BootEreignisArt
 
     /// <summary>Logbucheintrag eines Benutzers, optional mit Anhang; privat (nur der Verfasser) oder öffentlich (wie [K], auch im Chat).</summary>
     Logbuch,
+
+    /// <summary>Ein- oder Aussteigen (an Bord / von Bord), mit Zeitpunkt und optional Position.</summary>
+    Bord,
+}
+
+/// <summary>
+/// Wer an Bord ist: Mitglied (selbst eingestiegen oder vom Verwalter eingetragen) oder Gast mit freiem Namen.
+/// <c>Aus</c> = <c>null</c> heißt: noch an Bord.
+/// </summary>
+public sealed class Mitfahrt
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BootId { get; set; }
+
+    public Guid? MitgliedId { get; set; }
+
+    /// <summary>Name eines Gastes (kein Vereinsmitglied); leer bei Mitgliedern.</summary>
+    public string Gast { get; set; } = string.Empty;
+
+    public DateTimeOffset Ein { get; set; }
+
+    public DateTimeOffset? Aus { get; set; }
+
+    public double? EinBreite { get; set; }
+
+    public double? EinLaenge { get; set; }
+
+    public double? AusBreite { get; set; }
+
+    public double? AusLaenge { get; set; }
+
+    /// <summary>Konto, das den Eintrag angelegt hat (selbst oder Verwalter).</summary>
+    public Guid? KontoId { get; set; }
+
+    public const int MaxGast = 100;
 }
 
 /// <summary>Historie eines Bootes: wird bei Änderungen fortgeschrieben; freie Einträge sind die [K]-Kommentare des Bootes.</summary>

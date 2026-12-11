@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/auth';
  * sonst wird er über die Mitgliedersuche gewählt. Eigner und „Vereinsboot“ ändert nur, wer „Hafen bearbeiten“ hat;
  * Bootsleute pflegen die übrigen Bootsdaten.
  */
-const props = defineProps<{ boot?: Boot | null; eigner?: { id: string; name: string } }>();
+const props = defineProps<{ boot?: Boot | null; eigner?: { id: string; name: string }; vereinsboot?: boolean }>();
 const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
@@ -21,8 +21,8 @@ const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: fals
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
-      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner }
-  : { ...leer, eignerId: props.eigner?.id ?? null });
+      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bordNurVerwalter: b.bordNurVerwalter }
+  : { ...leer, eignerId: props.eigner?.id ?? null, vereinsboot: props.vereinsboot ?? false });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
 const laeuft = ref(false);
@@ -56,8 +56,11 @@ async function speichern() {
     <div v-if="b?.fremdboot" class="field">
       <label for="bfe">Eigner / Vercharterer</label>
       <input id="bfe" v-model="form.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller, Heiligenhafen" />
-      <p class="small muted" style="margin: .2rem 0 0">Vereinsfremdes Boot – nicht in der Bootsliste des Vereins, keine Vereinsplätze.</p>
+      <p class="small muted" style="margin: .2rem 0 0">Vereinsfremdes Boot (Charter, Mitfahrt) – keine Vereinsplätze.</p>
     </div>
+    <label v-if="b" class="check" style="margin-bottom: .5rem">
+      <input v-model="form.bordNurVerwalter" type="checkbox" /> Ein- und Aussteigen nur durch Verwalter (sie tragen ein, wer an Bord ist)
+    </label>
     <div v-else class="field">
       <label>Eigner</label>
       <div v-if="form.vereinsboot" class="row"><strong>Verein</strong></div>
@@ -68,9 +71,9 @@ async function speichern() {
     <div class="fields">
       <div class="field"><label for="bn">Name</label><input id="bn" v-model="form.name" required maxlength="100" /></div>
       <div class="field"><label for="bt">Typ</label><input id="bt" v-model="form.typ" maxlength="100" placeholder="z. B. Hanse 315" /></div>
-      <div class="field"><label for="bl">Länge (m)</label><input id="bl" v-model.number="form.laenge" type="number" step="0.01" :min="b?.fremdboot ? 0 : 1" max="40" required /></div>
-      <div class="field"><label for="bb">Breite (m)</label><input id="bb" v-model.number="form.breite" type="number" step="0.01" :min="b?.fremdboot ? 0 : 0.5" max="12" required /></div>
-      <div class="field"><label for="btg">Tiefgang (m)</label><input id="btg" v-model.number="form.tiefgang" type="number" step="0.01" min="0" max="6" required /></div>
+      <div class="field"><label for="bl">Länge (m)</label><input id="bl" v-model.number="form.laenge" type="number" step="0.01" :min="b?.fremdboot ? 0 : 1" max="1000" required /></div>
+      <div class="field"><label for="bb">Breite (m)</label><input id="bb" v-model.number="form.breite" type="number" step="0.01" :min="b?.fremdboot ? 0 : 0.5" max="100" required /></div>
+      <div class="field"><label for="btg">Tiefgang (m)</label><input id="btg" v-model.number="form.tiefgang" type="number" step="0.01" min="0" max="30" required /></div>
       <div class="field"><label for="bg">Gewicht (kg)</label><input id="bg" v-model.number="form.gewichtKg" type="number" min="0" /></div>
       <div class="field"><label for="bk">Kennzeichen</label><input id="bk" v-model="form.kennzeichen" maxlength="50" /></div>
     </div>
@@ -98,7 +101,7 @@ async function speichern() {
     <div class="fields">
       <div class="field"><label for="bbj">Baujahr</label><input id="bbj" v-model.number="form.kennung.baujahr" type="number" min="1850" max="2100" /></div>
       <div class="field"><label for="bwe">Werft</label><input id="bwe" v-model="form.kennung.werft" maxlength="100" /></div>
-      <div class="field"><label for="bmh">Masthöhe über Wasser (m)</label><input id="bmh" v-model.number="form.kennung.masthoehe" type="number" step="0.01" min="0" max="60" /></div>
+      <div class="field"><label for="bmh">Masthöhe über Wasser (m)</label><input id="bmh" v-model.number="form.kennung.masthoehe" type="number" step="0.01" min="0" max="150" /></div>
       <div class="field"><label for="bgas">Gasprüfung (G 608) gültig bis</label><input id="bgas" v-model="form.kennung.gaspruefungBis" type="date" /></div>
     </div>
     <div class="row">

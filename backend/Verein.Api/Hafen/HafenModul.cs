@@ -47,18 +47,19 @@ public sealed class HafenModul : IVereinModul
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
         Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null,
-        bool Fremdboot = false, string FremdEigner = "");
+        bool Fremdboot = false, string FremdEigner = "", bool BordNurVerwalter = false);
 
     /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
     public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
         string? Werft, decimal? Masthoehe, DateOnly? GaspruefungBis);
 
     /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
-    public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId);
+    public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId, bool Fremdboot);
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
-        bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null, string? FremdEigner = null);
+        bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null, string? FremdEigner = null,
+        bool? BordNurVerwalter = null);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -282,13 +283,13 @@ public sealed class HafenModul : IVereinModul
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
             x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
-                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis), x.b.Fremdboot, x.b.FremdEigner)).ToList();
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis), x.b.Fremdboot, x.b.FremdEigner, x.b.BordNurVerwalter)).ToList();
     }
 
     internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
     {
-        // Fremdboote (Charter, Mitfahrt) stehen nicht in der Bootsliste des Vereins.
-        var q = db.Boote.Where(b => !b.Fremdboot);
+        // Auch Fremdboote (Charter, Mitfahrt): darüber steigt man ein, und oft genutzte findet man wieder.
+        var q = db.Boote.AsQueryable();
         if (!string.IsNullOrWhiteSpace(suche))
         {
             var muster = $"%{suche.Trim().Replace("%", "", StringComparison.Ordinal)}%";
@@ -319,7 +320,7 @@ public sealed class HafenModul : IVereinModul
 
         var name = (req.Name ?? "").Trim();
         var ohneMasse = b?.Fremdboot == true; // Fremdboot: Maße dürfen unbekannt (0) sein
-        if (name.Length is 0 or > 100 || req.Laenge is < 0 or > 40 || req.Breite is < 0 or > 15 || req.Tiefgang is < 0 or > 5
+        if (name.Length is 0 or > 100 || req.Laenge is < 0 or > 1000 || req.Breite is < 0 or > 100 || req.Tiefgang is < 0 or > 30
             || (!ohneMasse && (req.Laenge == 0 || req.Breite == 0)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Bitte Name sowie Länge, Breite und Tiefgang (Meter) angeben."] });
@@ -352,7 +353,7 @@ public sealed class HafenModul : IVereinModul
             kennFehler["baujahr"] = ["Bitte ein gültiges Baujahr angeben."];
         }
 
-        if (k.Masthoehe is < 0 or > 60)
+        if (k.Masthoehe is < 0 or > 150)
         {
             kennFehler["masthoehe"] = ["Masthöhe in Metern (0–60)."];
         }
@@ -377,7 +378,7 @@ public sealed class HafenModul : IVereinModul
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
             Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
             Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
-            GaspruefungBis = b.GaspruefungBis, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner,
+            GaspruefungBis = b.GaspruefungBis, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, BordNurVerwalter = b.BordNurVerwalter,
         };
         if (b is null)
         {
@@ -402,6 +403,11 @@ public sealed class HafenModul : IVereinModul
         var liegeort = (req.Liegeort ?? "").Trim();
         b.Liegeort = liegeort.Length > 200 ? liegeort[..200] : liegeort;
         b.Ais = req.Ais;
+        if (req.BordNurVerwalter is { } nurVerwalter)
+        {
+            b.BordNurVerwalter = nurVerwalter;
+        }
+
         b.AisTracking = req.Ais ? req.AisTracking ?? b.AisTracking : AisTracking.Aus;
         static string Kurz(string? s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t[..max] : (s ?? "").Trim();
         b.Eni = eni;

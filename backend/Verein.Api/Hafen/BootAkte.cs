@@ -95,7 +95,14 @@ public static class BootAkte
     }
 
     /// <summary>Bearbeiten: Bootsdaten, Schäden, Bilder; Verwalten: Boote-Bearbeiter; Bootsleute: Bootsleute bzw. Bootsverwalter pflegen.</summary>
-    internal sealed record Zugriff(Boot Boot, bool Bearbeiten, bool Verwalten, bool Bootsleute);
+    internal sealed record Zugriff(Boot Boot, bool Bearbeiten, bool Verwalten, bool Bootsleute, bool AnBord = false);
+
+    /// <summary>Ist der Benutzer (als Mitglied) gerade an Bord dieses Bootes?</summary>
+    internal static Task<bool> AnBordAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, CancellationToken ct)
+    {
+        var kontoId = user.KontoId();
+        return db.Mitfahrten.AnyAsync(f => f.BootId == bootId && f.Aus == null && db.Mitglieder.Any(m => m.Id == f.MitgliedId && m.KontoId == kontoId), ct);
+    }
 
     /// <summary><c>null</c>, wenn es das Boot nicht gibt oder der Benutzer es nicht sehen darf.</summary>
     internal static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
@@ -116,10 +123,13 @@ public static class BootAkte
         var miteigner = bootsmann && !boot.Vereinsboot && !boot.Fremdboot && await db.Bootsleute.AnyAsync(bm => bm.BootId == bootId
             && bm.Rolle == BootsmannRolle.Miteigentuemer && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
             && db.Mitglieder.Any(m => m.Id == bm.MitgliedId && m.KontoId == kontoId), ct);
-        // Fremdboote sieht jedes angemeldete Mitglied (um mitzufahren); Kontaktdaten der Crew nur mit Bearbeiten-Recht (DetailAsync).
-        var lesen = verwalten || bootsmann || eigner || boot.Fremdboot || user.HatRecht(Rechte.BooteLesen);
-        var leute = verwalten || (eigner && !boot.Vereinsboot) || miteigner || (boot.Fremdboot && bootsmann);
-        return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner, verwalten, leute) : null;
+        // Wer an Bord ist, sieht das Boot und schreibt Logbuch; bei Fremdbooten pflegt die Crew an Bord das Boot wie ein Verwalter.
+        var anBord = await AnBordAsync(db, user, bootId, ct);
+        var crew = boot.Fremdboot && (bootsmann || anBord);
+        // Fremdboote sieht jedes angemeldete Mitglied; Kontaktdaten der Crew nur mit Bearbeiten-Recht (DetailAsync).
+        var lesen = verwalten || bootsmann || eigner || anBord || boot.Fremdboot || user.HatRecht(Rechte.BooteLesen);
+        var leute = verwalten || (eigner && !boot.Vereinsboot) || miteigner || crew;
+        return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner || crew, verwalten, leute, anBord) : null;
     }
 
     /// <summary>Text für die Historie: was sich an den Stammdaten geändert hat (<c>null</c> = nichts).</summary>
@@ -167,6 +177,7 @@ public static class BootAkte
         Feld("Baujahr", vorher.Baujahr?.ToString(De) ?? "", nachher.Baujahr?.ToString(De) ?? "");
         Feld("Werft", vorher.Werft, nachher.Werft);
         Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
+        Feld("Ein-/Aussteigen", vorher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder", nachher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder");
         Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId || vorher.FremdEigner != nachher.FremdEigner)
         {
@@ -273,10 +284,10 @@ public static class BootAkte
         g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
     }
 
-    public sealed record ZugeordnetesBoot(Guid Id, string Name, bool Fremdboot);
+    public sealed record ZugeordnetesBoot(Guid Id, string Name, bool Fremdboot, bool AnBord);
 
     /// <summary>
-    /// Boote, für die ich Logbuch schreibe (Chat [B]): eigene Privatboote und laufende Zuordnungen (Verwalter, Miteigentümer, Bootsleute, Crew).
+    /// Boote, für die ich Logbuch schreibe (Chat [B]): eigene Privatboote und laufende Zuordnungen (Verwalter, Miteigentümer, Bootsleute, Crew) sowie Boote, auf denen ich an Bord bin.
     /// Das zuletzt benutzte (eigener letzter Logbucheintrag) steht oben.
     /// </summary>
     private static async Task<IResult> ZugeordnetAsync(ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -286,15 +297,18 @@ public static class BootAkte
         var meine = db.Mitglieder.Where(m => m.KontoId == ich).Select(m => m.Id);
         var liste = await db.Boote.AsNoTracking()
             .Where(b => (!b.Vereinsboot && !b.Fremdboot && b.EignerId != null && meine.Contains(b.EignerId.Value))
-                || db.Bootsleute.Any(bm => bm.BootId == b.Id && meine.Contains(bm.MitgliedId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)))
+                || db.Bootsleute.Any(bm => bm.BootId == b.Id && meine.Contains(bm.MitgliedId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute))
+                || db.Mitfahrten.Any(f => f.BootId == b.Id && f.Aus == null && f.MitgliedId != null && meine.Contains(f.MitgliedId.Value)))
             .Select(b => new
             {
                 b.Id, b.Name, b.Fremdboot,
+                AnBord = db.Mitfahrten.Any(f => f.BootId == b.Id && f.Aus == null && f.MitgliedId != null && meine.Contains(f.MitgliedId.Value)),
                 Zuletzt = db.BootEreignisse.Where(e => e.BootId == b.Id && e.KontoId == ich && e.Art == BootEreignisArt.Logbuch)
                     .Max(e => (DateTimeOffset?)e.Zeit),
             }).ToListAsync(ct);
-        return Results.Ok(liste.OrderByDescending(x => x.Zuletzt ?? DateTimeOffset.MinValue).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot)));
+        // An Bord zuerst, dann das zuletzt benutzte.
+        return Results.Ok(liste.OrderByDescending(x => x.AnBord).ThenByDescending(x => x.Zuletzt ?? DateTimeOffset.MinValue)
+            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot, x.AnBord)));
     }
 
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -318,23 +332,19 @@ public static class BootAkte
                               orderby s.Status == SchadenStatus.Erledigt, s.GemeldetAm descending
                               select new SchadenDto(s.Id, s.Titel, s.Beschreibung, s.Status, k == null ? "" : k.Name, s.GemeldetAm, s.ErledigtAm, s.Version))
             .ToListAsync(ct);
-        if (boot.Fremdboot && !z.Bearbeiten && !user.HatRecht(Rechte.BooteLesen))
+        if (!z.Bearbeiten && !user.HatRecht(Rechte.BooteLesen))
         {
             leute = [.. leute.Select(l => l with { Telefon = "", Email = "" })];
         }
-
-        var konto = user.KontoId();
         var heute = zeit.Heute;
-        var anBord = boot.Fremdboot && await db.Bootsleute.AnyAsync(bm => bm.BootId == id && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
-            && db.Mitglieder.Any(m => m.Id == bm.MitgliedId && m.KontoId == konto), ct);
-        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten, z.Bootsleute, anBord));
+        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten, z.Bootsleute, z.AnBord));
     }
 
     private static readonly Dictionary<BootEreignisArt, string> ArtText = new()
     {
         [BootEreignisArt.Aenderung] = "Änderung", [BootEreignisArt.Liegeplatz] = "Liegeplatz", [BootEreignisArt.Bootsleute] = "Bootsleute",
         [BootEreignisArt.Schaden] = "Schaden", [BootEreignisArt.Notiz] = "Kommentar", [BootEreignisArt.Versicherung] = "Haftpflicht",
-        [BootEreignisArt.Logbuch] = "Logbuch",
+        [BootEreignisArt.Logbuch] = "Logbuch", [BootEreignisArt.Bord] = "An Bord",
     };
 
     /// <summary>Bootsakte als PDF; <c>teile</c> = Komma-Liste aus stammdaten, historie, bilder, haftpflicht (leer = alle).</summary>

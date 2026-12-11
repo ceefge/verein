@@ -85,7 +85,7 @@ const dateiFeld = ref<HTMLInputElement | null>(null);
 const eingabe = ref<HTMLTextAreaElement | null>(null);
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 const sichtbar = computed(() => (zeilen.value ?? []).filter((z) =>
-  filter.value === 'alle' || (filter.value === 'kommentare' ? z.art === 'Notiz' : z.art === 'Logbuch' || z.art === 'Schaden')));
+  filter.value === 'alle' || (filter.value === 'kommentare' ? z.art === 'Notiz' : z.art === 'Logbuch' || z.art === 'Schaden' || z.art === 'Bord')));
 
 /** Vorschaubilder der Foto-Anhänge (Objekt-URLs, beim Schließen freigegeben). */
 const fotos = reactive(new Map<string, string>());

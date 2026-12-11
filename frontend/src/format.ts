@@ -129,6 +129,7 @@ export const BOOT_EREIGNIS: Record<string, { text: string; farbe: string }> = {
   Notiz: { text: 'Kommentar', farbe: '#b7791f' },
   Versicherung: { text: 'Haftpflicht', farbe: '#4a5568' },
   Logbuch: { text: 'Logbuch', farbe: '#2f6f4f' },
+  Bord: { text: 'An Bord', farbe: '#1d6f8a' },
 };
 
 /** Mahnstufen: 1 = Zahlungserinnerung, 2 = 1. Mahnung, 3 = 2. (letzte) Mahnung. */

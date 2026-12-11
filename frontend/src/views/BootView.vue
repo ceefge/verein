@@ -6,6 +6,7 @@ import type { BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Person, Schad
 import BootFormular from '@/components/BootFormular.vue';
 import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
+import BordKarte from '@/components/BordKarte.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
@@ -100,7 +101,7 @@ async function verwalterAnlegen() {
   if (!p) return;
   const rolle = boot.value?.fremdboot ? 'Verwalter' : neuVerwalter.rolle;
   if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute, rolle),
-    boot.value?.fremdboot ? `${p.name} ist jetzt an Bord.` : `${p.name} ist jetzt ${rolle === 'Miteigentuemer' ? 'Miteigentümer' : 'Bootsverwalter'}.`)) {
+    `${p.name} ist jetzt ${rolle === 'Miteigentuemer' ? 'Miteigentümer' : 'Bootsverwalter'}.`)) {
     Object.assign(neuVerwalter, { offen: false, suche: '', treffer: [], person: null, rolle: 'Verwalter' });
   }
 }
@@ -121,10 +122,6 @@ function masse(b: { laenge: number; breite: number; tiefgang: number; kiel: bool
   return `${m(b.laenge)} × ${m(b.breite)}, Tiefgang ${m(b.tiefgang)}${b.kiel ? ', Kielboot' : ', ohne Kiel'}`;
 }
 
-// ---------- Fremdboot (Charter, Mitfahrt): selbst ein- und aussteigen ----------
-const mitfahren = () => ausfuehren(() => api.fremdbootMitfahren(props.id), 'Du bist jetzt Crew auf diesem Boot – mit Logbuch, Bildern und Bootsdaten.');
-const aussteigen = () => ausfuehren(() => api.fremdbootAussteigen(props.id),
-  'Ausgestiegen. Boot und Logbuch bleiben; über „Charter & Mitfahrt“ kannst du jederzeit wieder einsteigen.');
 
 // ---------- Schäden ----------
 const neuSchaden = reactive({ offen: false, titel: '', beschreibung: '' });
@@ -212,21 +209,19 @@ async function statusSpeichern(s: Schaden) {
       </section>
       <BootHaftpflicht v-if="!boot.fremdboot" :boot-id="boot.id" />
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
-        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder lädt die Crew hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
+        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
-      <!-- Bootsverwalter (privates Boot) -->
+      <BordKarte :boot-id="boot.id" @geaendert="laden" />
+
+      <!-- Bootsverwalter (privates Boot, Fremdboot) -->
       <section v-if="!boot.vereinsboot && (boot.fremdboot || daten.darfBootsleute || daten.bootsleute.length)" class="card">
         <div class="row" style="justify-content: space-between">
-          <h3 style="margin: 0">{{ boot.fremdboot ? 'Crew' : 'Bootsverwalter' }}</h3>
-          <span class="row" style="gap: .4rem">
-            <button v-if="boot.fremdboot && !daten.ichAnBord" type="button" class="btn small" @click="mitfahren">Mitfahren</button>
-            <button v-if="boot.fremdboot && daten.ichAnBord" type="button" class="btn small secondary" @click="aussteigen">Aussteigen</button>
-            <button v-if="daten.darfBootsleute && !neuVerwalter.offen" type="button" class="btn small" :class="{ secondary: boot.fremdboot }"
-              @click="neuVerwalter.offen = true">{{ boot.fremdboot ? 'Mitglied an Bord holen' : 'Verwalter eintragen' }}</button>
-          </span>
+          <h3 style="margin: 0">Bootsverwalter</h3>
+          <button v-if="daten.darfBootsleute && !neuVerwalter.offen" type="button" class="btn small secondary"
+            @click="neuVerwalter.offen = true">Verwalter eintragen</button>
         </div>
-        <p v-if="boot.fremdboot" class="small muted">Vereinsfremdes Boot (Charter, Mitfahrt). Wer an Bord ist, pflegt Bootsdaten und Bilder,
-          schreibt Logbuch und holt weitere Mitglieder dazu. „Aussteigen“ beendet das; Boot und Logbuch bleiben für den nächsten Törn.</p>
+        <p v-if="boot.fremdboot" class="small muted">Vereinsfremdes Boot (Charter, Mitfahrt). Verwalter und wer gerade an Bord ist pflegen Bootsdaten
+          und Bilder und tragen weitere Verwalter ein. Boot und Logbuch bleiben für den nächsten Törn.</p>
         <p v-else class="small muted">Bootsverwalter haben für dieses Boot dieselben Rechte wie der Eigner: Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte.
           Eintragen und beenden können der Eigner und die Miteigentümer.</p>
         <form v-if="neuVerwalter.offen" class="einschub" @submit.prevent="verwalterAnlegen">
@@ -254,7 +249,7 @@ async function statusSpeichern(s: Schaden) {
             <button class="btn secondary small" type="button" @click="neuVerwalter.offen = false">Abbrechen</button>
           </div>
         </form>
-        <p v-if="!daten.bootsleute.length" class="muted" style="margin-bottom: 0">{{ boot.fremdboot ? 'Niemand an Bord.' : 'Noch keine Bootsverwalter eingetragen.' }}</p>
+        <p v-if="!daten.bootsleute.length" class="muted" style="margin-bottom: 0">Noch keine Bootsverwalter eingetragen.</p>
         <ul v-else class="liste">
           <li v-for="b in daten.bootsleute" :key="b.id" :style="aktiv(b) ? '' : 'color: var(--muted)'">
             <div class="row">
@@ -400,6 +395,7 @@ async function statusSpeichern(s: Schaden) {
           <dt>Eigner</dt><dd>{{ kurz.eigner }}</dd>
         </dl>
       </section>
+      <BordKarte :boot-id="kurz.id" @geaendert="laden" />
       <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->
       <section v-if="kurz.vereinsboot" class="card">
         <div class="row" style="justify-content: space-between">

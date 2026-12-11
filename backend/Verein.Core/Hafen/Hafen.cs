@@ -97,6 +97,9 @@ public sealed class Boot
     /// </summary>
     public bool Fremdboot { get; set; }
 
+    /// <summary>Ein- und Aussteigen nur durch Eigner/Verwalter (sie tragen dann Mitfahrer ein); sonst darf jedes Mitglied.</summary>
+    public bool BordNurVerwalter { get; set; }
+
     /// <summary>Nur Fremdboot: Eigner bzw. Vercharterer als Freitext.</summary>
     public string FremdEigner { get; set; } = string.Empty;
 
