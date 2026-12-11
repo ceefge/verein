@@ -400,6 +400,22 @@ async function statusSpeichern(s: Schaden) {
           <dt>Eigner</dt><dd>{{ kurz.eigner }}</dd>
         </dl>
       </section>
+      <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->
+      <section v-if="kurz.vereinsboot" class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Schaden melden</h3>
+          <button v-if="!neuSchaden.offen" type="button" class="btn small" @click="neuSchaden.offen = true">Schaden melden</button>
+        </div>
+        <p class="small muted">Etwas kaputt am Vereinsboot? Die Bootsleute und der Hafenwart sehen deine Meldung am Boot und kümmern sich darum.</p>
+        <form v-if="neuSchaden.offen" class="einschub" @submit.prevent="schadenMelden">
+          <div class="field"><label for="sch-kt">Was ist kaputt?</label><input id="sch-kt" v-model="neuSchaden.titel" required maxlength="200" placeholder="z. B. Fockschot gerissen" /></div>
+          <div class="field"><label for="sch-kb">Beschreibung (optional)</label><textarea id="sch-kb" v-model="neuSchaden.beschreibung" rows="3" maxlength="2000" placeholder="Wo, wie groß, ist das Boot noch nutzbar?"></textarea></div>
+          <div class="row">
+            <button class="btn small" type="submit" :disabled="!neuSchaden.titel.trim()">Melden</button>
+            <button class="btn secondary small" type="button" @click="neuSchaden.offen = false">Abbrechen</button>
+          </div>
+        </form>
+      </section>
       <BilderGalerie typ="Boot" :objekt-id="kurz.id" :titel="`Bilder von ${kurz.name}`" />
     </template>
     <p v-else-if="!fehler" class="muted">Lade …</p>

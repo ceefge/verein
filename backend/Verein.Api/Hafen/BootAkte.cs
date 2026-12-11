@@ -781,11 +781,13 @@ public static class BootAkte
         return Results.NoContent();
     }
 
-    // Melden darf jeder, der das Boot sieht; den Status ändern Bootsleute und Hafen-Bearbeiter.
+    // Melden darf jeder, der das Boot sieht, bei Vereinsbooten jedes Mitglied; den Status ändern Bootsleute und Hafen-Bearbeiter.
     private static async Task<IResult> SchadenMeldenAsync(Guid id, SchadenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
         CancellationToken ct)
     {
-        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        var boot = (await ZugriffAsync(db, user, id, zeit.Heute, ct))?.Boot
+            ?? await db.Boote.FirstOrDefaultAsync(b => b.Id == id && b.Vereinsboot, ct);
+        if (boot is null)
         {
             return Results.NotFound();
         }
@@ -802,7 +804,7 @@ public static class BootAkte
         // Jede Schadensmeldung ist ein Logbucheintrag des Meldenden (bei Privatbooten privat).
         db.BootEreignisse.Add(new BootEreignis
         {
-            BootId = id, Art = BootEreignisArt.Logbuch, KontoId = user.KontoId(), Zeit = zeit.Jetzt, Oeffentlich = SchadenOeffentlich(z.Boot), SchadenId = s.Id,
+            BootId = id, Art = BootEreignisArt.Logbuch, KontoId = user.KontoId(), Zeit = zeit.Jetzt, Oeffentlich = SchadenOeffentlich(boot), SchadenId = s.Id,
             Text = Kuerzen(titel + (beschreibung.Length > 0 ? $"\n{beschreibung}" : ""), BootEreignis.MaxText),
         });
         await db.SaveChangesAsync(ct);

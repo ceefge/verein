@@ -108,24 +108,6 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Boote',
     artikel: [
       {
-        id: 'boote-haftpflicht', titel: 'Haftpflicht-Nachweis', stichworte: ['haftpflicht', 'versicherung', 'police', 'nachweis', 'verifiziert', 'erinnerung', 'gültig', 'abgelaufen'],
-        text: [
-          'Auf der Seite deines Bootes steht der Abschnitt „Haftpflicht“. Mit „Police hochladen“ wählst du ein Foto oder einen Scan (JPEG, PNG oder PDF) und trägst Versicherer, Policennummer und – wenn bekannt – „gültig bis“ ein. Fotos werden vor dem Hochladen verkleinert, Ortsdaten entfernt. Den Nachweis sehen nur du, der Hafenwart, Vorstand, Geschäftsstelle und Admin.',
-          'Vorstand, Hafenwart, Geschäftsstelle und Admin prüfen den Nachweis: „Prüfen“ → „Gültig bis“ eintragen → „Verifiziert“, oder mit Begründung „Ablehnen“ (dann bitte neu hochladen). Jedes Jahr eine neue Police hochladen; frühere bleiben unter „Frühere Nachweise“ erhalten. Ungeprüfte Nachweise kannst du selbst zurückziehen.',
-          'Unter Boote → „Haftpflicht der Lieger prüfen und erinnern“ (auch in der Verwaltung) stehen alle Hafenlieger (oder Winterlager) mit Stand: kein Nachweis, wartet auf Prüfung, abgelehnt, abgelaufen oder gültig bis. Der Filter zeigt z. B. „ohne gültigen Nachweis“ oder „läuft in 30 Tagen ab“. Boote ankreuzen oder „Alle ausstehenden auswählen“, dann per Chat (Direktnachricht von dir) oder Mail erinnern – mit Standardtext je nach Stand oder eigenem Text ({vorname} und {boot} werden ersetzt). Ohne Konto ist kein Chat möglich, ohne Mailadresse keine Mail. Wann zuletzt erinnert wurde, steht in der Liste und in der Bootshistorie.',
-          'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
-          'Mit „PDF“ neben „Bearbeiten“ entsteht die Bootsakte zum Ausdrucken. Ankreuzen, was hinein soll: Stammdaten, Historie, Bilder und – für Eigner und Prüfer – die Haftpflicht mit der aktuellen Police. Ein Foto der Police wird abgebildet, eine PDF-Police als weitere Seiten angehängt.',
-          'Dein eigenes Boot bearbeitest du selbst („Bearbeiten“ bei den Bootsdaten); Eigner und Liegeplatz vergibt der Hafenwart. Unter „Bootsverwalter“ trägst du als Eigner weitere Mitglieder mit Zugang zur App ein – sie haben für das Boot dieselben Rechte wie du (Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte) und finden es unter „Mein Hafen“. Mit „beenden“ nimmst du die Rechte wieder weg.',
-          'Gehört das Boot mehreren, trägst du die anderen als „Miteigentümer“ ein (Rolle beim Eintragen oder „zum Miteigentümer“ bei einem Verwalter). Miteigentümer dürfen zusätzlich selbst Verwalter und weitere Miteigentümer eintragen und beenden. Eigner im Sinne von Liegeplatz und Rechnung bleibt der eingetragene Eigner.',
-          'Charter & Mitfahrt: Oben in „Boote“ stehen vereinsfremde Boote – gechartert oder zum Mitsegeln. „Boot hinzufügen“ legt eins an (Name genügt) und bringt dich gleich an Bord; bei einem vorhandenen Boot reicht „Mitfahren“. Wer an Bord ist (Crew), pflegt Bootsdaten und Bilder, schreibt Logbuch und holt mit „Mitglied an Bord holen“ weitere Mitglieder dazu. „Aussteigen“ beendet das – Boot und Logbuch bleiben für den nächsten Törn. Vereinsfremde Boote erscheinen nicht in der Bootsliste des Vereins und bekommen keinen Vereinsplatz.',
-          'Logbuch: Im [K] bzw. unter „Historie & Kommentare“ „Logbuch“ wählen – eigener Eintrag mit Text und optional Foto oder PDF. Neue Einträge sind zunächst privat (nur du siehst sie; änderbar im Profil unter Einstellungen). Mit „öffentlich machen“ sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Logbuch [L]“; „privat stellen“ nimmt ihn wieder heraus.',
-          'Foto im Logbuch: Aufnahmezeit und GPS-Position werden aus dem Foto gelesen und zum Übernehmen angeboten (Häkchen; abwählbar). Übernommen stehen sie am Eintrag – die Position mit Link zur Karte – und in der Bootsakte. Das gespeicherte Foto selbst enthält keine Ortsdaten mehr. Fehlen die Angaben, hat das Handy sie nicht gespeichert oder beim Auswählen entfernt (iPhone: beim Auswählen unter „Optionen“ „Ort“ einschalten).',
-          'Ohne Foto (oder wenn das Foto keine Position hat): „📍 Aktuelle Position übernehmen“ fragt den Standort des Handys ab. Beim ersten Mal fragt der Browser, ob die Seite den Standort verwenden darf; abgelehnt lässt sich das in den Browser-Einstellungen für die Seite ändern. Die Position steht dann wie beim Foto am Eintrag; „entfernen“ verwirft sie vor dem Eintragen.',
-          'Zeitpunkt: Leer bleibt „jetzt“; für nachgetragene Einträge Datum und Uhrzeit wählen (bei einem Foto mit Aufnahmezeit per Klick übernehmen). Eigene Logbucheinträge lassen sich später mit „bearbeiten“ ändern – Text und Zeitpunkt; am Eintrag steht dann „(bearbeitet)“, die ursprüngliche Eintragszeit bleibt gespeichert.',
-          'Schäden: Jede Schadensmeldung ist ein Logbucheintrag. Im Logbuch „⚠ als Schaden melden“ anhaken – der Eintrag (gern mit Foto) erscheint dann zusätzlich unter „Schadensmeldungen“ am Boot, ist bei Vereins- und Charterbooten öffentlich (auch im Chat „Logbuch [L]“), bei Privatbooten ein privater Eintrag, und lässt sich nicht löschen, nur bearbeiten. Auch „Schaden melden“ am Boot legt einen solchen Logbucheintrag an.',
-        ],
-      },
-      {
         id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'ais', 'tracking', 'transponder', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
           '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen.',
@@ -136,18 +118,20 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'hafen-bilder', titel: 'Bilder vom Boot', stichworte: ['foto', 'bild', 'boot', 'hochladen', 'titelbild', 'hauptbild'],
-        text: [
-          'Auf der Bootsseite gibt es bis zu 12 Bilder; eins ist das Hauptbild. Bilder des eigenen Bootes lädt der Eigner hoch, bei Vereinsbooten die Bootsleute sowie Vorstand, Admin und Geschäftsstelle (Recht „Bilder pflegen“).',
-          'Ein Klick vergrößert das Bild (Pfeiltasten blättern). Über „Text“ gibst du eine Bildunterschrift ein, „Als Hauptbild“ macht es zum Titelbild. Die Bilder werden beim Hochladen verkleinert, Ortsdaten entfernt.',
-        ],
-      },
-      {
-        id: 'hafen-boot', titel: 'Bootsseite, Historie und [K]', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k'],
+        id: 'hafen-boot', titel: 'Bootsseite, Bootsdaten und Bootsakte', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k', 'segelnummer', 'mmsi', 'gasprüfung', 'pdf', 'bootsakte'],
         text: [
           'Ein Klick auf ein Boot (Menü „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
           'Jedes Boot hat eine Historie: Änderungen an den Bootsdaten (alt → neu), Platzvergaben, Bootsleute und Schäden werden automatisch eingetragen. Das [K] am Boot öffnet die Historie; dort kann jeder, der das Boot sieht, freie Einträge (Kommentare) schreiben. Die Zahl am [K] zählt diese Kommentare. Eigene Kommentare kannst du löschen, der Hafenwart alle; automatische Einträge bleiben.',
           'Die ganze Bootsseite sehen der Eigner, die Bootsleute und wer „Alle Bootsdaten sehen“ darf; alle anderen sehen Name, Länge, Eigner und Bilder. Bearbeiten dürfen „Boote bearbeiten“ und die Bootsleute des Bootes.',
+          'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
+          'Mit „PDF“ neben „Bearbeiten“ entsteht die Bootsakte zum Ausdrucken. Ankreuzen, was hinein soll: Stammdaten, Historie, Bilder und – für Eigner und Prüfer – die Haftpflicht mit der aktuellen Police. Ein Foto der Police wird abgebildet, eine PDF-Police als weitere Seiten angehängt.',
+        ],
+      },
+      {
+        id: 'boote-eigner', titel: 'Eigenes Boot, Bootsverwalter und Miteigentümer', stichworte: ['eigner', 'verwalter', 'bootsverwalter', 'miteigentümer', 'rechte', 'eintragen'],
+        text: [
+          'Dein eigenes Boot bearbeitest du selbst („Bearbeiten“ bei den Bootsdaten); Eigner und Liegeplatz vergibt der Hafenwart. Unter „Bootsverwalter“ trägst du als Eigner weitere Mitglieder mit Zugang zur App ein – sie haben für das Boot dieselben Rechte wie du (Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte) und finden es unter „Mein Hafen“. Mit „beenden“ nimmst du die Rechte wieder weg.',
+          'Gehört das Boot mehreren, trägst du die anderen als „Miteigentümer“ ein (Rolle beim Eintragen oder „zum Miteigentümer“ bei einem Verwalter). Miteigentümer dürfen zusätzlich selbst Verwalter und weitere Miteigentümer eintragen und beenden. Eigner im Sinne von Liegeplatz und Rechnung bleibt der eingetragene Eigner.',
         ],
       },
       {
@@ -159,10 +143,43 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
+        id: 'boote-charter', titel: 'Charter & Mitfahrt', stichworte: ['charter', 'mitfahrt', 'mitsegeln', 'vereinsfremd', 'crew', 'fremdboot'],
+        text: [
+          'Charter & Mitfahrt: Oben in „Boote“ stehen vereinsfremde Boote – gechartert oder zum Mitsegeln. „Boot hinzufügen“ legt eins an (Name genügt) und bringt dich gleich an Bord; bei einem vorhandenen Boot reicht „Mitfahren“. Wer an Bord ist (Crew), pflegt Bootsdaten und Bilder, schreibt Logbuch und holt mit „Mitglied an Bord holen“ weitere Mitglieder dazu. „Aussteigen“ beendet das – Boot und Logbuch bleiben für den nächsten Törn. Vereinsfremde Boote erscheinen nicht in der Bootsliste des Vereins und bekommen keinen Vereinsplatz.',
+        ],
+      },
+      {
+        id: 'boote-logbuch', titel: 'Logbuch', stichworte: ['logbuch', 'eintrag', 'privat', 'öffentlich', 'foto', 'position', 'gps', 'zeitpunkt', 'bearbeiten'],
+        text: [
+          'Logbuch: Im [K] bzw. unter „Historie & Kommentare“ „Logbuch“ wählen – eigener Eintrag mit Text und optional Foto oder PDF. Neue Einträge sind zunächst privat (nur du siehst sie; änderbar im Profil unter Einstellungen). Mit „öffentlich machen“ sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Logbuch [L]“; „privat stellen“ nimmt ihn wieder heraus.',
+          'Foto im Logbuch: Aufnahmezeit und GPS-Position werden aus dem Foto gelesen und zum Übernehmen angeboten (Häkchen; abwählbar). Übernommen stehen sie am Eintrag – die Position mit Link zur Karte – und in der Bootsakte. Das gespeicherte Foto selbst enthält keine Ortsdaten mehr. Fehlen die Angaben, hat das Handy sie nicht gespeichert oder beim Auswählen entfernt (iPhone: beim Auswählen unter „Optionen“ „Ort“ einschalten).',
+          'Ohne Foto (oder wenn das Foto keine Position hat): „📍 Aktuelle Position übernehmen“ fragt den Standort des Handys ab. Beim ersten Mal fragt der Browser, ob die Seite den Standort verwenden darf; abgelehnt lässt sich das in den Browser-Einstellungen für die Seite ändern. Die Position steht dann wie beim Foto am Eintrag; „entfernen“ verwirft sie vor dem Eintragen.',
+          'Zeitpunkt: Leer bleibt „jetzt“; für nachgetragene Einträge Datum und Uhrzeit wählen (bei einem Foto mit Aufnahmezeit per Klick übernehmen). Eigene Logbucheinträge lassen sich später mit „bearbeiten“ ändern – Text und Zeitpunkt; am Eintrag steht dann „(bearbeitet)“, die ursprüngliche Eintragszeit bleibt gespeichert.',
+          'Aus dem Chat: [B] ⛵ über dem Eingabefeld schreibt die Nachricht zusätzlich als privaten Eintrag ins Logbuch deines Bootes, [P] 📍 hängt die aktuelle Position an (siehe Hilfe zum Chat).',
+        ],
+      },
+      {
         id: 'hafen-schaden', titel: 'Schadensmeldungen', stichworte: ['schaden', 'defekt', 'kaputt', 'reparatur', 'status', 'erledigt'],
         text: [
+          'Schäden: Jede Schadensmeldung ist ein Logbucheintrag. Im Logbuch „⚠ als Schaden melden“ anhaken – der Eintrag (gern mit Foto) erscheint dann zusätzlich unter „Schadensmeldungen“ am Boot, ist bei Vereins- und Charterbooten öffentlich (auch im Chat „Logbuch [L]“), bei Privatbooten ein privater Eintrag, und lässt sich nicht löschen, nur bearbeiten. Auch „Schaden melden“ am Boot legt einen solchen Logbucheintrag an.',
           'Auf der Bootsseite meldet „Schaden melden“ einen Schaden mit kurzer Bezeichnung und Beschreibung. Der Status ist zuerst „offen“; Bootsleute und Hafenwart setzen ihn mit „Status ändern“ auf „in Arbeit“ oder „erledigt“, auf Wunsch mit Bemerkung.',
           'Meldung und jeder Statuswechsel stehen in der Historie. Offene Schäden sind in der Bootsliste mit ⚠ markiert.',
+          'Vereinsboote: Jedes Mitglied kann einen Schaden melden – auch ohne Zugriff auf die übrigen Bootsdaten steht auf der Seite des Vereinsbootes „Schaden melden“.',
+        ],
+      },
+      {
+        id: 'hafen-bilder', titel: 'Bilder vom Boot', stichworte: ['foto', 'bild', 'boot', 'hochladen', 'titelbild', 'hauptbild'],
+        text: [
+          'Auf der Bootsseite gibt es bis zu 12 Bilder; eins ist das Hauptbild. Bilder des eigenen Bootes lädt der Eigner hoch, bei Vereinsbooten die Bootsleute sowie Vorstand, Admin und Geschäftsstelle (Recht „Bilder pflegen“).',
+          'Ein Klick vergrößert das Bild (Pfeiltasten blättern). Über „Text“ gibst du eine Bildunterschrift ein, „Als Hauptbild“ macht es zum Titelbild. Die Bilder werden beim Hochladen verkleinert, Ortsdaten entfernt.',
+        ],
+      },
+      {
+        id: 'boote-haftpflicht', titel: 'Haftpflicht-Nachweis', stichworte: ['haftpflicht', 'versicherung', 'police', 'nachweis', 'verifiziert', 'erinnerung', 'gültig', 'abgelaufen'],
+        text: [
+          'Auf der Seite deines Bootes steht der Abschnitt „Haftpflicht“. Mit „Police hochladen“ wählst du ein Foto oder einen Scan (JPEG, PNG oder PDF) und trägst Versicherer, Policennummer und – wenn bekannt – „gültig bis“ ein. Fotos werden vor dem Hochladen verkleinert, Ortsdaten entfernt. Den Nachweis sehen nur du, der Hafenwart, Vorstand, Geschäftsstelle und Admin.',
+          'Vorstand, Hafenwart, Geschäftsstelle und Admin prüfen den Nachweis: „Prüfen“ → „Gültig bis“ eintragen → „Verifiziert“, oder mit Begründung „Ablehnen“ (dann bitte neu hochladen). Jedes Jahr eine neue Police hochladen; frühere bleiben unter „Frühere Nachweise“ erhalten. Ungeprüfte Nachweise kannst du selbst zurückziehen.',
+          'Unter Boote → „Haftpflicht der Lieger prüfen und erinnern“ (auch in der Verwaltung) stehen alle Hafenlieger (oder Winterlager) mit Stand: kein Nachweis, wartet auf Prüfung, abgelehnt, abgelaufen oder gültig bis. Der Filter zeigt z. B. „ohne gültigen Nachweis“ oder „läuft in 30 Tagen ab“. Boote ankreuzen oder „Alle ausstehenden auswählen“, dann per Chat (Direktnachricht von dir) oder Mail erinnern – mit Standardtext je nach Stand oder eigenem Text ({vorname} und {boot} werden ersetzt). Ohne Konto ist kein Chat möglich, ohne Mailadresse keine Mail. Wann zuletzt erinnert wurde, steht in der Liste und in der Bootshistorie.',
         ],
       },
     ],
