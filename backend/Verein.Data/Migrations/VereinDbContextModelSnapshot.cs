@@ -2201,6 +2201,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("chat_mail_uhrzeit");
 
+                    b.Property<DateTimeOffset?>("DatenschutzGelesenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("datenschutz_gelesen_am");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -2617,6 +2621,10 @@ namespace Verein.Data.Migrations
                     b.Property<Guid?>("GeaendertVon")
                         .HasColumnType("uuid")
                         .HasColumnName("geaendert_von");
+
+                    b.Property<DateTimeOffset?>("KenntnisnahmeAb")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kenntnisnahme_ab");
 
                     b.Property<string>("Text")
                         .IsRequired()

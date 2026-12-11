@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import { useVerwaltung } from '@/verwaltung';
+import DatenschutzHinweis from '@/components/DatenschutzHinweis.vue';
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -87,6 +88,7 @@ async function abmelden() {
   <main>
     <RouterView />
   </main>
+  <DatenschutzHinweis v-if="auth.konto?.datenschutzOffen && route.name !== 'datenschutz' && route.name !== 'impressum'" />
   <footer class="fuss small">
     <RouterLink to="/impressum">Impressum</RouterLink>
     <RouterLink to="/datenschutz">Datenschutz</RouterLink>

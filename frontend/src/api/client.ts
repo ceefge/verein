@@ -406,7 +406,8 @@ export const api = {
 
   rechtstext: (art: RechtstextArt) => json<Rechtstext>('GET', `/api/rechtliches/${art}`),
   rechtstextQuelle: (art: RechtstextArt) => json<RechtstextQuelle>('GET', `/api/rechtliches/${art}/quelle`),
-  rechtstextSpeichern: (art: RechtstextArt, text: string) => json<void>('PUT', `/api/rechtliches/${art}`, { text }),
+  rechtstextSpeichern: (art: RechtstextArt, text: string, erneut = false) => json<void>('PUT', `/api/rechtliches/${art}`, { text, erneut }),
+  datenschutzGelesen: () => json<void>('POST', '/api/konto/datenschutz'),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),

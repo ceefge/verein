@@ -167,6 +167,9 @@ public sealed class Rechtstext
     public Guid? GeaendertVon { get; set; }
 
     public DateTimeOffset GeaendertAm { get; set; }
+
+    /// <summary>Nur Datenschutz: ab diesem Stand müssen Konten die Erklärung (erneut) zur Kenntnis nehmen; null = <see cref="GeaendertAm"/>.</summary>
+    public DateTimeOffset? KenntnisnahmeAb { get; set; }
 }
 
 /// <summary>Reine Hilfsfunktionen für Protokolltexte und den Anmeldeschutz (ohne Datenbank testbar).</summary>

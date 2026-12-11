@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { ChatMailModus, TidenRevier } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
+import { fmtDatum } from '@/format';
 
 /**
  * Profil: Startseite (Hoch- und Niedrigwasser eines Hafens, Wetterwarnungen) und Mail-Benachrichtigungen – ungelesene
@@ -15,6 +16,7 @@ const f = reactive({
 });
 const reviere = ref<TidenRevier[]>([]);
 const email = ref('');
+const datenschutzGelesenAm = ref<string | null>(null);
 const fehler = ref('');
 const meldung = ref('');
 
@@ -26,6 +28,7 @@ onMounted(async () => {
       tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen, logbuchPrivat: e.logbuchPrivat,
     });
     email.value = e.email;
+    datenschutzGelesenAm.value = e.datenschutzGelesenAm ?? null;
     if (auth.modulAktiv('tiden')) reviere.value = await api.tidenReviere();
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -106,6 +109,12 @@ async function speichern() {
           enthält die Mail die Links „Zusagen“ und „Absagen“: ein Klick trägt dich ein, ohne Anmeldung in der App. Absagen und Verlegungen kommen ebenfalls per Mail.</span>
       </label>
     </template>
+
+    <h3>Datenschutz</h3>
+    <p class="small" style="margin-top: 0">
+      <template v-if="datenschutzGelesenAm">Datenschutzerklärung zur Kenntnis genommen am {{ fmtDatum(datenschutzGelesenAm) }}.</template>
+      <RouterLink to="/datenschutz">Datenschutzerklärung lesen</RouterLink>
+    </p>
 
     <button class="btn" type="submit" style="margin-top: 1rem">Speichern</button>
   </form>

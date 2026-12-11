@@ -13,12 +13,29 @@ public static class Rechtstexte
 {
     public sealed record TextDto(string Art, string Titel, string Text, DateTimeOffset? Stand);
 
+    /// <param name="KenntnisnahmeAb">Nur Datenschutz: Stand, den die Konten bestätigen müssen.</param>
+    /// <param name="Bestaetigt">Nur Datenschutz: Konten, die diesen Stand zur Kenntnis genommen haben, von <paramref name="Konten"/>.</param>
     public sealed record QuelleDto(string Art, string Titel, string Text, bool Muster, DateTimeOffset? Stand, IReadOnlyList<PlatzhalterDto> Platzhalter,
-        IReadOnlyList<string> Hinweise);
+        IReadOnlyList<string> Hinweise, DateTimeOffset? KenntnisnahmeAb = null, int Bestaetigt = 0, int Konten = 0);
 
     public sealed record PlatzhalterDto(string Name, string Wert);
 
-    public sealed record SpeichernRequest(string? Text);
+    /// <param name="Erneut">Nur Datenschutz: alle Konten müssen die Erklärung erneut zur Kenntnis nehmen (wesentliche Änderung).</param>
+    public sealed record SpeichernRequest(string? Text, bool? Erneut = null);
+
+    /// <summary>Stand des Mustertexts: bei wesentlichen Änderungen am Muster erhöhen.</summary>
+    public static readonly DateTimeOffset MusterStand = new(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Ab welchem Stand die Datenschutzerklärung zur Kenntnis genommen sein muss.</summary>
+    public static async Task<DateTimeOffset> KenntnisnahmeAbAsync(VereinDbContext db, CancellationToken ct)
+    {
+        var r = await db.Rechtstexte.AsNoTracking().Where(x => x.Art == Rechtstext.Datenschutz)
+            .Select(x => new { x.KenntnisnahmeAb, x.GeaendertAm }).FirstOrDefaultAsync(ct);
+        return r is null ? MusterStand : r.KenntnisnahmeAb ?? r.GeaendertAm;
+    }
+
+    public static async Task<bool> DatenschutzOffenAsync(VereinDbContext db, DateTimeOffset? gelesenAm, CancellationToken ct) =>
+        gelesenAm is not { } g || g < await KenntnisnahmeAbAsync(db, ct);
 
     public static string Titel(string art) => art == Rechtstext.Impressum ? "Impressum" : "Datenschutzerklärung";
 
@@ -47,8 +64,20 @@ public static class Rechtstexte
 
             var gespeichert = await db.Rechtstexte.AsNoTracking().FirstOrDefaultAsync(r => r.Art == art, ct);
             var werte = await WerteAsync(db, options.Value, ct);
-            return Results.Ok(new QuelleDto(art, Titel(art), gespeichert?.Text ?? Muster(art), gespeichert is null, gespeichert?.GeaendertAm, werte,
-                Hinweise(options.Value.Verein)));
+            var dto = new QuelleDto(art, Titel(art), gespeichert?.Text ?? Muster(art), gespeichert is null, gespeichert?.GeaendertAm, werte,
+                Hinweise(options.Value.Verein));
+            if (art == Rechtstext.Datenschutz)
+            {
+                var ab = await KenntnisnahmeAbAsync(db, ct);
+                var konten = db.Konten.Where(k => !k.Gesperrt && k.Email != Konto.SystemEmail);
+                dto = dto with
+                {
+                    KenntnisnahmeAb = ab, Konten = await konten.CountAsync(ct),
+                    Bestaetigt = await konten.CountAsync(k => k.DatenschutzGelesenAm != null && k.DatenschutzGelesenAm >= ab, ct),
+                };
+            }
+
+            return Results.Ok(dto);
         }).RequireRecht(Rechte.SystemModule);
 
         g.MapPut("/{art}", async (string art, SpeichernRequest req, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -71,9 +100,17 @@ public static class Rechtstexte
                 db.Rechtstexte.Add(r);
             }
 
+            var jetzt = clock.GetUtcNow();
+            if (art == Rechtstext.Datenschutz)
+            {
+                // Ohne „erneut“ bleibt der bisher geforderte Stand (z. B. bei Tippfehlern); der erste eigene Text löst immer eine Kenntnisnahme aus.
+                var bisher = r.Text.Length == 0 ? (DateTimeOffset?)null : r.KenntnisnahmeAb ?? r.GeaendertAm;
+                r.KenntnisnahmeAb = req.Erneut == true || bisher is null ? jetzt : bisher;
+            }
+
             r.Text = text;
             r.GeaendertVon = user.KontoId();
-            r.GeaendertAm = clock.GetUtcNow();
+            r.GeaendertAm = jetzt;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         }).RequireRecht(Rechte.SystemModule);
@@ -171,7 +208,8 @@ public static class Rechtstexte
         - **Mitgliederverwaltung:** Name, Anschrift, Geburtsdatum, Kontaktdaten, Eintritt und Austritt, Gruppen und Funktionen – zur Durchführung der Mitgliedschaft (Art. 6 Abs. 1 lit. b DSGVO).
         - **Beiträge und Rechnungen:** Beitragsgruppe, Rechnungen, Zahlungen, Mahnungen – zur Durchführung der Mitgliedschaft und zur Erfüllung steuer- und handelsrechtlicher Aufbewahrungspflichten (Art. 6 Abs. 1 lit. b und c DSGVO).
         - **Hafen und Liegeplätze:** Boote, Liegeplätze, Belegungen, Warteliste.
-        - **Termine, Arbeitsstunden, Chat:** Zu- und Absagen, geleistete Arbeitsstunden, Nachrichten im Vereinschat.
+        - **Termine, Arbeitsstunden, Chat:** Zu- und Absagen, geleistete Arbeitsstunden, Nachrichten im Vereinschat einschließlich angehängter Bilder und Dokumente.
+        - **Boote, Bordbuch und Logbuch:** Wer wann an und von Bord gegangen ist, Einweisungen, Logbucheinträge. Eine **Position** (Breiten- und Längengrad) wird nur gespeichert, wenn Sie sie selbst übermitteln – beim An- oder Vonbordgehen, in einem Logbucheintrag oder als Position im Chat – und Ihr Browser den Standort dafür freigibt. Eine laufende Ortung findet nicht statt.
         - **E-Mails:** Versand von Rechnungen, Terminen und Benachrichtigungen an die hinterlegte Adresse.
         - **Fotos (freiwillig):** Ein Portraitfoto lädt nur das Mitglied selbst hoch, Bootsfotos der Eigner bzw. bei Vereinsbooten die Bootsleute und der Vorstand. Sichtbar sind die Fotos nur für Berechtigte des Vereins (Mitgliederverwaltung bzw. Hafen), nicht öffentlich; das Portrait-Hauptbild zusätzlich für angemeldete Mitglieder in Mitgliederliste und Chat, sofern Sie das nicht in Ihrem Profil abschalten. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); Sie können Ihre Fotos jederzeit selbst löschen. Beim Hochladen werden Bildgröße reduziert und Metadaten (z. B. Aufnahmeort) entfernt.
 
@@ -183,6 +221,8 @@ public static class Rechtstexte
         - Anmeldungen, fehlgeschlagene Anmeldeversuche und Abmeldungen mit **IP-Adresse** und Zeitpunkt.
 
         Nach mehreren fehlgeschlagenen Anmeldeversuchen werden das Konto und die IP-Adresse vorübergehend gesperrt (IP-Adresse für {{sperre.ip}}); die Verantwortlichen werden darüber informiert.
+
+        Außerdem speichern wir, wann Sie diese Datenschutzerklärung zur Kenntnis genommen haben (Nachweis der Information, Art. 5 Abs. 2 und Art. 13 DSGVO). Das ist keine Einwilligung; die Verarbeitung für die Mitgliedschaft beruht auf den oben genannten Rechtsgrundlagen.
 
         Einsehen dürfen das Protokoll nur Vorstand, Geschäftsstelle und Administratoren. Jedes Mitglied sieht die Änderungen an seinen eigenen Daten und seine eigenen Anmeldungen unter „Meine Daten“.
 

@@ -4,6 +4,8 @@ export interface Konto {
   name: string;
   mitgliedId: string | null;
   rechte: string[];
+  /** Die (geänderte) Datenschutzerklärung ist noch nicht zur Kenntnis genommen. */
+  datenschutzOffen?: boolean;
 }
 
 export interface Session {
@@ -888,6 +890,7 @@ export interface Einstellungen {
   tidenHafen: string;
   tidenWarnungen: boolean;
   logbuchPrivat: boolean;
+  datenschutzGelesenAm?: string | null;
 }
 
 export interface TerminAntwortInfo {
@@ -1307,6 +1310,10 @@ export interface RechtstextQuelle extends Rechtstext {
   muster: boolean;
   platzhalter: { name: string; wert: string }[];
   hinweise: string[];
+  /** Nur Datenschutz: Stand, den alle Konten zur Kenntnis nehmen müssen, und wie viele das getan haben. */
+  kenntnisnahmeAb?: string | null;
+  bestaetigt?: number;
+  konten?: number;
 }
 
 // ---- Bilder (Mitglied-Portrait, Boot) ----

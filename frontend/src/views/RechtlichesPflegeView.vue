@@ -12,6 +12,8 @@ const text = ref('');
 const fehler = ref('');
 const meldung = ref('');
 const laeuft = ref(false);
+/** Datenschutz: alle Konten müssen die Erklärung erneut zur Kenntnis nehmen. */
+const erneut = ref(false);
 
 async function laden() {
   quelle.value = null;
@@ -20,6 +22,7 @@ async function laden() {
   try {
     quelle.value = await api.rechtstextQuelle(art.value);
     text.value = quelle.value.text;
+    erneut.value = quelle.value.muster;
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -40,9 +43,11 @@ async function speichern() {
   fehler.value = '';
   meldung.value = '';
   try {
-    await api.rechtstextSpeichern(art.value, text.value);
+    const neu = art.value === 'datenschutz' && erneut.value;
+    await api.rechtstextSpeichern(art.value, text.value, neu);
     await laden();
-    meldung.value = 'Gespeichert. Die Seite ist sofort öffentlich sichtbar.';
+    meldung.value = 'Gespeichert. Die Seite ist sofort öffentlich sichtbar.'
+      + (neu ? ' Alle Benutzer werden beim nächsten Öffnen der App gebeten, die Erklärung zur Kenntnis zu nehmen.' : '');
   } catch (e) {
     fehler.value = (e as Error).message;
   } finally {
@@ -78,11 +83,19 @@ function einfuegen(name: string) {
       <p class="small muted">
         <template v-if="quelle.muster">Noch nicht gespeichert – angezeigt wird der Mustertext.</template>
         <template v-else-if="quelle.stand">Zuletzt gespeichert: {{ fmtDatum(quelle.stand) }}</template>
+        <template v-if="art === 'datenschutz' && quelle.kenntnisnahmeAb">
+          · Zur Kenntnis genommen (Stand {{ fmtDatum(quelle.kenntnisnahmeAb) }}): <strong>{{ quelle.bestaetigt }} von {{ quelle.konten }}</strong> Benutzern
+        </template>
       </p>
       <div class="rt-raster">
         <div>
           <label for="rt-text">Text</label>
           <textarea id="rt-text" v-model="text" rows="28" spellcheck="true"></textarea>
+          <label v-if="art === 'datenschutz'" class="check small" style="margin-top: .5rem">
+            <input v-model="erneut" type="checkbox" :disabled="quelle.muster" />
+            <span><strong>Wesentliche Änderung</strong> – alle Benutzer beim nächsten Öffnen der App bitten, die Erklärung erneut zur Kenntnis zu nehmen.
+              Für Tippfehler und Formulierungen ohne Haken speichern.</span>
+          </label>
           <div class="row" style="margin-top: .5rem">
             <button type="button" class="btn" :disabled="laeuft || !geaendert || !text.trim()" @click="speichern">Speichern</button>
             <button type="button" class="btn secondary" :disabled="laeuft || text === quelle.text" @click="text = quelle.text">Verwerfen</button>

@@ -484,6 +484,14 @@ export const hilfe: HilfeAbschnitt[] = [
           'Platzhalter wie {{verein.name}} oder {{frist.anmeldungen}} werden beim Anzeigen ersetzt. So stimmen Vereinsdaten und Aufbewahrungsfristen automatisch, wenn sie sich ändern. Die Vorschau rechts zeigt das Ergebnis.',
         ],
       },
+      {
+        id: 'datenschutz-kenntnisnahme', titel: 'Datenschutzerklärung zur Kenntnis nehmen', stichworte: ['datenschutz', 'dsgvo', 'einwilligung', 'zustimmung', 'kenntnisnahme', 'erste anmeldung'],
+        text: [
+          'Beim ersten Anmelden zeigt die App die Datenschutzerklärung und bittet um „Zur Kenntnis genommen“. Das ist keine Einwilligung: Die Daten für die Mitgliedschaft verarbeitet der Verein auf Grundlage der Satzung (Art. 6 Abs. 1 lit. b DSGVO). Gespeichert wird nur der Zeitpunkt – als Nachweis, dass informiert wurde. Du findest ihn im Profil unter „Einstellungen“.',
+          'Freiwillig ist dagegen, ob dein Portraitfoto anderen Mitgliedern in Mitgliederliste und Chat gezeigt wird. Das wählst du im selben Fenster und änderst es jederzeit in deinem Profil.',
+          'Wer die Datenschutzerklärung pflegt, setzt bei einer wesentlichen Änderung den Haken „Wesentliche Änderung“. Dann werden alle Benutzer beim nächsten Öffnen erneut gebeten, sie zur Kenntnis zu nehmen. Wie viele das schon getan haben, steht über dem Text. Tippfehler ohne Haken speichern.',
+        ],
+      },
     ],
   },
   {

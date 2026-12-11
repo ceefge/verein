@@ -60,6 +60,9 @@ public sealed class Konto
 
     /// <summary>Neue Logbucheinträge zunächst privat (nur für den Verfasser sichtbar).</summary>
     public bool LogbuchPrivat { get; set; } = true;
+
+    /// <summary>Wann die Datenschutzerklärung zuletzt zur Kenntnis genommen wurde (Nachweis der Information nach Art. 13 DSGVO, keine Einwilligung).</summary>
+    public DateTimeOffset? DatenschutzGelesenAm { get; set; }
 }
 
 public enum ChatMail

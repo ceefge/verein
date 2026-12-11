@@ -13,7 +13,8 @@ public static class AuthEndpoints
 
     public sealed record RefreshRequest(string? RefreshToken);
 
-    public sealed record KontoDto(Guid Id, string Email, string Name, Guid? MitgliedId, IReadOnlyList<string> Rechte);
+    /// <param name="DatenschutzOffen">Die (geänderte) Datenschutzerklärung wurde noch nicht zur Kenntnis genommen.</param>
+    public sealed record KontoDto(Guid Id, string Email, string Name, Guid? MitgliedId, IReadOnlyList<string> Rechte, bool DatenschutzOffen = false);
 
     public sealed record SessionDto(string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresAt, KontoDto Konto);
 
@@ -53,7 +54,8 @@ public static class AuthEndpoints
             var konto = await db.Konten.AsNoTracking().FirstAsync(k => k.Id == id, ct);
             var mitgliedId = await db.Mitglieder.Where(m => m.KontoId == id).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
             var rechte = user.FindAll(Berechtigung.RechtClaim).Select(c => c.Value).Order().ToList();
-            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte));
+            var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, konto.DatenschutzGelesenAm, ct);
+            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte, offen));
         }).RequireAuthorization();
     }
 
@@ -61,7 +63,8 @@ public static class AuthEndpoints
     {
         var rechte = (await svc.RechteAsync(paar.Konto.Id, ct)).Order().ToList();
         var mitgliedId = await db.Mitglieder.Where(m => m.KontoId == paar.Konto.Id).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
+        var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, paar.Konto.DatenschutzGelesenAm, ct);
         return new SessionDto(paar.AccessToken, paar.RefreshToken, paar.AccessExpiresAt,
-            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte));
+            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte, offen));
     }
 }
