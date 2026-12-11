@@ -254,8 +254,10 @@ export const api = {
     json<{ id: string }>('POST', `/api/boote/${id}/haftpflicht`, e),
   haftpflichtDatei: (nid: string) => blob(`/api/boote/haftpflicht/${nid}/datei`),
   bootLogbuch: (id: string, e: { text: string; oeffentlich: boolean; daten: string | null; dateiname: string | null;
-    aufnahmeZeit?: string | null; breite?: number | null; laenge?: number | null }) =>
+    aufnahmeZeit?: string | null; breite?: number | null; laenge?: number | null; zeit?: string | null; schaden?: boolean; schadenTitel?: string | null }) =>
     json<BootHistorieZeile[]>('POST', `/api/boote/${id}/logbuch`, e),
+  bootLogbuchAendern: (id: string, eintragId: string, text: string, zeit: string | null) =>
+    json<BootHistorieZeile[]>('PUT', `/api/boote/${id}/historie/${eintragId}`, { text, zeit }),
   bootLogbuchOeffentlich: (id: string, eintragId: string, oeffentlich: boolean) =>
     json<BootHistorieZeile[]>('PUT', `/api/boote/${id}/historie/${eintragId}/oeffentlich`, { oeffentlich }),
   bootLogbuchAnhang: (eintragId: string) => blob(`/api/boote/logbuch/${eintragId}/anhang`),

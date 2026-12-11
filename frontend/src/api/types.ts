@@ -732,6 +732,10 @@ export interface BootHistorieZeile {
   aufnahmeZeit: string | null;
   breite: number | null;
   laenge: number | null;
+  /** Nur Logbuch: ursprüngliche Eintragszeit, wenn der Verfasser den Zeitpunkt geändert hat. */
+  eingetragen: string | null;
+  /** Nur Logbuch: letzte nachträgliche Änderung. */
+  bearbeitet: string | null;
 }
 
 export interface Befund {

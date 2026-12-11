@@ -1142,6 +1142,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("aufnahme_zeit");
 
+                    b.Property<DateTimeOffset?>("Bearbeitet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bearbeitet");
+
                     b.Property<Guid>("BootId")
                         .HasColumnType("uuid")
                         .HasColumnName("boot_id");
@@ -1149,6 +1153,10 @@ namespace Verein.Data.Migrations
                     b.Property<double?>("Breite")
                         .HasColumnType("double precision")
                         .HasColumnName("breite");
+
+                    b.Property<DateTimeOffset?>("Eingetragen")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eingetragen");
 
                     b.Property<Guid?>("KontoId")
                         .HasColumnType("uuid")

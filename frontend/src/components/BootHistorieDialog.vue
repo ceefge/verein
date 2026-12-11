@@ -21,7 +21,30 @@ const text = ref('');
 const laeuft = ref(false);
 const filter = ref<'alle' | 'kommentare' | 'logbuch'>('alle');
 const art = ref<'Notiz' | 'Logbuch'>('Notiz');
-const logbuch = reactive({ oeffentlich: false, datei: null as File | null, foto: null as FotoDaten | null, zeitUebernehmen: true, positionUebernehmen: true });
+const logbuch = reactive({ oeffentlich: false, datei: null as File | null, foto: null as FotoDaten | null, zeitUebernehmen: true, positionUebernehmen: true,
+  /** Zeitpunkt des Eintrags als „YYYY-MM-DDTHH:mm“ (Ortszeit); leer = jetzt. */
+  zeit: '', schaden: false, schadenTitel: '' });
+
+/** ISO-Zeit → Wert für <input type="datetime-local"> in Ortszeit. */
+function lokal(iso: string) {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const jetztLokal = () => lokal(new Date().toISOString());
+/** Ortszeit aus dem Eingabefeld → ISO mit Zeitzone; leer → null. */
+const alsIso = (v: string) => (v ? new Date(v).toISOString() : null);
+
+// ---------- Eigenen Logbucheintrag nachträglich bearbeiten ----------
+const bearbeiten = reactive({ id: null as string | null, text: '', zeit: '' });
+function bearbeitenStarten(z: BootHistorieZeile) {
+  Object.assign(bearbeiten, { id: z.id, text: z.text, zeit: lokal(z.zeit) });
+}
+async function bearbeitenSpeichern() {
+  const id = bearbeiten.id;
+  if (!id) return;
+  if (await ausfuehren(() => api.bootLogbuchAendern(props.bootId, id, bearbeiten.text.trim(), alsIso(bearbeiten.zeit)))) bearbeiten.id = null;
+}
 /** Aktuelle Position des Geräts (Standortabfrage des Browsers, nur auf Knopfdruck; braucht HTTPS und die Erlaubnis). */
 const standort = reactive({ breite: null as number | null, laenge: null as number | null, genauigkeit: 0, laedt: false, fehler: '' });
 const kannStandort = 'geolocation' in navigator;
@@ -62,7 +85,7 @@ const dateiFeld = ref<HTMLInputElement | null>(null);
 const eingabe = ref<HTMLTextAreaElement | null>(null);
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 const sichtbar = computed(() => (zeilen.value ?? []).filter((z) =>
-  filter.value === 'alle' || (filter.value === 'kommentare' ? z.art === 'Notiz' : z.art === 'Logbuch')));
+  filter.value === 'alle' || (filter.value === 'kommentare' ? z.art === 'Notiz' : z.art === 'Logbuch' || z.art === 'Schaden')));
 
 /** Vorschaubilder der Foto-Anhänge (Objekt-URLs, beim Schließen freigegeben). */
 const fotos = reactive(new Map<string, string>());
@@ -109,6 +132,7 @@ async function senden() {
       return api.bootLogbuch(props.bootId, {
         text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null,
         aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos.breite, laenge: pos.laenge,
+        zeit: alsIso(logbuch.zeit), schaden: logbuch.schaden, schadenTitel: logbuch.schaden ? logbuch.schadenTitel.trim() || null : null,
       });
     });
   }
@@ -116,6 +140,7 @@ async function senden() {
     text.value = '';
     logbuch.datei = null;
     logbuch.foto = null;
+    Object.assign(logbuch, { zeit: '', schaden: false, schadenTitel: '' });
     standortEntfernen();
     if (dateiFeld.value) dateiFeld.value.value = '';
   }
@@ -204,12 +229,26 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
               {{ standort.laedt ? 'Position wird bestimmt …' : '📍 Aktuelle Position übernehmen' }}</button>
             <span v-if="standort.fehler" class="muted">{{ standort.fehler }}</span>
           </div>
-          <label class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
+          <div class="bh-zeit small">
+            <label for="bh-zeit">Zeitpunkt</label>
+            <input id="bh-zeit" v-model="logbuch.zeit" type="datetime-local" :max="jetztLokal()" style="width: auto" />
+            <span v-if="!logbuch.zeit" class="muted">leer = jetzt</span>
+            <button v-if="logbuch.foto?.aufnahme" type="button" class="k-link" @click="logbuch.zeit = lokal(logbuch.foto.aufnahme)">Aufnahmezeit des Fotos</button>
+            <button v-else-if="logbuch.zeit" type="button" class="k-link" @click="logbuch.zeit = ''">jetzt</button>
+          </div>
+          <label class="check small"><input v-model="logbuch.schaden" type="checkbox" />
+            ⚠ als Schaden melden – erscheint unter „Schadensmeldungen“ am Boot</label>
+          <div v-if="logbuch.schaden" class="field" style="margin: 0">
+            <label for="bh-schaden" class="small">Schaden kurz benannt (leer = erste Zeile des Textes)</label>
+            <input id="bh-schaden" v-model="logbuch.schadenTitel" maxlength="200" placeholder="z. B. Relingsstütze verbogen" />
+          </div>
+          <p v-if="logbuch.schaden" class="small muted" style="margin: 0">Schadensmeldungen sind immer öffentlich (Boot und Chat „Logbuch [L]“).</p>
+          <label v-else class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
             öffentlich – alle, die das Boot sehen, und im Chat unter „Logbuch [L]“</label>
         </div>
         <div class="row" style="margin: .4rem 0 .6rem">
           <button type="button" class="btn small" :disabled="!kannSenden" @click="senden">
-            {{ art === 'Logbuch' ? (logbuch.oeffentlich ? 'Öffentlich eintragen' : 'Privat eintragen') : 'Eintragen' }}</button>
+            {{ art === 'Logbuch' ? (logbuch.schaden ? 'Schaden melden' : logbuch.oeffentlich ? 'Öffentlich eintragen' : 'Privat eintragen') : 'Eintragen' }}</button>
           <span class="small muted">Strg+Enter · {{ text.length }}/{{ MAX }}</span>
           <span class="spacer"></span>
           <select v-model="filter" class="small" aria-label="Einträge filtern">
@@ -224,15 +263,29 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
           <li v-for="z in sichtbar" :key="z.id" :class="{ eigen: z.eigener && (z.art === 'Notiz' || z.art === 'Logbuch') }">
             <div class="bh-kopf">
               <span class="tag" :style="{ background: BOOT_EREIGNIS[z.art]?.farbe, color: '#fff' }">{{ BOOT_EREIGNIS[z.art]?.text ?? z.art }}</span>
+              <span v-if="z.art === 'Logbuch' && z.schadenId" class="tag bad">⚠ Schaden</span>
               <span v-if="z.art === 'Logbuch'" class="tag" :class="z.oeffentlich ? 'ok' : ''">{{ z.oeffentlich ? 'öffentlich' : 'privat' }}</span>
               <span class="muted">{{ fmt.format(new Date(z.zeit)) }}</span>
+              <span v-if="z.bearbeitet" class="small muted" :title="`${z.eingetragen ? `eingetragen ${fmt.format(new Date(z.eingetragen))}, ` : ''}bearbeitet ${fmt.format(new Date(z.bearbeitet))}`">(bearbeitet)</span>
               <strong v-if="z.autor">{{ z.autor }}</strong>
               <span class="spacer"></span>
-              <button v-if="z.art === 'Logbuch' && z.eigener" type="button" class="k-link" :disabled="laeuft" @click="sichtbarkeit(z)">
+              <button v-if="z.art === 'Logbuch' && z.eigener && bearbeiten.id !== z.id" type="button" class="k-link" :disabled="laeuft"
+                @click="bearbeitenStarten(z)">bearbeiten</button>
+              <button v-if="z.art === 'Logbuch' && z.eigener && !z.schadenId" type="button" class="k-link" :disabled="laeuft" @click="sichtbarkeit(z)">
                 {{ z.oeffentlich ? 'privat stellen' : 'öffentlich machen' }}</button>
               <button v-if="z.darfLoeschen" type="button" class="k-link" :disabled="laeuft" @click="loeschen(z)">Löschen</button>
             </div>
-            <p v-if="z.text" class="bh-text">{{ z.text }}</p>
+            <form v-if="bearbeiten.id === z.id" class="bh-bearbeiten" @submit.prevent="bearbeitenSpeichern">
+              <label :for="`bh-b-${z.id}`" class="sr-only">Text</label>
+              <textarea :id="`bh-b-${z.id}`" v-model="bearbeiten.text" rows="3" :maxlength="MAX"></textarea>
+              <div class="row small" style="gap: .5rem">
+                <label :for="`bh-bz-${z.id}`" style="margin: 0">Zeitpunkt</label>
+                <input :id="`bh-bz-${z.id}`" v-model="bearbeiten.zeit" type="datetime-local" :max="jetztLokal()" required style="width: auto" />
+                <button class="btn small" type="submit" :disabled="laeuft || (!bearbeiten.text.trim() && !z.anhang)">Speichern</button>
+                <button class="btn secondary small" type="button" @click="bearbeiten.id = null">Abbrechen</button>
+              </div>
+            </form>
+            <p v-else-if="z.text" class="bh-text">{{ z.text }}</p>
             <p v-if="z.aufnahmeZeit || z.breite !== null" class="small muted bh-ort">
               <template v-if="z.aufnahmeZeit">📷 {{ fmtAufnahme.format(new Date(z.aufnahmeZeit)) }}</template>
               <template v-if="z.breite !== null && z.laenge !== null">
@@ -258,6 +311,8 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
 .bh-logbuch { display: grid; gap: .3rem; margin-top: .4rem; }
 .bh-logbuch input[type=file] { max-width: 100%; }
 .bh-fotodaten { display: grid; gap: .15rem; padding: .3rem .5rem; border-left: 3px solid var(--line); }
+.bh-zeit { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.bh-bearbeiten { display: grid; gap: .3rem; margin-top: .3rem; }
 .bh-standort { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .bh-ort { margin: .2rem 0 0; display: flex; gap: .8rem; flex-wrap: wrap; }
 .bh-liste { list-style: none; margin: 0; padding: 0; }

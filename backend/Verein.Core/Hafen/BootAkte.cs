@@ -85,6 +85,12 @@ public sealed class BootEreignis
     public double? Breite { get; set; }
 
     public double? Laenge { get; set; }
+
+    /// <summary>Nur Logbuch: wann der Eintrag tatsächlich geschrieben wurde, falls der Verfasser <see cref="Zeit"/> geändert hat.</summary>
+    public DateTimeOffset? Eingetragen { get; set; }
+
+    /// <summary>Nur Logbuch: letzte nachträgliche Änderung durch den Verfasser.</summary>
+    public DateTimeOffset? Bearbeitet { get; set; }
 }
 
 /// <summary>Anhang eines Logbucheintrags (Foto oder PDF), getrennt gespeichert, damit die Historie ohne Dateiinhalt lädt.</summary>

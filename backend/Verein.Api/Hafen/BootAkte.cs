@@ -41,10 +41,13 @@ public static class BootAkte
 
     public sealed record HistorieZeile(Guid Id, DateTimeOffset Zeit, BootEreignisArt Art, string Text, string Autor, bool Eigener, bool DarfLoeschen,
         Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null, DateTimeOffset? AufnahmeZeit = null, double? Breite = null,
-        double? Laenge = null);
+        double? Laenge = null, DateTimeOffset? Eingetragen = null, DateTimeOffset? Bearbeitet = null);
 
+    /// <summary>Zeit: Zeitpunkt des Eintrags (leer = jetzt). Schaden: zugleich als Schaden melden (Titel optional, sonst erste Zeile).</summary>
     public sealed record LogbuchRequest(string? Text, bool? Oeffentlich, string? Daten, string? Dateiname, DateTimeOffset? AufnahmeZeit = null,
-        double? Breite = null, double? Laenge = null);
+        double? Breite = null, double? Laenge = null, DateTimeOffset? Zeit = null, bool Schaden = false, string? SchadenTitel = null);
+
+    public sealed record LogbuchAendernRequest(string? Text, DateTimeOffset? Zeit);
 
     public sealed record SichtbarkeitRequest(bool Oeffentlich);
 
@@ -196,6 +199,7 @@ public static class BootAkte
         });
 
         g.MapPost("/{id:guid}/logbuch", LogbuchAsync);
+        g.MapPut("/{id:guid}/historie/{eid:guid}", LogbuchAendernAsync);
         g.MapPut("/{id:guid}/historie/{eid:guid}/oeffentlich", async (Guid id, Guid eid, SichtbarkeitRequest req, ClaimsPrincipal user,
             VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
         {
@@ -211,7 +215,7 @@ public static class BootAkte
                 return Results.NotFound();
             }
 
-            e.Oeffentlich = req.Oeffentlich;
+            e.Oeffentlich = req.Oeffentlich || e.SchadenId != null; // Schadensmeldungen bleiben öffentlich
             await db.SaveChangesAsync(ct);
             return Results.Ok(await HistorieAsync(db, user, z, ct));
         });
@@ -473,10 +477,39 @@ public static class BootAkte
             return Results.ValidationProblem(Fehler("breite", "Ungültige Position."));
         }
 
+        if (ZeitFehler(req.Zeit, zeit.Jetzt) is { } zf)
+        {
+            return Results.ValidationProblem(Fehler("zeit", zf));
+        }
+
         var ich = user.KontoId();
         var oeffentlich = req.Oeffentlich ?? !await db.Konten.Where(k => k.Id == ich).Select(k => k.LogbuchPrivat).FirstOrDefaultAsync(ct);
-        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
-            AufnahmeZeit = req.AufnahmeZeit, Breite = req.Breite is { } br ? Math.Round(br, 6) : null, Laenge = req.Laenge is { } la ? Math.Round(la, 6) : null };
+        Guid? schadenId = null;
+        if (req.Schaden)
+        {
+            // Schadensmeldung als Logbucheintrag: legt den Schaden an (Schadensmeldungen am Boot) und ist immer öffentlich.
+            var titel = (req.SchadenTitel ?? "").Trim();
+            if (titel.Length == 0)
+            {
+                titel = text.Split('\n', 2)[0].Trim();
+            }
+
+            if (titel.Length == 0)
+            {
+                return Results.ValidationProblem(Fehler("schadenTitel", "Bitte den Schaden kurz benennen."));
+            }
+
+            titel = titel.Length > Schaden.MaxTitel ? titel[..Schaden.MaxTitel] : titel;
+            var s = new Schaden { BootId = id, Titel = titel, Beschreibung = text.Length > Schaden.MaxBeschreibung ? text[..Schaden.MaxBeschreibung] : text,
+                Status = SchadenStatus.Offen, GemeldetVon = ich, GemeldetAm = zeit.Jetzt };
+            db.Schaeden.Add(s);
+            schadenId = s.Id;
+            oeffentlich = true;
+        }
+
+        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = req.Zeit ?? zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
+            AufnahmeZeit = req.AufnahmeZeit, Breite = req.Breite is { } br ? Math.Round(br, 6) : null, Laenge = req.Laenge is { } la ? Math.Round(la, 6) : null,
+            SchadenId = schadenId, Eingetragen = req.Zeit is null ? null : zeit.Jetzt };
         db.BootEreignisse.Add(e);
         if (daten is not null)
         {
@@ -484,6 +517,58 @@ public static class BootAkte
             db.BootAnhaenge.Add(new BootAnhang { EreignisId = e.Id, Daten = daten, MimeTyp = mime!, Dateiname = name.Length > 200 ? name[^200..] : name });
         }
 
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(await HistorieAsync(db, user, z, ct));
+    }
+
+    private static string Kuerzen(string s, int max) => s.Length > max ? s[..max] : s;
+
+    /// <summary>Zeitpunkt eines Logbucheintrags: nicht in der Zukunft (5 Minuten Spiel für Uhren), nicht vor 1950.</summary>
+    private static string? ZeitFehler(DateTimeOffset? t, DateTimeOffset jetzt) =>
+        t is { } x && (x > jetzt.AddMinutes(5) || x.Year < 1950) ? "Der Zeitpunkt darf nicht in der Zukunft liegen." : null;
+
+    /// <summary>Eigener Logbucheintrag nachträglich ändern: Text und Zeitpunkt. Die ursprüngliche Eintragszeit bleibt erhalten.</summary>
+    private static async Task<IResult> LogbuchAendernAsync(Guid id, Guid eid, LogbuchAendernRequest req, ClaimsPrincipal user, VereinDbContext db,
+        Vereinszeit zeit, CancellationToken ct)
+    {
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        {
+            return Results.NotFound();
+        }
+
+        var ich = user.KontoId();
+        var e = await db.BootEreignisse.FirstOrDefaultAsync(x => x.Id == eid && x.BootId == id && x.Art == BootEreignisArt.Logbuch && x.KontoId == ich, ct);
+        if (e is null)
+        {
+            return Results.NotFound();
+        }
+
+        var text = req.Text?.Trim() ?? "";
+        var anhang = await db.BootAnhaenge.AnyAsync(a => a.EreignisId == eid, ct);
+        if (text.Length > BootEreignis.MaxText || (text.Length == 0 && !anhang))
+        {
+            return Results.ValidationProblem(Fehler("text", $"Eintrag: Text (bis {BootEreignis.MaxText} Zeichen)."));
+        }
+
+        if (ZeitFehler(req.Zeit, zeit.Jetzt) is { } zf)
+        {
+            return Results.ValidationProblem(Fehler("zeit", zf));
+        }
+
+        var neueZeit = req.Zeit ?? e.Zeit;
+        if (text == e.Text && neueZeit == e.Zeit)
+        {
+            return Results.Ok(await HistorieAsync(db, user, z, ct));
+        }
+
+        if (neueZeit != e.Zeit)
+        {
+            e.Eingetragen ??= e.Zeit;
+            e.Zeit = neueZeit;
+        }
+
+        e.Text = text;
+        e.Bearbeitet = zeit.Jetzt;
         await db.SaveChangesAsync(ct);
         return Results.Ok(await HistorieAsync(db, user, z, ct));
     }
@@ -519,11 +604,11 @@ public static class BootAkte
             var loeschen = x.e.Art switch
             {
                 BootEreignisArt.Notiz => eigener || z.Verwalten,
-                BootEreignisArt.Logbuch => eigener || (z.Verwalten && x.e.Oeffentlich),
+                BootEreignisArt.Logbuch => x.e.SchadenId == null && (eigener || (z.Verwalten && x.e.Oeffentlich)),
                 _ => false,
             };
             return new HistorieZeile(x.e.Id, x.e.Zeit, x.e.Art, x.e.Text, eigener ? "Du" : x.Name, eigener, loeschen, x.e.SchadenId,
-                x.e.Art == BootEreignisArt.Logbuch && x.e.Oeffentlich, x.Anhang, x.e.AufnahmeZeit, x.e.Breite, x.e.Laenge);
+                x.e.Art == BootEreignisArt.Logbuch && x.e.Oeffentlich, x.Anhang, x.e.AufnahmeZeit, x.e.Breite, x.e.Laenge, x.e.Eingetragen, x.e.Bearbeitet);
         }).ToList();
     }
 
@@ -634,8 +719,12 @@ public static class BootAkte
 
         var s = new Schaden { BootId = id, Titel = titel, Beschreibung = beschreibung, Status = SchadenStatus.Offen, GemeldetVon = user.KontoId(), GemeldetAm = zeit.Jetzt };
         db.Schaeden.Add(s);
-        Eintragen(db, id, BootEreignisArt.Schaden, $"Schaden gemeldet: {titel}" + (beschreibung.Length > 0 ? $" – {beschreibung}" : ""), user.KontoId(),
-            zeit.Jetzt, s.Id);
+        // Jede Schadensmeldung ist ein (öffentlicher) Logbucheintrag des Meldenden.
+        db.BootEreignisse.Add(new BootEreignis
+        {
+            BootId = id, Art = BootEreignisArt.Logbuch, KontoId = user.KontoId(), Zeit = zeit.Jetzt, Oeffentlich = true, SchadenId = s.Id,
+            Text = Kuerzen(titel + (beschreibung.Length > 0 ? $"\n{beschreibung}" : ""), BootEreignis.MaxText),
+        });
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/boote/{id}/schaeden/{s.Id}", new { s.Id });
     }
