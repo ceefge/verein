@@ -24,7 +24,8 @@ public static partial class Kommentare
 
     /// <summary>Zeile im Kommentar-Feed; öffentliche Logbucheinträge stehen mit Thema „logbuch:{BootId}“, Bootsname und ggf. Anhang darin.</summary>
     public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm,
-        DateTimeOffset? BearbeitetAm, Guid KontoId, string? Boot = null, string? Anhang = null);
+        DateTimeOffset? BearbeitetAm, Guid KontoId, string? Boot = null, string? Anhang = null, DateTimeOffset? AufnahmeZeit = null,
+        double? Breite = null, double? Laenge = null);
 
     [GeneratedRegex(@"^[a-z0-9-]{1,30}:[A-Za-z0-9._~-]{1,120}$")]
     private static partial Regex ThemaMuster();
@@ -72,7 +73,7 @@ public static partial class Kommentare
                                  where !nurKommentare && e.Art == Core.Hafen.BootEreignisArt.Logbuch && e.Oeffentlich
                                  orderby e.Zeit descending
                                  select new FeedZeile(e.Id, "logbuch:" + b.Id, a.Name, e.KontoId == ich, false, e.Text, e.Zeit, null, a.Id, b.Name,
-                                     x == null ? null : x.MimeTyp)).Take(n).ToListAsync(ct);
+                                     x == null ? null : x.MimeTyp, e.AufnahmeZeit, e.Breite, e.Laenge)).Take(n).ToListAsync(ct);
             return Results.Ok(feed.Concat(logbuch).OrderByDescending(z => z.ErstelltAm).Take(n));
         });
 

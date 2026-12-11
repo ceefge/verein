@@ -77,6 +77,14 @@ public sealed class BootEreignis
 
     /// <summary>Nur für Logbucheinträge: sichtbar für alle, die das Boot sehen, und im Kommentar-Feed des Chats.</summary>
     public bool Oeffentlich { get; set; }
+
+    /// <summary>Nur Logbuch: Aufnahmezeit des Fotos (aus EXIF, vom Verfasser übernommen).</summary>
+    public DateTimeOffset? AufnahmeZeit { get; set; }
+
+    /// <summary>Nur Logbuch: Position des Fotos (WGS84, aus EXIF, vom Verfasser übernommen).</summary>
+    public double? Breite { get; set; }
+
+    public double? Laenge { get; set; }
 }
 
 /// <summary>Anhang eines Logbucheintrags (Foto oder PDF), getrennt gespeichert, damit die Historie ohne Dateiinhalt lädt.</summary>

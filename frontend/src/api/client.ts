@@ -253,7 +253,8 @@ export const api = {
   haftpflichtHochladen: (id: string, e: { versicherer: string; policennummer: string; gueltigBis: string | null; daten: string; dateiname: string }) =>
     json<{ id: string }>('POST', `/api/boote/${id}/haftpflicht`, e),
   haftpflichtDatei: (nid: string) => blob(`/api/boote/haftpflicht/${nid}/datei`),
-  bootLogbuch: (id: string, e: { text: string; oeffentlich: boolean; daten: string | null; dateiname: string | null }) =>
+  bootLogbuch: (id: string, e: { text: string; oeffentlich: boolean; daten: string | null; dateiname: string | null;
+    aufnahmeZeit?: string | null; breite?: number | null; laenge?: number | null }) =>
     json<BootHistorieZeile[]>('POST', `/api/boote/${id}/logbuch`, e),
   bootLogbuchOeffentlich: (id: string, eintragId: string, oeffentlich: boolean) =>
     json<BootHistorieZeile[]>('PUT', `/api/boote/${id}/historie/${eintragId}/oeffentlich`, { oeffentlich }),

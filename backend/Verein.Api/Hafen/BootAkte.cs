@@ -37,9 +37,11 @@ public static class BootAkte
         bool DarfBearbeiten, bool DarfVerwalten, bool DarfBootsleute = false);
 
     public sealed record HistorieZeile(Guid Id, DateTimeOffset Zeit, BootEreignisArt Art, string Text, string Autor, bool Eigener, bool DarfLoeschen,
-        Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null);
+        Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null, DateTimeOffset? AufnahmeZeit = null, double? Breite = null,
+        double? Laenge = null);
 
-    public sealed record LogbuchRequest(string? Text, bool? Oeffentlich, string? Daten, string? Dateiname);
+    public sealed record LogbuchRequest(string? Text, bool? Oeffentlich, string? Daten, string? Dateiname, DateTimeOffset? AufnahmeZeit = null,
+        double? Breite = null, double? Laenge = null);
 
     public sealed record SichtbarkeitRequest(bool Oeffentlich);
 
@@ -350,7 +352,12 @@ public static class BootAkte
         {
             historie = [.. (await HistorieAsync(db, user, z, ct)).Select(h => new Dokumente.BootAktePdf.HistorieEintrag(Lokal(h.Zeit),
                 ArtText.GetValueOrDefault(h.Art, h.Art.ToString()) + (h.Art == BootEreignisArt.Logbuch && !h.Oeffentlich ? " (privat)" : ""),
-                h.Text + (h.Anhang is null ? "" : h.Text.Length > 0 ? " [Anhang]" : "[Anhang]"), h.Eigener ? "" : h.Autor))];
+                string.Join(" ", new[]
+                {
+                    h.Text, h.Anhang is null ? "" : "[Anhang]",
+                    h.AufnahmeZeit is { } az ? $"· Aufnahme {Lokal(az).ToString("dd.MM.yyyy HH:mm", De)}" : "",
+                    h.Breite is { } pb && h.Laenge is { } pl ? $"· Position {PositionText(pb, pl)}" : "",
+                }.Where(t => t.Length > 0)), h.Eigener ? "" : h.Autor))];
         }
 
         List<Dokumente.BootAktePdf.BildEintrag>? bilder = null;
@@ -444,9 +451,15 @@ public static class BootAkte
             return Results.ValidationProblem(Fehler("text", $"Eintrag: Text (bis {BootEreignis.MaxText} Zeichen) oder ein Anhang."));
         }
 
+        if (req.Breite is < -90 or > 90 || req.Laenge is < -180 or > 180 || (req.Breite is null) != (req.Laenge is null))
+        {
+            return Results.ValidationProblem(Fehler("breite", "Ungültige Position."));
+        }
+
         var ich = user.KontoId();
         var oeffentlich = req.Oeffentlich ?? !await db.Konten.Where(k => k.Id == ich).Select(k => k.LogbuchPrivat).FirstOrDefaultAsync(ct);
-        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Text = text, Oeffentlich = oeffentlich };
+        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
+            AufnahmeZeit = req.AufnahmeZeit, Breite = req.Breite is { } br ? Math.Round(br, 6) : null, Laenge = req.Laenge is { } la ? Math.Round(la, 6) : null };
         db.BootEreignisse.Add(e);
         if (daten is not null)
         {
@@ -456,6 +469,19 @@ public static class BootAkte
 
         await db.SaveChangesAsync(ct);
         return Results.Ok(await HistorieAsync(db, user, z, ct));
+    }
+
+    /// <summary>53,5402 / 8,5763 → „53°32,41′ N 8°34,58′ E“ (nautische Schreibweise).</summary>
+    internal static string PositionText(double breite, double laenge)
+    {
+        static string Teil(double w, string plus, string minus)
+        {
+            var a = Math.Abs(w);
+            var g = Math.Floor(a);
+            return $"{g:0}°{((a - g) * 60).ToString("0.00", De)}′ {(w >= 0 ? plus : minus)}";
+        }
+
+        return $"{Teil(breite, "N", "S")} {Teil(laenge, "E", "W")}";
     }
 
     private static async Task<List<HistorieZeile>> HistorieAsync(VereinDbContext db, ClaimsPrincipal user, Zugriff z, CancellationToken ct)
@@ -480,7 +506,7 @@ public static class BootAkte
                 _ => false,
             };
             return new HistorieZeile(x.e.Id, x.e.Zeit, x.e.Art, x.e.Text, eigener ? "Du" : x.Name, eigener, loeschen, x.e.SchadenId,
-                x.e.Art == BootEreignisArt.Logbuch && x.e.Oeffentlich, x.Anhang);
+                x.e.Art == BootEreignisArt.Logbuch && x.e.Oeffentlich, x.Anhang, x.e.AufnahmeZeit, x.e.Breite, x.e.Laenge);
         }).ToList();
     }
 

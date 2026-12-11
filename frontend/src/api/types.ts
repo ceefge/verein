@@ -704,6 +704,10 @@ export interface BootHistorieZeile {
   oeffentlich: boolean;
   /** MIME-Typ des Anhangs (Foto/PDF) oder null. */
   anhang: string | null;
+  /** Nur Logbuch: Aufnahmezeit und Position des Fotos (aus den Bilddaten übernommen). */
+  aufnahmeZeit: string | null;
+  breite: number | null;
+  laenge: number | null;
 }
 
 export interface Befund {
@@ -1127,6 +1131,9 @@ export interface KommentarFeed {
   /** Öffentlicher Logbucheintrag (thema „logbuch:{bootId}“): Bootsname und ggf. MIME-Typ des Anhangs. */
   boot: string | null;
   anhang: string | null;
+  aufnahmeZeit: string | null;
+  breite: number | null;
+  laenge: number | null;
 }
 
 /** Änderungshistorie aus git (Hilfe → Änderungshistorie). */

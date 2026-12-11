@@ -10,6 +10,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
+import { kartenLink, positionText } from '@/exif';
 
 /**
  * Chat: Kanalliste mit den Pseudo-Kanälen [K] (Kommentare zu Menüpunkten) und [L] (öffentliche Logbucheinträge der Boote),
@@ -477,6 +478,11 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <div v-if="istLogbuch(z)" class="small muted">im Logbuch „{{ z.boot }}“</div>
               <div v-else class="small muted">{{ z.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(z.thema) }}“</div>
               <div v-if="z.text" class="text">{{ z.text }}</div>
+              <div v-if="z.aufnahmeZeit || z.breite !== null" class="small muted">
+                <template v-if="z.aufnahmeZeit">📷 {{ fmtDatum(z.aufnahmeZeit) }} {{ fmtZeit(z.aufnahmeZeit) }} </template>
+                <a v-if="z.breite !== null && z.laenge !== null" :href="kartenLink(z.breite, z.laenge)" target="_blank" rel="noopener"
+                  @click.stop>📍 {{ positionText(z.breite, z.laenge) }}</a>
+              </div>
               <img v-if="logbuchFotos.get(z.id)" :src="logbuchFotos.get(z.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
               <button v-else-if="z.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(z)">📎 PDF ansehen</button>
             </div>
@@ -519,6 +525,11 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <div v-if="istLogbuch(e.f)" class="small muted">im Logbuch „{{ e.f.boot }}“</div>
               <div v-else class="small muted">{{ e.f.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(e.f.thema) }}“</div>
               <div v-if="e.f.text" class="text">{{ e.f.text }}</div>
+              <div v-if="e.f.aufnahmeZeit || e.f.breite !== null" class="small muted">
+                <template v-if="e.f.aufnahmeZeit">📷 {{ fmtDatum(e.f.aufnahmeZeit) }} {{ fmtZeit(e.f.aufnahmeZeit) }} </template>
+                <a v-if="e.f.breite !== null && e.f.laenge !== null" :href="kartenLink(e.f.breite, e.f.laenge)" target="_blank" rel="noopener"
+                  @click.stop>📍 {{ positionText(e.f.breite, e.f.laenge) }}</a>
+              </div>
               <img v-if="logbuchFotos.get(e.f.id)" :src="logbuchFotos.get(e.f.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
               <button v-else-if="e.f.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(e.f)">📎 PDF ansehen</button>
             </div>

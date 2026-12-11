@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { BootHistorieZeile } from '@/api/types';
 import { dateiAlsBase64 } from '@/bild';
+import { fotoDatenLesen, kartenLink, positionText, type FotoDaten } from '@/exif';
 import { BOOT_EREIGNIS } from '@/format';
 
 /**
@@ -20,7 +21,17 @@ const text = ref('');
 const laeuft = ref(false);
 const filter = ref<'alle' | 'kommentare' | 'logbuch'>('alle');
 const art = ref<'Notiz' | 'Logbuch'>('Notiz');
-const logbuch = reactive({ oeffentlich: false, datei: null as File | null });
+const logbuch = reactive({ oeffentlich: false, datei: null as File | null, foto: null as FotoDaten | null, zeitUebernehmen: true, positionUebernehmen: true });
+const fmtAufnahme = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Aufnahmezeit und GPS-Position aus dem Foto lesen, bevor es beim Verkleinern ohne Metadaten neu kodiert wird. */
+async function dateiGewaehlt(e: Event) {
+  const datei = (e.target as HTMLInputElement).files?.[0] ?? null;
+  logbuch.datei = datei;
+  logbuch.foto = datei?.type === 'image/jpeg' ? await fotoDatenLesen(datei) : null;
+  logbuch.zeitUebernehmen = true;
+  logbuch.positionUebernehmen = true;
+}
 const dateiFeld = ref<HTMLInputElement | null>(null);
 const eingabe = ref<HTMLTextAreaElement | null>(null);
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -66,12 +77,18 @@ async function senden() {
   } else {
     ok = await ausfuehren(async () => {
       const d = logbuch.datei ? await dateiAlsBase64(logbuch.datei) : null;
-      return api.bootLogbuch(props.bootId, { text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null });
+      const f = logbuch.foto;
+      const pos = f && logbuch.positionUebernehmen && f.breite !== null && f.laenge !== null;
+      return api.bootLogbuch(props.bootId, {
+        text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null,
+        aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos ? f.breite : null, laenge: pos ? f.laenge : null,
+      });
     });
   }
   if (ok) {
     text.value = '';
     logbuch.datei = null;
+    logbuch.foto = null;
     if (dateiFeld.value) dateiFeld.value.value = '';
   }
 }
@@ -136,7 +153,18 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
         <div v-if="art === 'Logbuch'" class="bh-logbuch">
           <label class="small" for="bh-datei">Anhang (Foto oder PDF, optional)</label>
           <input id="bh-datei" ref="dateiFeld" type="file" accept="image/*,application/pdf"
-            @change="logbuch.datei = ($event.target as HTMLInputElement).files?.[0] ?? null" />
+            @change="dateiGewaehlt" />
+          <div v-if="logbuch.foto && (logbuch.foto.aufnahme || logbuch.foto.breite !== null)" class="bh-fotodaten small">
+            <span class="muted">Aus dem Foto übernehmen:</span>
+            <label v-if="logbuch.foto.aufnahme" class="check"><input v-model="logbuch.zeitUebernehmen" type="checkbox" />
+              Aufnahme {{ fmtAufnahme.format(new Date(logbuch.foto.aufnahme)) }}</label>
+            <label v-if="logbuch.foto.breite !== null && logbuch.foto.laenge !== null" class="check">
+              <input v-model="logbuch.positionUebernehmen" type="checkbox" />
+              Position {{ positionText(logbuch.foto.breite, logbuch.foto.laenge) }}
+              <a :href="kartenLink(logbuch.foto.breite, logbuch.foto.laenge)" target="_blank" rel="noopener">Karte</a></label>
+          </div>
+          <p v-else-if="logbuch.datei && logbuch.datei.type.startsWith('image/')" class="small muted" style="margin: 0">
+            Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).</p>
           <label class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
             öffentlich – alle, die das Boot sehen, und im Chat unter „Logbuch [L]“</label>
         </div>
@@ -166,6 +194,11 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
               <button v-if="z.darfLoeschen" type="button" class="k-link" :disabled="laeuft" @click="loeschen(z)">Löschen</button>
             </div>
             <p v-if="z.text" class="bh-text">{{ z.text }}</p>
+            <p v-if="z.aufnahmeZeit || z.breite !== null" class="small muted bh-ort">
+              <template v-if="z.aufnahmeZeit">📷 {{ fmtAufnahme.format(new Date(z.aufnahmeZeit)) }}</template>
+              <template v-if="z.breite !== null && z.laenge !== null">
+                📍 <a :href="kartenLink(z.breite, z.laenge)" target="_blank" rel="noopener">{{ positionText(z.breite, z.laenge) }}</a></template>
+            </p>
             <button v-if="z.anhang?.startsWith('image/')" type="button" class="bh-foto" title="Foto groß ansehen" @click="fotoOeffnen(z.id)">
               <img v-if="fotos.get(z.id)" :src="fotos.get(z.id)" alt="Foto zum Logbucheintrag" />
               <span v-else class="small muted">Foto lädt …</span>
@@ -185,6 +218,8 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
 .bh-art { gap: 1rem; margin-bottom: .3rem; }
 .bh-logbuch { display: grid; gap: .3rem; margin-top: .4rem; }
 .bh-logbuch input[type=file] { max-width: 100%; }
+.bh-fotodaten { display: grid; gap: .15rem; padding: .3rem .5rem; border-left: 3px solid var(--line); }
+.bh-ort { margin: .2rem 0 0; display: flex; gap: .8rem; flex-wrap: wrap; }
 .bh-liste { list-style: none; margin: 0; padding: 0; }
 .bh-liste li { border-top: 1px solid var(--line); padding: .4rem .5rem; }
 .bh-liste li.eigen { background: var(--sky); }

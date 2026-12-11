@@ -1128,13 +1128,25 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("art");
 
+                    b.Property<DateTimeOffset?>("AufnahmeZeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aufnahme_zeit");
+
                     b.Property<Guid>("BootId")
                         .HasColumnType("uuid")
                         .HasColumnName("boot_id");
 
+                    b.Property<double?>("Breite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("breite");
+
                     b.Property<Guid?>("KontoId")
                         .HasColumnType("uuid")
                         .HasColumnName("konto_id");
+
+                    b.Property<double?>("Laenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("laenge");
 
                     b.Property<bool>("Oeffentlich")
                         .HasColumnType("boolean")
