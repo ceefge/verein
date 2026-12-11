@@ -12,7 +12,9 @@ export const useChatStore = defineStore('chat', () => {
   const kanaele = ref<Kanal[]>([]);
   const aktiverKanal = ref<string | null>(null);
   const verbunden = ref(false);
-  const ungelesen = computed(() => kanaele.value.reduce((s, k) => s + k.ungelesen, 0));
+  /** Ausgeblendete Einträge (Kanal-Ids, „kommentare“, „logbuch“) – am Konto gespeichert, zählen nicht zum Ungelesen-Zähler. */
+  const ausgeblendet = ref<string[]>([]);
+  const ungelesen = computed(() => kanaele.value.reduce((s, k) => s + (ausgeblendet.value.includes(k.id) ? 0 : k.ungelesen), 0));
 
   type Handler = (n: Nachricht) => void;
   const nachrichtHandler = new Set<Handler>();
@@ -20,7 +22,21 @@ export const useChatStore = defineStore('chat', () => {
   let hub: HubConnection | null = null;
 
   async function ladeKanaele() {
-    kanaele.value = await api.kanaele();
+    const [liste, aus] = await Promise.all([api.kanaele(), api.chatAusgeblendet().catch(() => ausgeblendet.value)]);
+    kanaele.value = liste;
+    // Früher nur im Browser gemerkt: „[K] im Chat zeigen“ aus → einmalig ans Konto übernehmen.
+    if (localStorage.getItem('verein.chat.kommentare') === '0' && !aus.includes('kommentare')) {
+      ausgeblendet.value = await api.chatAusgeblendetSpeichern([...aus, 'kommentare']).catch(() => [...aus, 'kommentare']);
+    } else {
+      ausgeblendet.value = aus;
+    }
+    localStorage.removeItem('verein.chat.kommentare');
+  }
+
+  async function sichtbarSetzen(id: string, sichtbar: boolean) {
+    const neu = sichtbar ? ausgeblendet.value.filter((x) => x !== id) : [...new Set([...ausgeblendet.value, id])];
+    ausgeblendet.value = neu;
+    ausgeblendet.value = await api.chatAusgeblendetSpeichern(neu);
   }
 
   function onNachricht(h: Handler) {
@@ -73,6 +89,7 @@ export const useChatStore = defineStore('chat', () => {
     await hub?.stop();
     hub = null;
     kanaele.value = [];
+    ausgeblendet.value = [];
     verbunden.value = false;
   }
 
@@ -82,5 +99,5 @@ export const useChatStore = defineStore('chat', () => {
     void api.gelesen(kanalId, nachrichtId).catch(() => {});
   }
 
-  return { kanaele, aktiverKanal, verbunden, ungelesen, ladeKanaele, onNachricht, onGeloescht, verbinden, trennen, alsGelesen };
+  return { kanaele, aktiverKanal, verbunden, ausgeblendet, ungelesen, ladeKanaele, sichtbarSetzen, onNachricht, onGeloescht, verbinden, trennen, alsGelesen };
 });

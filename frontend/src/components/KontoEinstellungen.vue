@@ -76,7 +76,7 @@ async function speichern() {
       <label class="check">
         <input v-model="f.logbuchPrivat" type="checkbox" />
         <span><strong>Neue Logbucheinträge zunächst privat</strong> – nur du siehst sie. Jeden Eintrag kannst du einzeln öffentlich machen;
-          dann sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Kommentare“.</span>
+          dann sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Logbuch [L]“.</span>
       </label>
     </template>
 

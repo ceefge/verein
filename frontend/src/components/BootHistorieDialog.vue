@@ -7,7 +7,7 @@ import { BOOT_EREIGNIS } from '@/format';
 
 /**
  * [K] eines Bootes: die Historie (Änderungen, Plätze, Bootsleute, Schäden) mit freien Einträgen als Kommentare und
- * dem Logbuch (eigene Einträge mit Foto/PDF; privat oder öffentlich, öffentliche erscheinen auch im Chat unter „Kommentare“).
+ * dem Logbuch (eigene Einträge mit Foto/PDF; privat oder öffentlich, öffentliche erscheinen auch im Chat unter „Logbuch [L]“).
  * Gibt die neue Anzahl sichtbarer freier Einträge über „anzahl“ zurück.
  */
 const props = defineProps<{ bootId: string; titel: string }>();
@@ -138,7 +138,7 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
           <input id="bh-datei" ref="dateiFeld" type="file" accept="image/*,application/pdf"
             @change="logbuch.datei = ($event.target as HTMLInputElement).files?.[0] ?? null" />
           <label class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
-            öffentlich – alle, die das Boot sehen, und im Chat unter „Kommentare“</label>
+            öffentlich – alle, die das Boot sehen, und im Chat unter „Logbuch [L]“</label>
         </div>
         <div class="row" style="margin: .4rem 0 .6rem">
           <button type="button" class="btn small" :disabled="!kannSenden" @click="senden">

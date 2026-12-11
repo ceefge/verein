@@ -1997,6 +1997,11 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<List<string>>("ChatAusgeblendet")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("chat_ausgeblendet");
+
                     b.Property<string>("ChatMail")
                         .IsRequired()
                         .HasMaxLength(20)

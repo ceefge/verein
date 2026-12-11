@@ -43,6 +43,9 @@ public sealed class Konto
     /// <summary>Tag der letzten täglichen Zusammenfassung.</summary>
     public DateOnly? ChatMailLetzterTag { get; set; }
 
+    /// <summary>Im Chat ausgeblendete Einträge: Kanal-Ids und die Pseudo-Kanäle „kommentare“ und „logbuch“.</summary>
+    public List<string> ChatAusgeblendet { get; set; } = [];
+
     /// <summary>Voreinstellung für <see cref="TidenHafen"/>.</summary>
     public const string StandardTidenHafen = "bremen_weserwehr";
 

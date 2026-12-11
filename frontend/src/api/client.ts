@@ -180,6 +180,9 @@ export const api = {
   abmelden: (id: string) => json<void>('DELETE', `/api/events/${id}/anmeldung`),
 
   kanaele: () => json<Kanal[]>('GET', '/api/chat/kanaele'),
+  chatMischung: (kanaele: string[], vor?: string) => json<Nachricht[]>('GET', `/api/chat/mischung${qsListe({ kanaele, vor })}`),
+  chatAusgeblendet: () => json<string[]>('GET', '/api/chat/ausgeblendet'),
+  chatAusgeblendetSpeichern: (eintraege: string[]) => json<string[]>('PUT', '/api/chat/ausgeblendet', { eintraege }),
   nachrichten: (kanalId: string, vor?: string) => json<Nachricht[]>('GET', `/api/chat/kanaele/${kanalId}/nachrichten${qs({ vor })}`),
   senden: (kanalId: string, text: string) => json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text }),
   gelesen: (kanalId: string, nachrichtId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/gelesen`, { nachrichtId }),
@@ -382,7 +385,7 @@ export const api = {
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),
-  kommentareAlle: (anzahl?: number) => json<KommentarFeed[]>('GET', `/api/kommentare/alle${qs({ anzahl })}`),
+  kommentareAlle: (anzahl?: number, quelle?: 'kommentare' | 'logbuch') => json<KommentarFeed[]>('GET', `/api/kommentare/alle${qs({ anzahl, quelle })}`),
   kommentarSchreiben: (thema: string, text: string, elternId?: string) => json<KommentarThema>('POST', '/api/kommentare', { thema, text, elternId: elternId ?? null }),
   kommentarAendern: (id: string, text: string) => json<KommentarThema>('PUT', `/api/kommentare/${id}`, { text }),
   kommentarLoeschen: (id: string) => json<KommentarThema>('DELETE', `/api/kommentare/${id}`),

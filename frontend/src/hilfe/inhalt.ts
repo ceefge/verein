@@ -66,7 +66,9 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
-          'In der Kanalliste steht auch „Kommentare“ – eingereiht nach dem Zeitpunkt des letzten Kommentars zwischen den Kanälen, mit der Zahl neuer Kommentare. Dort laufen alle Kommentare aus den [K]-Symbolen der Menüpunkte im Zeitablauf ein, älteste oben, jeweils mit dem Menüpunkt, zu dem sie gehören; ein Klick öffnet das Gespräch zum Antworten. Unter der Kanalliste blendest du das mit „[K]-Kommentare im Chat zeigen“ für dich ein oder aus.',
+          'In der Kanalliste stehen auch „Kommentare [K]“ (alle Kommentare aus den [K]-Symbolen der Menüpunkte) und „Logbuch [L]“ (öffentliche Logbucheinträge der Boote) – wie Kanäle nach dem letzten Eintrag eingereiht, mit der Zahl neuer Einträge. Ein Klick auf einen Kommentar öffnet das Gespräch zum Antworten, ein Logbucheintrag führt zum Boot.',
+          '„Kanäle wählen“ über der Liste: Häkchen weg blendet einen Kanal (auch [K] oder [L]) aus – er verschwindet aus der Liste und zählt nicht mehr zu den ungelesenen Nachrichten. Die Auswahl gilt für dein Konto auf allen Geräten; „Fertig“ schließt sie.',
+          '„Alle gewählten“ ganz oben ist die Mischsicht: alle eingeblendeten Kanäle samt [K] und [L] in einer Liste, zeitlich geordnet; jeder Eintrag zeigt, woher er kommt. Ein Tipp darauf öffnet den Kanal bzw. das Gespräch zum Antworten. Was die Mischsicht zeigt, gilt als gelesen.',
           'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
         ],
       },
@@ -112,7 +114,7 @@ export const hilfe: HilfeAbschnitt[] = [
           'Unter Boote → „Haftpflicht der Lieger prüfen und erinnern“ (auch in der Verwaltung) stehen alle Hafenlieger (oder Winterlager) mit Stand: kein Nachweis, wartet auf Prüfung, abgelehnt, abgelaufen oder gültig bis. Der Filter zeigt z. B. „ohne gültigen Nachweis“ oder „läuft in 30 Tagen ab“. Boote ankreuzen oder „Alle ausstehenden auswählen“, dann per Chat (Direktnachricht von dir) oder Mail erinnern – mit Standardtext je nach Stand oder eigenem Text ({vorname} und {boot} werden ersetzt). Ohne Konto ist kein Chat möglich, ohne Mailadresse keine Mail. Wann zuletzt erinnert wurde, steht in der Liste und in der Bootshistorie.',
           'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
           'Mit „PDF“ neben „Bearbeiten“ entsteht die Bootsakte zum Ausdrucken. Ankreuzen, was hinein soll: Stammdaten, Historie, Bilder und – für Eigner und Prüfer – die Haftpflicht mit der aktuellen Police. Ein Foto der Police wird abgebildet, eine PDF-Police als weitere Seiten angehängt.',
-          'Logbuch: Im [K] bzw. unter „Historie & Kommentare“ „Logbuch“ wählen – eigener Eintrag mit Text und optional Foto oder PDF. Neue Einträge sind zunächst privat (nur du siehst sie; änderbar im Profil unter Einstellungen). Mit „öffentlich machen“ sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Kommentare“; „privat stellen“ nimmt ihn wieder heraus.',
+          'Logbuch: Im [K] bzw. unter „Historie & Kommentare“ „Logbuch“ wählen – eigener Eintrag mit Text und optional Foto oder PDF. Neue Einträge sind zunächst privat (nur du siehst sie; änderbar im Profil unter Einstellungen). Mit „öffentlich machen“ sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Logbuch [L]“; „privat stellen“ nimmt ihn wieder heraus.',
         ],
       },
       {

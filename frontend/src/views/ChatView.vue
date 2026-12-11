@@ -11,6 +11,11 @@ import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
 
+/**
+ * Chat: Kanalliste mit den Pseudo-Kanälen [K] (Kommentare zu Menüpunkten) und [L] (öffentliche Logbucheinträge der Boote),
+ * eingereiht nach letzter Aktivität. Jeder blendet Einträge über „Kanäle wählen“ ein oder aus (am Konto gespeichert);
+ * „Alle gewählten“ zeigt alle eingeblendeten Kanäle zusammen in zeitlicher Folge.
+ */
 const props = defineProps<{ kanalId?: string }>();
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -30,55 +35,84 @@ const treffer = ref<Person[]>([]);
 const zeigeSuche = ref(false);
 
 const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
+const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System' };
 
-/** Pseudo-Kanal „Kommentare“: alle [K]-Kommentare im Zeitablauf, älteste oben wie im Chat.
- *  Steht nach letzter Aktivität zwischen den Kanälen; jeder blendet ihn für sich ein oder aus (im Browser gemerkt). */
+// ---------- Pseudo-Kanäle [K] und [L] ----------
 const KOMMENTARE = 'kommentare';
-const kommentareImChat = ref(localStorage.getItem('verein.chat.kommentare') !== '0');
-const gesehenSeit = ref(localStorage.getItem('verein.chat.kommentare.gesehen') ?? '');
-const neueste = ref<KommentarFeed[]>([]);
-const kommentarKopf = computed(() => neueste.value[0] ?? null);
-const kommentareUngelesen = computed(() => neueste.value.filter((z) => !z.eigener && z.erstelltAm > gesehenSeit.value).length);
+const LOGBUCH = 'logbuch';
+const ALLE = 'alle';
+type Pseudo = typeof KOMMENTARE | typeof LOGBUCH;
+const PSEUDO: Record<Pseudo, { name: string; kurz: string; leer: string }> = {
+  kommentare: { name: 'Kommentare', kurz: '[K]', leer: 'Kommentare zu den Menüpunkten' },
+  logbuch: { name: 'Logbuch', kurz: '[L]', leer: 'Öffentliche Logbucheinträge der Boote' },
+};
+const istPseudo = (id: string | undefined): id is Pseudo => id === KOMMENTARE || id === LOGBUCH;
+const sichtbar = (id: string) => !chat.ausgeblendet.includes(id);
 
-async function kommentarVorschauLaden() {
-  if (!kommentareImChat.value) return;
-  neueste.value = await api.kommentareAlle(50).catch(() => []);
-  // Beim ersten Mal nicht alle alten als neu zählen.
-  if (!gesehenSeit.value && neueste.value[0]) kommentareGesehen();
-}
+/** Neueste Einträge je Pseudo-Kanal (für Vorschau, Einreihung und Ungelesen-Zähler), neueste zuerst. */
+const neueste = ref<Record<Pseudo, KommentarFeed[]>>({ kommentare: [], logbuch: [] });
+const gesehenSeit = ref<Record<Pseudo, string>>({
+  kommentare: localStorage.getItem('verein.chat.kommentare.gesehen') ?? '',
+  logbuch: localStorage.getItem('verein.chat.logbuch.gesehen') ?? '',
+});
+const pseudoUngelesen = (p: Pseudo) => neueste.value[p].filter((z) => !z.eigener && z.erstelltAm > gesehenSeit.value[p]).length;
 
-function kommentareGesehen() {
-  const t = neueste.value[0]?.erstelltAm ?? kommentare.value.at(-1)?.erstelltAm ?? new Date().toISOString();
-  if (t > gesehenSeit.value) {
-    gesehenSeit.value = t;
-    localStorage.setItem('verein.chat.kommentare.gesehen', t);
+async function vorschauLaden() {
+  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) {
+    if (!sichtbar(p)) continue;
+    neueste.value[p] = await api.kommentareAlle(50, p).catch(() => []);
+    // Beim ersten Mal nicht alle alten als neu zählen.
+    if (!gesehenSeit.value[p]) gesehenMarkieren(p);
   }
 }
 
-watch(kommentareImChat, async (an) => {
-  localStorage.setItem('verein.chat.kommentare', an ? '1' : '0');
-  if (an) await kommentarVorschauLaden();
-  else if (props.kanalId === KOMMENTARE) await router.push('/chat');
-});
+function gesehenMarkieren(p: Pseudo, zeit?: string) {
+  const t = zeit ?? neueste.value[p][0]?.erstelltAm ?? new Date().toISOString();
+  if (t > gesehenSeit.value[p]) {
+    gesehenSeit.value[p] = t;
+    localStorage.setItem(`verein.chat.${p}.gesehen`, t);
+  }
+}
 
-/** Kanalliste mit eingereihtem Eintrag „Kommentare“: Vereinskanal bleibt oben, danach nach letzter Aktivität. */
-type ListenEintrag = { art: 'kanal'; kanal: Kanal } | { art: 'kommentare' };
+// ---------- Kanalliste, Ein-/Ausblenden ----------
+const waehlen = ref(false);
+type ListenEintrag = { art: 'kanal'; id: string; kanal: Kanal } | { art: 'pseudo'; id: Pseudo };
+/** Vereinskanal bleibt oben, danach nach letzter Aktivität; [K]/[L] nach ihrem neuesten Eintrag eingereiht. */
 const kanalListe = computed<ListenEintrag[]>(() => {
-  const liste: ListenEintrag[] = chat.kanaele.map((k) => ({ art: 'kanal', kanal: k }));
-  if (!kommentareImChat.value) return liste;
-  const zeit = kommentarKopf.value?.erstelltAm ?? '';
-  let i = liste.findIndex((e) => e.art === 'kanal' && e.kanal.art !== 'Verein' && (e.kanal.letzteZeit ?? '') < zeit);
-  if (i < 0) i = liste.length;
-  liste.splice(i, 0, { art: 'kommentare' });
-  return liste;
+  const liste: ListenEintrag[] = chat.kanaele.map((k) => ({ art: 'kanal', id: k.id, kanal: k }));
+  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) {
+    const zeit = neueste.value[p][0]?.erstelltAm ?? '';
+    let i = liste.findIndex((e) => e.art === 'kanal' && e.kanal.art !== 'Verein' && (e.kanal.letzteZeit ?? '') < zeit);
+    if (i < 0) i = liste.length;
+    liste.splice(i, 0, { art: 'pseudo', id: p });
+  }
+  return waehlen.value ? liste : liste.filter((e) => sichtbar(e.id));
 });
-const kommentarAnsicht = computed(() => props.kanalId === KOMMENTARE);
-const kommentare = ref<KommentarFeed[]>([]);
+const anzahlAusgeblendet = computed(() =>
+  chat.ausgeblendet.filter((id) => istPseudo(id) || chat.kanaele.some((k) => k.id === id)).length);
+const sichtbareKanaele = computed(() => chat.kanaele.filter((k) => sichtbar(k.id)));
+const alleUngelesen = computed(() => sichtbareKanaele.value.reduce((s, k) => s + k.ungelesen, 0)
+  + (sichtbar(KOMMENTARE) ? pseudoUngelesen(KOMMENTARE) : 0) + (sichtbar(LOGBUCH) ? pseudoUngelesen(LOGBUCH) : 0));
+
+async function umschalten(id: string, an: boolean) {
+  try {
+    await chat.sichtbarSetzen(id, an);
+    if (an && istPseudo(id)) await vorschauLaden();
+    if (!an && id === props.kanalId && istPseudo(id)) await router.push('/chat');
+    if (props.kanalId === ALLE) await mischungLaden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+// ---------- Feed-Ansicht [K] bzw. [L] ----------
+const pseudoAnsicht = computed<Pseudo | null>(() => (istPseudo(props.kanalId) ? props.kanalId : null));
+const feed = ref<KommentarFeed[]>([]);
 const kommentarOffen = ref<{ thema: string; titel: string } | null>(null);
 const kommentarTitel = (thema: string) => (thema.startsWith('seite:') ? hilfeAbschnitt(thema.slice(6))?.titel ?? thema : thema);
 const istLogbuch = (z: KommentarFeed) => z.thema.startsWith('logbuch:');
 
-function kommentarOeffnen(z: KommentarFeed) {
+function feedOeffnen(z: KommentarFeed) {
   if (istLogbuch(z)) {
     if (auth.hat('boote.lesen') || z.eigener) void router.push(`/boote/${z.thema.slice(8)}`);
     return;
@@ -86,10 +120,10 @@ function kommentarOeffnen(z: KommentarFeed) {
   kommentarOffen.value = { thema: z.thema, titel: kommentarTitel(z.thema) };
 }
 
-/** Fotos öffentlicher Logbucheinträge im Feed (Objekt-URLs, einmal je Eintrag geladen). */
+/** Fotos öffentlicher Logbucheinträge (Objekt-URLs, einmal je Eintrag geladen). */
 const logbuchFotos = ref(new Map<string, string>());
-function logbuchFotosLaden() {
-  for (const z of kommentare.value) {
+function logbuchFotosLaden(zeilen: KommentarFeed[]) {
+  for (const z of zeilen) {
     if (istLogbuch(z) && z.anhang?.startsWith('image/') && !logbuchFotos.value.has(z.id)) {
       logbuchFotos.value.set(z.id, '');
       api.bootLogbuchAnhang(z.id).then((b) => logbuchFotos.value.set(z.id, URL.createObjectURL(b))).catch(() => { /* ohne Foto */ });
@@ -108,25 +142,102 @@ async function logbuchPdf(z: KommentarFeed) {
   }
 }
 
-async function kommentareLaden(runter = true) {
+async function feedLaden(runter = true) {
+  const p = pseudoAnsicht.value;
+  if (!p) return;
   try {
-    kommentare.value = (await api.kommentareAlle()).slice().reverse();
-    neueste.value = kommentare.value.slice(-50).reverse();
-    logbuchFotosLaden();
-    kommentareGesehen();
+    feed.value = (await api.kommentareAlle(200, p)).slice().reverse();
+    neueste.value[p] = feed.value.slice(-50).reverse();
+    logbuchFotosLaden(feed.value);
+    gesehenMarkieren(p);
     if (runter) await nachUnten();
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
 
-function kommentarNeuerTag(i: number): boolean {
-  const a = kommentare.value[i - 1];
-  const b = kommentare.value[i];
+function feedNeuerTag(i: number): boolean {
+  const a = feed.value[i - 1];
+  const b = feed.value[i];
   return !!b && (!a || fmtDatum(a.erstelltAm) !== fmtDatum(b.erstelltAm));
 }
-const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System' };
 
+// ---------- Mischsicht „Alle gewählten“ ----------
+type MischEintrag = { art: 'n'; id: string; zeit: string; n: Nachricht } | { art: 'f'; id: string; zeit: string; f: KommentarFeed };
+const mischAnsicht = computed(() => props.kanalId === ALLE);
+const misch = ref<MischEintrag[]>([]);
+const mischAeltere = ref(true);
+const kanalName = (id: string) => chat.kanaele.find((k) => k.id === id)?.name ?? 'Kanal';
+
+function mischSortieren(liste: MischEintrag[]) {
+  return liste.sort((a, b) => (a.zeit < b.zeit ? -1 : a.zeit > b.zeit ? 1 : a.id < b.id ? -1 : 1));
+}
+
+async function mischungLaden() {
+  try {
+    const ids = sichtbareKanaele.value.map((k) => k.id);
+    const [ns, ks, ls] = await Promise.all([
+      ids.length ? api.chatMischung(ids) : Promise.resolve([] as Nachricht[]),
+      sichtbar(KOMMENTARE) ? api.kommentareAlle(100, KOMMENTARE) : Promise.resolve([] as KommentarFeed[]),
+      sichtbar(LOGBUCH) ? api.kommentareAlle(100, LOGBUCH) : Promise.resolve([] as KommentarFeed[]),
+    ]);
+    mischAeltere.value = ns.length >= 100;
+    // Kommentare/Logbuch nur so weit zurück wie die geladenen Nachrichten (ältere kommen beim Hochscrollen nicht nach).
+    const grenze = mischAeltere.value ? ns[0]?.erstellt ?? '' : '';
+    const feeds = [...ks, ...ls].filter((f) => f.erstelltAm >= grenze);
+    misch.value = mischSortieren([
+      ...ns.map((n): MischEintrag => ({ art: 'n', id: n.id, zeit: n.erstellt, n })),
+      ...feeds.map((f): MischEintrag => ({ art: 'f', id: f.id, zeit: f.erstelltAm, f })),
+    ]);
+    if (ks.length) neueste.value.kommentare = ks.slice(0, 50);
+    if (ls.length) neueste.value.logbuch = ls.slice(0, 50);
+    logbuchFotosLaden(ls);
+    await nachUnten();
+    mischGelesen();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+async function mischAeltereLaden() {
+  const erste = misch.value.find((e) => e.art === 'n');
+  if (!erste || laedt.value || !mischAeltere.value) return;
+  laedt.value = true;
+  const el = verlauf.value;
+  const hoeheVorher = el?.scrollHeight ?? 0;
+  try {
+    const aeltere = await api.chatMischung(sichtbareKanaele.value.map((k) => k.id), erste.id);
+    mischAeltere.value = aeltere.length >= 100;
+    misch.value = mischSortieren([...aeltere.map((n): MischEintrag => ({ art: 'n', id: n.id, zeit: n.erstellt, n })), ...misch.value]);
+    await nextTick();
+    if (el) el.scrollTop = el.scrollHeight - hoeheVorher;
+  } finally {
+    laedt.value = false;
+  }
+}
+
+/** Was die Mischsicht zeigt, gilt als gelesen: je Kanal bis zur letzten Nachricht, [K]/[L] bis zum neuesten Eintrag. */
+function mischGelesen() {
+  const letzte = new Map<string, string>();
+  for (const e of misch.value) if (e.art === 'n') letzte.set(e.n.kanalId, e.n.id);
+  for (const [kid, nid] of letzte) {
+    if (chat.kanaele.find((k) => k.id === kid)?.ungelesen) chat.alsGelesen(kid, nid);
+  }
+  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) if (sichtbar(p)) gesehenMarkieren(p);
+}
+
+function mischOeffnen(e: MischEintrag) {
+  if (e.art === 'n') void router.push(`/chat/${e.n.kanalId}`);
+  else feedOeffnen(e.f);
+}
+
+function mischNeuerTag(i: number): boolean {
+  const a = misch.value[i - 1];
+  const b = misch.value[i];
+  return !!b && (!a || fmtDatum(a.zeit) !== fmtDatum(b.zeit));
+}
+
+// ---------- Kanal ----------
 function amEnde(): boolean {
   const el = verlauf.value;
   return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -145,17 +256,16 @@ function gelesen() {
 async function oeffnen() {
   chat.aktiverKanal = props.kanalId ?? null;
   nachrichten.value = [];
+  feed.value = [];
+  misch.value = [];
   mitglieder.value = [];
   zeigeMitglieder.value = false;
   fehler.value = '';
   if (!props.kanalId) return;
-  if (kommentarAnsicht.value) {
+  if (pseudoAnsicht.value || mischAnsicht.value) {
     chat.aktiverKanal = null;
-    if (!kommentareImChat.value) {
-      await router.replace('/chat');
-      return;
-    }
-    await kommentareLaden();
+    if (mischAnsicht.value) await mischungLaden();
+    else await feedLaden();
     return;
   }
   try {
@@ -186,7 +296,9 @@ async function aeltereLaden() {
 }
 
 function beimScrollen() {
-  if (verlauf.value && verlauf.value.scrollTop < 60) void aeltereLaden();
+  if (!verlauf.value || verlauf.value.scrollTop >= 60) return;
+  if (mischAnsicht.value) void mischAeltereLaden();
+  else void aeltereLaden();
 }
 
 async function senden() {
@@ -246,6 +358,14 @@ function neuerTag(i: number): boolean {
 const abmelden: Array<() => void> = [];
 onMounted(() => {
   abmelden.push(chat.onNachricht(async (n) => {
+    if (mischAnsicht.value) {
+      if (!sichtbar(n.kanalId) || misch.value.some((e) => e.id === n.id)) return;
+      const unten = amEnde();
+      misch.value.push({ art: 'n', id: n.id, zeit: n.erstellt, n });
+      if (unten || n.kontoId === auth.konto?.id) await nachUnten();
+      if (document.visibilityState === 'visible') chat.alsGelesen(n.kanalId, n.id);
+      return;
+    }
     if (n.kanalId !== props.kanalId || nachrichten.value.some((x) => x.id === n.id)) return;
     const unten = amEnde();
     nachrichten.value.push(n);
@@ -253,14 +373,14 @@ onMounted(() => {
     if (document.visibilityState === 'visible') gelesen();
   }));
   abmelden.push(chat.onGeloescht((x) => {
-    const n = nachrichten.value.find((m) => m.id === x.id);
+    const n = nachrichten.value.find((m) => m.id === x.id)
+      ?? misch.value.flatMap((e) => (e.art === 'n' && e.n.id === x.id ? [e.n] : []))[0];
     if (n) {
       n.geloescht = true;
       n.text = '';
     }
   }));
-  void chat.ladeKanaele();
-  void kommentarVorschauLaden();
+  void chat.ladeKanaele().then(vorschauLaden);
 });
 onUnmounted(() => {
   abmelden.forEach((f) => f());
@@ -285,56 +405,72 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
         </ul>
       </div>
       <p v-if="!chat.verbunden" class="small muted">⚠ Keine Live-Verbindung – Nachrichten werden beim Öffnen geladen.</p>
+      <div class="row waehlen-kopf">
+        <button class="link small" type="button" :aria-pressed="waehlen" @click="waehlen = !waehlen">
+          {{ waehlen ? 'Fertig' : 'Kanäle wählen' }}</button>
+        <span v-if="!waehlen && anzahlAusgeblendet" class="small muted">{{ anzahlAusgeblendet }} ausgeblendet</span>
+        <span v-if="waehlen" class="small muted">Häkchen = in Liste und „Alle gewählten“</span>
+      </div>
       <ul class="liste">
-        <template v-for="e in kanalListe" :key="e.art === 'kanal' ? e.kanal.id : KOMMENTARE">
-        <li v-if="e.art === 'kommentare'" :class="{ aktiv: kommentarAnsicht }">
-          <RouterLink :to="`/chat/${KOMMENTARE}`" class="kanal-link">
+        <li v-if="!waehlen" :class="{ aktiv: mischAnsicht }">
+          <RouterLink :to="`/chat/${ALLE}`" class="kanal-link">
             <span class="row" style="gap: .4rem">
-              <strong>Kommentare</strong>
-              <span class="tag" style="margin: 0">[K]</span>
+              <strong>Alle gewählten</strong>
+              <span class="tag" style="margin: 0">Mischsicht</span>
               <span class="spacer"></span>
-              <span v-if="kommentareUngelesen" class="badge">{{ kommentareUngelesen }}</span>
+              <span v-if="alleUngelesen" class="badge">{{ alleUngelesen }}</span>
             </span>
-            <span class="small muted vorschau">
-              <template v-if="kommentarKopf">{{ fmtRelativ(kommentarKopf.erstelltAm) }} · {{ kommentarKopf.autor }}: {{ kommentarKopf.text }}</template>
-              <template v-else>Kommentare zu den Menüpunkten</template>
-            </span>
+            <span class="small muted vorschau">Alle eingeblendeten Kanäle in zeitlicher Folge</span>
           </RouterLink>
         </li>
-        <li v-else-if="e.art === 'kanal'" v-for="k in [e.kanal]" :key="k.id" :class="{ aktiv: k.id === kanalId }">
-          <RouterLink :to="`/chat/${k.id}`" class="kanal-link">
-            <span class="row" style="gap: .4rem">
-              <strong>{{ k.name }}</strong>
-              <span class="tag" style="margin: 0">{{ ARTEN[k.art] }}</span>
-              <span class="spacer"></span>
-              <span v-if="k.ungelesen" class="badge">{{ k.ungelesen }}</span>
-            </span>
-            <span v-if="k.letzteNachricht" class="small muted vorschau">
-              {{ k.letzteZeit ? fmtRelativ(k.letzteZeit) : '' }} · {{ k.letzterAutor }}: {{ k.letzteNachricht }}
-            </span>
-          </RouterLink>
+        <li v-for="e in kanalListe" :key="e.id" :class="{ aktiv: e.id === kanalId, aus: !sichtbar(e.id) }">
+          <div class="row eintrag">
+            <input v-if="waehlen" type="checkbox" :checked="sichtbar(e.id)"
+              :aria-label="`${e.art === 'kanal' ? e.kanal.name : PSEUDO[e.id].name} einblenden`"
+              @change="umschalten(e.id, ($event.target as HTMLInputElement).checked)" />
+            <RouterLink v-if="e.art === 'pseudo'" :to="`/chat/${e.id}`" class="kanal-link">
+              <span class="row" style="gap: .4rem">
+                <strong>{{ PSEUDO[e.id].name }}</strong>
+                <span class="tag" style="margin: 0">{{ PSEUDO[e.id].kurz }}</span>
+                <span class="spacer"></span>
+                <span v-if="sichtbar(e.id) && pseudoUngelesen(e.id)" class="badge">{{ pseudoUngelesen(e.id) }}</span>
+              </span>
+              <span class="small muted vorschau">
+                <template v-if="neueste[e.id][0]">{{ fmtRelativ(neueste[e.id][0]!.erstelltAm) }} · {{ neueste[e.id][0]!.autor }}:
+                  {{ neueste[e.id][0]!.text || '📷 Foto' }}</template>
+                <template v-else>{{ PSEUDO[e.id].leer }}</template>
+              </span>
+            </RouterLink>
+            <RouterLink v-else :to="`/chat/${e.kanal.id}`" class="kanal-link">
+              <span class="row" style="gap: .4rem">
+                <strong>{{ e.kanal.name }}</strong>
+                <span class="tag" style="margin: 0">{{ ARTEN[e.kanal.art] }}</span>
+                <span class="spacer"></span>
+                <span v-if="e.kanal.ungelesen && sichtbar(e.id)" class="badge">{{ e.kanal.ungelesen }}</span>
+              </span>
+              <span v-if="e.kanal.letzteNachricht" class="small muted vorschau">
+                {{ e.kanal.letzteZeit ? fmtRelativ(e.kanal.letzteZeit) : '' }} · {{ e.kanal.letzterAutor }}: {{ e.kanal.letzteNachricht }}
+              </span>
+            </RouterLink>
+          </div>
         </li>
-        </template>
       </ul>
-      <label class="check small muted" style="margin-top: .75rem">
-        <input v-model="kommentareImChat" type="checkbox" /> [K]-Kommentare im Chat zeigen
-      </label>
     </aside>
 
     <section class="verlauf-box card">
-      <template v-if="kommentarAnsicht">
+      <template v-if="pseudoAnsicht">
         <header class="row verlauf-kopf">
           <RouterLink to="/chat" class="zurueck">←</RouterLink>
-          <strong>Kommentare</strong>
+          <strong>{{ PSEUDO[pseudoAnsicht].name }}</strong> <span class="tag" style="margin: 0">{{ PSEUDO[pseudoAnsicht].kurz }}</span>
           <span class="spacer"></span>
-          <button class="link small" type="button" @click="kommentareLaden()">aktualisieren</button>
+          <button class="link small" type="button" @click="feedLaden()">aktualisieren</button>
         </header>
         <div ref="verlauf" class="verlauf">
-          <p v-if="kommentare.length >= 200" class="small muted" style="text-align: center">Die letzten 200 Kommentare</p>
-          <template v-for="(z, i) in kommentare" :key="z.id">
-            <div v-if="kommentarNeuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(z.erstelltAm) }}</div>
-            <div class="nachricht kommentar" :class="{ eigene: z.eigener, logbuch: istLogbuch(z) }" role="button" tabindex="0"
-              @click="kommentarOeffnen(z)" @keydown.enter="kommentarOeffnen(z)">
+          <p v-if="feed.length >= 200" class="small muted" style="text-align: center">Die letzten 200 Einträge</p>
+          <template v-for="(z, i) in feed" :key="z.id">
+            <div v-if="feedNeuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(z.erstelltAm) }}</div>
+            <div class="nachricht kommentar" :class="{ eigene: z.eigener }" role="button" tabindex="0"
+              @click="feedOeffnen(z)" @keydown.enter="feedOeffnen(z)">
               <div class="kopf small">
                 <PortraitKreis :name="z.autor" :konto-id="z.kontoId" :groesse="22" /> <strong>{{ z.autor }}</strong> <span class="muted">{{ fmtZeit(z.erstelltAm) }}</span>
               </div>
@@ -345,12 +481,53 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <button v-else-if="z.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(z)">📎 PDF ansehen</button>
             </div>
           </template>
-          <p v-if="kommentare.length === 0" class="muted" style="text-align: center">Noch keine Kommentare.</p>
+          <p v-if="feed.length === 0" class="muted" style="text-align: center">Noch keine Einträge.</p>
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
-        <p class="small muted eingabe">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten. Öffentliche Logbucheinträge der Boote laufen hier mit.</p>
-        <KommentarDialog v-if="kommentarOffen" :thema="kommentarOffen.thema" :titel="kommentarOffen.titel"
-          @schliessen="kommentarOffen = null; kommentareLaden(false)" />
+        <p class="small muted eingabe">
+          <template v-if="pseudoAnsicht === 'kommentare'">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten.</template>
+          <template v-else>Öffentliche Logbucheinträge der Boote. Ein Klick führt zum Boot, wenn du es sehen darfst.</template>
+        </p>
+      </template>
+      <template v-else-if="mischAnsicht">
+        <header class="row verlauf-kopf">
+          <RouterLink to="/chat" class="zurueck">←</RouterLink>
+          <strong>Alle gewählten</strong>
+          <span class="spacer"></span>
+          <button class="link small" type="button" @click="mischungLaden()">aktualisieren</button>
+        </header>
+        <div ref="verlauf" class="verlauf" @scroll="beimScrollen">
+          <template v-for="(e, i) in misch" :key="e.id">
+            <div v-if="mischNeuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(e.zeit) }}</div>
+            <div v-if="e.art === 'n'" class="nachricht kommentar" :class="{ eigene: e.n.kontoId === auth.konto?.id }" role="button" tabindex="0"
+              :title="`${kanalName(e.n.kanalId)} öffnen`" @click="mischOeffnen(e)" @keydown.enter="mischOeffnen(e)">
+              <div class="kopf small">
+                <PortraitKreis :name="e.n.autor" :konto-id="e.n.kontoId" :groesse="22" /> <strong>{{ e.n.autor }}</strong>
+                <span class="muted">{{ fmtZeit(e.n.erstellt) }}</span>
+                <span class="tag herkunft">{{ kanalName(e.n.kanalId) }}</span>
+              </div>
+              <div v-if="e.n.geloescht" class="text muted"><em>Nachricht gelöscht</em></div>
+              <div v-else class="text">{{ e.n.text }}</div>
+            </div>
+            <div v-else class="nachricht kommentar" :class="{ eigene: e.f.eigener }" role="button" tabindex="0"
+              @click="mischOeffnen(e)" @keydown.enter="mischOeffnen(e)">
+              <div class="kopf small">
+                <PortraitKreis :name="e.f.autor" :konto-id="e.f.kontoId" :groesse="22" /> <strong>{{ e.f.autor }}</strong>
+                <span class="muted">{{ fmtZeit(e.f.erstelltAm) }}</span>
+                <span class="tag herkunft">{{ istLogbuch(e.f) ? '[L]' : '[K]' }}</span>
+              </div>
+              <div v-if="istLogbuch(e.f)" class="small muted">im Logbuch „{{ e.f.boot }}“</div>
+              <div v-else class="small muted">{{ e.f.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(e.f.thema) }}“</div>
+              <div v-if="e.f.text" class="text">{{ e.f.text }}</div>
+              <img v-if="logbuchFotos.get(e.f.id)" :src="logbuchFotos.get(e.f.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
+              <button v-else-if="e.f.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(e.f)">📎 PDF ansehen</button>
+            </div>
+          </template>
+          <p v-if="misch.length === 0" class="muted" style="text-align: center">Nichts eingeblendet oder noch keine Nachrichten.</p>
+        </div>
+        <div v-if="fehler" class="alert error">{{ fehler }}</div>
+        <p class="small muted eingabe">Zum Antworten auf einen Eintrag tippen – er öffnet seinen Kanal bzw. das Gespräch.
+          Was hier erscheint, legst du mit „Kanäle wählen“ fest.</p>
       </template>
       <template v-else-if="kanal">
         <header class="row verlauf-kopf">
@@ -385,6 +562,8 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
         </form>
       </template>
       <p v-else class="muted">Wähle links einen Kanal.</p>
+      <KommentarDialog v-if="kommentarOffen" :thema="kommentarOffen.thema" :titel="kommentarOffen.titel"
+        @schliessen="kommentarOffen = null; mischAnsicht ? mischungLaden() : feedLaden(false)" />
     </section>
   </div>
 </template>
@@ -393,10 +572,15 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .chat { display: grid; grid-template-columns: 320px 1fr; gap: 1rem; height: calc(100vh - 90px); padding-bottom: 1rem; }
 .kanaele { overflow-y: auto; }
 .kanaele .card + .card { margin: 0; }
+.waehlen-kopf { gap: .6rem; margin-bottom: .3rem; flex-wrap: wrap; }
+.eintrag { gap: .4rem; flex-wrap: nowrap; align-items: center; }
+.eintrag .kanal-link { flex: 1; min-width: 0; }
+.liste > li.aus { opacity: .55; }
 .kanal-link { display: block; text-decoration: none; color: inherit; padding: .1rem .25rem; border-radius: 6px; }
 .liste > li.aktiv .kanal-link { background: var(--sky); }
 .vorschau { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .logbuch-foto { display: block; max-width: min(100%, 280px); max-height: 220px; border-radius: 6px; margin-top: .3rem; }
+.herkunft { margin: 0 0 0 auto; font-size: .72rem; }
 .verlauf-box { display: flex; flex-direction: column; min-height: 0; margin-top: 0 !important; }
 .verlauf-kopf { border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
 .zurueck { display: none; text-decoration: none; font-size: 1.3rem; }

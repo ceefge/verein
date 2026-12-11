@@ -51,11 +51,14 @@ public static partial class Kommentare
         });
 
         // Alle Kommentare, neueste zuerst (Übersicht „Kommentare“).
-        g.MapGet("/alle", async (int? anzahl, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        // quelle: „kommentare“ (nur [K]), „logbuch“ (nur öffentliche Logbucheinträge) oder leer (beides).
+        g.MapGet("/alle", async (int? anzahl, string? quelle, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();
             var n = Math.Clamp(anzahl ?? 200, 1, 500);
-            var zeilen = await db.Kommentare.AsNoTracking().OrderByDescending(k => k.ErstelltAm).Take(n)
+            var nurLogbuch = quelle == "logbuch";
+            var nurKommentare = quelle == "kommentare";
+            var zeilen = await db.Kommentare.AsNoTracking().Where(k => !nurLogbuch).OrderByDescending(k => k.ErstelltAm).Take(n)
                 .Join(db.Konten, k => k.KontoId, a => a.Id, (k, a) => new { k, a.Name }).ToListAsync(ct);
             var feed = zeilen.Select(x => new FeedZeile(x.k.Id, x.k.Thema, x.Name, x.k.KontoId == ich, x.k.ElternId != null, x.k.Text,
                 x.k.ErstelltAm, x.k.BearbeitetAm, x.k.KontoId)).ToList();
@@ -66,7 +69,7 @@ public static partial class Kommentare
                                  join a in db.Konten on e.KontoId equals a.Id
                                  join x in db.BootAnhaenge on e.Id equals x.EreignisId into xx
                                  from x in xx.DefaultIfEmpty()
-                                 where e.Art == Core.Hafen.BootEreignisArt.Logbuch && e.Oeffentlich
+                                 where !nurKommentare && e.Art == Core.Hafen.BootEreignisArt.Logbuch && e.Oeffentlich
                                  orderby e.Zeit descending
                                  select new FeedZeile(e.Id, "logbuch:" + b.Id, a.Name, e.KontoId == ich, false, e.Text, e.Zeit, null, a.Id, b.Name,
                                      x == null ? null : x.MimeTyp)).Take(n).ToListAsync(ct);

@@ -24,6 +24,8 @@ public sealed class ChatModul : IVereinModul
 
     public sealed record SendenRequest(string? Text);
 
+    public sealed record AusgeblendetRequest(List<string>? Eintraege);
+
     public sealed record GelesenRequest(Guid NachrichtId);
 
     public sealed record DirektRequest(Guid KontoId);
@@ -38,6 +40,20 @@ public sealed class ChatModul : IVereinModul
 
         group.MapGet("/kanaele", KanaeleAsync);
         group.MapGet("/kanaele/{id:guid}/nachrichten", NachrichtenAsync);
+        group.MapGet("/mischung", MischungAsync);
+
+        // Ein-/Ausblenden je Konto (gilt auf allen Geräten).
+        group.MapGet("/ausgeblendet", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+            Results.Ok(await db.Konten.Where(k => k.Id == user.KontoId()).Select(k => k.ChatAusgeblendet).FirstAsync(ct)));
+        group.MapPut("/ausgeblendet", async (AusgeblendetRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        {
+            var liste = (req.Eintraege ?? []).Where(e => e is "kommentare" or "logbuch" || Guid.TryParse(e, out _))
+                .Distinct().Take(500).ToList();
+            var k = await db.Konten.FirstAsync(x => x.Id == user.KontoId(), ct);
+            k.ChatAusgeblendet = liste;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(liste);
+        });
         group.MapPost("/kanaele/{id:guid}/nachrichten", SendenAsync);
         group.MapPost("/kanaele/{id:guid}/gelesen", GelesenAsync);
         group.MapGet("/kanaele/{id:guid}/mitglieder", async (Guid id, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
@@ -118,6 +134,27 @@ public sealed class ChatModul : IVereinModul
 
         var n = Math.Clamp(anzahl ?? 50, 1, 200);
         var q = db.Nachrichten.AsNoTracking().Where(x => x.KanalId == id);
+        if (vor is { } v)
+        {
+            q = q.Where(x => x.Id.CompareTo(v) < 0);
+        }
+
+        var seite = await q.OrderByDescending(x => x.Id).Take(n)
+            .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null))
+            .ToListAsync(ct);
+        seite.Reverse();
+        return Results.Ok(seite);
+    }
+
+    /// <summary>Mischsicht: neueste Nachrichten mehrerer Kanäle (nur solche, in denen das Konto Mitglied ist), zeitlich geordnet.</summary>
+    private static async Task<IResult> MischungAsync(Guid[]? kanaele, Guid? vor, int? anzahl, ClaimsPrincipal user, VereinDbContext db,
+        CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        var ids = (kanaele ?? []).Distinct().Take(500).ToList();
+        var n = Math.Clamp(anzahl ?? 100, 1, 300);
+        var q = db.Nachrichten.AsNoTracking()
+            .Where(x => ids.Contains(x.KanalId) && db.KanalMitglieder.Any(m => m.KanalId == x.KanalId && m.KontoId == ich));
         if (vor is { } v)
         {
             q = q.Where(x => x.Id.CompareTo(v) < 0);
