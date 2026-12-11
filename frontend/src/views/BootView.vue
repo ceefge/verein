@@ -10,6 +10,7 @@ import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
 import BootHaftpflicht from '@/components/BootHaftpflicht.vue';
+import BootAktePdf from '@/components/BootAktePdf.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { AIS_TRACKING, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -133,7 +134,10 @@ async function statusSpeichern(s: Schaden) {
       <section v-else class="card">
         <div class="row" style="justify-content: space-between">
           <h3 style="margin: 0">Bootsdaten</h3>
-          <button v-if="daten.darfBearbeiten" type="button" class="btn small secondary" @click="bearbeiten = true">Bearbeiten</button>
+          <span class="row" style="gap: .4rem">
+            <BootAktePdf :boot-id="boot.id" :name="boot.name" />
+            <button v-if="daten.darfBearbeiten" type="button" class="btn small secondary" @click="bearbeiten = true">Bearbeiten</button>
+          </span>
         </div>
         <dl class="daten">
           <dt>Typ</dt><dd>{{ boot.typ || '–' }}</dd>

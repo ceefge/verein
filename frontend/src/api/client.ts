@@ -245,6 +245,7 @@ export const api = {
   bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/boote', b),
   bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/boote/${id}`, b),
   boot: (id: string) => json<BootDetail>('GET', `/api/boote/${id}`),
+  bootAktePdf: (id: string, teile: string[]) => blob(`/api/boote/${id}/akte.pdf${qs({ teile: teile.join(',') })}`),
   bootHaftpflicht: (id: string) => json<BootHaftpflicht>('GET', `/api/boote/${id}/haftpflicht`),
   haftpflichtHochladen: (id: string, e: { versicherer: string; policennummer: string; gueltigBis: string | null; daten: string; dateiname: string }) =>
     json<{ id: string }>('POST', `/api/boote/${id}/haftpflicht`, e),

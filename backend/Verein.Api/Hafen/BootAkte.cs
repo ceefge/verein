@@ -147,6 +147,7 @@ public static class BootAkte
     public static void Map(RouteGroupBuilder g)
     {
         g.MapGet("/{id:guid}", DetailAsync);
+        g.MapGet("/{id:guid}/akte.pdf", AktePdfAsync);
         g.MapGet("/{id:guid}/historie", async (Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
             await ZugriffAsync(db, user, id, zeit.Heute, ct) is { } z ? Results.Ok(await HistorieAsync(db, user, z, ct)) : Results.NotFound());
 
@@ -223,6 +224,139 @@ public static class BootAkte
                               select new SchadenDto(s.Id, s.Titel, s.Beschreibung, s.Status, k == null ? "" : k.Name, s.GemeldetAm, s.ErledigtAm, s.Version))
             .ToListAsync(ct);
         return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten));
+    }
+
+    private static readonly Dictionary<BootEreignisArt, string> ArtText = new()
+    {
+        [BootEreignisArt.Aenderung] = "Änderung", [BootEreignisArt.Liegeplatz] = "Liegeplatz", [BootEreignisArt.Bootsleute] = "Bootsleute",
+        [BootEreignisArt.Schaden] = "Schaden", [BootEreignisArt.Notiz] = "Kommentar", [BootEreignisArt.Versicherung] = "Haftpflicht",
+    };
+
+    /// <summary>Bootsakte als PDF; <c>teile</c> = Komma-Liste aus stammdaten, historie, bilder, haftpflicht (leer = alle).</summary>
+    private static async Task<IResult> AktePdfAsync(Guid id, string? teile, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        Microsoft.Extensions.Options.IOptions<AppOptions> o, CancellationToken ct)
+    {
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        {
+            return Results.NotFound();
+        }
+
+        var gewaehlt = (teile ?? "stammdaten,historie,bilder,haftpflicht").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        DateTime Lokal(DateTimeOffset t) => TimeZoneInfo.ConvertTime(t, zeit.Zone).DateTime;
+        string Tag(DateOnly d) => d.ToString("dd.MM.yyyy", De);
+        string M(decimal d) => d.ToString("0.##", De) + " m";
+        var b = (await HafenModul.BootDtosAsync(db, db.Boote.Where(x => x.Id == id), zeit.Heute, ct))[0];
+
+        List<Dokumente.BootAktePdf.Feld>? stammdaten = null;
+        if (gewaehlt.Contains("stammdaten"))
+        {
+            var k = b.Kennung;
+            stammdaten = [new("Name", b.Name), new("Typ", b.Typ.Length > 0 ? b.Typ : "–"),
+                new("Maße", $"{M(b.Laenge)} × {M(b.Breite)}, Tiefgang {M(b.Tiefgang)}{(b.Kiel ? ", Kielboot" : ", ohne Kiel")}"),
+                new("Gewicht", b.GewichtKg is { } g ? $"{g.ToString("N0", De)} kg" : "–"), new("Kennzeichen", b.Kennzeichen.Length > 0 ? b.Kennzeichen : "–"),
+                new("Eigner", b.Vereinsboot ? Verein : b.Eigner)];
+            if (b.Bootsleute is { Count: > 0 } leute)
+            {
+                stammdaten.Add(new("Bootsleute", string.Join(", ", leute)));
+            }
+
+            stammdaten.Add(new("Platz", b.Plaetze.Count > 0 ? string.Join(", ", b.Plaetze) : b.Liegeort.Length > 0 ? b.Liegeort : "kein Vereinsplatz"));
+            if (b.Plaetze.Count > 0 && b.Liegeort.Length > 0)
+            {
+                stammdaten.Add(new("Liegeort", b.Liegeort));
+            }
+
+            stammdaten.Add(new("AIS", b.Ais ? $"vorhanden, Tracking {TrackingText(b.AisTracking)}" : "nicht vorhanden"));
+            if (k is not null)
+            {
+                void Wenn(string name, string? wert)
+                {
+                    if (!string.IsNullOrEmpty(wert))
+                    {
+                        stammdaten.Add(new(name, wert));
+                    }
+                }
+
+                Wenn("Segelnummer", k.Segelnummer);
+                Wenn("ENI", k.Eni);
+                Wenn("MMSI", k.Mmsi);
+                Wenn("Rufzeichen", k.Rufzeichen);
+                Wenn("ATIS", k.Atis);
+                Wenn("Baujahr", k.Baujahr?.ToString(De));
+                Wenn("Werft", k.Werft);
+                Wenn("Masthöhe", k.Masthoehe is { } mh ? $"{M(mh)} über Wasser" : null);
+                stammdaten.Add(new("Gasprüfung", k.GaspruefungBis is { } gb ? $"gültig bis {Tag(gb)}{(gb < zeit.Heute ? " – fällig" : "")}" : "–"));
+            }
+
+            if (b.OffeneSchaeden > 0)
+            {
+                stammdaten.Add(new("Offene Schäden", b.OffeneSchaeden.ToString(De)));
+            }
+        }
+
+        List<Dokumente.BootAktePdf.HistorieEintrag>? historie = null;
+        if (gewaehlt.Contains("historie"))
+        {
+            historie = [.. (await HistorieAsync(db, user, z, ct)).Select(h => new Dokumente.BootAktePdf.HistorieEintrag(Lokal(h.Zeit),
+                ArtText.GetValueOrDefault(h.Art, h.Art.ToString()), h.Text, h.Eigener ? "" : h.Autor))];
+        }
+
+        List<Dokumente.BootAktePdf.BildEintrag>? bilder = null;
+        if (gewaehlt.Contains("bilder"))
+        {
+            bilder = await db.Bilder.AsNoTracking().Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == id)
+                .OrderByDescending(x => x.Hauptbild).ThenBy(x => x.HochgeladenAm)
+                .Select(x => new Dokumente.BootAktePdf.BildEintrag(x.Daten, x.Unterschrift)).ToListAsync(ct);
+        }
+
+        Dokumente.BootAktePdf.Haftpflicht? haftpflicht = null;
+        byte[]? anhang = null;
+        if (gewaehlt.Contains("haftpflicht") && await Boote.Haftpflicht.ZugriffAsync(db, user, id, zeit.Heute, ct) is not null)
+        {
+            var v = await db.BootVersicherungen.AsNoTracking().Where(x => x.BootId == id).OrderByDescending(x => x.HochgeladenAm).FirstOrDefaultAsync(ct);
+            var stand = Boote.Haftpflicht.StandVon(v, zeit.Heute) switch
+            {
+                Boote.Haftpflicht.Stand.Keine => "kein Nachweis",
+                Boote.Haftpflicht.Stand.Offen => "wartet auf Prüfung",
+                Boote.Haftpflicht.Stand.Abgelehnt => "abgelehnt",
+                Boote.Haftpflicht.Stand.Abgelaufen => "abgelaufen",
+                _ => "verifiziert",
+            };
+            var angaben = new List<Dokumente.BootAktePdf.Feld>();
+            if (v is not null)
+            {
+                angaben.Add(new("Versicherer", v.Versicherer.Length > 0 ? v.Versicherer : "–"));
+                angaben.Add(new("Policennummer", v.Policennummer.Length > 0 ? v.Policennummer : "–"));
+                angaben.Add(new("Gültig bis", v.GueltigBis is { } gb ? Tag(gb) + (v.Status == VersicherungStatus.Verifiziert ? "" : " (laut Eigner)") : "–"));
+                angaben.Add(new("Hochgeladen", Lokal(v.HochgeladenAm).ToString("dd.MM.yyyy", De)));
+                if (v.GeprueftAm is { } am)
+                {
+                    var pruefer = v.GeprueftVon is { } pv ? await db.Konten.Where(x => x.Id == pv).Select(x => x.Name).FirstOrDefaultAsync(ct) : null;
+                    angaben.Add(new("Geprüft", $"{Lokal(am).ToString("dd.MM.yyyy", De)}{(pruefer is null ? "" : $" von {pruefer}")}"
+                        + (v.Bemerkung.Length > 0 ? $" – {v.Bemerkung}" : "")));
+                }
+            }
+
+            var istPdf = v?.Datei is not null && v.MimeTyp == "application/pdf";
+            anhang = istPdf ? v!.Datei : null;
+            haftpflicht = new(stand, angaben, v?.Datei is not null && !istPdf ? v.Datei : null, istPdf);
+        }
+
+        var pdf = Dokumente.BootAktePdf.Erzeugen(new(b.Name, stammdaten, historie, bilder, haftpflicht), Lokal(zeit.Jetzt), o.Value.Verein);
+        if (anhang is not null)
+        {
+            try
+            {
+                pdf = Dokumente.BootAktePdf.Anhaengen(pdf, anhang);
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or DllNotFoundException)
+            {
+                // Akte ohne Anhang ausliefern; die Police lässt sich auf der Bootsseite einzeln öffnen.
+            }
+        }
+
+        return Results.File(pdf, "application/pdf", $"Bootsakte {b.Name}.pdf");
     }
 
     private static async Task<List<HistorieZeile>> HistorieAsync(VereinDbContext db, ClaimsPrincipal user, Zugriff z, CancellationToken ct)

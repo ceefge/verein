@@ -111,6 +111,7 @@ export const hilfe: HilfeAbschnitt[] = [
           'Vorstand, Hafenwart, Geschäftsstelle und Admin prüfen den Nachweis: „Prüfen“ → „Gültig bis“ eintragen → „Verifiziert“, oder mit Begründung „Ablehnen“ (dann bitte neu hochladen). Jedes Jahr eine neue Police hochladen; frühere bleiben unter „Frühere Nachweise“ erhalten. Ungeprüfte Nachweise kannst du selbst zurückziehen.',
           'Unter Boote → „Haftpflicht der Lieger prüfen und erinnern“ (auch in der Verwaltung) stehen alle Hafenlieger (oder Winterlager) mit Stand: kein Nachweis, wartet auf Prüfung, abgelehnt, abgelaufen oder gültig bis. Der Filter zeigt z. B. „ohne gültigen Nachweis“ oder „läuft in 30 Tagen ab“. Boote ankreuzen oder „Alle ausstehenden auswählen“, dann per Chat (Direktnachricht von dir) oder Mail erinnern – mit Standardtext je nach Stand oder eigenem Text ({vorname} und {boot} werden ersetzt). Ohne Konto ist kein Chat möglich, ohne Mailadresse keine Mail. Wann zuletzt erinnert wurde, steht in der Liste und in der Bootshistorie.',
           'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
+          'Mit „PDF“ neben „Bearbeiten“ entsteht die Bootsakte zum Ausdrucken. Ankreuzen, was hinein soll: Stammdaten, Historie, Bilder und – für Eigner und Prüfer – die Haftpflicht mit der aktuellen Police. Ein Foto der Police wird abgebildet, eine PDF-Police als weitere Seiten angehängt.',
         ],
       },
       {

@@ -68,10 +68,10 @@ public static class Haftpflicht
         _ => Stand.Gueltig,
     };
 
-    private sealed record Zugriff(Core.Hafen.Boot Boot, bool Hochladen, bool Pruefen);
+    internal sealed record Zugriff(Core.Hafen.Boot Boot, bool Hochladen, bool Pruefen);
 
     /// <summary>Sehen und hochladen dürfen der Eigner, Bootsleute eines Vereinsbootes, Boote-Bearbeiter und Prüfer.</summary>
-    private static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
+    internal static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
     {
         var boot = await db.Boote.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bootId, ct);
         if (boot is null)
