@@ -53,6 +53,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Bereich> Bereiche => Set<Bereich>();
     public DbSet<Platz> Plaetze => Set<Platz>();
     public DbSet<Boot> Boote => Set<Boot>();
+    public DbSet<BootVersicherung> BootVersicherungen => Set<BootVersicherung>();
     public DbSet<Bootsmann> Bootsleute => Set<Bootsmann>();
     public DbSet<BootEreignis> BootEreignisse => Set<BootEreignis>();
     public DbSet<Schaden> Schaeden => Set<Schaden>();
@@ -517,8 +518,27 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Kennzeichen).HasMaxLength(50);
             e.Property(x => x.Liegeort).HasMaxLength(200);
             e.Property(x => x.AisTracking).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Eni).HasMaxLength(8);
+            e.Property(x => x.Mmsi).HasMaxLength(9);
+            e.Property(x => x.Rufzeichen).HasMaxLength(10);
+            e.Property(x => x.Atis).HasMaxLength(10);
+            e.Property(x => x.Segelnummer).HasMaxLength(20);
+            e.Property(x => x.Werft).HasMaxLength(100);
+            e.Property(x => x.Masthoehe).HasPrecision(5, 2);
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.EignerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<BootVersicherung>(e =>
+        {
+            e.ToTable("versicherungen", "hafen");
+            e.HasIndex(x => new { x.BootId, x.HochgeladenAm });
+            e.Property(x => x.Versicherer).HasMaxLength(100);
+            e.Property(x => x.Policennummer).HasMaxLength(50);
+            e.Property(x => x.MimeTyp).HasMaxLength(50);
+            e.Property(x => x.Dateiname).HasMaxLength(200);
+            e.Property(x => x.Bemerkung).HasMaxLength(300);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Bootsmann>(e =>
         {

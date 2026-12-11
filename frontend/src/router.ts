@@ -30,6 +30,7 @@ export const router = createRouter({
     { path: '/gruppen/:id?', redirect: (to) => `/verwaltung/gruppen${to.params.id ? `/${to.params.id}` : ''}` },
     { path: '/hafen', name: 'hafen', component: () => import('@/views/HafenView.vue'), meta: { seite: 'hafen', modul: 'hafen', recht: 'hafen.lesen' } },
     { path: '/boote', name: 'boote', component: () => import('@/views/BooteView.vue'), meta: { seite: 'boote', modul: 'boote' } },
+    { path: '/boote/haftpflicht', name: 'haftpflicht', component: () => import('@/views/HaftpflichtView.vue'), meta: { seite: 'boote', modul: 'boote', recht: 'versicherung.pruefen' } },
     { path: '/boote/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'boote', modul: 'boote' }, props: true },
     // Alte Adressen (Links in Chat und E-Mails).
     { path: '/tiden', name: 'tiden', component: () => import('@/views/TidenView.vue'), meta: { seite: 'tiden', modul: 'tiden' } },

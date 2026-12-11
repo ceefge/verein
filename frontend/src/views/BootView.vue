@@ -9,6 +9,7 @@ import BootKnopf from '@/components/BootKnopf.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
+import BootHaftpflicht from '@/components/BootHaftpflicht.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { AIS_TRACKING, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
@@ -28,6 +29,7 @@ const heute = heuteIso();
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 
 const boot = computed(() => daten.value?.boot ?? null);
+const k = computed(() => boot.value?.kennung ?? { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null });
 const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
 const zurueck = computed(() => (auth.modulAktiv('boote') ? '/boote' : '/profil?tab=hafen'));
 
@@ -150,11 +152,22 @@ async function statusSpeichern(s: Schaden) {
           <dt>AIS</dt>
           <dd><template v-if="boot.ais">vorhanden · Tracking {{ AIS_TRACKING[boot.aisTracking]?.text }}
             <span class="small muted">({{ AIS_TRACKING[boot.aisTracking]?.hinweis }})</span></template><template v-else>nicht vorhanden</template></dd>
+          <template v-if="k.segelnummer"><dt>Segelnummer</dt><dd>{{ k.segelnummer }}</dd></template>
+          <template v-if="k.eni || k.mmsi || k.rufzeichen || k.atis"><dt>Kennung</dt>
+            <dd><span v-if="k.eni">ENI {{ k.eni }}</span><span v-if="k.mmsi"><template v-if="k.eni"> · </template>MMSI {{ k.mmsi }}</span>
+              <span v-if="k.rufzeichen"><template v-if="k.eni || k.mmsi"> · </template>Rufzeichen {{ k.rufzeichen }}</span>
+              <span v-if="k.atis"><template v-if="k.eni || k.mmsi || k.rufzeichen"> · </template>ATIS {{ k.atis }}</span></dd></template>
+          <template v-if="k.baujahr || k.werft"><dt>Bau</dt><dd>{{ [k.werft, k.baujahr].filter(Boolean).join(', ') }}</dd></template>
+          <template v-if="k.masthoehe"><dt>Masthöhe</dt><dd>{{ fmtZahl(k.masthoehe, 'm') }} über Wasser</dd></template>
+          <dt>Gasprüfung</dt>
+          <dd><template v-if="k.gaspruefungBis">gültig bis {{ fmtTag(k.gaspruefungBis) }}
+            <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="muted">–</span></dd>
         </dl>
         <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
           Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
         </p>
       </section>
+      <BootHaftpflicht :boot-id="boot.id" />
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : 'Bilder lädt der Eigner hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 

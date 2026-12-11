@@ -87,6 +87,8 @@ onMounted(ladeBoote);
 <template>
   <div class="container">
     <h1>Boote<SeitenKnoepfe /></h1>
+    <p v-if="auth.hat('versicherung.pruefen')" class="small" style="margin-top: -.5rem">
+      <RouterLink to="/boote/haftpflicht">Haftpflicht der Lieger prüfen und erinnern →</RouterLink></p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <template v-if="voll">

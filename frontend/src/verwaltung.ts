@@ -24,6 +24,9 @@ export function useVerwaltung() {
     if (auth.hat('system.benutzer')) {
       e.push({ pfad: '/verwaltung/benutzer', titel: 'Benutzer', text: 'Anmeldekonten anlegen, Mitglied zuordnen, Berechtigungsgruppen zuweisen, sperren, Kennwort neu vergeben.' });
     }
+    if (auth.hat('versicherung.pruefen') && auth.modulAktiv('boote')) {
+      e.push({ pfad: '/boote/haftpflicht', titel: 'Haftpflicht', text: 'Haftpflicht-Nachweise der Lieger prüfen, auswerten und an fehlende per Chat oder Mail erinnern.' });
+    }
     if (auth.hat('chat.moderieren')) {
       e.push({ pfad: '/kommentare', titel: 'Kommentare', text: 'Alle [K]-Kommentare zu den Menüpunkten, neueste zuerst; beantworten und moderieren.' });
     }

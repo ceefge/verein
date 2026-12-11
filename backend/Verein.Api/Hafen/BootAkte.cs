@@ -127,6 +127,15 @@ public static class BootAkte
         Feld("Liegeort", vorher.Liegeort, nachher.Liegeort);
         Feld("AIS", vorher.Ais ? "ja" : "nein", nachher.Ais ? "ja" : "nein");
         Feld("AIS-Tracking", TrackingText(vorher.AisTracking), TrackingText(nachher.AisTracking));
+        Feld("ENI", vorher.Eni, nachher.Eni);
+        Feld("MMSI", vorher.Mmsi, nachher.Mmsi);
+        Feld("Rufzeichen", vorher.Rufzeichen, nachher.Rufzeichen);
+        Feld("ATIS", vorher.Atis, nachher.Atis);
+        Feld("Segelnummer", vorher.Segelnummer, nachher.Segelnummer);
+        Feld("Baujahr", vorher.Baujahr?.ToString(De) ?? "", nachher.Baujahr?.ToString(De) ?? "");
+        Feld("Werft", vorher.Werft, nachher.Werft);
+        Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
+        Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId)
         {
             Feld("Eigner", await EignerAsync(vorher), await EignerAsync(nachher));

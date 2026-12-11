@@ -16,10 +16,12 @@ const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
-const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0 };
+const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0,
+  kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null } };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
-  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version }
+  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
+      kennung: { ...leer.kennung, ...(b.kennung ?? {}) } }
   : { ...leer, eignerId: props.eigner?.id ?? null });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -29,7 +31,10 @@ async function speichern() {
   fehler.value = '';
   laeuft.value = true;
   try {
-    const daten = { ...form, gewichtKg: form.gewichtKg || null, eignerId: form.vereinsboot ? null : form.eignerId };
+    const k = form.kennung;
+    const leerNull = <T,>(v: T | '' | null) => (v === '' || v === null ? null : v);
+    const kennung = { ...k, baujahr: leerNull(k.baujahr), masthoehe: leerNull(k.masthoehe), gaspruefungBis: leerNull(k.gaspruefungBis) };
+    const daten = { ...form, kennung, gewichtKg: form.gewichtKg || null, eignerId: form.vereinsboot ? null : form.eignerId };
     if (b) await api.bootAendern(b.id, daten);
     else await api.bootAnlegen(daten);
     emit('gespeichert', form.name);
@@ -76,6 +81,21 @@ async function speichern() {
         <input v-model="form.aisTracking" type="radio" name="ais-tracking" :value="k" /> {{ v.text }} <span class="small muted">– {{ v.hinweis }}</span>
       </label>
     </fieldset>
+    <h4 class="abschnitt">Kennung &amp; Funk</h4>
+    <div class="fields">
+      <div class="field"><label for="bsn">Segelnummer</label><input id="bsn" v-model="form.kennung.segelnummer" maxlength="20" placeholder="z. B. GER 1234" /></div>
+      <div class="field"><label for="beni">ENI</label><input id="beni" v-model="form.kennung.eni" maxlength="9" inputmode="numeric" placeholder="8 Ziffern" /></div>
+      <div class="field"><label for="bmmsi">MMSI</label><input id="bmmsi" v-model="form.kennung.mmsi" maxlength="11" inputmode="numeric" placeholder="9 Ziffern" /></div>
+      <div class="field"><label for="bruf">Rufzeichen</label><input id="bruf" v-model="form.kennung.rufzeichen" maxlength="10" placeholder="z. B. DA1234" /></div>
+      <div class="field"><label for="batis">ATIS</label><input id="batis" v-model="form.kennung.atis" maxlength="12" inputmode="numeric" placeholder="10 Ziffern (Binnenfunk)" /></div>
+    </div>
+    <h4 class="abschnitt">Bau &amp; Prüfungen</h4>
+    <div class="fields">
+      <div class="field"><label for="bbj">Baujahr</label><input id="bbj" v-model.number="form.kennung.baujahr" type="number" min="1850" max="2100" /></div>
+      <div class="field"><label for="bwe">Werft</label><input id="bwe" v-model="form.kennung.werft" maxlength="100" /></div>
+      <div class="field"><label for="bmh">Masthöhe über Wasser (m)</label><input id="bmh" v-model.number="form.kennung.masthoehe" type="number" step="0.01" min="0" max="60" /></div>
+      <div class="field"><label for="bgas">Gasprüfung (G 608) gültig bis</label><input id="bgas" v-model="form.kennung.gaspruefungBis" type="date" /></div>
+    </div>
     <div class="row">
       <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot) || laeuft">Speichern</button>
       <button class="btn secondary small" type="button" @click="emit('abbrechen')">Abbrechen</button>
@@ -87,4 +107,5 @@ async function speichern() {
 .ais { border: 0; padding: 0; margin: 0 0 .75rem; }
 .ais legend { font-weight: 600; margin-bottom: .2rem; }
 .ais .check { display: block; margin: .15rem 0; }
+.abschnitt { margin: .75rem 0 .25rem; font-size: .95rem; }
 </style>

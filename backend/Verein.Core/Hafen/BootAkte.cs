@@ -41,6 +41,9 @@ public enum BootEreignisArt
 
     /// <summary>Freier Eintrag (Kommentar) eines Benutzers.</summary>
     Notiz,
+
+    /// <summary>Haftpflicht-Nachweis hochgeladen, geprüft oder Erinnerung verschickt (automatisch).</summary>
+    Versicherung,
 }
 
 /// <summary>Historie eines Bootes: wird bei Änderungen fortgeschrieben; freie Einträge sind die [K]-Kommentare des Bootes.</summary>

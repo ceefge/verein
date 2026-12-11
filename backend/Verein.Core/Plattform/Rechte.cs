@@ -26,6 +26,9 @@ public static class Rechte
     /// <summary>Tore anlegen und Mitglieder für Tore freischalten (Schlüssel ausgeben und zurücknehmen).</summary>
     public const string SchluesselBearbeiten = "schluessel.bearbeiten";
 
+    /// <summary>Haftpflicht-Nachweise der Boote prüfen (verifizieren, Gültigkeit), auswerten und an fehlende erinnern.</summary>
+    public const string VersicherungPruefen = "versicherung.pruefen";
+
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
     public const string SystemModule = "system.module";
     public const string SystemMail = "system.mail";
@@ -38,7 +41,7 @@ public static class Rechte
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
     ];
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>

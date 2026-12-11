@@ -584,6 +584,61 @@ export interface Boot {
   ais: boolean;
   /** Wer die AIS-Position sehen darf: niemand, Eigner und Bootsleute, alle Mitglieder. */
   aisTracking: AisTracking;
+  kennung: BootKennung;
+}
+
+/** Kennung, Funk und Bau eines Bootes. */
+export interface BootKennung {
+  eni: string;
+  mmsi: string;
+  rufzeichen: string;
+  atis: string;
+  segelnummer: string;
+  baujahr: number | null;
+  werft: string;
+  masthoehe: number | null;
+  gaspruefungBis: string | null;
+}
+
+export type HaftpflichtStand = 'Keine' | 'Offen' | 'Abgelehnt' | 'Abgelaufen' | 'Gueltig';
+export type VersicherungStatus = 'Offen' | 'Verifiziert' | 'Abgelehnt';
+
+export interface HaftpflichtNachweis {
+  id: string;
+  versicherer: string;
+  policennummer: string;
+  gueltigBis: string | null;
+  mimeTyp: string;
+  dateiname: string;
+  hatDatei: boolean;
+  hochgeladenVon: string;
+  hochgeladenAm: string;
+  status: VersicherungStatus;
+  geprueftVon: string | null;
+  geprueftAm: string | null;
+  bemerkung: string;
+}
+
+export interface BootHaftpflicht {
+  stand: HaftpflichtStand;
+  aktuell: HaftpflichtNachweis | null;
+  frueher: HaftpflichtNachweis[];
+  darfHochladen: boolean;
+  darfPruefen: boolean;
+}
+
+export interface HaftpflichtZeile {
+  bootId: string;
+  boot: string;
+  eignerId: string | null;
+  eigner: string;
+  hatKonto: boolean;
+  hatMail: boolean;
+  plaetze: string[];
+  stand: HaftpflichtStand;
+  gueltigBis: string | null;
+  versicherer: string;
+  letzteErinnerung: string | null;
 }
 
 export type AisTracking = 'Aus' | 'Privat' | 'Oeffentlich';

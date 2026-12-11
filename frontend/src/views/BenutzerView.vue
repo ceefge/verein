@@ -17,6 +17,7 @@ const RECHT_TEXT: Record<string, string> = {
   'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
   'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',
   'boote.lesen': 'Alle Bootsdaten sehen', 'boote.bearbeiten': 'Boote bearbeiten',
+  'versicherung.pruefen': 'Haftpflicht-Nachweise prüfen, auswerten und erinnern',
   'schluessel.lesen': 'Tore und Schlüssel sehen', 'schluessel.bearbeiten': 'Schlüssel und Chips verwalten (ausgeben, programmieren)',
   'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
   'system.protokoll': 'Protokoll einsehen', 'bilder.verwalten': 'Bilder von Vereinsbooten pflegen, unpassende Bilder entfernen',

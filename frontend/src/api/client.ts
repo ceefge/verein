@@ -10,7 +10,7 @@ import type {
   RolleInfo,
   BeitragsgruppeEingabe,
   BeitragsgruppeMitglied,
-  Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootDetail, BootEingabe, BootHistorieZeile, BootsmannRolle, SchadenStatus, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
+  Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootDetail, BootEingabe, BootHaftpflicht, HaftpflichtZeile, BootHistorieZeile, BootsmannRolle, SchadenStatus, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
   Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
@@ -245,6 +245,16 @@ export const api = {
   bootAnlegen: (b: BootEingabe) => json<{ id: string }>('POST', '/api/boote', b),
   bootAendern: (id: string, b: BootEingabe) => json<void>('PUT', `/api/boote/${id}`, b),
   boot: (id: string) => json<BootDetail>('GET', `/api/boote/${id}`),
+  bootHaftpflicht: (id: string) => json<BootHaftpflicht>('GET', `/api/boote/${id}/haftpflicht`),
+  haftpflichtHochladen: (id: string, e: { versicherer: string; policennummer: string; gueltigBis: string | null; daten: string; dateiname: string }) =>
+    json<{ id: string }>('POST', `/api/boote/${id}/haftpflicht`, e),
+  haftpflichtDatei: (nid: string) => blob(`/api/boote/haftpflicht/${nid}/datei`),
+  haftpflichtPruefen: (nid: string, e: { verifiziert: boolean; gueltigBis: string | null; bemerkung: string }) =>
+    json<void>('PUT', `/api/boote/haftpflicht/${nid}/pruefung`, e),
+  haftpflichtLoeschen: (nid: string) => json<void>('DELETE', `/api/boote/haftpflicht/${nid}`),
+  haftpflichtAuswertung: (anlage: string) => json<HaftpflichtZeile[]>('GET', `/api/boote/haftpflicht${qs({ anlage })}`),
+  haftpflichtErinnern: (bootIds: string[], weg: 'chat' | 'mail', text: string) =>
+    json<{ gesendet: number; uebersprungen: string[] }>('POST', '/api/boote/haftpflicht/erinnern', { bootIds, weg, text }),
   bootHistorie: (id: string) => json<BootHistorieZeile[]>('GET', `/api/boote/${id}/historie`),
   bootNotiz: (id: string, text: string) => json<BootHistorieZeile[]>('POST', `/api/boote/${id}/historie`, { text }),
   bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/boote/${id}/historie/${eintragId}`),

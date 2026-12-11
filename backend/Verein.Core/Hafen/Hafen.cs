@@ -113,6 +113,29 @@ public sealed class Boot
     /// <summary>Freigabe der AIS-Position im Verein; ohne AIS immer <see cref="AisTracking.Aus"/>.</summary>
     public AisTracking AisTracking { get; set; }
 
+    /// <summary>Europäische Schiffsnummer (8 Ziffern, Binnenschifffahrt).</summary>
+    public string Eni { get; set; } = string.Empty;
+
+    /// <summary>Maritime Mobile Service Identity (9 Ziffern) aus der Frequenzzuteilung.</summary>
+    public string Mmsi { get; set; } = string.Empty;
+
+    public string Rufzeichen { get; set; } = string.Empty;
+
+    /// <summary>ATIS-Kennung für UKW-Funk auf Binnenwasserstraßen (10 Ziffern).</summary>
+    public string Atis { get; set; } = string.Empty;
+
+    public string Segelnummer { get; set; } = string.Empty;
+
+    public int? Baujahr { get; set; }
+
+    public string Werft { get; set; } = string.Empty;
+
+    /// <summary>Masthöhe bzw. Durchfahrtshöhe über Wasserlinie in Metern.</summary>
+    public decimal? Masthoehe { get; set; }
+
+    /// <summary>Gasprüfung (G 608) gültig bis.</summary>
+    public DateOnly? GaspruefungBis { get; set; }
+
     public uint Version { get; set; }
 }
 

@@ -364,6 +364,15 @@ erDiagram
 
 ### 5.3 Boote, Hafen, Winterlager
 
+**Umgesetzt (Boote):** Neben den Maßen führt jedes Boot AIS (vorhanden, Tracking aus/privat/öffentlich), Kennung und Funk
+(ENI, MMSI, Rufzeichen, ATIS, Segelnummer), Bau (Baujahr, Werft, Masthöhe) und die Gasprüfung (gültig bis); Änderungen
+schreibt die Bootshistorie. **Haftpflicht:** `hafen.versicherungen` hält je Boot die hochgeladenen Nachweise (Foto/Scan
+bzw. PDF in der Datenbank, im Browser verkleinert und ohne Metadaten), der jüngste gilt. Eigner, Boote-Bearbeiter und
+Bootsleute eines Vereinsbootes laden hoch; `versicherung.pruefen` (Admin, Vorstand, Hafenwart, Geschäftsstelle) setzt
+„verifiziert“ mit Gültigkeit oder lehnt mit Begründung ab. Die Auswertung `/boote/haftpflicht` zeigt die Lieger
+(Hafen/Winterlager) mit Stand keiner/offen/abgelehnt/abgelaufen/gültig; ausgewählte Eigner werden per Chat-Direktnachricht
+(vom Prüfer) oder Mail über den Postausgang erinnert, die Erinnerung steht in der Bootshistorie.
+
 Liegeplätze, Winterlagerplätze (und später Spinde) teilen eine gemeinsame Struktur, damit der grafische Plan und die
 Belegungslogik nur einmal gebaut werden.
 
@@ -547,7 +556,8 @@ erDiagram
 | `finanzen.lesen` / `.bearbeiten` | ✓ | lesen | ✓ | – | – | eigene |
 | `finanzen.bankdaten` | ✓ | – | ✓ | – | – | eigene |
 | `boote.*`, `hafen.*` | ✓ | lesen | lesen | ✓ | – | eigene Boote |
-| `schluessel.lesen` / `.bearbeiten` | ✓ | ✓ | – | ✓ | – | eigene Freischaltungen |
+| `schluessel.lesen` / `.bearbeiten` | ✓ | ✓ | – | ✓ | – | eigene Schlüssel |
+| `versicherung.pruefen` (auch Geschäftsstelle) | ✓ | ✓ | – | ✓ | – | eigene Police hochladen |
 | `events.bearbeiten` | ✓ | ✓ | – | Krantage | ✓ | – |
 | `cms.bearbeiten` | ✓ | ✓ | – | – | eigene Bereiche | – |
 | `chat.moderieren` | ✓ | ✓ | – | – | eigene Kanäle | – |

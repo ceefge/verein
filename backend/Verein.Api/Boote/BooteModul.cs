@@ -33,6 +33,7 @@ public sealed class BooteModul : IVereinModul
         group.MapPut("/{id:guid}", (Guid id, HafenModul.BootRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
             HafenModul.BootSpeichernAsync(id, req, user, db, zeit, ct));
         BootAkte.Map(group);
+        Haftpflicht.Map(group);
     }
 
     private static IQueryable<HafenModul.BootKurzDto> Kurz(VereinDbContext db, IQueryable<Core.Hafen.Boot> q) =>

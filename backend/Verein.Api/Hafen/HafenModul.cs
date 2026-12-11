@@ -46,14 +46,18 @@ public sealed class HafenModul : IVereinModul
     public sealed record BootDto(Guid Id, string Name, string Typ, Guid? EignerId, string Eigner, decimal Laenge, decimal Breite,
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
-        Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus);
+        Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null);
+
+    /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
+    public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
+        string? Werft, decimal? Masthoehe, DateOnly? GaspruefungBis);
 
     /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
     public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId);
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
-        bool Ais = false, AisTracking? AisTracking = null);
+        bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -265,7 +269,8 @@ public sealed class HafenModul : IVereinModul
         return boote.Select(x => new BootDto(x.b.Id, x.b.Name, x.b.Typ, x.b.EignerId, x.Eigner, x.b.Laenge, x.b.Breite, x.b.Tiefgang,
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
-            x.b.Ais, x.b.AisTracking)).ToList();
+            x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis))).ToList();
     }
 
     internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
@@ -304,6 +309,43 @@ public sealed class HafenModul : IVereinModul
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Bitte Name sowie Länge, Breite und Tiefgang (Meter) angeben."] });
         }
 
+        var k = req.Kennung ?? new BootKennung(b?.Eni, b?.Mmsi, b?.Rufzeichen, b?.Atis, b?.Segelnummer, b?.Baujahr, b?.Werft,
+            b?.Masthoehe, b?.GaspruefungBis);
+        static string Ziffern(string? s) => new([.. (s ?? "").Where(c => !char.IsWhiteSpace(c))]);
+        var eni = Ziffern(k.Eni);
+        var mmsi = Ziffern(k.Mmsi);
+        var atis = Ziffern(k.Atis);
+        var kennFehler = new Dictionary<string, string[]>();
+        if (eni.Length > 0 && (eni.Length != 8 || !eni.All(char.IsAsciiDigit)))
+        {
+            kennFehler["eni"] = ["Die ENI hat 8 Ziffern."];
+        }
+
+        if (mmsi.Length > 0 && (mmsi.Length != 9 || !mmsi.All(char.IsAsciiDigit)))
+        {
+            kennFehler["mmsi"] = ["Die MMSI hat 9 Ziffern."];
+        }
+
+        if (atis.Length > 0 && (atis.Length != 10 || !atis.All(char.IsAsciiDigit)))
+        {
+            kennFehler["atis"] = ["Die ATIS-Kennung hat 10 Ziffern."];
+        }
+
+        if (k.Baujahr is < 1850 or > 2100)
+        {
+            kennFehler["baujahr"] = ["Bitte ein gültiges Baujahr angeben."];
+        }
+
+        if (k.Masthoehe is < 0 or > 60)
+        {
+            kennFehler["masthoehe"] = ["Masthöhe in Metern (0–60)."];
+        }
+
+        if (kennFehler.Count > 0)
+        {
+            return Results.ValidationProblem(kennFehler);
+        }
+
         // Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Hafen-Bearbeiter fest.
         var vereinsboot = verwalten ? req.Vereinsboot : b!.Vereinsboot;
         var eignerId = verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
@@ -316,7 +358,9 @@ public sealed class HafenModul : IVereinModul
         {
             Name = b.Name, Typ = b.Typ, EignerId = b.EignerId, Vereinsboot = b.Vereinsboot, Laenge = b.Laenge, Breite = b.Breite,
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
-            Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking,
+            Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
+            Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
+            GaspruefungBis = b.GaspruefungBis,
         };
         if (b is null)
         {
@@ -342,6 +386,16 @@ public sealed class HafenModul : IVereinModul
         b.Liegeort = liegeort.Length > 200 ? liegeort[..200] : liegeort;
         b.Ais = req.Ais;
         b.AisTracking = req.Ais ? req.AisTracking ?? b.AisTracking : AisTracking.Aus;
+        static string Kurz(string? s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t[..max] : (s ?? "").Trim();
+        b.Eni = eni;
+        b.Mmsi = mmsi;
+        b.Atis = atis;
+        b.Rufzeichen = Kurz(k.Rufzeichen, 10).ToUpperInvariant();
+        b.Segelnummer = Kurz(k.Segelnummer, 20);
+        b.Baujahr = k.Baujahr;
+        b.Werft = Kurz(k.Werft, 100);
+        b.Masthoehe = k.Masthoehe;
+        b.GaspruefungBis = k.GaspruefungBis;
 
         var text = await BootAkte.AenderungsTextAsync(db, vorher, b, ct);
         if (text is not null)

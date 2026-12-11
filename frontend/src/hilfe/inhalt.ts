@@ -105,6 +105,15 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Boote',
     artikel: [
       {
+        id: 'boote-haftpflicht', titel: 'Haftpflicht-Nachweis', stichworte: ['haftpflicht', 'versicherung', 'police', 'nachweis', 'verifiziert', 'erinnerung', 'gültig', 'abgelaufen'],
+        text: [
+          'Auf der Seite deines Bootes steht der Abschnitt „Haftpflicht“. Mit „Police hochladen“ wählst du ein Foto oder einen Scan (JPEG, PNG oder PDF) und trägst Versicherer, Policennummer und – wenn bekannt – „gültig bis“ ein. Fotos werden vor dem Hochladen verkleinert, Ortsdaten entfernt. Den Nachweis sehen nur du, der Hafenwart, Vorstand, Geschäftsstelle und Admin.',
+          'Vorstand, Hafenwart, Geschäftsstelle und Admin prüfen den Nachweis: „Prüfen“ → „Gültig bis“ eintragen → „Verifiziert“, oder mit Begründung „Ablehnen“ (dann bitte neu hochladen). Jedes Jahr eine neue Police hochladen; frühere bleiben unter „Frühere Nachweise“ erhalten. Ungeprüfte Nachweise kannst du selbst zurückziehen.',
+          'Unter Boote → „Haftpflicht der Lieger prüfen und erinnern“ (auch in der Verwaltung) stehen alle Hafenlieger (oder Winterlager) mit Stand: kein Nachweis, wartet auf Prüfung, abgelehnt, abgelaufen oder gültig bis. Der Filter zeigt z. B. „ohne gültigen Nachweis“ oder „läuft in 30 Tagen ab“. Boote ankreuzen oder „Alle ausstehenden auswählen“, dann per Chat (Direktnachricht von dir) oder Mail erinnern – mit Standardtext je nach Stand oder eigenem Text ({vorname} und {boot} werden ersetzt). Ohne Konto ist kein Chat möglich, ohne Mailadresse keine Mail. Wann zuletzt erinnert wurde, steht in der Liste und in der Bootshistorie.',
+          'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
+        ],
+      },
+      {
         id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'ais', 'tracking', 'transponder', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
           '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen.',

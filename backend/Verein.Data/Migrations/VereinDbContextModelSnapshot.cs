@@ -967,6 +967,16 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("ais_tracking");
 
+                    b.Property<string>("Atis")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("atis");
+
+                    b.Property<int?>("Baujahr")
+                        .HasColumnType("integer")
+                        .HasColumnName("baujahr");
+
                     b.Property<decimal>("Breite")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -975,6 +985,16 @@ namespace Verein.Data.Migrations
                     b.Property<Guid?>("EignerId")
                         .HasColumnType("uuid")
                         .HasColumnName("eigner_id");
+
+                    b.Property<string>("Eni")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("eni");
+
+                    b.Property<DateOnly?>("GaspruefungBis")
+                        .HasColumnType("date")
+                        .HasColumnName("gaspruefung_bis");
 
                     b.Property<int?>("GewichtKg")
                         .HasColumnType("integer")
@@ -1001,11 +1021,34 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("liegeort");
 
+                    b.Property<decimal?>("Masthoehe")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("masthoehe");
+
+                    b.Property<string>("Mmsi")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("mmsi");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<string>("Rufzeichen")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("rufzeichen");
+
+                    b.Property<string>("Segelnummer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("segelnummer");
 
                     b.Property<decimal>("Tiefgang")
                         .HasPrecision(12, 2)
@@ -1027,6 +1070,12 @@ namespace Verein.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Werft")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("werft");
 
                     b.HasKey("Id")
                         .HasName("pk_boote");
@@ -1085,6 +1134,86 @@ namespace Verein.Data.Migrations
                         .HasDatabaseName("ix_boot_historie_boot_id_zeit");
 
                     b.ToTable("boot_historie", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootVersicherung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<byte[]>("Datei")
+                        .HasColumnType("bytea")
+                        .HasColumnName("datei");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<DateTimeOffset?>("GeprueftAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geprueft_am");
+
+                    b.Property<Guid?>("GeprueftVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geprueft_von");
+
+                    b.Property<DateOnly?>("GueltigBis")
+                        .HasColumnType("date")
+                        .HasColumnName("gueltig_bis");
+
+                    b.Property<DateTimeOffset>("HochgeladenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hochgeladen_am");
+
+                    b.Property<Guid?>("HochgeladenVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hochgeladen_von");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<string>("Policennummer")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("policennummer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Versicherer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("versicherer");
+
+                    b.HasKey("Id")
+                        .HasName("pk_versicherungen");
+
+                    b.HasIndex("BootId", "HochgeladenAm")
+                        .HasDatabaseName("ix_versicherungen_boot_id_hochgeladen_am");
+
+                    b.ToTable("versicherungen", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Bootsmann", b =>
@@ -2817,6 +2946,16 @@ namespace Verein.Data.Migrations
                         .HasForeignKey("SchadenId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_boot_historie_schaeden_schaden_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootVersicherung", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_versicherungen_boote_boot_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Bootsmann", b =>

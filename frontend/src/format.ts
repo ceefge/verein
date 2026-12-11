@@ -176,6 +176,15 @@ export function objektPfad(typ: string | null, id: string | null): string | null
 }
 
 /** „Chip C-126“ bzw. „Schlüssel ohne Nr.“ */
+/** Stand des Haftpflicht-Nachweises eines Bootes. */
+export const HAFTPFLICHT_STAND: Record<string, { text: string; klasse: string }> = {
+  Keine: { text: 'kein Nachweis', klasse: 'bad' },
+  Offen: { text: 'wartet auf Prüfung', klasse: 'warn' },
+  Abgelehnt: { text: 'abgelehnt', klasse: 'bad' },
+  Abgelaufen: { text: 'abgelaufen', klasse: 'bad' },
+  Gueltig: { text: 'verifiziert', klasse: 'ok' },
+};
+
 /** AIS-Tracking-Freigabe eines Bootes. */
 export const AIS_TRACKING: Record<string, { text: string; hinweis: string }> = {
   Aus: { text: 'aus', hinweis: 'Position wird im Verein nicht gezeigt' },
