@@ -580,7 +580,13 @@ export interface Boot {
   /** Wo das Boot liegt, wenn nicht (nur) auf einem Vereinsplatz. */
   liegeort: string;
   hauptbildId: string | null;
+  /** AIS-Transponder an Bord. */
+  ais: boolean;
+  /** Wer die AIS-Position sehen darf: niemand, Eigner und Bootsleute, alle Mitglieder. */
+  aisTracking: AisTracking;
 }
+
+export type AisTracking = 'Aus' | 'Privat' | 'Oeffentlich';
 
 /** Was jedes Mitglied von einem Boot sieht. */
 export interface BootKurz {

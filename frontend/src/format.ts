@@ -176,6 +176,13 @@ export function objektPfad(typ: string | null, id: string | null): string | null
 }
 
 /** „Chip C-126“ bzw. „Schlüssel ohne Nr.“ */
+/** AIS-Tracking-Freigabe eines Bootes. */
+export const AIS_TRACKING: Record<string, { text: string; hinweis: string }> = {
+  Aus: { text: 'aus', hinweis: 'Position wird im Verein nicht gezeigt' },
+  Privat: { text: 'privat', hinweis: 'nur Eigner und Bootsleute' },
+  Oeffentlich: { text: 'öffentlich', hinweis: 'alle Mitglieder' },
+};
+
 export function schliessmittelName(s: { art: string; nummer: string }): string {
   return `${s.art === 'Chip' ? 'Chip' : 'Schlüssel'} ${s.nummer || 'ohne Nr.'}`;
 }

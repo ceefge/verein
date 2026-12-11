@@ -21,6 +21,13 @@ public static class BootAkte
 
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
+    internal static string TrackingText(AisTracking t) => t switch
+    {
+        AisTracking.Privat => "privat",
+        AisTracking.Oeffentlich => "öffentlich",
+        _ => "aus",
+    };
+
     public sealed record BootsmannDto(Guid Id, Guid MitgliedId, string Name, string Telefon, string Email, BootsmannRolle Rolle, DateOnly Von, DateOnly? Bis);
 
     public sealed record SchadenDto(Guid Id, string Titel, string Beschreibung, SchadenStatus Status, string GemeldetVon, DateTimeOffset GemeldetAm,
@@ -118,6 +125,8 @@ public static class BootAkte
         Feld("Gewicht", vorher.GewichtKg?.ToString(De) ?? "", nachher.GewichtKg?.ToString(De) ?? "");
         Feld("Kennzeichen", vorher.Kennzeichen, nachher.Kennzeichen);
         Feld("Liegeort", vorher.Liegeort, nachher.Liegeort);
+        Feld("AIS", vorher.Ais ? "ja" : "nein", nachher.Ais ? "ja" : "nein");
+        Feld("AIS-Tracking", TrackingText(vorher.AisTracking), TrackingText(nachher.AisTracking));
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId)
         {
             Feld("Eigner", await EignerAsync(vorher), await EignerAsync(nachher));

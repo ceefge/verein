@@ -957,6 +957,16 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Ais")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ais");
+
+                    b.Property<string>("AisTracking")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ais_tracking");
+
                     b.Property<decimal>("Breite")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")

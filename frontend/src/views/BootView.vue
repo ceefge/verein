@@ -10,7 +10,7 @@ import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
-import { fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
+import { AIS_TRACKING, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /** Ein Boot: Stammdaten, Eigner bzw. Bootsleute (Vereinsboot), Schadensmeldungen; Historie und Kommentare über [K]. */
@@ -147,6 +147,9 @@ async function statusSpeichern(s: Schaden) {
           <dt>Platz</dt>
           <dd><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">kein Vereinsplatz</span></dd>
           <template v-if="boot.liegeort"><dt>Liegeort</dt><dd>{{ boot.liegeort }}</dd></template>
+          <dt>AIS</dt>
+          <dd><template v-if="boot.ais">vorhanden · Tracking {{ AIS_TRACKING[boot.aisTracking]?.text }}
+            <span class="small muted">({{ AIS_TRACKING[boot.aisTracking]?.hinweis }})</span></template><template v-else>nicht vorhanden</template></dd>
         </dl>
         <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
           Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.

@@ -107,7 +107,21 @@ public sealed class Boot
     /// <summary>Wo das Boot liegt, wenn nicht (nur) auf einem Vereinsplatz, z. B. „Marina Vegesack“ oder „Trailer zu Hause“.</summary>
     public string Liegeort { get; set; } = string.Empty;
 
+    /// <summary>Boot hat einen AIS-Transponder.</summary>
+    public bool Ais { get; set; }
+
+    /// <summary>Freigabe der AIS-Position im Verein; ohne AIS immer <see cref="AisTracking.Aus"/>.</summary>
+    public AisTracking AisTracking { get; set; }
+
     public uint Version { get; set; }
+}
+
+/// <summary>Wer die AIS-Position eines Bootes sehen darf: niemand, nur Eigner und Bootsleute, alle Mitglieder.</summary>
+public enum AisTracking
+{
+    Aus,
+    Privat,
+    Oeffentlich,
 }
 
 public sealed class Belegung

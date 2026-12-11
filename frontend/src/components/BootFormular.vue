@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { Boot, BootEingabe } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
+import { AIS_TRACKING } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /**
@@ -15,10 +16,10 @@ const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
-const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', version: 0 };
+const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0 };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
-  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', version: b.version }
+  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version }
   : { ...leer, eignerId: props.eigner?.id ?? null });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -68,9 +69,22 @@ async function speichern() {
       <input id="blo" v-model="form.liegeort" maxlength="200" placeholder="z. B. Marina Vegesack, Trailer zu Hause, Winterlager Werft Lemwerder" />
     </div>
     <label class="check" style="margin-bottom: .75rem"><input v-model="form.kiel" type="checkbox" /> Kielboot (darf nicht trockenfallen)</label>
+    <label class="check" style="margin-bottom: .5rem"><input v-model="form.ais" type="checkbox" @change="!form.ais && (form.aisTracking = 'Aus')" /> AIS vorhanden</label>
+    <fieldset v-if="form.ais" class="field ais">
+      <legend>AIS-Tracking</legend>
+      <label v-for="(v, k) in AIS_TRACKING" :key="k" class="check">
+        <input v-model="form.aisTracking" type="radio" name="ais-tracking" :value="k" /> {{ v.text }} <span class="small muted">– {{ v.hinweis }}</span>
+      </label>
+    </fieldset>
     <div class="row">
       <button class="btn small" type="submit" :disabled="(!form.eignerId && !form.vereinsboot) || laeuft">Speichern</button>
       <button class="btn secondary small" type="button" @click="emit('abbrechen')">Abbrechen</button>
     </div>
   </form>
 </template>
+
+<style scoped>
+.ais { border: 0; padding: 0; margin: 0 0 .75rem; }
+.ais legend { font-weight: 600; margin-bottom: .2rem; }
+.ais .check { display: block; margin: .15rem 0; }
+</style>

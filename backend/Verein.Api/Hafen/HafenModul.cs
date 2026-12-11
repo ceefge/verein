@@ -46,13 +46,14 @@ public sealed class HafenModul : IVereinModul
     public sealed record BootDto(Guid Id, string Name, string Typ, Guid? EignerId, string Eigner, decimal Laenge, decimal Breite,
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
-        Guid? HauptbildId = null);
+        Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus);
 
     /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
     public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId);
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
-        bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null);
+        bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
+        bool Ais = false, AisTracking? AisTracking = null);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -263,7 +264,8 @@ public sealed class HafenModul : IVereinModul
             .ToLookup(x => x.BootId, x => x.Text);
         return boote.Select(x => new BootDto(x.b.Id, x.b.Name, x.b.Typ, x.b.EignerId, x.Eigner, x.b.Laenge, x.b.Breite, x.b.Tiefgang,
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
-            notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id))).ToList();
+            notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
+            x.b.Ais, x.b.AisTracking)).ToList();
     }
 
     internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
@@ -314,7 +316,7 @@ public sealed class HafenModul : IVereinModul
         {
             Name = b.Name, Typ = b.Typ, EignerId = b.EignerId, Vereinsboot = b.Vereinsboot, Laenge = b.Laenge, Breite = b.Breite,
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
-            Liegeort = b.Liegeort,
+            Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking,
         };
         if (b is null)
         {
@@ -338,6 +340,8 @@ public sealed class HafenModul : IVereinModul
         b.Kennzeichen = (req.Kennzeichen ?? "").Trim();
         var liegeort = (req.Liegeort ?? "").Trim();
         b.Liegeort = liegeort.Length > 200 ? liegeort[..200] : liegeort;
+        b.Ais = req.Ais;
+        b.AisTracking = req.Ais ? req.AisTracking ?? b.AisTracking : AisTracking.Aus;
 
         var text = await BootAkte.AenderungsTextAsync(db, vorher, b, ct);
         if (text is not null)
