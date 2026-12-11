@@ -373,6 +373,8 @@ Bootsleute eines Vereinsbootes laden hoch; `versicherung.pruefen` (Admin, Vorsta
 (Hafen/Winterlager) mit Stand keiner/offen/abgelehnt/abgelaufen/gültig; ausgewählte Eigner werden per Chat-Direktnachricht
 (vom Prüfer) oder Mail über den Postausgang erinnert, die Erinnerung steht in der Bootshistorie.
 
+**Logbuch:** Freie Einträge der Historie gibt es als Kommentar (für alle, die das Boot sehen) oder als Logbucheintrag (`BootEreignisArt.Logbuch`) mit optionalem Foto/PDF in `hafen.boot_anhaenge` (getrennt, damit die Historie ohne Dateiinhalt lädt). Logbucheinträge sind privat (nur Verfasser) oder öffentlich; Vorgabe für neue Einträge ist die Kontoeinstellung `LogbuchPrivat` (Standard: privat). Öffentliche Einträge zählen zum [K]-Zähler und laufen im Kommentar-Feed des Chats mit (`/api/kommentare/alle`, Thema `logbuch:{BootId}`); ihr Anhang ist für alle Angemeldeten abrufbar, private nur für den Verfasser.
+
 Liegeplätze, Winterlagerplätze (und später Spinde) teilen eine gemeinsame Struktur, damit der grafische Plan und die
 Belegungslogik nur einmal gebaut werden.
 

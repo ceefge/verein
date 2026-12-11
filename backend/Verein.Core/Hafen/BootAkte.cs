@@ -44,6 +44,9 @@ public enum BootEreignisArt
 
     /// <summary>Haftpflicht-Nachweis hochgeladen, geprüft oder Erinnerung verschickt (automatisch).</summary>
     Versicherung,
+
+    /// <summary>Logbucheintrag eines Benutzers, optional mit Anhang; privat (nur der Verfasser) oder öffentlich (wie [K], auch im Chat).</summary>
+    Logbuch,
 }
 
 /// <summary>Historie eines Bootes: wird bei Änderungen fortgeschrieben; freie Einträge sind die [K]-Kommentare des Bootes.</summary>
@@ -65,6 +68,23 @@ public sealed class BootEreignis
     public Guid? KontoId { get; set; }
 
     public Guid? SchadenId { get; set; }
+
+    /// <summary>Nur für Logbucheinträge: sichtbar für alle, die das Boot sehen, und im Kommentar-Feed des Chats.</summary>
+    public bool Oeffentlich { get; set; }
+}
+
+/// <summary>Anhang eines Logbucheintrags (Foto oder PDF), getrennt gespeichert, damit die Historie ohne Dateiinhalt lädt.</summary>
+public sealed class BootAnhang
+{
+    public const int MaxBytes = 6_000_000;
+
+    public Guid EreignisId { get; set; }
+
+    public required byte[] Daten { get; set; }
+
+    public required string MimeTyp { get; set; }
+
+    public string Dateiname { get; set; } = string.Empty;
 }
 
 public enum SchadenStatus

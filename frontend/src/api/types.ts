@@ -657,7 +657,7 @@ export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' 
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
-export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz';
+export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch';
 
 export interface Bootsmann {
   id: string;
@@ -698,6 +698,10 @@ export interface BootHistorieZeile {
   eigener: boolean;
   darfLoeschen: boolean;
   schadenId: string | null;
+  /** Nur Logbuch: für alle sichtbar (sonst privat, nur der Verfasser sieht ihn). */
+  oeffentlich: boolean;
+  /** MIME-Typ des Anhangs (Foto/PDF) oder null. */
+  anhang: string | null;
 }
 
 export interface Befund {
@@ -818,6 +822,7 @@ export interface Einstellungen {
   tidenStart: boolean;
   tidenHafen: string;
   tidenWarnungen: boolean;
+  logbuchPrivat: boolean;
 }
 
 export interface TerminAntwortInfo {
@@ -1117,6 +1122,9 @@ export interface KommentarFeed {
   erstelltAm: string;
   bearbeitetAm: string | null;
   kontoId: string;
+  /** Öffentlicher Logbucheintrag (thema „logbuch:{bootId}“): Bootsname und ggf. MIME-Typ des Anhangs. */
+  boot: string | null;
+  anhang: string | null;
 }
 
 /** Änderungshistorie aus git (Hilfe → Änderungshistorie). */

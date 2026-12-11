@@ -22,7 +22,9 @@ public static partial class Kommentare
 
     public sealed record ThemaDto(string Thema, IReadOnlyList<KommentarDto> Gespraeche, int Anzahl);
 
-    public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm, DateTimeOffset? BearbeitetAm, Guid KontoId);
+    /// <summary>Zeile im Kommentar-Feed; öffentliche Logbucheinträge stehen mit Thema „logbuch:{BootId}“, Bootsname und ggf. Anhang darin.</summary>
+    public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm,
+        DateTimeOffset? BearbeitetAm, Guid KontoId, string? Boot = null, string? Anhang = null);
 
     [GeneratedRegex(@"^[a-z0-9-]{1,30}:[A-Za-z0-9._~-]{1,120}$")]
     private static partial Regex ThemaMuster();
@@ -55,8 +57,20 @@ public static partial class Kommentare
             var n = Math.Clamp(anzahl ?? 200, 1, 500);
             var zeilen = await db.Kommentare.AsNoTracking().OrderByDescending(k => k.ErstelltAm).Take(n)
                 .Join(db.Konten, k => k.KontoId, a => a.Id, (k, a) => new { k, a.Name }).ToListAsync(ct);
-            return Results.Ok(zeilen.Select(x => new FeedZeile(x.k.Id, x.k.Thema, x.Name, x.k.KontoId == ich, x.k.ElternId != null, x.k.Text,
-                x.k.ErstelltAm, x.k.BearbeitetAm, x.k.KontoId)));
+            var feed = zeilen.Select(x => new FeedZeile(x.k.Id, x.k.Thema, x.Name, x.k.KontoId == ich, x.k.ElternId != null, x.k.Text,
+                x.k.ErstelltAm, x.k.BearbeitetAm, x.k.KontoId)).ToList();
+
+            // Öffentliche Logbucheinträge der Boote laufen wie [K]-Kommentare mit.
+            var logbuch = await (from e in db.BootEreignisse.AsNoTracking()
+                                 join b in db.Boote on e.BootId equals b.Id
+                                 join a in db.Konten on e.KontoId equals a.Id
+                                 join x in db.BootAnhaenge on e.Id equals x.EreignisId into xx
+                                 from x in xx.DefaultIfEmpty()
+                                 where e.Art == Core.Hafen.BootEreignisArt.Logbuch && e.Oeffentlich
+                                 orderby e.Zeit descending
+                                 select new FeedZeile(e.Id, "logbuch:" + b.Id, a.Name, e.KontoId == ich, false, e.Text, e.Zeit, null, a.Id, b.Name,
+                                     x == null ? null : x.MimeTyp)).Take(n).ToListAsync(ct);
+            return Results.Ok(feed.Concat(logbuch).OrderByDescending(z => z.ErstelltAm).Take(n));
         });
 
         g.MapPost("/", async (KommentarRequest req, ClaimsPrincipal user, VereinDbContext db, TimeProvider uhr, CancellationToken ct) =>

@@ -2,7 +2,7 @@
 import { reactive, ref, watch } from 'vue';
 import { api, ApiError } from '@/api/client';
 import type { BootHaftpflicht, HaftpflichtNachweis } from '@/api/types';
-import { bildVerkleinern } from '@/bild';
+import { dateiAlsBase64 } from '@/bild';
 import { fmtTag, HAFTPFLICHT_STAND, heuteIso } from '@/format';
 
 /**
@@ -40,25 +40,13 @@ function dateiGewaehlt(e: Event) {
   form.datei = (e.target as HTMLInputElement).files?.[0] ?? null;
 }
 
-async function alsBase64(datei: File): Promise<{ daten: string; name: string }> {
-  if (datei.type.startsWith('image/')) {
-    // Fotos verkleinern (lesbar bleibt die Police bei 1600 px) und dabei Metadaten wie GPS entfernen.
-    const v = await bildVerkleinern(datei);
-    return { daten: v.daten.replace(/^data:[^,]+,/, ''), name: datei.name.replace(/\.\w+$/, '') + '.jpg' };
-  }
-  const bytes = new Uint8Array(await datei.arrayBuffer());
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { daten: btoa(s), name: datei.name };
-}
-
 async function hochladen() {
   if (!form.datei) return;
   fehler.value = '';
   meldung.value = '';
   laeuft.value = true;
   try {
-    const d = await alsBase64(form.datei);
+    const d = await dateiAlsBase64(form.datei);
     await api.haftpflichtHochladen(props.bootId, {
       versicherer: form.versicherer, policennummer: form.policennummer, gueltigBis: form.gueltigBis || null, daten: d.daten, dateiname: d.name,
     });

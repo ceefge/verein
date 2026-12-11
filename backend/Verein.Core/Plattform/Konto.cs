@@ -54,6 +54,9 @@ public sealed class Konto
 
     /// <summary>Startseite: dazu die amtlichen Wetterwarnungen des DWD für den Hafen und sein Küstengebiet.</summary>
     public bool TidenWarnungen { get; set; } = true;
+
+    /// <summary>Neue Logbucheinträge zunächst privat (nur für den Verfasser sichtbar).</summary>
+    public bool LogbuchPrivat { get; set; } = true;
 }
 
 public enum ChatMail

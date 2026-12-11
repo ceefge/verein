@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/auth';
 const auth = useAuthStore();
 const f = reactive({
   chatMail: 'Keine' as ChatMailModus, chatMailUhrzeit: '16:00', termineMail: false,
-  tidenStart: true, tidenHafen: 'bremen_weserwehr', tidenWarnungen: true,
+  tidenStart: true, tidenHafen: 'bremen_weserwehr', tidenWarnungen: true, logbuchPrivat: true,
 });
 const reviere = ref<TidenRevier[]>([]);
 const email = ref('');
@@ -23,7 +23,7 @@ onMounted(async () => {
     const e = await api.einstellungen();
     Object.assign(f, {
       chatMail: e.chatMail, chatMailUhrzeit: e.chatMailUhrzeit, termineMail: e.termineMail,
-      tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen,
+      tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen, logbuchPrivat: e.logbuchPrivat,
     });
     email.value = e.email;
     if (auth.modulAktiv('tiden')) reviere.value = await api.tidenReviere();
@@ -68,6 +68,15 @@ async function speichern() {
         <input v-model="f.tidenWarnungen" type="checkbox" :disabled="!f.tidenStart" />
         <span><strong>Wetterwarnungen dazu</strong> – amtliche Warnungen des Deutschen Wetterdienstes für den Ort des Hafens und die
           Seewetterwarnungen für das zugehörige Küstengebiet (z. B. Starkwind, Sturm, Gewitter, Glätte)</span>
+      </label>
+    </template>
+
+    <template v-if="auth.modulAktiv('boote')">
+      <h3>Boote: Logbuch</h3>
+      <label class="check">
+        <input v-model="f.logbuchPrivat" type="checkbox" />
+        <span><strong>Neue Logbucheinträge zunächst privat</strong> – nur du siehst sie. Jeden Eintrag kannst du einzeln öffentlich machen;
+          dann sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Kommentare“.</span>
       </label>
     </template>
 

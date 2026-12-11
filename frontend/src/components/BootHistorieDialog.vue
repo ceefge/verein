@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { BootHistorieZeile } from '@/api/types';
+import { dateiAlsBase64 } from '@/bild';
 import { BOOT_EREIGNIS } from '@/format';
 
 /**
- * [K] eines Bootes: die Historie (Änderungen, Plätze, Bootsleute, Schäden) mit freien Einträgen als Kommentare.
- * Gibt die neue Anzahl freier Einträge über „anzahl“ zurück.
+ * [K] eines Bootes: die Historie (Änderungen, Plätze, Bootsleute, Schäden) mit freien Einträgen als Kommentare und
+ * dem Logbuch (eigene Einträge mit Foto/PDF; privat oder öffentlich, öffentliche erscheinen auch im Chat unter „Kommentare“).
+ * Gibt die neue Anzahl sichtbarer freier Einträge über „anzahl“ zurück.
  */
 const props = defineProps<{ bootId: string; titel: string }>();
 const emit = defineEmits<{ schliessen: []; anzahl: [n: number] }>();
@@ -16,17 +18,34 @@ const zeilen = ref<BootHistorieZeile[] | null>(null);
 const fehler = ref('');
 const text = ref('');
 const laeuft = ref(false);
-const nurKommentare = ref(false);
+const filter = ref<'alle' | 'kommentare' | 'logbuch'>('alle');
+const art = ref<'Notiz' | 'Logbuch'>('Notiz');
+const logbuch = reactive({ oeffentlich: false, datei: null as File | null });
+const dateiFeld = ref<HTMLInputElement | null>(null);
 const eingabe = ref<HTMLTextAreaElement | null>(null);
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-const sichtbar = computed(() => (zeilen.value ?? []).filter((z) => !nurKommentare.value || z.art === 'Notiz'));
+const sichtbar = computed(() => (zeilen.value ?? []).filter((z) =>
+  filter.value === 'alle' || (filter.value === 'kommentare' ? z.art === 'Notiz' : z.art === 'Logbuch')));
+
+/** Vorschaubilder der Foto-Anhänge (Objekt-URLs, beim Schließen freigegeben). */
+const fotos = reactive(new Map<string, string>());
+
+function fotosLaden() {
+  for (const z of zeilen.value ?? []) {
+    if (z.anhang?.startsWith('image/') && !fotos.has(z.id)) {
+      fotos.set(z.id, '');
+      api.bootLogbuchAnhang(z.id).then((b) => fotos.set(z.id, URL.createObjectURL(b))).catch(() => fotos.delete(z.id));
+    }
+  }
+}
 
 async function ausfuehren(aktion: () => Promise<BootHistorieZeile[]>) {
   laeuft.value = true;
   fehler.value = '';
   try {
     zeilen.value = await aktion();
-    emit('anzahl', zeilen.value.filter((z) => z.art === 'Notiz').length);
+    emit('anzahl', zeilen.value.filter((z) => z.art === 'Notiz' || (z.art === 'Logbuch' && z.oeffentlich)).length);
+    fotosLaden();
     return true;
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -36,21 +55,61 @@ async function ausfuehren(aktion: () => Promise<BootHistorieZeile[]>) {
   }
 }
 
+const kannSenden = computed(() => !laeuft.value && (!!text.value.trim() || (art.value === 'Logbuch' && !!logbuch.datei)));
+
 async function senden() {
+  if (!kannSenden.value) return;
   const t = text.value.trim();
-  if (t && (await ausfuehren(() => api.bootNotiz(props.bootId, t)))) text.value = '';
+  let ok: boolean;
+  if (art.value === 'Notiz') {
+    ok = await ausfuehren(() => api.bootNotiz(props.bootId, t));
+  } else {
+    ok = await ausfuehren(async () => {
+      const d = logbuch.datei ? await dateiAlsBase64(logbuch.datei) : null;
+      return api.bootLogbuch(props.bootId, { text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null });
+    });
+  }
+  if (ok) {
+    text.value = '';
+    logbuch.datei = null;
+    if (dateiFeld.value) dateiFeld.value.value = '';
+  }
 }
 
-async function loeschen(id: string) {
-  if (!window.confirm('Kommentar löschen?')) return;
-  await ausfuehren(() => api.bootNotizLoeschen(props.bootId, id));
+async function loeschen(z: BootHistorieZeile) {
+  if (!window.confirm(z.art === 'Logbuch' ? 'Logbucheintrag löschen?' : 'Kommentar löschen?')) return;
+  await ausfuehren(() => api.bootNotizLoeschen(props.bootId, z.id));
+}
+
+async function sichtbarkeit(z: BootHistorieZeile) {
+  await ausfuehren(() => api.bootLogbuchOeffentlich(props.bootId, z.id, !z.oeffentlich));
+}
+
+async function pdfAnsehen(z: BootHistorieZeile) {
+  const fenster = window.open('', '_blank');
+  try {
+    const url = URL.createObjectURL(await api.bootLogbuchAnhang(z.id));
+    if (fenster) fenster.location.href = url;
+    else window.location.href = url;
+  } catch (e) {
+    fenster?.close();
+    fehler.value = (e as Error).message;
+  }
+}
+
+function fotoOeffnen(id: string) {
+  const url = fotos.get(id);
+  if (url) window.open(url, '_blank');
 }
 
 onMounted(async () => {
   await ausfuehren(() => api.bootHistorie(props.bootId));
+  logbuch.oeffentlich = await api.einstellungen().then((e) => !e.logbuchPrivat, () => false);
   await nextTick();
   eingabe.value?.focus();
 });
+
+onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
 </script>
 
 <template>
@@ -62,30 +121,56 @@ onMounted(async () => {
           <button type="button" class="btn secondary small" aria-label="Schließen" title="Schließen (Esc)" @click="emit('schliessen')">✕</button>
         </div>
         <p class="small muted" style="margin: .3rem 0 .6rem">
-          Änderungen, Plätze, Bootsleute und Schäden werden automatisch eingetragen. Kommentare sind freie Einträge.
+          Änderungen, Plätze, Bootsleute und Schäden werden automatisch eingetragen. Kommentare sind freie Einträge für alle;
+          das Logbuch ist für eigene Einträge mit Foto – privat oder öffentlich.
         </p>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
-        <label for="bh-neu">Neuer Kommentar</label>
+        <div class="row bh-art" role="radiogroup" aria-label="Art des Eintrags">
+          <label class="check small"><input v-model="art" type="radio" value="Notiz" /> Kommentar</label>
+          <label class="check small"><input v-model="art" type="radio" value="Logbuch" /> Logbuch</label>
+        </div>
+        <label for="bh-neu" class="sr-only">{{ art === 'Logbuch' ? 'Neuer Logbucheintrag' : 'Neuer Kommentar' }}</label>
         <textarea id="bh-neu" ref="eingabe" v-model="text" rows="2" :maxlength="MAX"
-          placeholder="z. B. Pflege, Hinweis zur Nutzung, Beobachtung" @keydown.ctrl.enter="senden"></textarea>
+          :placeholder="art === 'Logbuch' ? 'z. B. Törn nach Helgoland, 5 Bft aus West; Motorstunden 1.240' : 'z. B. Pflege, Hinweis zur Nutzung, Beobachtung'"
+          @keydown.ctrl.enter="senden"></textarea>
+        <div v-if="art === 'Logbuch'" class="bh-logbuch">
+          <label class="small" for="bh-datei">Anhang (Foto oder PDF, optional)</label>
+          <input id="bh-datei" ref="dateiFeld" type="file" accept="image/*,application/pdf"
+            @change="logbuch.datei = ($event.target as HTMLInputElement).files?.[0] ?? null" />
+          <label class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
+            öffentlich – alle, die das Boot sehen, und im Chat unter „Kommentare“</label>
+        </div>
         <div class="row" style="margin: .4rem 0 .6rem">
-          <button type="button" class="btn small" :disabled="laeuft || !text.trim()" @click="senden">Eintragen</button>
+          <button type="button" class="btn small" :disabled="!kannSenden" @click="senden">
+            {{ art === 'Logbuch' ? (logbuch.oeffentlich ? 'Öffentlich eintragen' : 'Privat eintragen') : 'Eintragen' }}</button>
           <span class="small muted">Strg+Enter · {{ text.length }}/{{ MAX }}</span>
           <span class="spacer"></span>
-          <label class="check small"><input v-model="nurKommentare" type="checkbox" /> nur Kommentare</label>
+          <select v-model="filter" class="small" aria-label="Einträge filtern">
+            <option value="alle">alle Einträge</option>
+            <option value="kommentare">nur Kommentare</option>
+            <option value="logbuch">nur Logbuch</option>
+          </select>
         </div>
         <p v-if="!zeilen" class="muted">Lade …</p>
         <p v-else-if="!sichtbar.length" class="small muted">Noch keine Einträge.</p>
         <ul v-else class="bh-liste">
-          <li v-for="z in sichtbar" :key="z.id" :class="{ eigen: z.eigener && z.art === 'Notiz' }">
+          <li v-for="z in sichtbar" :key="z.id" :class="{ eigen: z.eigener && (z.art === 'Notiz' || z.art === 'Logbuch') }">
             <div class="bh-kopf">
               <span class="tag" :style="{ background: BOOT_EREIGNIS[z.art]?.farbe, color: '#fff' }">{{ BOOT_EREIGNIS[z.art]?.text ?? z.art }}</span>
+              <span v-if="z.art === 'Logbuch'" class="tag" :class="z.oeffentlich ? 'ok' : ''">{{ z.oeffentlich ? 'öffentlich' : 'privat' }}</span>
               <span class="muted">{{ fmt.format(new Date(z.zeit)) }}</span>
               <strong v-if="z.autor">{{ z.autor }}</strong>
               <span class="spacer"></span>
-              <button v-if="z.darfLoeschen" type="button" class="k-link" :disabled="laeuft" @click="loeschen(z.id)">Löschen</button>
+              <button v-if="z.art === 'Logbuch' && z.eigener" type="button" class="k-link" :disabled="laeuft" @click="sichtbarkeit(z)">
+                {{ z.oeffentlich ? 'privat stellen' : 'öffentlich machen' }}</button>
+              <button v-if="z.darfLoeschen" type="button" class="k-link" :disabled="laeuft" @click="loeschen(z)">Löschen</button>
             </div>
-            <p class="bh-text">{{ z.text }}</p>
+            <p v-if="z.text" class="bh-text">{{ z.text }}</p>
+            <button v-if="z.anhang?.startsWith('image/')" type="button" class="bh-foto" title="Foto groß ansehen" @click="fotoOeffnen(z.id)">
+              <img v-if="fotos.get(z.id)" :src="fotos.get(z.id)" alt="Foto zum Logbucheintrag" />
+              <span v-else class="small muted">Foto lädt …</span>
+            </button>
+            <button v-else-if="z.anhang" type="button" class="k-link" @click="pdfAnsehen(z)">📎 PDF ansehen</button>
           </li>
         </ul>
       </div>
@@ -97,10 +182,16 @@ onMounted(async () => {
 .dlg-hinten { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }
 .dlg { width: min(680px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; text-align: left; font-size: 1rem; font-weight: normal; }
 .dlg textarea { width: 100%; }
+.bh-art { gap: 1rem; margin-bottom: .3rem; }
+.bh-logbuch { display: grid; gap: .3rem; margin-top: .4rem; }
+.bh-logbuch input[type=file] { max-width: 100%; }
 .bh-liste { list-style: none; margin: 0; padding: 0; }
 .bh-liste li { border-top: 1px solid var(--line); padding: .4rem .5rem; }
 .bh-liste li.eigen { background: var(--sky); }
 .bh-kopf { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; font-size: .85rem; }
 .bh-text { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bh-foto { display: block; margin-top: .3rem; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.bh-foto img { max-width: min(100%, 320px); max-height: 240px; border-radius: 6px; display: block; }
 .k-link { background: none; border: 0; padding: 0; color: var(--navy); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

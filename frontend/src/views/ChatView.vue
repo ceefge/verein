@@ -76,11 +76,43 @@ const kommentarAnsicht = computed(() => props.kanalId === KOMMENTARE);
 const kommentare = ref<KommentarFeed[]>([]);
 const kommentarOffen = ref<{ thema: string; titel: string } | null>(null);
 const kommentarTitel = (thema: string) => (thema.startsWith('seite:') ? hilfeAbschnitt(thema.slice(6))?.titel ?? thema : thema);
+const istLogbuch = (z: KommentarFeed) => z.thema.startsWith('logbuch:');
+
+function kommentarOeffnen(z: KommentarFeed) {
+  if (istLogbuch(z)) {
+    if (auth.hat('boote.lesen') || z.eigener) void router.push(`/boote/${z.thema.slice(8)}`);
+    return;
+  }
+  kommentarOffen.value = { thema: z.thema, titel: kommentarTitel(z.thema) };
+}
+
+/** Fotos öffentlicher Logbucheinträge im Feed (Objekt-URLs, einmal je Eintrag geladen). */
+const logbuchFotos = ref(new Map<string, string>());
+function logbuchFotosLaden() {
+  for (const z of kommentare.value) {
+    if (istLogbuch(z) && z.anhang?.startsWith('image/') && !logbuchFotos.value.has(z.id)) {
+      logbuchFotos.value.set(z.id, '');
+      api.bootLogbuchAnhang(z.id).then((b) => logbuchFotos.value.set(z.id, URL.createObjectURL(b))).catch(() => { /* ohne Foto */ });
+    }
+  }
+}
+
+async function logbuchPdf(z: KommentarFeed) {
+  const fenster = window.open('', '_blank');
+  try {
+    const url = URL.createObjectURL(await api.bootLogbuchAnhang(z.id));
+    if (fenster) fenster.location.href = url;
+  } catch (e) {
+    fenster?.close();
+    fehler.value = (e as Error).message;
+  }
+}
 
 async function kommentareLaden(runter = true) {
   try {
     kommentare.value = (await api.kommentareAlle()).slice().reverse();
     neueste.value = kommentare.value.slice(-50).reverse();
+    logbuchFotosLaden();
     kommentareGesehen();
     if (runter) await nachUnten();
   } catch (e) {
@@ -301,20 +333,22 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           <p v-if="kommentare.length >= 200" class="small muted" style="text-align: center">Die letzten 200 Kommentare</p>
           <template v-for="(z, i) in kommentare" :key="z.id">
             <div v-if="kommentarNeuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(z.erstelltAm) }}</div>
-            <div class="nachricht kommentar" :class="{ eigene: z.eigener }" role="button" tabindex="0"
-              @click="kommentarOffen = { thema: z.thema, titel: kommentarTitel(z.thema) }"
-              @keydown.enter="kommentarOffen = { thema: z.thema, titel: kommentarTitel(z.thema) }">
+            <div class="nachricht kommentar" :class="{ eigene: z.eigener, logbuch: istLogbuch(z) }" role="button" tabindex="0"
+              @click="kommentarOeffnen(z)" @keydown.enter="kommentarOeffnen(z)">
               <div class="kopf small">
                 <PortraitKreis :name="z.autor" :konto-id="z.kontoId" :groesse="22" /> <strong>{{ z.autor }}</strong> <span class="muted">{{ fmtZeit(z.erstelltAm) }}</span>
               </div>
-              <div class="small muted">{{ z.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(z.thema) }}“</div>
-              <div class="text">{{ z.text }}</div>
+              <div v-if="istLogbuch(z)" class="small muted">im Logbuch „{{ z.boot }}“</div>
+              <div v-else class="small muted">{{ z.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(z.thema) }}“</div>
+              <div v-if="z.text" class="text">{{ z.text }}</div>
+              <img v-if="logbuchFotos.get(z.id)" :src="logbuchFotos.get(z.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
+              <button v-else-if="z.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(z)">📎 PDF ansehen</button>
             </div>
           </template>
           <p v-if="kommentare.length === 0" class="muted" style="text-align: center">Noch keine Kommentare.</p>
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
-        <p class="small muted eingabe">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten.</p>
+        <p class="small muted eingabe">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten. Öffentliche Logbucheinträge der Boote laufen hier mit.</p>
         <KommentarDialog v-if="kommentarOffen" :thema="kommentarOffen.thema" :titel="kommentarOffen.titel"
           @schliessen="kommentarOffen = null; kommentareLaden(false)" />
       </template>
@@ -362,6 +396,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .kanal-link { display: block; text-decoration: none; color: inherit; padding: .1rem .25rem; border-radius: 6px; }
 .liste > li.aktiv .kanal-link { background: var(--sky); }
 .vorschau { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logbuch-foto { display: block; max-width: min(100%, 280px); max-height: 220px; border-radius: 6px; margin-top: .3rem; }
 .verlauf-box { display: flex; flex-direction: column; min-height: 0; margin-top: 0 !important; }
 .verlauf-kopf { border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
 .zurueck { display: none; text-decoration: none; font-size: 1.3rem; }

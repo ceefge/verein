@@ -1086,6 +1086,35 @@ namespace Verein.Data.Migrations
                     b.ToTable("boote", "hafen");
                 });
 
+            modelBuilder.Entity("Verein.Core.Hafen.BootAnhang", b =>
+                {
+                    b.Property<Guid>("EreignisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ereignis_id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("mime_typ");
+
+                    b.HasKey("EreignisId")
+                        .HasName("pk_boot_anhaenge");
+
+                    b.ToTable("boot_anhaenge", "hafen");
+                });
+
             modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1106,6 +1135,10 @@ namespace Verein.Data.Migrations
                     b.Property<Guid?>("KontoId")
                         .HasColumnType("uuid")
                         .HasColumnName("konto_id");
+
+                    b.Property<bool>("Oeffentlich")
+                        .HasColumnType("boolean")
+                        .HasColumnName("oeffentlich");
 
                     b.Property<Guid?>("SchadenId")
                         .HasColumnType("uuid")
@@ -1995,6 +2028,10 @@ namespace Verein.Data.Migrations
                     b.Property<bool>("Gesperrt")
                         .HasColumnType("boolean")
                         .HasColumnName("gesperrt");
+
+                    b.Property<bool>("LogbuchPrivat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("logbuch_privat");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2924,6 +2961,16 @@ namespace Verein.Data.Migrations
                         .HasForeignKey("EignerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_boote_mitglieder_eigner_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootAnhang", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.BootEreignis", null)
+                        .WithOne()
+                        .HasForeignKey("Verein.Core.Hafen.BootAnhang", "EreignisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_boot_anhaenge_boot_historie_ereignis_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>

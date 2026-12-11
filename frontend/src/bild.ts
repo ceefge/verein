@@ -67,3 +67,15 @@ export async function bildVerkleinern(datei: File): Promise<Verkleinert> {
   if ('close' in quelle) quelle.close();
   return { daten: gross.url, vorschau: klein.url, breite: gross.breite, hoehe: gross.hoehe };
 }
+
+/** Foto (verkleinert, ohne Metadaten wie GPS) oder PDF (unverändert) als Base64 zum Hochladen. */
+export async function dateiAlsBase64(datei: File): Promise<{ daten: string; name: string }> {
+  if (datei.type.startsWith('image/')) {
+    const v = await bildVerkleinern(datei);
+    return { daten: v.daten.replace(/^data:[^,]+,/, ''), name: datei.name.replace(/\.\w+$/, '') + '.jpg' };
+  }
+  const bytes = new Uint8Array(await datei.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { daten: btoa(s), name: datei.name };
+}

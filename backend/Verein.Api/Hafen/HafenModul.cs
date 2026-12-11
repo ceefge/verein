@@ -256,7 +256,7 @@ public sealed class HafenModul : IVereinModul
                             select new { bm.BootId, bm.Rolle, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct))
             .ToLookup(x => x.BootId, x => x.Rolle == BootsmannRolle.Stellvertreter ? $"{x.Name} (Stv.)" : x.Name);
         var bilder = await HauptbilderAsync(db, ids, ct);
-        var notizen = await db.BootEreignisse.Where(e => ids.Contains(e.BootId) && e.Art == BootEreignisArt.Notiz)
+        var notizen = await db.BootEreignisse.Where(e => ids.Contains(e.BootId) && (e.Art == BootEreignisArt.Notiz || (e.Art == BootEreignisArt.Logbuch && e.Oeffentlich)))
             .GroupBy(e => e.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         var schaeden = await db.Schaeden.Where(s => ids.Contains(s.BootId) && s.Status != SchadenStatus.Erledigt)
             .GroupBy(s => s.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);

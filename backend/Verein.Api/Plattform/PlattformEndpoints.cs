@@ -10,10 +10,10 @@ namespace Verein.Api.Plattform;
 public static class PlattformEndpoints
 {
     public sealed record EinstellungenDto(
-        ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail, bool TidenStart, string TidenHafen, bool TidenWarnungen);
+        ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail, bool TidenStart, string TidenHafen, bool TidenWarnungen, bool LogbuchPrivat);
 
     public sealed record EinstellungenRequest(
-        ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen);
+        ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen, bool? LogbuchPrivat);
 
     public sealed record MailZeile(Guid Id, string An, string AnName, string Betreff, string Anlass, MailStatus Status, int Versuche,
         string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, int Anhaenge);
@@ -34,7 +34,7 @@ public static class PlattformEndpoints
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
             return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email,
-                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen));
+                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
@@ -66,6 +66,7 @@ public static class PlattformEndpoints
             k.TidenStart = req.TidenStart ?? k.TidenStart;
             k.TidenHafen = req.TidenHafen ?? k.TidenHafen;
             k.TidenWarnungen = req.TidenWarnungen ?? k.TidenWarnungen;
+            k.LogbuchPrivat = req.LogbuchPrivat ?? k.LogbuchPrivat;
 
             if (req.ChatMail == ChatMail.Taeglich)
             {

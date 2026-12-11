@@ -37,7 +37,11 @@ public static class BootAkte
         bool DarfBearbeiten, bool DarfVerwalten);
 
     public sealed record HistorieZeile(Guid Id, DateTimeOffset Zeit, BootEreignisArt Art, string Text, string Autor, bool Eigener, bool DarfLoeschen,
-        Guid? SchadenId);
+        Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null);
+
+    public sealed record LogbuchRequest(string? Text, bool? Oeffentlich, string? Daten, string? Dateiname);
+
+    public sealed record SichtbarkeitRequest(bool Oeffentlich);
 
     public sealed record TextRequest(string? Text);
 
@@ -171,7 +175,39 @@ public static class BootAkte
             return Results.Ok(await HistorieAsync(db, user, z, ct));
         });
 
-        // Nur freie Einträge lassen sich löschen: eigene, oder alle mit hafen.bearbeiten.
+        g.MapPost("/{id:guid}/logbuch", LogbuchAsync);
+        g.MapPut("/{id:guid}/historie/{eid:guid}/oeffentlich", async (Guid id, Guid eid, SichtbarkeitRequest req, ClaimsPrincipal user,
+            VereinDbContext db, Vereinszeit zeit, CancellationToken ct) =>
+        {
+            if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+            {
+                return Results.NotFound();
+            }
+
+            var ich = user.KontoId();
+            var e = await db.BootEreignisse.FirstOrDefaultAsync(x => x.Id == eid && x.BootId == id && x.Art == BootEreignisArt.Logbuch && x.KontoId == ich, ct);
+            if (e is null)
+            {
+                return Results.NotFound();
+            }
+
+            e.Oeffentlich = req.Oeffentlich;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(await HistorieAsync(db, user, z, ct));
+        });
+
+        // Anhang eines Logbucheintrags: öffentliche für alle Angemeldeten (sie stehen auch im Chat), private nur für den Verfasser.
+        g.MapGet("/logbuch/{eid:guid}/anhang", async (Guid eid, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        {
+            var ich = user.KontoId();
+            var a = await (from e in db.BootEreignisse.AsNoTracking()
+                           join x in db.BootAnhaenge.AsNoTracking() on e.Id equals x.EreignisId
+                           where e.Id == eid && e.Art == BootEreignisArt.Logbuch && (e.Oeffentlich || e.KontoId == ich)
+                           select x).FirstOrDefaultAsync(ct);
+            return a is null ? Results.NotFound() : Results.File(a.Daten, a.MimeTyp, a.Dateiname.Length > 0 ? a.Dateiname : null);
+        });
+
+        // Löschen: Kommentare (eigene, oder alle mit boote.bearbeiten) und Logbucheinträge (eigene, öffentliche auch mit boote.bearbeiten).
         g.MapDelete("/{id:guid}/historie/{eid:guid}", async (Guid id, Guid eid, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
             CancellationToken ct) =>
         {
@@ -180,13 +216,15 @@ public static class BootAkte
                 return Results.NotFound();
             }
 
-            var e = await db.BootEreignisse.FirstOrDefaultAsync(x => x.Id == eid && x.BootId == id && x.Art == BootEreignisArt.Notiz, ct);
+            var ich = user.KontoId();
+            var e = await db.BootEreignisse.FirstOrDefaultAsync(x => x.Id == eid && x.BootId == id
+                && (x.Art == BootEreignisArt.Notiz || (x.Art == BootEreignisArt.Logbuch && (x.Oeffentlich || x.KontoId == ich))), ct);
             if (e is null)
             {
                 return Results.NotFound();
             }
 
-            if (e.KontoId != user.KontoId() && !z.Verwalten)
+            if (e.KontoId != ich && !z.Verwalten)
             {
                 return Results.Forbid();
             }
@@ -230,6 +268,7 @@ public static class BootAkte
     {
         [BootEreignisArt.Aenderung] = "Änderung", [BootEreignisArt.Liegeplatz] = "Liegeplatz", [BootEreignisArt.Bootsleute] = "Bootsleute",
         [BootEreignisArt.Schaden] = "Schaden", [BootEreignisArt.Notiz] = "Kommentar", [BootEreignisArt.Versicherung] = "Haftpflicht",
+        [BootEreignisArt.Logbuch] = "Logbuch",
     };
 
     /// <summary>Bootsakte als PDF; <c>teile</c> = Komma-Liste aus stammdaten, historie, bilder, haftpflicht (leer = alle).</summary>
@@ -299,7 +338,8 @@ public static class BootAkte
         if (gewaehlt.Contains("historie"))
         {
             historie = [.. (await HistorieAsync(db, user, z, ct)).Select(h => new Dokumente.BootAktePdf.HistorieEintrag(Lokal(h.Zeit),
-                ArtText.GetValueOrDefault(h.Art, h.Art.ToString()), h.Text, h.Eigener ? "" : h.Autor))];
+                ArtText.GetValueOrDefault(h.Art, h.Art.ToString()) + (h.Art == BootEreignisArt.Logbuch && !h.Oeffentlich ? " (privat)" : ""),
+                h.Text + (h.Anhang is null ? "" : h.Text.Length > 0 ? " [Anhang]" : "[Anhang]"), h.Eigener ? "" : h.Autor))];
         }
 
         List<Dokumente.BootAktePdf.BildEintrag>? bilder = null;
@@ -359,20 +399,77 @@ public static class BootAkte
         return Results.File(pdf, "application/pdf", $"Bootsakte {b.Name}.pdf");
     }
 
+    /// <summary>Logbucheintrag mit optionalem Foto/PDF; ohne Angabe gilt die Kontoeinstellung „Logbuch privat“.</summary>
+    private static async Task<IResult> LogbuchAsync(Guid id, LogbuchRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
+    {
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        {
+            return Results.NotFound();
+        }
+
+        var text = req.Text?.Trim() ?? "";
+        byte[]? daten = null;
+        if (!string.IsNullOrEmpty(req.Daten))
+        {
+            try
+            {
+                daten = Convert.FromBase64String(req.Daten);
+            }
+            catch (FormatException)
+            {
+                daten = [];
+            }
+        }
+
+        var mime = daten is null ? null : BootVersicherung.Format(daten);
+        if (daten is not null && (mime is null || daten.Length > BootAnhang.MaxBytes))
+        {
+            return Results.ValidationProblem(Fehler("daten", $"Anhang: Foto (JPEG, PNG, WebP) oder PDF mit höchstens {BootAnhang.MaxBytes / 1_000_000} MB."));
+        }
+
+        if (text.Length > BootEreignis.MaxText || (text.Length == 0 && daten is null))
+        {
+            return Results.ValidationProblem(Fehler("text", $"Eintrag: Text (bis {BootEreignis.MaxText} Zeichen) oder ein Anhang."));
+        }
+
+        var ich = user.KontoId();
+        var oeffentlich = req.Oeffentlich ?? !await db.Konten.Where(k => k.Id == ich).Select(k => k.LogbuchPrivat).FirstOrDefaultAsync(ct);
+        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Text = text, Oeffentlich = oeffentlich };
+        db.BootEreignisse.Add(e);
+        if (daten is not null)
+        {
+            var name = Path.GetFileName(req.Dateiname ?? "").Trim();
+            db.BootAnhaenge.Add(new BootAnhang { EreignisId = e.Id, Daten = daten, MimeTyp = mime!, Dateiname = name.Length > 200 ? name[^200..] : name });
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(await HistorieAsync(db, user, z, ct));
+    }
+
     private static async Task<List<HistorieZeile>> HistorieAsync(VereinDbContext db, ClaimsPrincipal user, Zugriff z, CancellationToken ct)
     {
         var ich = user.KontoId();
+        // Private Logbucheinträge sieht nur der Verfasser.
         var zeilen = await (from e in db.BootEreignisse.AsNoTracking()
                             join k in db.Konten on e.KontoId equals k.Id into kk
                             from k in kk.DefaultIfEmpty()
-                            where e.BootId == z.Boot.Id
+                            join a in db.BootAnhaenge on e.Id equals a.EreignisId into aa
+                            from a in aa.DefaultIfEmpty()
+                            where e.BootId == z.Boot.Id && (e.Art != BootEreignisArt.Logbuch || e.Oeffentlich || e.KontoId == ich)
                             orderby e.Zeit descending, e.Id descending
-                            select new { e, Name = k == null ? "" : k.Name }).ToListAsync(ct);
+                            select new { e, Name = k == null ? "" : k.Name, Anhang = a == null ? null : a.MimeTyp }).ToListAsync(ct);
         return zeilen.Select(x =>
         {
             var eigener = x.e.KontoId == ich && x.e.KontoId != null;
-            return new HistorieZeile(x.e.Id, x.e.Zeit, x.e.Art, x.e.Text, eigener ? "Du" : x.Name, eigener,
-                x.e.Art == BootEreignisArt.Notiz && (eigener || z.Verwalten), x.e.SchadenId);
+            var loeschen = x.e.Art switch
+            {
+                BootEreignisArt.Notiz => eigener || z.Verwalten,
+                BootEreignisArt.Logbuch => eigener || (z.Verwalten && x.e.Oeffentlich),
+                _ => false,
+            };
+            return new HistorieZeile(x.e.Id, x.e.Zeit, x.e.Art, x.e.Text, eigener ? "Du" : x.Name, eigener, loeschen, x.e.SchadenId,
+                x.e.Art == BootEreignisArt.Logbuch && x.e.Oeffentlich, x.Anhang);
         }).ToList();
     }
 
