@@ -221,7 +221,8 @@ public static class BootAkte
                 return Results.NotFound();
             }
 
-            e.Oeffentlich = req.Oeffentlich || e.SchadenId != null; // Schadensmeldungen bleiben öffentlich
+            // Schadensmeldungen: bei Vereins- und Fremdbooten immer öffentlich, bei Privatbooten immer privat.
+            e.Oeffentlich = e.SchadenId != null ? SchadenOeffentlich(z.Boot) : req.Oeffentlich;
             await db.SaveChangesAsync(ct);
             return Results.Ok(await HistorieAsync(db, user, z, ct));
         });
@@ -535,7 +536,7 @@ public static class BootAkte
                 Status = SchadenStatus.Offen, GemeldetVon = ich, GemeldetAm = zeit.Jetzt };
             db.Schaeden.Add(s);
             schadenId = s.Id;
-            oeffentlich = true;
+            oeffentlich = SchadenOeffentlich(z.Boot);
         }
 
         var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = req.Zeit ?? zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
@@ -551,6 +552,9 @@ public static class BootAkte
         await db.SaveChangesAsync(ct);
         return Results.Ok(await HistorieAsync(db, user, z, ct));
     }
+
+    /// <summary>Schadensmeldungen stehen bei Vereins- und Fremdbooten öffentlich im Logbuch (und Chat [L]), bei Privatbooten privat.</summary>
+    private static bool SchadenOeffentlich(Boot boot) => boot.Vereinsboot || boot.Fremdboot;
 
     private static string Kuerzen(string s, int max) => s.Length > max ? s[..max] : s;
 
@@ -781,7 +785,7 @@ public static class BootAkte
     private static async Task<IResult> SchadenMeldenAsync(Guid id, SchadenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
         CancellationToken ct)
     {
-        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is null)
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
         {
             return Results.NotFound();
         }
@@ -795,10 +799,10 @@ public static class BootAkte
 
         var s = new Schaden { BootId = id, Titel = titel, Beschreibung = beschreibung, Status = SchadenStatus.Offen, GemeldetVon = user.KontoId(), GemeldetAm = zeit.Jetzt };
         db.Schaeden.Add(s);
-        // Jede Schadensmeldung ist ein (öffentlicher) Logbucheintrag des Meldenden.
+        // Jede Schadensmeldung ist ein Logbucheintrag des Meldenden (bei Privatbooten privat).
         db.BootEreignisse.Add(new BootEreignis
         {
-            BootId = id, Art = BootEreignisArt.Logbuch, KontoId = user.KontoId(), Zeit = zeit.Jetzt, Oeffentlich = true, SchadenId = s.Id,
+            BootId = id, Art = BootEreignisArt.Logbuch, KontoId = user.KontoId(), Zeit = zeit.Jetzt, Oeffentlich = SchadenOeffentlich(z.Boot), SchadenId = s.Id,
             Text = Kuerzen(titel + (beschreibung.Length > 0 ? $"\n{beschreibung}" : ""), BootEreignis.MaxText),
         });
         await db.SaveChangesAsync(ct);

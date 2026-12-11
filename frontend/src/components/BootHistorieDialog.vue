@@ -242,7 +242,8 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
             <label for="bh-schaden" class="small">Schaden kurz benannt (leer = erste Zeile des Textes)</label>
             <input id="bh-schaden" v-model="logbuch.schadenTitel" maxlength="200" placeholder="z. B. Relingsstütze verbogen" />
           </div>
-          <p v-if="logbuch.schaden" class="small muted" style="margin: 0">Schadensmeldungen sind immer öffentlich (Boot und Chat „Logbuch [L]“).</p>
+          <p v-if="logbuch.schaden" class="small muted" style="margin: 0">Bei Vereins- und Charterbooten ist die Schadensmeldung öffentlich (Boot und Chat „Logbuch [L]“), bei Privatbooten ein privater Logbucheintrag.
+            Unter „Schadensmeldungen“ am Boot steht sie in jedem Fall.</p>
           <label v-else class="check small"><input v-model="logbuch.oeffentlich" type="checkbox" />
             öffentlich – alle, die das Boot sehen, und im Chat unter „Logbuch [L]“</label>
         </div>
