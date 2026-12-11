@@ -58,6 +58,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<BootEreignis> BootEreignisse => Set<BootEreignis>();
     public DbSet<Mitfahrt> Mitfahrten => Set<Mitfahrt>();
 
+    public DbSet<Reservierung> Reservierungen => Set<Reservierung>();
+
     public DbSet<BootAnhang> BootAnhaenge => Set<BootAnhang>();
     public DbSet<Schaden> Schaeden => Set<Schaden>();
 
@@ -562,6 +564,14 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => new { x.BootId, x.Aus });
             e.HasIndex(x => new { x.MitgliedId, x.Aus });
             e.Property(x => x.Gast).HasMaxLength(Mitfahrt.MaxGast);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Reservierung>(e =>
+        {
+            e.ToTable("reservierungen", "hafen");
+            e.HasIndex(x => new { x.BootId, x.Bis });
+            e.Property(x => x.Bemerkung).HasMaxLength(Reservierung.MaxBemerkung);
             e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
         });

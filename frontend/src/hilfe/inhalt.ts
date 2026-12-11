@@ -168,6 +168,14 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
+        id: 'boote-reservierung', titel: 'Vereinsboot reservieren', stichworte: ['reservierung', 'reservieren', 'vereinsboot', 'buchen', 'stornieren', 'tide', 'hochwasser', 'niedrigwasser'],
+        text: [
+          'Bei Vereinsbooten zeigt die Karte „Reservierungen“ allen Mitgliedern, wann das Boot vergeben ist. Reservieren können die Bootsleute des Bootes einschließlich der Eingewiesenen – mit „Reservieren“, Beginn und Ende sowie einer Bemerkung. Höchstens 14 Tage am Stück, bis Ende des nächsten Jahres; Reservierungen dürfen sich nicht überschneiden.',
+          'Beim Anlegen stehen darunter Hoch- und Niedrigwasser für jeden Tag des Zeitraums – für den Hafen aus deinen Einstellungen, umschaltbar. Was in die Reservierung fällt, ist hervorgehoben.',
+          'Bootsmann, Stellvertretung und Boote-Bearbeiter reservieren auch für andere Berechtigte und stornieren jede Reservierung; alle anderen stornieren ihre eigenen. Anlegen und Stornieren stehen in der Historie des Bootes.',
+        ],
+      },
+      {
         id: 'boote-logbuch', titel: 'Logbuch', stichworte: ['logbuch', 'eintrag', 'privat', 'öffentlich', 'foto', 'position', 'gps', 'zeitpunkt', 'bearbeiten'],
         text: [
           'Logbuch: Im [K] bzw. unter „Historie & Kommentare“ „Logbuch“ wählen – eigener Eintrag mit Text und optional Foto oder PDF. Neue Einträge sind zunächst privat (nur du siehst sie; änderbar im Profil unter Einstellungen). Mit „öffentlich machen“ sehen ihn alle, die das Boot sehen, und er erscheint im Chat unter „Logbuch [L]“; „privat stellen“ nimmt ihn wieder heraus.',

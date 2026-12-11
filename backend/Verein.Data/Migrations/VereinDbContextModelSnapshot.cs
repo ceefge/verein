@@ -1551,6 +1551,55 @@ namespace Verein.Data.Migrations
                     b.ToTable("plaetze", "hafen");
                 });
 
+            modelBuilder.Entity("Verein.Core.Hafen.Reservierung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<DateTimeOffset>("Bis")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bis");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<DateTimeOffset>("ErstelltAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt_am");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<DateTimeOffset>("Von")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("von");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reservierungen");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_reservierungen_mitglied_id");
+
+                    b.HasIndex("BootId", "Bis")
+                        .HasDatabaseName("ix_reservierungen_boot_id_bis");
+
+                    b.ToTable("reservierungen", "hafen");
+                });
+
             modelBuilder.Entity("Verein.Core.Hafen.Schaden", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3258,6 +3307,23 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_plaetze_bereiche_bereich_id");
 
                     b.Navigation("Bereich");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.Reservierung", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reservierungen_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reservierungen_mitglieder_mitglied_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.Schaden", b =>

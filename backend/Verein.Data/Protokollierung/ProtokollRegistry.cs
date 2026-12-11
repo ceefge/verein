@@ -87,6 +87,8 @@ public static class ProtokollRegistry
             b => (typeof(Platz), b.PlatzId), b => (typeof(Boot), b.BootId)),
         [typeof(Bootsmann)] = Typ<Bootsmann>((b, n, _) => $"{n(typeof(Boot), b.BootId)}: {n(typeof(Mitglied), b.MitgliedId)}",
             b => (typeof(Boot), b.BootId), b => (typeof(Mitglied), b.MitgliedId)),
+        [typeof(Reservierung)] = Typ<Reservierung>((r, n, _) => $"Reservierung {n(typeof(Boot), r.BootId)}: {n(typeof(Mitglied), r.MitgliedId)}",
+            r => (typeof(Boot), r.BootId), r => (typeof(Mitglied), r.MitgliedId)),
         [typeof(Wartelisteneintrag)] = Typ<Wartelisteneintrag>((w, n, _) => $"Warteliste {w.Anlage}: {n(typeof(Mitglied), w.MitgliedId)}",
             w => (typeof(Mitglied), w.MitgliedId)),
         [typeof(Schaden)] = Typ<Schaden>((s, n, _) => $"{n(typeof(Boot), s.BootId)}: {s.Titel}", s => (typeof(Boot), s.BootId)),

@@ -8,6 +8,7 @@ import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import BordKarte from '@/components/BordKarte.vue';
 import BootPolare from '@/components/BootPolare.vue';
+import BootReservierungen from '@/components/BootReservierungen.vue';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
@@ -239,6 +240,7 @@ async function statusSpeichern(s: Schaden) {
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
       <BordKarte :boot-id="boot.id" @geaendert="laden" />
+      <BootReservierungen v-if="boot.vereinsboot" :boot-id="boot.id" />
       <BootPolare :boot-id="boot.id" />
 
       <!-- Bootsverwalter (privates Boot, Fremdboot) -->
@@ -482,6 +484,7 @@ async function statusSpeichern(s: Schaden) {
         </dl>
       </section>
       <BordKarte :boot-id="kurz.id" @geaendert="laden" />
+      <BootReservierungen v-if="kurz.vereinsboot" :boot-id="kurz.id" />
       <BootPolare :boot-id="kurz.id" />
       <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->
       <section v-if="kurz.vereinsboot" class="card">

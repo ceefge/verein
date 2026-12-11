@@ -65,6 +65,9 @@ public enum BootEreignisArt
 
     /// <summary>Ein- oder Aussteigen (an Bord / von Bord), mit Zeitpunkt und optional Position.</summary>
     Bord,
+
+    /// <summary>Reservierung angelegt oder storniert (Vereinsboote, automatisch).</summary>
+    Reservierung,
 }
 
 /// <summary>

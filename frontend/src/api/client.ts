@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -355,6 +355,10 @@ export const api = {
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
   benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
   /** Leer (undefined), wenn die Anzeige auf der Startseite abgeschaltet ist. */
+  reservierungen: (bootId: string) => json<ReservierungListe>('GET', `/api/boote/${bootId}/reservierungen`),
+  reservieren: (bootId: string, r: { von: string; bis: string; mitgliedId?: string | null; bemerkung?: string }) =>
+    json<{ id: string }>('POST', `/api/boote/${bootId}/reservierungen`, r),
+  reservierungLoeschen: (bootId: string, id: string) => json<void>('DELETE', `/api/boote/${bootId}/reservierungen/${id}`),
   tidenStart: () => json<TidenStart | undefined>('GET', '/api/tiden/start'),
   tidenReviere: () => json<TidenRevier[]>('GET', '/api/tiden'),
   tidenKalender: (id: string, von: string, bis: string) => json<TidenKalender>('GET', `/api/tiden/${encodeURIComponent(id)}${qs({ von, bis })}`),

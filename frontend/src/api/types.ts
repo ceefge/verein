@@ -707,7 +707,7 @@ export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' 
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer' | 'Eingewiesen';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
-export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch' | 'Bord';
+export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch' | 'Bord' | 'Reservierung';
 
 export interface Bootsmann {
   id: string;
@@ -1377,6 +1377,26 @@ export interface TidenStart {
   warnungen: Wetterwarnung[] | null;
   warnungenFehler: boolean;
   kueste: string;
+}
+
+export interface Reservierung {
+  id: string;
+  mitgliedId: string;
+  name: string;
+  von: string;
+  bis: string;
+  bemerkung: string;
+  eigene: boolean;
+  darfLoeschen: boolean;
+}
+
+export interface ReservierungListe {
+  reservierungen: Reservierung[];
+  darfReservieren: boolean;
+  /** Bootsmann, Stellvertretung, Boote-Bearbeiter: auch für andere berechtigte Mitglieder. */
+  darfFuerAndere: boolean;
+  ich: string | null;
+  berechtigte: { mitgliedId: string; name: string }[];
 }
 
 export interface TidenEreignis {
