@@ -1121,6 +1121,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("polare");
 
+                    b.Property<bool>("Reservierbar")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reservierbar");
+
                     b.Property<string>("Rufzeichen")
                         .IsRequired()
                         .HasMaxLength(10)

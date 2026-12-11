@@ -168,11 +168,13 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'boote-reservierung', titel: 'Vereinsboot reservieren', stichworte: ['reservierung', 'reservieren', 'vereinsboot', 'buchen', 'stornieren', 'tide', 'hochwasser', 'niedrigwasser'],
+        id: 'boote-reservierung', titel: 'Boot reservieren', stichworte: ['reservierung', 'reservieren', 'reservierbar', 'vereinsboot', 'mitverwalter', 'buchen', 'stornieren', 'tide', 'hochwasser', 'niedrigwasser'],
         text: [
-          'Bei Vereinsbooten zeigt die Karte „Reservierungen“ allen Mitgliedern, wann das Boot vergeben ist. Reservieren können die Bootsleute des Bootes einschließlich der Eingewiesenen – mit „Reservieren“, Beginn und Ende sowie einer Bemerkung. Höchstens 14 Tage am Stück, bis Ende des nächsten Jahres; Reservierungen dürfen sich nicht überschneiden.',
+          'Ob ein Boot reserviert werden kann, wird für jedes Boot einzeln festgelegt: unter „Bearbeiten“ das Häkchen „Reservierbar“. Erst dann erscheint auf der Bootsseite die Karte „Reservierungen“.',
+          'Vereinsboot: Die Karte zeigt allen Mitgliedern, wann das Boot vergeben ist. Reservieren können die Bootsleute des Bootes einschließlich der Eingewiesenen. Privates oder vereinsfremdes Boot: Reservieren können der Eigner und die Mit-Verwalter (Bootsverwalter, Miteigentümer, Crew) – für sich und füreinander; die Reservierungen sieht, wer das Boot sieht.',
+          'Reserviert wird mit „Reservieren“, Beginn und Ende sowie einer Bemerkung. Höchstens 14 Tage am Stück, bis Ende des nächsten Jahres; Reservierungen dürfen sich nicht überschneiden.',
           'Beim Anlegen stehen darunter Hoch- und Niedrigwasser für jeden Tag des Zeitraums – für den Hafen aus deinen Einstellungen, umschaltbar. Was in die Reservierung fällt, ist hervorgehoben.',
-          'Bootsmann, Stellvertretung und Boote-Bearbeiter reservieren auch für andere Berechtigte und stornieren jede Reservierung; alle anderen stornieren ihre eigenen. Anlegen und Stornieren stehen in der Historie des Bootes.',
+          'Beim Vereinsboot reservieren Bootsmann, Stellvertretung und Boote-Bearbeiter auch für andere Berechtigte und stornieren jede Reservierung; alle anderen stornieren ihre eigenen. Beim privaten Boot stornieren Eigner und Mit-Verwalter jede Reservierung. Anlegen und Stornieren stehen in der Historie des Bootes.',
         ],
       },
       {

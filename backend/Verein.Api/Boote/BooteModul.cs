@@ -48,7 +48,8 @@ public sealed class BooteModul : IVereinModul
         select new HafenModul.BootKurzDto(b.Id, b.Name, b.Laenge,
             m != null ? m.Vorname + " " + m.Nachname : b.Fremdboot ? (b.FremdEigner != "" ? b.FremdEigner : BootAkte.Vereinsfremd) : BootAkte.Verein,
             b.Vereinsboot,
-            db.Bilder.Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == b.Id && x.Hauptbild).Select(x => (Guid?)x.Id).FirstOrDefault(), b.Fremdboot);
+            db.Bilder.Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == b.Id && x.Hauptbild).Select(x => (Guid?)x.Id).FirstOrDefault(), b.Fremdboot,
+            b.Reservierbar);
 
     private static async Task<IResult> UebersichtAsync(string? suche, VereinDbContext db, CancellationToken ct)
     {

@@ -9,16 +9,18 @@ using Verein.Data;
 namespace Verein.Api.Boote;
 
 /// <summary>
-/// Reservierungen von Vereinsbooten. Sehen: jedes Mitglied. Reservieren: wer das Boot führen darf – Bootsleute einschließlich
-/// Eingewiesene und Boote-Bearbeiter. Für ein anderes berechtigtes Mitglied reservieren sowie fremde Reservierungen löschen:
-/// Bootsmann, Stellvertretung und Boote-Bearbeiter (<see cref="BootAkte.Zugriff.Einweisen"/>). Jede Änderung steht in der Historie.
+/// Reservierungen für Boote, die als reservierbar markiert sind (<see cref="Boot.Reservierbar"/>). Vereinsboot: sehen jedes Mitglied;
+/// reservieren Bootsleute einschließlich Eingewiesener für sich; Bootsmann, Stellvertretung und Boote-Bearbeiter
+/// (<see cref="BootAkte.Zugriff.Einweisen"/>) auch für andere und löschen fremde Reservierungen. Privat- und Fremdboot: sehen, wer das
+/// Boot sieht; Eigner und Mit-Verwalter reservieren für sich und füreinander. Jede Änderung steht in der Historie.
 /// </summary>
 public static class Reservierungen
 {
     public sealed record ReservierungDto(Guid Id, Guid MitgliedId, string Name, DateTimeOffset Von, DateTimeOffset Bis, string Bemerkung, bool Eigene,
         bool DarfLoeschen);
 
-    public sealed record PersonDto(Guid MitgliedId, string Name);
+    public sealed record PersonDto(Guid MitgliedId, string Name, [property: System.Text.Json.Serialization.JsonIgnore] string Nachname = "",
+        [property: System.Text.Json.Serialization.JsonIgnore] string Vorname = "");
 
     /// <param name="Berechtigte">Nur mit <c>DarfFuerAndere</c>: für wen reserviert werden kann.</param>
     public sealed record ListeDto(IReadOnlyList<ReservierungDto> Reservierungen, bool DarfReservieren, bool DarfFuerAndere, Guid? Ich,
@@ -38,10 +40,11 @@ public static class Reservierungen
 
     private sealed record Lage(Boot Boot, Guid? Ich, bool Reservieren, bool FuerAndere);
 
+    /// <summary><c>null</c>, wenn das Boot nicht reservierbar ist oder der Benutzer es nicht sehen darf.</summary>
     private static async Task<Lage?> LageAsync(VereinDbContext db, ClaimsPrincipal user, Guid id, Vereinszeit zeit, CancellationToken ct)
     {
         var boot = await db.Boote.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, ct);
-        if (boot is null || !boot.Vereinsboot)
+        if (boot is null || !boot.Reservierbar)
         {
             return null;
         }
@@ -49,19 +52,44 @@ public static class Reservierungen
         var konto = user.KontoId();
         var ich = await db.Mitglieder.Where(m => m.KontoId == konto).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
         var z = await BootAkte.ZugriffAsync(db, user, id, zeit.Heute, ct);
-        // Reservieren: Bootsleute (auch Eingewiesene) für sich selbst; Boote-Bearbeiter, Bootsmann und Stellvertretung auch für andere.
-        var fuerAndere = z?.Einweisen == true;
-        var selbst = ich is not null && await BootAkte.IstBootsmannAsync(db, user, id, zeit.Heute, ct);
-        return new Lage(boot, ich, selbst || fuerAndere, fuerAndere);
+        if (boot.Vereinsboot)
+        {
+            // Vereinsboot: Bootsleute (auch Eingewiesene) für sich selbst; Boote-Bearbeiter, Bootsmann und Stellvertretung auch für andere.
+            var fuerAndere = z?.Einweisen == true;
+            var selbst = ich is not null && await BootAkte.IstBootsmannAsync(db, user, id, zeit.Heute, ct);
+            return new Lage(boot, ich, selbst || fuerAndere, fuerAndere);
+        }
+
+        // Privat- und Fremdboot: nur wer das Boot sieht. Eigner und Mit-Verwalter reservieren für sich und füreinander, Boote-Bearbeiter für sie.
+        if (z is null)
+        {
+            return null;
+        }
+
+        var berechtigt = ich is { } i && (await BerechtigteAsync(db, boot, zeit.Heute, ct)).Any(p => p.MitgliedId == i);
+        return new Lage(boot, ich, berechtigt || z.Verwalten, berechtigt || z.Verwalten);
     }
 
-    /// <summary>Mitglieder, die das Boot heute führen dürfen (aktive Bootsleute aller Rollen).</summary>
-    private static async Task<List<PersonDto>> BerechtigteAsync(VereinDbContext db, Guid bootId, DateOnly heute, CancellationToken ct) =>
-        (await (from bm in db.Bootsleute
-                join m in db.Mitglieder on bm.MitgliedId equals m.Id
-                where bm.BootId == bootId && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
-                orderby m.Nachname, m.Vorname
-                select new PersonDto(m.Id, m.Vorname + " " + m.Nachname)).ToListAsync(ct)).DistinctBy(p => p.MitgliedId).ToList();
+    /// <summary>
+    /// Wer das Boot reservieren darf bzw. für wen reserviert werden kann: beim Vereinsboot die aktiven Bootsleute aller Rollen
+    /// (einschließlich Eingewiesener), sonst der Eigner und die aktiven Mit-Verwalter (Bootsverwalter, Miteigentümer, Crew).
+    /// </summary>
+    private static async Task<List<PersonDto>> BerechtigteAsync(VereinDbContext db, Boot boot, DateOnly heute, CancellationToken ct)
+    {
+        var leute = await (from bm in db.Bootsleute
+                           join m in db.Mitglieder on bm.MitgliedId equals m.Id
+                           where bm.BootId == boot.Id && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
+                                 && (boot.Vereinsboot || bm.Rolle == BootsmannRolle.Verwalter || bm.Rolle == BootsmannRolle.Miteigentuemer)
+                           select new PersonDto(m.Id, m.Vorname + " " + m.Nachname, m.Nachname, m.Vorname)).ToListAsync(ct);
+        if (!boot.Vereinsboot && boot.EignerId is { } e)
+        {
+            leute.AddRange(await db.Mitglieder.Where(m => m.Id == e)
+                .Select(m => new PersonDto(m.Id, m.Vorname + " " + m.Nachname, m.Nachname, m.Vorname)).ToListAsync(ct));
+        }
+
+        return leute.DistinctBy(p => p.MitgliedId).OrderBy(p => p.Nachname, StringComparer.CurrentCulture)
+            .ThenBy(p => p.Vorname, StringComparer.CurrentCulture).ToList();
+    }
 
     private static async Task<IResult> ListeAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
@@ -79,7 +107,7 @@ public static class Reservierungen
         var konto = user.KontoId();
         var dtos = liste.Select(x => new ReservierungDto(x.r.Id, x.r.MitgliedId, x.Name, x.r.Von, x.r.Bis, x.r.Bemerkung, x.r.MitgliedId == l.Ich,
             l.FuerAndere || x.r.MitgliedId == l.Ich || x.r.ErstelltVon == konto)).ToList();
-        var berechtigte = l.FuerAndere ? await BerechtigteAsync(db, id, zeit.Heute, ct) : [];
+        var berechtigte = l.FuerAndere ? await BerechtigteAsync(db, l.Boot, zeit.Heute, ct) : [];
         return Results.Ok(new ListeDto(dtos, l.Reservieren, l.FuerAndere, l.Ich, berechtigte));
     }
 
@@ -118,9 +146,11 @@ public static class Reservierungen
         }
 
         // Auch Boote-Bearbeiter reservieren nur für jemanden, der das Boot führen darf (sich selbst nur, wenn eingewiesen).
-        if (!(await BerechtigteAsync(db, id, zeit.Heute, ct)).Any(p => p.MitgliedId == mitgliedId))
+        if (!(await BerechtigteAsync(db, l.Boot, zeit.Heute, ct)).Any(p => p.MitgliedId == mitgliedId))
         {
-            return Results.ValidationProblem(Fehler("mitgliedId", "Reservieren lässt sich nur für Mitglieder, die das Boot führen dürfen (Bootsleute und Eingewiesene)."));
+            return Results.ValidationProblem(Fehler("mitgliedId", l.Boot.Vereinsboot
+                ? "Reservieren lässt sich nur für Mitglieder, die das Boot führen dürfen (Bootsleute und Eingewiesene)."
+                : "Reservieren lässt sich nur für den Eigner und die Mit-Verwalter des Bootes."));
         }
 
         var bemerkung = (req.Bemerkung ?? "").Trim();

@@ -6,10 +6,11 @@ import { fmtDatum, fmtZeit, fmtZeitraum, fromLocalInput } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /**
- * Reservierungen eines Vereinsbootes: alle sehen die anstehenden, Bootsleute und Eingewiesene reservieren für sich,
- * Bootsmann/Stellvertretung/Boote-Bearbeiter auch für andere. Beim Anlegen stehen Hoch- und Niedrigwasser der Tage dabei.
+ * Reservierungen eines reservierbaren Bootes. Vereinsboot: alle sehen die anstehenden, Bootsleute und Eingewiesene reservieren für sich,
+ * Bootsmann/Stellvertretung/Boote-Bearbeiter auch für andere. Privat- und Fremdboot: Eigner und Mit-Verwalter reservieren für sich und
+ * füreinander. Beim Anlegen stehen Hoch- und Niedrigwasser der Tage dabei.
  */
-const props = defineProps<{ bootId: string }>();
+const props = defineProps<{ bootId: string; vereinsboot: boolean }>();
 const auth = useAuthStore();
 
 const stand = ref<ReservierungListe | null>(null);
@@ -28,7 +29,7 @@ async function laden() {
   try {
     stand.value = await api.reservierungen(props.bootId);
   } catch {
-    stand.value = null; // kein Vereinsboot
+    stand.value = null; // nicht reservierbar oder kein Zugriff
   }
 }
 onMounted(laden);
@@ -215,7 +216,7 @@ const jetzt = () => Date.now();
         <button v-if="r.darfLoeschen" type="button" class="link small" @click="loeschen(r.id, r.name, r.von)">Stornieren</button>
       </li>
     </ul>
-    <p v-if="!stand.darfReservieren" class="small muted" style="margin-bottom: 0">Reservieren können Bootsleute und Eingewiesene des Bootes.</p>
+    <p v-if="!stand.darfReservieren" class="small muted" style="margin-bottom: 0">{{ vereinsboot ? 'Reservieren können Bootsleute und Eingewiesene des Bootes.' : 'Reservieren können der Eigner und die Mit-Verwalter des Bootes.' }}</p>
   </section>
 </template>
 

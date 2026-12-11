@@ -606,6 +606,8 @@ export interface Boot {
   fremdEigner: string;
   /** Ein- und Aussteigen nur durch Verwalter (die Mitfahrer eintragen). */
   bordNurVerwalter: boolean;
+  /** Boot kann reserviert werden (Vereinsboot: Bootsleute und Eingewiesene; sonst Eigner und Mit-Verwalter). */
+  reservierbar: boolean;
 }
 
 /** Wer gerade an Bord ist. */
@@ -700,10 +702,11 @@ export interface BootKurz {
   vereinsboot: boolean;
   hauptbildId: string | null;
   fremdboot: boolean;
+  reservierbar: boolean;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bordNurVerwalter'>
-  & { fremdEigner?: string; bordNurVerwalter?: boolean };
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bordNurVerwalter' | 'reservierbar'>
+  & { fremdEigner?: string; bordNurVerwalter?: boolean; reservierbar?: boolean };
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer' | 'Eingewiesen';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';

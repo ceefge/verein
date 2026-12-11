@@ -188,6 +188,7 @@ public static class BootAkte
         Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
         Feld("Yardstick", Yardstick(vorher), Yardstick(nachher));
         Feld("Ein-/Aussteigen", vorher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder", nachher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder");
+        Feld("Reservierbar", vorher.Reservierbar ? "ja" : "nein", nachher.Reservierbar ? "ja" : "nein");
         Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId || vorher.FremdEigner != nachher.FremdEigner)
         {

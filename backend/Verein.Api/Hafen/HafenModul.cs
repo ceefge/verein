@@ -47,19 +47,20 @@ public sealed class HafenModul : IVereinModul
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
         Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null,
-        bool Fremdboot = false, string FremdEigner = "", bool BordNurVerwalter = false);
+        bool Fremdboot = false, string FremdEigner = "", bool BordNurVerwalter = false, bool Reservierbar = false);
 
     /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
     public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
         string? Werft, decimal? Masthoehe, DateOnly? GaspruefungBis, int? Yardstick = null, string? YardstickQuelle = null);
 
     /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
-    public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId, bool Fremdboot);
+    public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId, bool Fremdboot,
+        bool Reservierbar = false);
 
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
         bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null, string? FremdEigner = null,
-        bool? BordNurVerwalter = null);
+        bool? BordNurVerwalter = null, bool? Reservierbar = null);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -283,7 +284,8 @@ public sealed class HafenModul : IVereinModul
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
             x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
-                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle), x.b.Fremdboot, x.b.FremdEigner, x.b.BordNurVerwalter)).ToList();
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle), x.b.Fremdboot, x.b.FremdEigner, x.b.BordNurVerwalter,
+            x.b.Reservierbar)).ToList();
     }
 
     internal static async Task<IResult> BooteAsync(VereinDbContext db, Vereinszeit zeit, string? suche, CancellationToken ct)
@@ -384,6 +386,7 @@ public sealed class HafenModul : IVereinModul
             Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
             Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
             GaspruefungBis = b.GaspruefungBis, Yardstick = b.Yardstick, YardstickQuelle = b.YardstickQuelle, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, BordNurVerwalter = b.BordNurVerwalter,
+            Reservierbar = b.Reservierbar,
         };
         if (b is null)
         {
@@ -411,6 +414,11 @@ public sealed class HafenModul : IVereinModul
         if (req.BordNurVerwalter is { } nurVerwalter)
         {
             b.BordNurVerwalter = nurVerwalter;
+        }
+
+        if (req.Reservierbar is { } reservierbar)
+        {
+            b.Reservierbar = reservierbar;
         }
 
         b.AisTracking = req.Ais ? req.AisTracking ?? b.AisTracking : AisTracking.Aus;

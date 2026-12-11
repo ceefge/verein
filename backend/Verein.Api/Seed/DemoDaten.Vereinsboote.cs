@@ -35,7 +35,7 @@ public static partial class DemoDaten
         DateTimeOffset Vor(int tage) => jetzt.AddDays(-tage);
         var boote = new[]
         {
-            new Boot { Name = "SVW Juniors", Typ = "J/70 (Regatta, Jugend)", Vereinsboot = true, Laenge = 6.93m, Breite = 2.25m, Tiefgang = 1.45m, Kiel = true, GewichtKg = 794 },
+            new Boot { Name = "SVW Juniors", Typ = "J/70 (Regatta, Jugend)", Vereinsboot = true, Laenge = 6.93m, Breite = 2.25m, Tiefgang = 1.45m, Kiel = true, GewichtKg = 794, Reservierbar = true },
             new Boot { Name = "Pinguin", Typ = "Laser Bahia (Ausbildung)", Vereinsboot = true, Laenge = 4.60m, Breite = 1.90m, Tiefgang = 0.95m, Kiel = false, GewichtKg = 165 },
             new Boot { Name = "Sicherung 1", Typ = "Motorboot (Sicherung)", Vereinsboot = true, Laenge = 5.20m, Breite = 2.10m, Tiefgang = 0.40m, Kiel = false, GewichtKg = 620, Kennzeichen = "SVW 1" },
         };

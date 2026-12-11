@@ -21,7 +21,7 @@ const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: fals
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
-      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bordNurVerwalter: b.bordNurVerwalter }
+      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bordNurVerwalter: b.bordNurVerwalter, reservierbar: b.reservierbar }
   : { ...leer, eignerId: props.eigner?.id ?? null, vereinsboot: props.vereinsboot ?? false });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -60,6 +60,10 @@ async function speichern() {
     </div>
     <label v-if="b" class="check" style="margin-bottom: .5rem">
       <input v-model="form.bordNurVerwalter" type="checkbox" /> Ein- und Aussteigen nur durch Verwalter (sie tragen ein, wer an Bord ist)
+    </label>
+    <label v-if="b" class="check" style="margin-bottom: .5rem">
+      <input v-model="form.reservierbar" type="checkbox" /> Reservierbar
+      <span class="small muted">– {{ form.vereinsboot ? 'Bootsleute und Eingewiesene reservieren das Boot für einen Zeitraum' : 'Eigner und Mit-Verwalter reservieren das Boot für einen Zeitraum' }}</span>
     </label>
     <div v-else class="field">
       <label>Eigner</label>

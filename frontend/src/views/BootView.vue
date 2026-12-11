@@ -240,7 +240,7 @@ async function statusSpeichern(s: Schaden) {
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
       <BordKarte :boot-id="boot.id" @geaendert="laden" />
-      <BootReservierungen v-if="boot.vereinsboot" :boot-id="boot.id" />
+      <BootReservierungen v-if="boot.reservierbar" :boot-id="boot.id" :vereinsboot="boot.vereinsboot" />
       <BootPolare :boot-id="boot.id" />
 
       <!-- Bootsverwalter (privates Boot, Fremdboot) -->
@@ -484,7 +484,7 @@ async function statusSpeichern(s: Schaden) {
         </dl>
       </section>
       <BordKarte :boot-id="kurz.id" @geaendert="laden" />
-      <BootReservierungen v-if="kurz.vereinsboot" :boot-id="kurz.id" />
+      <BootReservierungen v-if="kurz.reservierbar" :boot-id="kurz.id" :vereinsboot="kurz.vereinsboot" />
       <BootPolare :boot-id="kurz.id" />
       <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->
       <section v-if="kurz.vereinsboot" class="card">

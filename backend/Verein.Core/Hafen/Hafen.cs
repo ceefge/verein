@@ -100,6 +100,9 @@ public sealed class Boot
     /// <summary>Ein- und Aussteigen nur durch Eigner/Verwalter (sie tragen dann Mitfahrer ein); sonst darf jedes Mitglied.</summary>
     public bool BordNurVerwalter { get; set; }
 
+    /// <summary>Boot kann reserviert werden: Vereinsboot von Bootsleuten und Eingewiesenen, sonst von Eigner und Mit-Verwaltern.</summary>
+    public bool Reservierbar { get; set; }
+
     /// <summary>Nur Fremdboot: Eigner bzw. Vercharterer als Freitext.</summary>
     public string FremdEigner { get; set; } = string.Empty;
 
