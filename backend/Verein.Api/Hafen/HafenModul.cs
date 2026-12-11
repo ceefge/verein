@@ -254,7 +254,12 @@ public sealed class HafenModul : IVereinModul
                             where ids.Contains(bm.BootId) && bm.Von <= heute && (bm.Bis == null || bm.Bis >= heute)
                             orderby bm.Rolle, m.Nachname
                             select new { bm.BootId, bm.Rolle, Name = m.Vorname + " " + m.Nachname }).ToListAsync(ct))
-            .ToLookup(x => x.BootId, x => x.Rolle == BootsmannRolle.Stellvertreter ? $"{x.Name} (Stv.)" : x.Name);
+            .ToLookup(x => x.BootId, x => x.Rolle switch
+            {
+                BootsmannRolle.Stellvertreter => $"{x.Name} (Stv.)",
+                BootsmannRolle.Verwalter => $"{x.Name} (Verwalter)",
+                _ => x.Name,
+            });
         var bilder = await HauptbilderAsync(db, ids, ct);
         var notizen = await db.BootEreignisse.Where(e => ids.Contains(e.BootId) && (e.Art == BootEreignisArt.Notiz || (e.Art == BootEreignisArt.Logbuch && e.Oeffentlich)))
             .GroupBy(e => e.BootId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
@@ -297,7 +302,8 @@ public sealed class HafenModul : IVereinModul
         if (id is not null)
         {
             b = await db.Boote.FindAsync([id.Value], ct);
-            if (b is null || (!verwalten && !await BootAkte.IstBootsmannAsync(db, user, b.Id, zeit.Heute, ct)))
+            // Eigner, Bootsleute und Bootsverwalter pflegen die Bootsdaten (nicht Eigner und „Vereinsboot“).
+            if (b is null || (!verwalten && await BootAkte.ZugriffAsync(db, user, b.Id, zeit.Heute, ct) is not { Bearbeiten: true }))
             {
                 return Results.NotFound();
             }
@@ -346,7 +352,7 @@ public sealed class HafenModul : IVereinModul
             return Results.ValidationProblem(kennFehler);
         }
 
-        // Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Hafen-Bearbeiter fest.
+        // Eigner und Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Boote-Bearbeiter fest.
         var vereinsboot = verwalten ? req.Vereinsboot : b!.Vereinsboot;
         var eignerId = verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
         if (!vereinsboot && (eignerId is null || !await db.Mitglieder.AnyAsync(m => m.Id == eignerId, ct)))

@@ -70,7 +70,7 @@ public static class Haftpflicht
 
     internal sealed record Zugriff(Core.Hafen.Boot Boot, bool Hochladen, bool Pruefen);
 
-    /// <summary>Sehen und hochladen dürfen der Eigner, Bootsleute eines Vereinsbootes, Boote-Bearbeiter und Prüfer.</summary>
+    /// <summary>Sehen und hochladen dürfen der Eigner, Bootsverwalter bzw. Bootsleute, Boote-Bearbeiter und Prüfer.</summary>
     internal static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
     {
         var boot = await db.Boote.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bootId, ct);
@@ -83,7 +83,7 @@ public static class Haftpflicht
         var kontoId = user.KontoId();
         var eigner = boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct);
         var darf = pruefen || eigner || user.HatRecht(Rechte.BooteBearbeiten)
-            || (boot.Vereinsboot && await BootAkte.IstBootsmannAsync(db, user, bootId, heute, ct));
+            || await BootAkte.IstBootsmannAsync(db, user, bootId, heute, ct);
         return darf ? new Zugriff(boot, true, pruefen) : null;
     }
 

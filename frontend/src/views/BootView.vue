@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Schaden, SchadenStatus } from '@/api/types';
+import type { BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Person, Schaden, SchadenStatus } from '@/api/types';
 import BootFormular from '@/components/BootFormular.vue';
 import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
@@ -82,6 +82,24 @@ async function bootsmannAnlegen() {
   if (!m) return;
   if (await ausfuehren(() => api.bootsmannAnlegen(props.id, m.id, neuLeute.rolle, neuLeute.von), `${m.vorname} ${m.nachname} eingetragen.`)) {
     Object.assign(neuLeute, { offen: false, mitglied: null, rolle: 'Bootsmann', von: heute });
+  }
+}
+
+// ---------- Bootsverwalter (privates Boot): der Eigner trägt Mitglieder mit Zugang ein ----------
+const neuVerwalter = reactive({ offen: false, suche: '', treffer: [] as Person[], person: null as Person | null });
+let verwalterTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => neuVerwalter.suche, (s) => {
+  clearTimeout(verwalterTimer);
+  verwalterTimer = setTimeout(async () => {
+    neuVerwalter.treffer = s.trim().length < 2 ? [] : (await api.personen(s).catch(() => [])).filter((p) => p.kontoId !== auth.konto?.id);
+  }, 200);
+});
+
+async function verwalterAnlegen() {
+  const p = neuVerwalter.person;
+  if (!p) return;
+  if (await ausfuehren(() => api.bootsverwalterAnlegen(props.id, p.kontoId, heute), `${p.name} ist jetzt Bootsverwalter.`)) {
+    Object.assign(neuVerwalter, { offen: false, suche: '', treffer: [], person: null });
   }
 }
 
@@ -168,18 +186,64 @@ async function statusSpeichern(s: Schaden) {
             <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="muted">–</span></dd>
         </dl>
         <p v-if="daten.darfBearbeiten && !daten.darfVerwalten" class="small muted" style="margin-bottom: 0">
-          Als Bootsmann kannst du die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
+          Du kannst die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
         </p>
       </section>
       <BootHaftpflicht :boot-id="boot.id" />
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
-        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : 'Bilder lädt der Eigner hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
+        :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
+
+      <!-- Bootsverwalter (privates Boot) -->
+      <section v-if="!boot.vereinsboot && (daten.darfBootsleute || daten.bootsleute.length)" class="card">
+        <div class="row" style="justify-content: space-between">
+          <h3 style="margin: 0">Bootsverwalter</h3>
+          <button v-if="daten.darfBootsleute && !neuVerwalter.offen" type="button" class="btn small" @click="neuVerwalter.offen = true">Verwalter eintragen</button>
+        </div>
+        <p class="small muted">Bootsverwalter haben für dieses Boot dieselben Rechte wie der Eigner: Bootsdaten, Bilder, Haftpflicht, Schäden, Bootsakte.
+          Eintragen und beenden kann der Eigner.</p>
+        <form v-if="neuVerwalter.offen" class="einschub" @submit.prevent="verwalterAnlegen">
+          <div class="field">
+            <label for="bv-suche">Mitglied (mit Zugang zur App)</label>
+            <div v-if="neuVerwalter.person" class="row"><strong>{{ neuVerwalter.person.name }}</strong>
+              <button class="link small" type="button" @click="neuVerwalter.person = null">ändern</button></div>
+            <template v-else>
+              <input id="bv-suche" v-model="neuVerwalter.suche" placeholder="Name eingeben …" autocomplete="off" />
+              <ul v-if="neuVerwalter.treffer.length" class="liste small">
+                <li v-for="p in neuVerwalter.treffer" :key="p.kontoId">
+                  <button class="link" type="button" @click="neuVerwalter.person = p">{{ p.name }}</button></li>
+              </ul>
+            </template>
+          </div>
+          <div class="row">
+            <button class="btn small" type="submit" :disabled="!neuVerwalter.person">Eintragen</button>
+            <button class="btn secondary small" type="button" @click="neuVerwalter.offen = false">Abbrechen</button>
+          </div>
+        </form>
+        <p v-if="!daten.bootsleute.length" class="muted" style="margin-bottom: 0">Noch keine Bootsverwalter eingetragen.</p>
+        <ul v-else class="liste">
+          <li v-for="b in daten.bootsleute" :key="b.id" :style="aktiv(b) ? '' : 'color: var(--muted)'">
+            <div class="row">
+              <strong>{{ b.name }}</strong>
+              <span class="small muted">ab {{ fmtTag(b.von) }}<template v-if="b.bis"> bis {{ fmtTag(b.bis) }}</template></span>
+              <span class="spacer"></span>
+              <button v-if="daten.darfBootsleute && (!b.bis || b.bis >= heute) && beendenId !== b.id" class="link small" type="button"
+                @click="beendenId = b.id; beendenBis = heute < b.von ? b.von : heute">beenden</button>
+            </div>
+            <form v-if="beendenId === b.id" class="row" @submit.prevent="bootsmannBeenden(b.id)">
+              <label :for="`bv-bis-${b.id}`" style="margin: 0">letzter Tag</label>
+              <input :id="`bv-bis-${b.id}`" v-model="beendenBis" type="date" style="width: auto" required />
+              <button class="btn small" type="submit">Beenden</button>
+              <button class="btn secondary small" type="button" @click="beendenId = null">Abbrechen</button>
+            </form>
+          </li>
+        </ul>
+      </section>
 
       <!-- Bootsleute -->
       <section v-if="boot.vereinsboot" class="card">
         <div class="row" style="justify-content: space-between">
           <h3 style="margin: 0">Bootsleute</h3>
-          <button v-if="daten.darfVerwalten && !neuLeute.offen" type="button" class="btn small" @click="neuLeute.offen = true">Bootsmann eintragen</button>
+          <button v-if="daten.darfBootsleute && !neuLeute.offen" type="button" class="btn small" @click="neuLeute.offen = true">Bootsmann eintragen</button>
         </div>
         <form v-if="neuLeute.offen" class="einschub" @submit.prevent="bootsmannAnlegen">
           <div class="field">
@@ -203,7 +267,7 @@ async function statusSpeichern(s: Schaden) {
         <p v-if="!daten.bootsleute.length" class="muted">Noch keine Bootsleute eingetragen.</p>
         <div v-else class="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Rolle</th><th>Kontakt</th><th>Zeitraum</th><th v-if="daten.darfVerwalten"></th></tr></thead>
+            <thead><tr><th>Name</th><th>Rolle</th><th>Kontakt</th><th>Zeitraum</th><th v-if="daten.darfBootsleute"></th></tr></thead>
             <tbody>
               <template v-for="b in daten.bootsleute" :key="b.id">
                 <tr :style="aktiv(b) ? '' : 'color: var(--muted)'">
@@ -211,14 +275,14 @@ async function statusSpeichern(s: Schaden) {
                     <RouterLink v-if="auth.hat('mitglieder.lesen')" :to="`/mitglieder/${b.mitgliedId}?tab=hafen`">{{ b.name }}</RouterLink>
                     <template v-else>{{ b.name }}</template>
                   </td>
-                  <td>{{ b.rolle === 'Bootsmann' ? 'Bootsmann' : 'Stellvertretung' }}</td>
+                  <td>{{ b.rolle === 'Bootsmann' ? 'Bootsmann' : b.rolle === 'Verwalter' ? 'Bootsverwalter' : 'Stellvertretung' }}</td>
                   <td class="small">
                     <a v-if="b.telefon" :href="`tel:${b.telefon}`">{{ b.telefon }}</a>
                     <template v-if="b.telefon && b.email"> · </template>
                     <a v-if="b.email" :href="`mailto:${b.email}`">{{ b.email }}</a>
                   </td>
                   <td>ab {{ fmtTag(b.von) }}<template v-if="b.bis"> bis {{ fmtTag(b.bis) }}</template></td>
-                  <td v-if="daten.darfVerwalten" class="zahl">
+                  <td v-if="daten.darfBootsleute" class="zahl">
                     <button v-if="!b.bis || b.bis >= heute" class="link small" type="button" @click="beendenId = b.id; beendenBis = heute < b.von ? b.von : heute">beenden</button>
                   </td>
                 </tr>

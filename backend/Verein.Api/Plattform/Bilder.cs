@@ -73,7 +73,7 @@ public static class Bilder
             var heute = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var bootsmann = await BootAkte.IstBootsmannAsync(db, user, objektId, heute, ct);
             var eigner = !b.Vereinsboot && b.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == ich, ct);
-            var hochladen = b.Vereinsboot ? bootsmann || verwalten : eigner;
+            var hochladen = bootsmann || (b.Vereinsboot ? verwalten : eigner);
             var moderieren = verwalten || user.HatRecht(Rechte.BooteBearbeiten);
             // Bootsbilder gehören zur Grundansicht, die jedes Mitglied sieht.
             var lesen = true;

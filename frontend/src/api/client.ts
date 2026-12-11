@@ -269,6 +269,8 @@ export const api = {
   bootNotizLoeschen: (id: string, eintragId: string) => json<BootHistorieZeile[]>('DELETE', `/api/boote/${id}/historie/${eintragId}`),
   bootsmannAnlegen: (id: string, mitgliedId: string, rolle: BootsmannRolle, von: string) =>
     json<void>('POST', `/api/boote/${id}/bootsleute`, { mitgliedId, rolle, von }),
+  bootsverwalterAnlegen: (id: string, kontoId: string, von: string) =>
+    json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle: 'Verwalter', von }),
   bootsmannBeenden: (id: string, bootsmannId: string, bis: string) => json<void>('POST', `/api/boote/${id}/bootsleute/${bootsmannId}/beenden`, { bis }),
   schadenMelden: (id: string, titel: string, beschreibung: string) => json<{ id: string }>('POST', `/api/boote/${id}/schaeden`, { titel, beschreibung }),
   schadenStatus: (id: string, schadenId: string, status: SchadenStatus, bemerkung: string, version: number) =>

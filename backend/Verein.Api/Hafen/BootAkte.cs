@@ -34,7 +34,7 @@ public static class BootAkte
         DateTimeOffset? ErledigtAm, uint Version);
 
     public sealed record BootDetail(HafenModul.BootDto Boot, IReadOnlyList<BootsmannDto> Bootsleute, IReadOnlyList<SchadenDto> Schaeden,
-        bool DarfBearbeiten, bool DarfVerwalten);
+        bool DarfBearbeiten, bool DarfVerwalten, bool DarfBootsleute = false);
 
     public sealed record HistorieZeile(Guid Id, DateTimeOffset Zeit, BootEreignisArt Art, string Text, string Autor, bool Eigener, bool DarfLoeschen,
         Guid? SchadenId, bool Oeffentlich = false, string? Anhang = null);
@@ -45,7 +45,15 @@ public static class BootAkte
 
     public sealed record TextRequest(string? Text);
 
-    public sealed record BootsmannRequest(Guid MitgliedId, BootsmannRolle Rolle, DateOnly? Von);
+    /// <summary>Mitglied direkt (Boote-Bearbeiter) oder über sein Konto (Eigner wählt aus der Personensuche).</summary>
+    public sealed record BootsmannRequest(Guid? MitgliedId, BootsmannRolle Rolle, DateOnly? Von, Guid? KontoId = null);
+
+    internal static string RolleText(BootsmannRolle r) => r switch
+    {
+        BootsmannRolle.Bootsmann => "Bootsmann",
+        BootsmannRolle.Stellvertreter => "Stellvertretung",
+        _ => "Bootsverwalter",
+    };
 
     public sealed record BeendenRequest(DateOnly? Bis);
 
@@ -77,10 +85,11 @@ public static class BootAkte
             && db.Mitglieder.Any(m => m.Id == bm.MitgliedId && m.KontoId == kontoId), ct);
     }
 
-    private sealed record Zugriff(Boot Boot, bool Bearbeiten, bool Verwalten);
+    /// <summary>Bearbeiten: Bootsdaten, Schäden, Bilder; Verwalten: Boote-Bearbeiter; Bootsleute: Bootsleute bzw. Bootsverwalter pflegen.</summary>
+    internal sealed record Zugriff(Boot Boot, bool Bearbeiten, bool Verwalten, bool Bootsleute);
 
     /// <summary><c>null</c>, wenn es das Boot nicht gibt oder der Benutzer es nicht sehen darf.</summary>
-    private static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
+    internal static async Task<Zugriff?> ZugriffAsync(VereinDbContext db, ClaimsPrincipal user, Guid bootId, DateOnly heute, CancellationToken ct)
     {
         var boot = await db.Boote.FirstOrDefaultAsync(b => b.Id == bootId, ct);
         if (boot is null)
@@ -91,9 +100,10 @@ public static class BootAkte
         var verwalten = user.HatRecht(Rechte.BooteBearbeiten);
         var bootsmann = await IstBootsmannAsync(db, user, bootId, heute, ct);
         var kontoId = user.KontoId();
-        var lesen = verwalten || bootsmann || user.HatRecht(Rechte.BooteLesen)
-            || (boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct));
-        return lesen ? new Zugriff(boot, verwalten || bootsmann, verwalten) : null;
+        // Eigner eines privaten Bootes: bearbeitet es und trägt Bootsverwalter ein (die dann dieselben Rechte am Boot haben).
+        var eigner = !boot.Vereinsboot && boot.EignerId is { } e && await db.Mitglieder.AnyAsync(m => m.Id == e && m.KontoId == kontoId, ct);
+        var lesen = verwalten || bootsmann || eigner || user.HatRecht(Rechte.BooteLesen);
+        return lesen ? new Zugriff(boot, verwalten || bootsmann || eigner, verwalten, verwalten || (eigner && !boot.Vereinsboot)) : null;
     }
 
     /// <summary>Text für die Historie: was sich an den Stammdaten geändert hat (<c>null</c> = nichts).</summary>
@@ -234,8 +244,9 @@ public static class BootAkte
             return Results.Ok(await HistorieAsync(db, user, z, ct));
         });
 
-        g.MapPost("/{id:guid}/bootsleute", BootsmannAnlegenAsync).RequireRecht(Rechte.BooteBearbeiten);
-        g.MapPost("/{id:guid}/bootsleute/{bid:guid}/beenden", BootsmannBeendenAsync).RequireRecht(Rechte.BooteBearbeiten);
+        // Bootsleute (Vereinsboot) trägt der Boote-Bearbeiter ein, Bootsverwalter (Privatboot) auch der Eigner – Prüfung im Handler.
+        g.MapPost("/{id:guid}/bootsleute", BootsmannAnlegenAsync);
+        g.MapPost("/{id:guid}/bootsleute/{bid:guid}/beenden", BootsmannBeendenAsync);
         g.MapPost("/{id:guid}/schaeden", SchadenMeldenAsync);
         g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
     }
@@ -261,7 +272,7 @@ public static class BootAkte
                               orderby s.Status == SchadenStatus.Erledigt, s.GemeldetAm descending
                               select new SchadenDto(s.Id, s.Titel, s.Beschreibung, s.Status, k == null ? "" : k.Name, s.GemeldetAm, s.ErledigtAm, s.Version))
             .ToListAsync(ct);
-        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten));
+        return Results.Ok(new BootDetail(boot, leute, schaeden, z.Bearbeiten, z.Verwalten, z.Bootsleute));
     }
 
     private static readonly Dictionary<BootEreignisArt, string> ArtText = new()
@@ -476,21 +487,35 @@ public static class BootAkte
     private static async Task<IResult> BootsmannAnlegenAsync(Guid id, BootsmannRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
         CancellationToken ct)
     {
-        var boot = await db.Boote.FirstOrDefaultAsync(b => b.Id == id, ct);
-        if (boot is null)
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
         {
             return Results.NotFound();
         }
 
-        if (!boot.Vereinsboot)
+        if (!z.Bootsleute)
         {
-            return Results.ValidationProblem(Fehler("bootId", "Bootsleute gibt es nur für Vereinsboote."));
+            return Results.Forbid();
         }
 
-        var m = await db.Mitglieder.AsNoTracking().FirstOrDefaultAsync(x => x.Id == req.MitgliedId, ct);
+        var boot = z.Boot;
+        // Vereinsboote haben Bootsmann/Stellvertretung, private Boote Bootsverwalter.
+        if (boot.Vereinsboot == (req.Rolle == BootsmannRolle.Verwalter))
+        {
+            return Results.ValidationProblem(Fehler("rolle", boot.Vereinsboot
+                ? "Für Vereinsboote: Bootsmann oder Stellvertretung."
+                : "Für private Boote gibt es Bootsverwalter."));
+        }
+
+        var m = await db.Mitglieder.AsNoTracking()
+            .FirstOrDefaultAsync(x => (req.MitgliedId != null && x.Id == req.MitgliedId) || (req.KontoId != null && x.KontoId == req.KontoId), ct);
         if (m is null)
         {
             return Results.ValidationProblem(Fehler("mitgliedId", "Bitte ein Mitglied wählen."));
+        }
+
+        if (m.Id == boot.EignerId)
+        {
+            return Results.ValidationProblem(Fehler("mitgliedId", "Der Eigner hat ohnehin alle Rechte am Boot."));
         }
 
         var von = req.Von ?? zeit.Heute;
@@ -500,10 +525,11 @@ public static class BootAkte
         }
 
         db.Bootsleute.Add(new Bootsmann { BootId = id, MitgliedId = m.Id, Rolle = req.Rolle, Von = von });
-        var rolle = req.Rolle == BootsmannRolle.Bootsmann ? "Bootsmann" : "Stellvertretung";
+        var rolle = RolleText(req.Rolle);
         var name = $"{m.Vorname} {m.Nachname}";
+        var art = boot.Vereinsboot ? "das Vereinsboot" : "das Boot";
         Eintragen(db, id, BootEreignisArt.Bootsleute, $"{rolle}: {name} ab {Historie.Tag(von)}.", user.KontoId(), zeit.Jetzt);
-        Historie.Eintragen(db, m.Id, von, EreignisArt.Liegeplatz, $"{rolle} für das Vereinsboot „{boot.Name}“ ab {Historie.Tag(von)}.", user.KontoId(), zeit.Jetzt);
+        Historie.Eintragen(db, m.Id, von, EreignisArt.Liegeplatz, $"{rolle} für {art} „{boot.Name}“ ab {Historie.Tag(von)}.", user.KontoId(), zeit.Jetzt);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -511,6 +537,16 @@ public static class BootAkte
     private static async Task<IResult> BootsmannBeendenAsync(Guid id, Guid bid, BeendenRequest req, ClaimsPrincipal user, VereinDbContext db,
         Vereinszeit zeit, CancellationToken ct)
     {
+        if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
+        {
+            return Results.NotFound();
+        }
+
+        if (!z.Bootsleute)
+        {
+            return Results.Forbid();
+        }
+
         var bm = await db.Bootsleute.FirstOrDefaultAsync(x => x.Id == bid && x.BootId == id, ct);
         if (bm is null)
         {
@@ -528,9 +564,10 @@ public static class BootAkte
                           from m in db.Mitglieder
                           where b.Id == id && m.Id == bm.MitgliedId
                           select new { Boot = b.Name, Name = m.Vorname + " " + m.Nachname }).FirstAsync(ct);
-        var rolle = bm.Rolle == BootsmannRolle.Bootsmann ? "Bootsmann" : "Stellvertretung";
+        var rolle = RolleText(bm.Rolle);
         Eintragen(db, id, BootEreignisArt.Bootsleute, $"{rolle}: {info.Name} bis {Historie.Tag(bis)} beendet.", user.KontoId(), zeit.Jetzt);
-        Historie.Eintragen(db, bm.MitgliedId, bis, EreignisArt.Liegeplatz, $"{rolle} für das Vereinsboot „{info.Boot}“ zum {Historie.Tag(bis)} beendet.",
+        Historie.Eintragen(db, bm.MitgliedId, bis, EreignisArt.Liegeplatz,
+            $"{rolle} für {(z.Boot.Vereinsboot ? "das Vereinsboot" : "das Boot")} „{info.Boot}“ zum {Historie.Tag(bis)} beendet.",
             user.KontoId(), zeit.Jetzt);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();

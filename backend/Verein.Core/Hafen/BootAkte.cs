@@ -4,9 +4,15 @@ public enum BootsmannRolle
 {
     Bootsmann,
     Stellvertreter,
+
+    /// <summary>Bootsverwalter eines privaten Bootes: vom Eigner eingetragen, hat für das Boot dieselben Rechte wie der Eigner.</summary>
+    Verwalter,
 }
 
-/// <summary>Mitglied, das ein Vereinsboot betreut (von/bis, damit Wechsel nachvollziehbar bleiben). Darf das Boot bearbeiten.</summary>
+/// <summary>
+/// Mitglied, das ein Boot betreut (von/bis, damit Wechsel nachvollziehbar bleiben): Bootsmann/Stellvertretung bei Vereinsbooten,
+/// Bootsverwalter bei privaten Booten. Darf das Boot bearbeiten.
+/// </summary>
 public sealed class Bootsmann
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

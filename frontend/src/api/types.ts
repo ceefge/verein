@@ -655,7 +655,7 @@ export interface BootKurz {
 
 export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId'>;
 
-export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter';
+export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';
 export type BootEreignisArt = 'Aenderung' | 'Liegeplatz' | 'Bootsleute' | 'Schaden' | 'Notiz' | 'Versicherung' | 'Logbuch';
 
@@ -687,6 +687,8 @@ export interface BootDetail {
   schaeden: Schaden[];
   darfBearbeiten: boolean;
   darfVerwalten: boolean;
+  /** Bootsleute (Vereinsboot) bzw. Bootsverwalter (Privatboot) eintragen und beenden – Boote-Bearbeiter und der Eigner. */
+  darfBootsleute: boolean;
 }
 
 export interface BootHistorieZeile {
