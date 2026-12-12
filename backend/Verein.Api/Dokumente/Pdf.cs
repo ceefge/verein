@@ -24,6 +24,11 @@ internal static class Pdf
     /// <summary>Halbfett als eigene Familie (MigraDoc kennt nur fett/normal).</summary>
     public const string Halbfett = "Lato SemiBold";
 
+    /// <summary>Ersatzschriften (OFL) für Zeichen, die Lato fehlen: Symbole (◐ ■ ✓ …) und einfarbige Emojis.</summary>
+    public const string Symbole = "Noto Sans Symbols 2";
+
+    public const string Emoji = "Noto Emoji";
+
     public static readonly Color Navy = Hex("#012A3F");
     public static readonly Color Accent = Hex("#A42327");
     public static readonly Color Text = Hex("#1d2733");
@@ -83,6 +88,16 @@ internal static class Pdf
     {
         public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
         {
+            if (familyName == Symbole)
+            {
+                return new FontResolverInfo("NotoSansSymbols2-Regular", bold, italic);
+            }
+
+            if (familyName == Emoji)
+            {
+                return new FontResolverInfo("NotoEmoji-Regular", bold, italic);
+            }
+
             var halb = familyName.Contains("SemiBold", StringComparison.OrdinalIgnoreCase);
             var schnitt = (halb, bold, italic) switch
             {
@@ -195,17 +210,19 @@ internal static class Pdf
         bool halbfett = false, bool kursiv = false, bool unterstrichen = false)
     {
         var f = p.AddFormattedText();
-        var teile = Sauber(text).Split('\n');
-        for (var i = 0; i < teile.Length; i++)
+        foreach (var (teil, schrift) in Segmente(text))
         {
-            if (i > 0)
+            if (teil == "\n")
             {
                 f.AddLineBreak();
             }
-
-            if (teile[i].Length > 0)
+            else if (schrift is null)
             {
-                f.AddText(teile[i]);
+                f.AddText(teil);
+            }
+            else
+            {
+                f.AddFormattedText(teil).Font.Name = schrift;
             }
         }
 
@@ -242,41 +259,106 @@ internal static class Pdf
         return f;
     }
 
-    private static readonly Lazy<SKFont> Lato = new(() => new SKFont(
-        Ressource("Verein.Api.Brand.Fonts.Lato-Regular.ttf") is { } ttf ? SKTypeface.FromData(SKData.CreateCopy(ttf)) : SKTypeface.Default));
+    private static readonly Lazy<SKFont> Lato = new(() => Skia("Lato-Regular"));
+    private static readonly Lazy<SKFont> SymbolSkia = new(() => Skia("NotoSansSymbols2-Regular"));
+    private static readonly Lazy<SKFont> EmojiSkia = new(() => Skia("NotoEmoji-Regular"));
+
+    private static SKFont Skia(string name) => new(
+        Ressource($"Verein.Api.Brand.Fonts.{name}.ttf") is { } ttf ? SKTypeface.FromData(SKData.CreateCopy(ttf)) : SKTypeface.Default);
+
+    private static bool Einfach(string text) =>
+        text.All(c => c < 0x2000 || c is '–' or '—' or '…' or '€' or '„' or '“' or '”' or '‚' or '‘' or '’' or '•');
 
     /// <summary>
-    /// Zeichen ohne Glyphe in Lato (Emojis wie „📅“, Variationsselektoren) entfernen – sonst erscheinen leere Kästchen; Zeilenumbrüche
-    /// bleiben.
+    /// Text in Stücke je Schrift zerlegen: Lato (null), sonst die erste Ersatzschrift mit Glyphe (Symbole, Emoji). Zeichen, die keine
+    /// der Schriften hat (Variationsselektoren, Verbinder), fallen weg – sonst erscheinen leere Kästchen. „\n“ ist ein eigenes Stück.
     /// </summary>
-    public static string Sauber(string text)
+    public static List<(string Text, string? Schrift)> Segmente(string text)
     {
-        if (text.All(c => c < 0x2000 || c is '–' or '—' or '…' or '€' or '„' or '“' or '”' or '‚' or '‘' or '’' or '•'))
+        var stuecke = new List<(string, string?)>();
+        if (Einfach(text))
         {
-            return text;
+            var zeilen = text.Split('\n');
+            for (var i = 0; i < zeilen.Length; i++)
+            {
+                if (i > 0)
+                {
+                    stuecke.Add(("\n", null));
+                }
+
+                if (zeilen[i].Length > 0)
+                {
+                    stuecke.Add((zeilen[i], null));
+                }
+            }
+
+            return stuecke;
         }
 
-        var sb = new System.Text.StringBuilder(text.Length);
-        lock (Sperre)
+        var sb = new System.Text.StringBuilder();
+        string? aktuell = null;
+        void Abschliessen()
         {
-            var entfernt = false;
-            foreach (var r in text.EnumerateRunes())
+            if (sb.Length > 0)
             {
-                if (r.Value == '\n' || (r.Value == ' ' && !entfernt) || (r.Value != ' ' && Lato.Value.GetGlyph(r.Value) != 0))
-                {
-                    sb.Append(r.ToString());
-                    entfernt = false;
-                }
-                else if (r.Value != ' ')
-                {
-                    // Das Leerzeichen hinter einem entfernten Emoji gleich mit entfernen.
-                    entfernt = true;
-                }
+                stuecke.Add((sb.ToString(), aktuell));
+                sb.Clear();
             }
         }
 
-        return sb.ToString();
+        lock (Sperre)
+        {
+            foreach (var r in text.EnumerateRunes())
+            {
+                if (r.Value is >= 0xFE00 and <= 0xFE0F)
+                {
+                    // Variationsselektoren (Emoji-/Textdarstellung) haben keine sichtbare Form.
+                    continue;
+                }
+
+                if (r.Value == '\n')
+                {
+                    Abschliessen();
+                    stuecke.Add(("\n", null));
+                    continue;
+                }
+
+                string? schrift;
+                if (r.Value < 0x2000 || Lato.Value.GetGlyph(r.Value) != 0)
+                {
+                    // Leerzeichen und Grundzeichen immer aus Lato (die Ersatzschriften haben breitere Leerzeichen).
+                    schrift = null;
+                }
+                else if (SymbolSkia.Value.GetGlyph(r.Value) != 0)
+                {
+                    schrift = Symbole;
+                }
+                else if (EmojiSkia.Value.GetGlyph(r.Value) != 0)
+                {
+                    schrift = Emoji;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (schrift != aktuell)
+                {
+                    Abschliessen();
+                    aktuell = schrift;
+                }
+
+                sb.Append(r.ToString());
+            }
+
+            Abschliessen();
+        }
+
+        return stuecke;
     }
+
+    /// <summary>Text ohne Zeichen, die keine der eingebetteten Schriften darstellen kann.</summary>
+    public static string Sauber(string text) => Einfach(text) ? text : string.Concat(Segmente(text).Select(t => t.Text));
 
     /// <summary>Absatz in einer Zelle oder einem Abschnitt.</summary>
     public static Paragraph Absatz(Cell c, string text, double? groesse = null, Color? farbe = null, bool fett = false, bool halbfett = false,

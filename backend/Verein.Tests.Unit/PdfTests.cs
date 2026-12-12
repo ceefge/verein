@@ -29,6 +29,17 @@ public class PdfTests
     }
 
     [Fact]
+    public void Emojis_und_Symbole_kommen_aus_den_Ersatzschriften()
+    {
+        var pdf = System.Text.Encoding.Latin1.GetString(RechnungPdf.Erzeugen(Rechnung("2026-0001") with
+        {
+            Positionen = [new RechnungPosition("Liegeplatz ⛵ ✓ ◐", Herkunft.Beitrag, 100m, 0m)],
+        }, 2026, Verein));
+        Assert.Contains("+Noto#20Emoji", pdf);
+        Assert.Contains("+Noto#20Sans#20Symbols#202", pdf);
+    }
+
+    [Fact]
     public void Mahnung_und_Bootsliste_mit_langen_Werten()
     {
         var m = new MahnInhalt(2, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), 1001, "Gesa Peters", "Uferstraße 1", "28197 Bremen", "g@example.org",

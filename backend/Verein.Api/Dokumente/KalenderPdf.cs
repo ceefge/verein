@@ -110,13 +110,13 @@ public static class KalenderPdf
         fuss.Format.TabStops.AddTabStop(Unit.FromPoint(Breite(s)), TabAlignment.Right);
         foreach (var (name, farbe) in Farben)
         {
-            Lauf(fuss, "● ", farbe: Hex(farbe));
+            Lauf(fuss, "■ ", farbe: Hex(farbe));
             Lauf(fuss, $"{name}   ");
         }
 
         if (termine.Any(x => x.Kategorie == Reservierung))
         {
-            Lauf(fuss, "● ", farbe: Hex(ReservierungFarbe));
+            Lauf(fuss, "■ ", farbe: Hex(ReservierungFarbe));
             Lauf(fuss, "Bootsreservierung");
         }
 

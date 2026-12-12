@@ -13,10 +13,9 @@ public static class TidenkalenderPdf
     private static readonly Color Hell = Hex("#EEF3F7");
     private static readonly string[] Spalten = ["Tag", "", "", "", "", "Mond"];
 
-    // Halbmond-Zeichen fehlen in Lato; die Viertel stehen deshalb ohne Symbol.
     private static readonly Dictionary<string, string> MondText = new()
     {
-        ["Neumond"] = "● Neumond", ["ErstesViertel"] = "erstes Viertel", ["Vollmond"] = "○ Vollmond", ["LetztesViertel"] = "letztes Viertel",
+        ["Neumond"] = "● Neumond", ["ErstesViertel"] = "◐ erstes Viertel", ["Vollmond"] = "○ Vollmond", ["LetztesViertel"] = "◑ letztes Viertel",
     };
 
     /// <summary>Ein Monat des Kalenders: Daten, Monatserster und der lieferbare Ausschnitt.</summary>
