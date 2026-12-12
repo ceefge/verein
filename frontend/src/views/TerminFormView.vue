@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Gruppe, TerminEingabe } from '@/api/types';
-import { fromLocalInput, KATEGORIE_FARBEN, toLocalInput } from '@/format';
+import { endeNichtVorBeginn, fromLocalInput, KATEGORIE_FARBEN, toLocalInput } from '@/format';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 const props = defineProps<{ id?: string }>();
@@ -41,6 +41,13 @@ const f = reactive({
   intervallWochen: 1,
   serieBis: '',
 });
+
+// Das Ende liegt nie vor dem Beginn: sonst wird es auf den Beginn gesetzt. Beim Beginn sofort, beim Ende erst nach der
+// Eingabe (change), damit halb getippte Werte nicht überschrieben werden.
+function endeKorrigieren() {
+  f.ende = endeNichtVorBeginn(f.beginn, f.ende, f.ganztags);
+}
+watch(() => [f.beginn, f.ganztags], endeKorrigieren);
 
 onMounted(async () => {
   try {
@@ -124,8 +131,8 @@ async function speichern() {
         </div>
         <div class="field">
           <label for="ende">Ende</label>
-          <input v-if="!f.ganztags" id="ende" v-model="f.ende" type="datetime-local" required />
-          <input v-else id="ende" :value="f.ende.slice(0, 10)" type="date" required @input="f.ende = ($event.target as HTMLInputElement).value + 'T23:59'" />
+          <input v-if="!f.ganztags" id="ende" v-model="f.ende" type="datetime-local" required @change="endeKorrigieren" />
+          <input v-else id="ende" :value="f.ende.slice(0, 10)" type="date" required @input="f.ende = ($event.target as HTMLInputElement).value + 'T23:59'" @change="endeKorrigieren" />
         </div>
       </div>
       <div class="field">

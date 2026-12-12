@@ -35,6 +35,17 @@ export function fmtTag(iso: string | null): string {
 }
 
 /** Wert für <input type="datetime-local"> in Vereinszeit. */
+/**
+ * Ende eines Termins, das nie vor dem Beginn liegt (Werte im Format von datetime-local).
+ * Ganztags zählt nur das Datum: liegt der Endtag vor dem Starttag, endet der Termin am Starttag.
+ */
+export function endeNichtVorBeginn(beginn: string, ende: string, ganztags: boolean): string {
+  if (ganztags) {
+    return ende.slice(0, 10) < beginn.slice(0, 10) ? `${beginn.slice(0, 10)}T23:59` : ende;
+  }
+  return ende < beginn ? beginn : ende;
+}
+
 export function toLocalInput(iso: string): string {
   const parts = new Intl.DateTimeFormat('sv-SE', {
     timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
