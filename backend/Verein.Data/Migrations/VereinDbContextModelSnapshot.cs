@@ -181,6 +181,14 @@ namespace Verein.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("erstellt_am");
 
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<bool>("Inaktiv")
+                        .HasColumnType("boolean")
+                        .HasColumnName("inaktiv");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -206,6 +214,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("konto_id");
 
+                    b.Property<bool>("Moderator")
+                        .HasColumnType("boolean")
+                        .HasColumnName("moderator");
+
                     b.Property<Guid?>("ZuletztGelesen")
                         .HasColumnType("uuid")
                         .HasColumnName("zuletzt_gelesen");
@@ -226,9 +238,21 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AdminEntfernt")
+                        .HasColumnType("boolean")
+                        .HasColumnName("admin_entfernt");
+
                     b.Property<DateTimeOffset?>("AufnahmeZeit")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("aufnahme_zeit");
+
+                    b.Property<DateTimeOffset?>("Ausgeblendet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ausgeblendet");
+
+                    b.Property<Guid?>("AusgeblendetVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ausgeblendet_von");
 
                     b.Property<Guid?>("BootId")
                         .HasColumnType("uuid")
@@ -252,6 +276,11 @@ namespace Verein.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("geloescht");
 
+                    b.Property<string>("Grund")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("grund");
+
                     b.Property<Guid>("KanalId")
                         .HasColumnType("uuid")
                         .HasColumnName("kanal_id");
@@ -273,6 +302,10 @@ namespace Verein.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_nachrichten");
 
+                    b.HasIndex("Ausgeblendet")
+                        .HasDatabaseName("ix_nachrichten_ausgeblendet")
+                        .HasFilter("ausgeblendet IS NOT NULL");
+
                     b.HasIndex("KontoId")
                         .HasDatabaseName("ix_nachrichten_konto_id");
 
@@ -289,6 +322,14 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("Ausgeblendet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ausgeblendet");
+
+                    b.Property<Guid?>("AusgeblendetVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ausgeblendet_von");
+
                     b.Property<string>("Dateiname")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -303,6 +344,11 @@ namespace Verein.Data.Migrations
                     b.Property<int>("Groesse")
                         .HasColumnType("integer")
                         .HasColumnName("groesse");
+
+                    b.Property<string>("Grund")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("grund");
 
                     b.Property<string>("MimeTyp")
                         .IsRequired()

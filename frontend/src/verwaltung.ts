@@ -30,6 +30,9 @@ export function useVerwaltung() {
     if (auth.hat('chat.moderieren')) {
       e.push({ pfad: '/kommentare', titel: 'Kommentare', text: 'Alle [K]-Kommentare zu den Menüpunkten, neueste zuerst; beantworten und moderieren.' });
     }
+    if (auth.hat('chat.verwalten')) {
+      e.push({ pfad: '/verwaltung/chat', titel: 'Chat', text: 'Kanäle und Moderatoren, ausgeblendete Beiträge prüfen und endgültig entfernen, Kanäle inaktiv setzen oder löschen.' });
+    }
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/module', titel: 'Module', text: 'Funktionen des Vereins an- und abschalten.' });
     }

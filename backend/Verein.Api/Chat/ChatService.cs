@@ -6,11 +6,17 @@ using Verein.Data;
 
 namespace Verein.Api.Chat;
 
+/// <param name="Ausgeblendet">Von einem Moderator ausgeblendet; Inhalt sehen nur Absender, Moderatoren und Admin.</param>
+/// <param name="AdminEntfernt">Von der Administration endgültig entfernt.</param>
 public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht,
-    Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge, DateTimeOffset? AufnahmeZeit = null);
+    Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge, DateTimeOffset? AufnahmeZeit = null,
+    bool Ausgeblendet = false, AusblendGrund? Grund = null, bool AdminEntfernt = false);
 
-/// <summary>Anhang einer Nachricht ohne Inhalt (der kommt über <c>GET /chat/anhaenge/{id}</c>).</summary>
-public sealed record AnhangDto(Guid Id, string Dateiname, string MimeTyp, int Groesse);
+/// <summary>Anhang einer Nachricht ohne Inhalt (der kommt über <c>GET /chat/anhaenge/{id}</c>); ausgeblendet ohne Name und Typ.</summary>
+public sealed record AnhangDto(Guid Id, string Dateiname, string MimeTyp, int Groesse, bool Ausgeblendet = false, AusblendGrund? Grund = null);
+
+/// <summary>Was ein Konto in einem Kanal darf.</summary>
+public sealed record KanalRolle(Kanal Kanal, bool Mitglied, bool Moderator, bool Admin);
 
 /// <summary>Ein hochgeladener Anhang: Inhalt als Base64.</summary>
 public sealed record NeuerAnhang(byte[] Daten, string MimeTyp, string Dateiname);
@@ -76,7 +82,8 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         {
             if (await db.Konten.AnyAsync(x => x.Id == k, ct))
             {
-                db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = k });
+                // Wer den Termin angelegt hat, moderiert den Terminkanal.
+                db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = k, Moderator = k == termin.ErstelltVon });
             }
         }
 
@@ -96,16 +103,66 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
             return vorhanden;
         }
 
+        // Im Direktkanal moderieren beide.
         var kanal = new Kanal { Art = KanalArt.Direkt, Name = "Direkt" };
         db.Kanaele.Add(kanal);
-        db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = ich });
-        db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = andere });
+        db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = ich, Moderator = true });
+        db.KanalMitglieder.Add(new KanalMitglied { KanalId = kanal.Id, KontoId = andere, Moderator = true });
         await db.SaveChangesAsync(ct);
         return kanal.Id;
     }
 
     public Task<bool> IstMitgliedAsync(Guid kanalId, Guid kontoId, CancellationToken ct) =>
         db.KanalMitglieder.AnyAsync(m => m.KanalId == kanalId && m.KontoId == kontoId, ct);
+
+    /// <summary>
+    /// Moderator ist, wer im Kanal als Moderator eingetragen ist; im Direktkanal beide; in Vereins-, Gruppen-, Termin- und
+    /// Systemkanälen außerdem, wer das Recht „Chat moderieren“ hat. Admin = Recht „Chat verwalten“ (auch ohne Mitgliedschaft).
+    /// </summary>
+    public async Task<KanalRolle?> RolleAsync(Guid kanalId, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct)
+    {
+        var k = await db.Kanaele.FirstOrDefaultAsync(x => x.Id == kanalId, ct);
+        if (k is null)
+        {
+            return null;
+        }
+
+        var konto = Auth.Berechtigung.KontoId(user);
+        var eintrag = await db.KanalMitglieder.Where(m => m.KanalId == kanalId && m.KontoId == konto).Select(m => (bool?)m.Moderator)
+            .FirstOrDefaultAsync(ct);
+        var mitglied = eintrag is not null;
+        var moderator = mitglied && (eintrag == true || k.Art == KanalArt.Direkt
+            || (k.Art is not KanalArt.Eigener && Auth.Berechtigung.HatRecht(user, Core.Plattform.Rechte.ChatModerieren)));
+        return new KanalRolle(k, mitglied, moderator, Auth.Berechtigung.HatRecht(user, Core.Plattform.Rechte.ChatVerwalten));
+    }
+
+    /// <summary>Kanäle (aus <paramref name="kanaele"/>), in denen das Konto moderiert.</summary>
+    public async Task<HashSet<Guid>> ModeriertAsync(IEnumerable<Guid> kanaele, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct)
+    {
+        var ids = kanaele.Distinct().ToList();
+        var konto = Auth.Berechtigung.KontoId(user);
+        var global = Auth.Berechtigung.HatRecht(user, Core.Plattform.Rechte.ChatModerieren);
+        return (await (from m in db.KanalMitglieder
+                       join k in db.Kanaele on m.KanalId equals k.Id
+                       where ids.Contains(m.KanalId) && m.KontoId == konto
+                             && (m.Moderator || k.Art == KanalArt.Direkt || (global && k.Art != KanalArt.Eigener))
+                       select m.KanalId).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <summary>Ausgeblendetes nur für Absender, Moderatoren des Kanals und Admin; für alle anderen ohne Inhalt.</summary>
+    public static List<NachrichtDto> Filtern(List<NachrichtDto> seite, Guid ich, IReadOnlySet<Guid> moderiert, bool admin) =>
+        seite.Select(n =>
+        {
+            var darf = admin || n.KontoId == ich || moderiert.Contains(n.KanalId);
+            if (n.Ausgeblendet && !darf)
+            {
+                return n with { Text = "", Anhaenge = null, BootId = null, BootName = "", Breite = null, Laenge = null, AufnahmeZeit = null };
+            }
+
+            return darf || n.Anhaenge is null || !n.Anhaenge.Any(a => a.Ausgeblendet)
+                ? n
+                : n with { Anhaenge = n.Anhaenge.Select(a => a.Ausgeblendet ? a with { Dateiname = "", MimeTyp = "", Groesse = 0 } : a).ToList() };
+        }).ToList();
 
     /// <summary>Anhänge (ohne Inhalt) zu einer Seite Nachrichten ergänzen.</summary>
     public async Task<List<NachrichtDto>> MitAnhaengenAsync(List<NachrichtDto> seite, CancellationToken ct)
@@ -117,7 +174,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         }
 
         var anhaenge = (await db.NachrichtAnhaenge.AsNoTracking().Where(a => ids.Contains(a.NachrichtId)).OrderBy(a => a.Nr)
-                .Select(a => new { a.NachrichtId, Dto = new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse) }).ToListAsync(ct))
+                .Select(a => new { a.NachrichtId, Dto = new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse, a.Ausgeblendet != null, a.Grund) }).ToListAsync(ct))
             .ToLookup(a => a.NachrichtId, a => a.Dto);
         return seite.Select(n => anhaenge.Contains(n.Id) ? n with { Anhaenge = anhaenge[n.Id].ToList() } : n).ToList();
     }
@@ -152,10 +209,15 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         return dto;
     }
 
-    public async Task<bool> LoeschenAsync(Guid nachrichtId, Guid kontoId, bool moderator, CancellationToken ct)
+    /// <summary>
+    /// Nachricht löschen: die eigene (als Mitglied) oder – mit <paramref name="admin"/> – jede, auch ohne Mitgliedschaft. Was die
+    /// Administration entfernt, ist als solches gekennzeichnet und steht (ohne Inhalt) im Protokoll.
+    /// </summary>
+    public async Task<bool> LoeschenAsync(Guid nachrichtId, Guid kontoId, bool admin, CancellationToken ct)
     {
         var n = await db.Nachrichten.FirstOrDefaultAsync(x => x.Id == nachrichtId, ct);
-        if (n is null || n.Geloescht is not null || (n.KontoId != kontoId && !moderator) || !await IstMitgliedAsync(n.KanalId, kontoId, ct))
+        var eigene = n is not null && n.KontoId == kontoId && await IstMitgliedAsync(n.KanalId, kontoId, ct);
+        if (n is null || n.Geloescht is not null || (!eigene && !admin))
         {
             return false;
         }
@@ -165,13 +227,23 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         n.Breite = null;
         n.Laenge = null;
         n.AufnahmeZeit = null;
+        n.BootId = null;
+        n.BootName = "";
+        if (!eigene)
+        {
+            n.AdminEntfernt = true;
+            var kanal = await db.Kanaele.Where(k => k.Id == n.KanalId).Select(k => k.Name).FirstOrDefaultAsync(ct) ?? "";
+            Protokollierung.Protokoll.Ereignis(db, Core.Plattform.ProtokollArt.Geloescht, "Chat-Beitrag", n.Id, kanal,
+                "Beitrag von der Administration entfernt" + (n.Grund is { } g ? $" (Grund: {g})" : ""));
+        }
+
         await db.NachrichtAnhaenge.Where(a => a.NachrichtId == n.Id).ExecuteDeleteAsync(ct);
         await db.SaveChangesAsync(ct);
         await VerteilenAsync(n.KanalId, "geloescht", new { n.Id, n.KanalId }, ct);
         return true;
     }
 
-    private async Task VerteilenAsync(Guid kanalId, string ereignis, object daten, CancellationToken ct)
+    internal async Task VerteilenAsync(Guid kanalId, string ereignis, object daten, CancellationToken ct)
     {
         var empfaenger = await db.KanalMitglieder.Where(m => m.KanalId == kanalId).Select(m => m.KontoId.ToString()).ToListAsync(ct);
         await hub.Clients.Users(empfaenger).SendAsync(ereignis, daten, ct);

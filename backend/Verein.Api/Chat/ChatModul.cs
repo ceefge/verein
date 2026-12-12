@@ -22,7 +22,7 @@ public sealed class ChatModul : IVereinModul
     public IReadOnlyList<string> DependsOn => ["mitglieder"];
 
     public sealed record KanalDto(Guid Id, KanalArt Art, string Name, Guid? BezugId, int Ungelesen, string? LetzteNachricht,
-        string? LetzterAutor, DateTimeOffset? LetzteZeit);
+        string? LetzterAutor, DateTimeOffset? LetzteZeit, bool Inaktiv = false, bool Moderator = false);
 
     /// <summary>
     /// <c>BootId</c> = [B] (zusätzlich privater Logbucheintrag), <c>Breite</c>/<c>Laenge</c> = [P] eigene Position oder die Position
@@ -43,6 +43,8 @@ public sealed class ChatModul : IVereinModul
     public sealed record PersonDto(Guid KontoId, string Name);
 
     public void AddServices(IServiceCollection services) => services.AddScoped<ChatService>();
+
+    private static readonly HashSet<Guid> Keine = [];
 
     public void MapEndpoints(RouteGroupBuilder group)
     {
@@ -72,8 +74,10 @@ public sealed class ChatModul : IVereinModul
                 ? Results.Ok(await db.Konten.Where(k => db.KanalMitglieder.Any(m => m.KanalId == id && m.KontoId == k.Id))
                     .OrderBy(k => k.Name).Select(k => new PersonDto(k.Id, k.Name)).ToListAsync(ct))
                 : Results.NotFound());
+        // Eigene Nachricht löschen; fremde nur die Administration (Chat verwalten) – Moderatoren blenden stattdessen aus.
         group.MapDelete("/nachrichten/{id:guid}", async (Guid id, ClaimsPrincipal user, ChatService chat, CancellationToken ct) =>
-            await chat.LoeschenAsync(id, user.KontoId(), user.HatRecht(Rechte.ChatModerieren), ct) ? Results.NoContent() : Results.NotFound());
+            await chat.LoeschenAsync(id, user.KontoId(), user.HatRecht(Rechte.ChatVerwalten), ct) ? Results.NoContent() : Results.NotFound());
+        Moderation.Map(group);
         group.MapPost("/direkt", async (DirektRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();
@@ -113,11 +117,11 @@ public sealed class ChatModul : IVereinModul
             .Where(x => !x.k.Archiviert)
             .Select(x => new
             {
-                x.k.Id, x.k.Art, x.k.Name, x.k.BezugId,
+                x.k.Id, x.k.Art, x.k.Name, x.k.BezugId, x.k.Inaktiv, x.m.Moderator,
                 // Ungelesen = Nachrichten anderer mit ID > zuletzt gelesen (UUIDv7 ist zeitlich sortiert).
                 Ungelesen = db.Nachrichten.Count(n => n.KanalId == x.k.Id && n.KontoId != ich && n.Geloescht == null
                     && (x.m.ZuletztGelesen == null || n.Id.CompareTo(x.m.ZuletztGelesen.Value) > 0)),
-                Letzte = db.Nachrichten.Where(n => n.KanalId == x.k.Id && n.Geloescht == null).OrderByDescending(n => n.Id)
+                Letzte = db.Nachrichten.Where(n => n.KanalId == x.k.Id && n.Geloescht == null && n.Ausgeblendet == null).OrderByDescending(n => n.Id)
                     .Select(n => new { n.Text, n.Erstellt, Autor = db.Konten.Where(k => k.Id == n.KontoId).Select(k => k.Name).FirstOrDefault() })
                     .FirstOrDefault(),
                 // Direktkanal: Name der anderen Person.
@@ -128,9 +132,12 @@ public sealed class ChatModul : IVereinModul
             })
             .ToListAsync(ct);
 
+        var global = user.HatRecht(Rechte.ChatModerieren);
         return Results.Ok(liste
-            .Select(x => new KanalDto(x.Id, x.Art, x.Partner ?? x.Name, x.BezugId, x.Ungelesen, x.Letzte?.Text, x.Letzte?.Autor, x.Letzte?.Erstellt))
-            .OrderBy(k => k.Art == KanalArt.Verein ? 0 : 1)
+            .Select(x => new KanalDto(x.Id, x.Art, x.Partner ?? x.Name, x.BezugId, x.Ungelesen, x.Letzte?.Text, x.Letzte?.Autor, x.Letzte?.Erstellt,
+                x.Inaktiv, x.Moderator || x.Art == KanalArt.Direkt || (global && x.Art != KanalArt.Eigener)))
+            .OrderBy(k => k.Inaktiv ? 1 : 0)
+            .ThenBy(k => k.Art == KanalArt.Verein ? 0 : 1)
             .ThenByDescending(k => k.LetzteZeit ?? DateTimeOffset.MinValue)
             .ThenBy(k => k.Name));
     }
@@ -152,10 +159,11 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit, x.Ausgeblendet != null, x.Grund, x.AdminEntfernt))
             .ToListAsync(ct);
         seite.Reverse();
-        return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
+        var moderiert = await chat.ModeriertAsync([id], user, ct);
+        return Results.Ok(ChatService.Filtern(await chat.MitAnhaengenAsync(seite, ct), user.KontoId(), moderiert, user.HatRecht(Rechte.ChatVerwalten)));
     }
 
     /// <summary>Mischsicht: neueste Nachrichten mehrerer Kanäle (nur solche, in denen das Konto Mitglied ist), zeitlich geordnet.</summary>
@@ -174,10 +182,11 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit, x.Ausgeblendet != null, x.Grund, x.AdminEntfernt))
             .ToListAsync(ct);
         seite.Reverse();
-        return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
+        var moderiert = await chat.ModeriertAsync(seite.Select(s => s.KanalId), user, ct);
+        return Results.Ok(ChatService.Filtern(await chat.MitAnhaengenAsync(seite, ct), ich, moderiert, user.HatRecht(Rechte.ChatVerwalten)));
     }
 
     private static async Task<IResult> SendenAsync(Guid id, SendenRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db,
@@ -248,9 +257,14 @@ public sealed class ChatModul : IVereinModul
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = [$"Höchstens {Nachricht.MaxLaenge} Zeichen."] });
         }
 
-        if (!await chat.IstMitgliedAsync(id, ich, ct))
+        if (await chat.RolleAsync(id, user, ct) is not { Mitglied: true } rolle)
         {
             return Results.NotFound();
+        }
+
+        if (rolle.Kanal.Inaktiv)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = ["Der Kanal ist inaktiv – Nachrichten sind nicht mehr möglich."] });
         }
 
         var position = req.Breite is { } br && req.Laenge is { } la ? (Math.Round(br, 6), Math.Round(la, 6)) : ((double, double)?)null;
@@ -292,17 +306,27 @@ public sealed class ChatModul : IVereinModul
     /// Inhalt eines Anhangs für Mitglieder des Kanals. Fotos und PDF zeigt der Browser an, alles andere wird nur
     /// heruntergeladen (nie als Seite gedeutet).
     /// </summary>
-    private static async Task<IResult> AnhangAsync(Guid id, HttpContext http, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> AnhangAsync(Guid id, HttpContext http, ClaimsPrincipal user, VereinDbContext db, ChatService chat,
+        CancellationToken ct)
     {
         var ich = user.KontoId();
-        var a = await (from x in db.NachrichtAnhaenge.AsNoTracking()
+        var admin = user.HatRecht(Rechte.ChatVerwalten);
+        var t = await (from x in db.NachrichtAnhaenge.AsNoTracking()
                        join n in db.Nachrichten on x.NachrichtId equals n.Id
-                       where x.Id == id && n.Geloescht == null && db.KanalMitglieder.Any(m => m.KanalId == n.KanalId && m.KontoId == ich)
-                       select x).FirstOrDefaultAsync(ct);
-        if (a is null)
+                       where x.Id == id && n.Geloescht == null && (admin || db.KanalMitglieder.Any(m => m.KanalId == n.KanalId && m.KontoId == ich))
+                       select new { x, n.KanalId, n.KontoId, NAus = n.Ausgeblendet != null }).FirstOrDefaultAsync(ct);
+        if (t is null)
         {
             return Results.NotFound();
         }
+
+        // Ausgeblendetes nur für Absender, Moderatoren und Admin.
+        if ((t.NAus || t.x.Ausgeblendet != null) && !admin && t.KontoId != ich && !(await chat.ModeriertAsync([t.KanalId], user, ct)).Contains(t.KanalId))
+        {
+            return Results.NotFound();
+        }
+
+        var a = t.x;
 
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return NachrichtAnhang.Anzeigbar(a.MimeTyp)

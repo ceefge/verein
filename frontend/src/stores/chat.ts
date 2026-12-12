@@ -19,6 +19,8 @@ export const useChatStore = defineStore('chat', () => {
   type Handler = (n: Nachricht) => void;
   const nachrichtHandler = new Set<Handler>();
   const loeschHandler = new Set<(x: { id: string; kanalId: string }) => void>();
+  /** Nachricht ausgeblendet/eingeblendet oder Anhang entfernt: Ansicht lädt den Kanal neu. */
+  const aenderHandler = new Set<(x: { id: string; kanalId: string }) => void>();
   let hub: HubConnection | null = null;
 
   async function ladeKanaele() {
@@ -49,6 +51,11 @@ export const useChatStore = defineStore('chat', () => {
     return () => loeschHandler.delete(h);
   }
 
+  function onGeaendert(h: (x: { id: string; kanalId: string }) => void) {
+    aenderHandler.add(h);
+    return () => aenderHandler.delete(h);
+  }
+
   async function verbinden(eigeneKontoId: string) {
     if (hub && hub.state !== HubConnectionState.Disconnected) return;
     hub = new HubConnectionBuilder()
@@ -70,6 +77,9 @@ export const useChatStore = defineStore('chat', () => {
       nachrichtHandler.forEach((h) => h(n));
     });
     hub.on('geloescht', (x: { id: string; kanalId: string }) => loeschHandler.forEach((h) => h(x)));
+    hub.on('geaendert', (x: { id: string; kanalId: string }) => aenderHandler.forEach((h) => h(x)));
+    // Kanal inaktiv gesetzt oder gelöscht.
+    hub.on('kanal', () => void ladeKanaele());
     hub.onreconnected(() => {
       verbunden.value = true;
       void ladeKanaele();
@@ -99,5 +109,5 @@ export const useChatStore = defineStore('chat', () => {
     void api.gelesen(kanalId, nachrichtId).catch(() => {});
   }
 
-  return { kanaele, aktiverKanal, verbunden, ausgeblendet, ungelesen, ladeKanaele, sichtbarSetzen, onNachricht, onGeloescht, verbinden, trennen, alsGelesen };
+  return { kanaele, aktiverKanal, verbunden, ausgeblendet, ungelesen, ladeKanaele, sichtbarSetzen, onNachricht, onGeloescht, onGeaendert, verbinden, trennen, alsGelesen };
 });

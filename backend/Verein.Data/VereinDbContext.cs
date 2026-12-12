@@ -389,6 +389,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => new { x.NachrichtId, x.Nr });
             e.Property(x => x.MimeTyp).HasMaxLength(100);
             e.Property(x => x.Dateiname).HasMaxLength(NachrichtAnhang.MaxDateiname);
+            e.Property(x => x.Grund).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Nachricht>().WithMany().HasForeignKey(x => x.NachrichtId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Nachricht>(e =>
@@ -398,6 +399,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => new { x.KanalId, x.Id });
             e.Property(x => x.Text).HasMaxLength(Nachricht.MaxLaenge);
             e.Property(x => x.BootName).HasMaxLength(Nachricht.MaxBootName);
+            e.Property(x => x.Grund).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.Ausgeblendet).HasFilter("ausgeblendet IS NOT NULL");
             e.HasOne<Kanal>().WithMany().HasForeignKey(x => x.KanalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Restrict);
         });

@@ -16,6 +16,18 @@ public enum KanalArt
 
     /// <summary>Systemkanal (z. B. „Sicherheit“); Mitglieder pflegt das System nach Rechten.</summary>
     System = 4,
+
+    /// <summary>Von einem Mitglied angelegter Kanal; Mitglieder pflegen die Moderatoren.</summary>
+    Eigener = 5,
+}
+
+/// <summary>Grund, aus dem ein Moderator einen Beitrag oder Anhang ausblendet (Nutzungsbedingungen).</summary>
+public enum AusblendGrund
+{
+    Hassrede = 0,
+    Rechtswidrig = 1,
+    Urheberrecht = 2,
+    MoralEthik = 3,
 }
 
 public sealed class Kanal
@@ -31,7 +43,15 @@ public sealed class Kanal
 
     public bool Archiviert { get; set; }
 
+    /// <summary>Inaktiv (Moderator oder Admin): lesbar, aber keine neuen Nachrichten.</summary>
+    public bool Inaktiv { get; set; }
+
     public DateTimeOffset ErstelltAm { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Wer den Kanal angelegt hat (bei <see cref="KanalArt.Eigener"/>).</summary>
+    public Guid? ErstelltVon { get; set; }
+
+    public const int MaxName = 80;
 }
 
 public sealed class KanalMitglied
@@ -42,6 +62,9 @@ public sealed class KanalMitglied
 
     /// <summary>ID der zuletzt gelesenen Nachricht (UUIDv7, daher zeitlich sortierbar).</summary>
     public Guid? ZuletztGelesen { get; set; }
+
+    /// <summary>Moderator des Kanals: blendet Beiträge aus, pflegt Mitglieder und Moderatoren, setzt den Kanal inaktiv.</summary>
+    public bool Moderator { get; set; }
 }
 
 public sealed class Nachricht
@@ -73,6 +96,16 @@ public sealed class Nachricht
 
     /// <summary>Aufnahmezeit aus einem angehängten Foto (EXIF), wenn der Absender sie übernommen hat.</summary>
     public DateTimeOffset? AufnahmeZeit { get; set; }
+
+    /// <summary>Von einem Moderator ausgeblendet: nur Absender, Moderatoren und Admin sehen den Inhalt noch.</summary>
+    public DateTimeOffset? Ausgeblendet { get; set; }
+
+    public Guid? AusgeblendetVon { get; set; }
+
+    public AusblendGrund? Grund { get; set; }
+
+    /// <summary>Von der Administration endgültig entfernt (z. B. weil gesetzlich vorgeschrieben).</summary>
+    public bool AdminEntfernt { get; set; }
 
     public const int MaxLaenge = 4000;
 
@@ -108,6 +141,13 @@ public sealed class NachrichtAnhang
 
     /// <summary>Reihenfolge innerhalb der Nachricht.</summary>
     public int Nr { get; set; }
+
+    /// <summary>Von einem Moderator ausgeblendet (einzelnes Bild/Dokument).</summary>
+    public DateTimeOffset? Ausgeblendet { get; set; }
+
+    public Guid? AusgeblendetVon { get; set; }
+
+    public AusblendGrund? Grund { get; set; }
 
     /// <summary>Wird im Browser direkt angezeigt (Foto, PDF); alles andere wird heruntergeladen.</summary>
     public static bool Anzeigbar(string mime) => mime.StartsWith("image/", StringComparison.Ordinal) || mime == "application/pdf";

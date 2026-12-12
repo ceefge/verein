@@ -7,6 +7,9 @@ public static class Rechte
     public const string MitgliederBearbeiten = "mitglieder.bearbeiten";
     public const string EventsBearbeiten = "events.bearbeiten";
     public const string ChatModerieren = "chat.moderieren";
+
+    /// <summary>Chat verwalten (Admin): Kanäle inaktiv setzen und löschen, Beiträge und Anhänge endgültig entfernen, Speicherplatz.</summary>
+    public const string ChatVerwalten = "chat.verwalten";
     public const string GruppenBearbeiten = "gruppen.bearbeiten";
     public const string BeitraegeLesen = "beitraege.lesen";
     public const string BeitraegeBearbeiten = "beitraege.bearbeiten";
@@ -40,7 +43,7 @@ public static class Rechte
 
     public static readonly IReadOnlyList<string> Alle =
     [
-        MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, BeitraegeLesen,
+        MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, ChatVerwalten, BeitraegeLesen,
         BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
     ];
 

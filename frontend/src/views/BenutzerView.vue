@@ -12,7 +12,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 const auth = useAuthStore();
 const RECHT_TEXT: Record<string, string> = {
   'mitglieder.lesen': 'Mitglieder lesen', 'mitglieder.bearbeiten': 'Mitglieder bearbeiten', 'gruppen.bearbeiten': 'Gruppen bearbeiten',
-  'events.bearbeiten': 'Termine bearbeiten', 'chat.moderieren': 'Chat moderieren', 'beitraege.lesen': 'Beiträge lesen',
+  'events.bearbeiten': 'Termine bearbeiten', 'chat.moderieren': 'Chat moderieren', 'chat.verwalten': 'Chat verwalten (Kanäle löschen, Beiträge entfernen)', 'beitraege.lesen': 'Beiträge lesen',
   'beitraege.bearbeiten': 'Beiträge bearbeiten', 'arbeitsstunden.bestaetigen': 'Arbeitsstunden bestätigen',
   'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
   'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',

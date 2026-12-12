@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -195,6 +195,22 @@ export const api = {
   gelesen: (kanalId: string, nachrichtId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/gelesen`, { nachrichtId }),
   nachrichtLoeschen: (id: string) => json<void>('DELETE', `/api/chat/nachrichten/${id}`),
   kanalMitglieder: (kanalId: string) => json<Person[]>('GET', `/api/chat/kanaele/${kanalId}/mitglieder`),
+  kanalAnlegen: (name: string, mitglieder: string[]) => json<{ id: string }>('POST', '/api/chat/kanaele', { name, mitglieder }),
+  kanalInfo: (kanalId: string) => json<KanalInfo>('GET', `/api/chat/kanaele/${kanalId}/info`),
+  kanalMitgliedHinzu: (kanalId: string, kontoId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/mitglieder`, { kontoId }),
+  kanalMitgliedEntfernen: (kanalId: string, kontoId: string) => json<void>('DELETE', `/api/chat/kanaele/${kanalId}/mitglieder/${kontoId}`),
+  kanalModerator: (kanalId: string, kontoId: string, moderator: boolean) =>
+    json<void>('PUT', `/api/chat/kanaele/${kanalId}/moderatoren/${kontoId}`, { moderator }),
+  kanalUmbenennen: (kanalId: string, name: string) => json<void>('PUT', `/api/chat/kanaele/${kanalId}/name`, { name }),
+  kanalInaktiv: (kanalId: string, inaktiv: boolean) => json<void>('PUT', `/api/chat/kanaele/${kanalId}/inaktiv`, { inaktiv }),
+  kanalLoeschen: (kanalId: string) => json<void>('DELETE', `/api/chat/kanaele/${kanalId}`),
+  nachrichtAusblenden: (id: string, grund: AusblendGrund | null) =>
+    grund ? json<void>('POST', `/api/chat/nachrichten/${id}/ausblenden`, { grund }) : json<void>('DELETE', `/api/chat/nachrichten/${id}/ausblenden`),
+  anhangAusblenden: (id: string, grund: AusblendGrund | null) =>
+    grund ? json<void>('POST', `/api/chat/anhaenge/${id}/ausblenden`, { grund }) : json<void>('DELETE', `/api/chat/anhaenge/${id}/ausblenden`),
+  chatVerwaltungKanaele: () => json<ChatVerwaltungKanal[]>('GET', '/api/chat/verwaltung/kanaele'),
+  chatAusgeblendetListe: () => json<ChatAusgeblendet[]>('GET', '/api/chat/verwaltung/ausgeblendet'),
+  chatAnhangEntfernen: (id: string) => json<void>('DELETE', `/api/chat/verwaltung/anhaenge/${id}`),
   personen: (suche: string) => json<Person[]>('GET', `/api/chat/personen${qs({ suche })}`),
   direkt: (kontoId: string) => json<{ id: string }>('POST', '/api/chat/direkt', { kontoId }),
   terminKanal: (terminId: string) => json<{ id: string }>('POST', `/api/chat/termin/${terminId}`),

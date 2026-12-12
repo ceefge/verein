@@ -203,3 +203,11 @@ export function schliessmittelName(s: { art: string; nummer: string }): string {
 export const SCHLIESSMITTEL_STATUS: Record<string, { text: string; klasse: string }> = {
   Aktiv: { text: 'aktiv', klasse: 'ok' }, Verloren: { text: 'verloren', klasse: 'bad' }, Ausgemustert: { text: 'ausgemustert', klasse: '' },
 };
+
+/** Gründe, aus denen Moderatoren Beiträge und Anhänge ausblenden (wie in den Nutzungsbedingungen). */
+export const AUSBLEND_GRUENDE: Record<string, string> = {
+  Hassrede: 'Hassrede, Beleidigung oder Hetze',
+  Rechtswidrig: 'rechtswidriger Inhalt',
+  Urheberrecht: 'Verletzung von Urheber- oder Bildrechten',
+  MoralEthik: 'Verstoß gegen Moral und Ethik',
+};

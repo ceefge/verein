@@ -2,14 +2,15 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Kanal, KommentarFeed, Nachricht, Person, ZugeordnetesBoot } from '@/api/types';
-import { fmtDatum, fmtRelativ, fmtZeit } from '@/format';
+import type { AusblendGrund, Kanal, KommentarFeed, Nachricht, Person, ZugeordnetesBoot } from '@/api/types';
+import { AUSBLEND_GRUENDE, fmtDatum, fmtRelativ, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
 import ChatAnhaenge from '@/components/ChatAnhaenge.vue';
+import KanalPanel from '@/components/KanalPanel.vue';
 import { dateiAlsBase64 } from '@/bild';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
 import { fotoDatenLesen, kartenLink, positionText, standortBestimmen, type FotoDaten, type Standort } from '@/exif';
@@ -30,7 +31,6 @@ const fehler = ref('');
 const aeltereVorhanden = ref(true);
 const laedt = ref(false);
 const verlauf = ref<HTMLElement | null>(null);
-const mitglieder = ref<Person[]>([]);
 const zeigeMitglieder = ref(false);
 
 const suche = ref('');
@@ -38,7 +38,58 @@ const treffer = ref<Person[]>([]);
 const zeigeSuche = ref(false);
 
 const kanal = computed(() => chat.kanaele.find((k) => k.id === props.kanalId) ?? null);
-const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System' };
+const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System', Eigener: 'Kanal' };
+
+// ---------- Kanal anlegen ----------
+const neuerKanal = ref<{ name: string; suche: string; treffer: Person[]; leute: Person[] } | null>(null);
+let neuTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => neuerKanal.value?.suche, (s) => {
+  clearTimeout(neuTimer);
+  neuTimer = setTimeout(async () => {
+    if (!neuerKanal.value) return;
+    const gewaehlt = new Set(neuerKanal.value.leute.map((p) => p.kontoId));
+    neuerKanal.value.treffer = s?.trim() ? (await api.personen(s).catch(() => [])).filter((p) => !gewaehlt.has(p.kontoId)) : [];
+  }, 200);
+});
+async function kanalAnlegen() {
+  const k = neuerKanal.value;
+  if (!k?.name.trim()) return;
+  try {
+    const neu = await api.kanalAnlegen(k.name.trim(), k.leute.map((p) => p.kontoId));
+    neuerKanal.value = null;
+    await chat.ladeKanaele();
+    await router.push(`/chat/${neu.id}`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+// ---------- Moderation ----------
+const istModerator = computed(() => !!kanal.value?.moderator);
+const istAdmin = computed(() => auth.hat('chat.verwalten'));
+const ausblendWahl = ref<string | null>(null);
+async function ausblenden(n: Nachricht, grund: AusblendGrund | null) {
+  try {
+    await api.nachrichtAusblenden(n.id, grund);
+    ausblendWahl.value = null;
+    await neuLaden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+/** Nach Moderation: aktuelle Seite neu holen, Scrollposition halten. */
+async function neuLaden() {
+  if (!props.kanalId || pseudoAnsicht.value || mischAnsicht.value) return;
+  const el = verlauf.value;
+  const oben = el?.scrollTop ?? 0;
+  const neu = await api.nachrichten(props.kanalId).catch(() => null);
+  if (!neu) return;
+  // Ältere, schon geladene Nachrichten behalten.
+  const erste = neu[0]?.id ?? '';
+  nachrichten.value = [...nachrichten.value.filter((n) => n.id < erste), ...neu];
+  await nextTick();
+  if (el) el.scrollTop = oben;
+}
 
 // ---------- Pseudo-Kanäle [K] und [L] ----------
 const KOMMENTARE = 'kommentare';
@@ -261,7 +312,6 @@ async function oeffnen() {
   nachrichten.value = [];
   feed.value = [];
   misch.value = [];
-  mitglieder.value = [];
   zeigeMitglieder.value = false;
   fehler.value = '';
   if (!props.kanalId) return;
@@ -449,13 +499,9 @@ function tastatur(e: KeyboardEvent) {
 }
 
 async function loeschen(n: Nachricht) {
-  if (!window.confirm('Nachricht löschen?')) return;
+  const fremd = n.kontoId !== auth.konto?.id;
+  if (!window.confirm(fremd ? 'Beitrag endgültig entfernen (z. B. weil gesetzlich vorgeschrieben)? Text und Anhänge werden gelöscht; im Kanal steht „Von der Administration entfernt“.' : 'Nachricht löschen?')) return;
   await api.nachrichtLoeschen(n.id).catch((e) => (fehler.value = (e as Error).message));
-}
-
-async function mitgliederZeigen() {
-  zeigeMitglieder.value = !zeigeMitglieder.value;
-  if (zeigeMitglieder.value && props.kanalId) mitglieder.value = await api.kanalMitglieder(props.kanalId);
 }
 
 let suchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -496,6 +542,10 @@ onMounted(() => {
     if (unten || n.kontoId === auth.konto?.id) await nachUnten();
     if (document.visibilityState === 'visible') gelesen();
   }));
+  abmelden.push(chat.onGeaendert((x) => {
+    if (x.kanalId === props.kanalId) void neuLaden();
+    else if (mischAnsicht.value) void mischungLaden();
+  }));
   abmelden.push(chat.onGeloescht((x) => {
     const n = nachrichten.value.find((m) => m.id === x.id)
       ?? misch.value.flatMap((e) => (e.art === 'n' && e.n.id === x.id ? [e.n] : []))[0];
@@ -521,8 +571,29 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
       <div class="row" style="margin-bottom: .5rem">
         <h2 style="margin: 0">Chat<SeitenKnoepfe /></h2>
         <span class="spacer"></span>
+        <button class="btn small secondary" type="button" title="Neuen Kanal anlegen – du moderierst ihn"
+          @click="neuerKanal = neuerKanal ? null : { name: '', suche: '', treffer: [], leute: [] }">+ Kanal</button>
         <button class="btn small secondary" type="button" @click="zeigeSuche = !zeigeSuche">+ Direkt</button>
       </div>
+      <form v-if="neuerKanal" class="neuer-kanal small" @submit.prevent="kanalAnlegen">
+        <input v-model="neuerKanal.name" maxlength="80" placeholder="Name des Kanals" aria-label="Name des Kanals" required />
+        <input v-model="neuerKanal.suche" placeholder="Mitglieder hinzufügen – Name suchen …" aria-label="Mitglieder suchen" />
+        <ul v-if="neuerKanal.treffer.length" class="liste">
+          <li v-for="p in neuerKanal.treffer" :key="p.kontoId">
+            <button class="link" type="button" @click="neuerKanal.leute.push(p); neuerKanal.suche = ''">+ {{ p.name }}</button>
+          </li>
+        </ul>
+        <div v-if="neuerKanal.leute.length" class="row" style="flex-wrap: wrap; gap: .25rem">
+          <span v-for="(p, i) in neuerKanal.leute" :key="p.kontoId" class="tag">{{ p.name }}
+            <button type="button" class="link" :aria-label="`${p.name} entfernen`" @click="neuerKanal.leute.splice(i, 1)">×</button></span>
+        </div>
+        <p class="muted" style="margin: .2rem 0">Du moderierst den Kanal und kannst weitere Moderatoren benennen. Es gelten die
+          <RouterLink to="/nutzungsbedingungen">Nutzungsbedingungen</RouterLink>.</p>
+        <div class="row" style="gap: .3rem">
+          <button class="btn small" type="submit" :disabled="!neuerKanal.name.trim()">Anlegen</button>
+          <button class="btn small secondary" type="button" @click="neuerKanal = null">Abbrechen</button>
+        </div>
+      </form>
       <div v-if="zeigeSuche" class="field">
         <input v-model="suche" placeholder="Person suchen …" autofocus />
         <ul class="liste small">
@@ -570,6 +641,8 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <span class="row" style="gap: .4rem">
                 <strong>{{ e.kanal.name }}</strong>
                 <span class="tag" style="margin: 0">{{ ARTEN[e.kanal.art] }}</span>
+                <span v-if="e.kanal.inaktiv" class="tag bad" style="margin: 0">inaktiv</span>
+                <span v-if="e.kanal.moderator && e.kanal.art !== 'Direkt'" title="Du moderierst diesen Kanal">🛡</span>
                 <span class="spacer"></span>
                 <span v-if="e.kanal.ungelesen && sichtbar(e.id)" class="badge">{{ e.kanal.ungelesen }}</span>
               </span>
@@ -679,9 +752,10 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           <span class="spacer"></span>
           <RouterLink v-if="kanal.art === 'Event' && kanal.bezugId" :to="`/termine/${kanal.bezugId}`" class="small">Zum Termin</RouterLink>
           <RouterLink v-if="kanal.art === 'System' && (auth.hat('system.protokoll') || auth.hat('system.benutzer'))" to="/verwaltung/sicherheit" class="small">Sperren unter Verwaltung → Sicherheit</RouterLink>
-          <button class="link small" type="button" @click="mitgliederZeigen">Mitglieder</button>
+          <button class="link small" type="button" @click="zeigeMitglieder = !zeigeMitglieder">{{ istModerator ? '🛡 Mitglieder & Moderation' : 'Mitglieder' }}</button>
         </header>
-        <p v-if="zeigeMitglieder" class="small muted">{{ mitglieder.map((m) => m.name).join(', ') }}</p>
+        <KanalPanel v-if="zeigeMitglieder && kanalId" :kanal-id="kanalId" @geaendert="chat.ladeKanaele()"
+          @verlassen="zeigeMitglieder = false; chat.ladeKanaele().then(() => router.push('/chat'))" />
         <div ref="verlauf" class="verlauf" @scroll="beimScrollen">
           <p v-if="!aeltereVorhanden && nachrichten.length" class="small muted" style="text-align: center">Anfang des Kanals</p>
           <template v-for="(n, i) in nachrichten" :key="n.id">
@@ -689,11 +763,26 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             <div class="nachricht" :class="{ eigene: n.kontoId === auth.konto?.id }">
               <div class="kopf small">
                 <PortraitKreis :name="n.autor" :konto-id="n.kontoId" :groesse="22" /> <strong>{{ n.autor }}</strong> <span class="muted">{{ fmtZeit(n.erstellt) }}</span>
-                <button v-if="!n.geloescht && (n.kontoId === auth.konto?.id || auth.hat('chat.moderieren'))" class="link loeschen"
-                  type="button" title="Löschen" @click="loeschen(n)">×</button>
+                <span v-if="n.ausgeblendet && !n.geloescht" class="tag bad" :title="AUSBLEND_GRUENDE[n.grund ?? ''] ?? ''">ausgeblendet</span>
+                <span class="spacer"></span>
+                <template v-if="!n.geloescht && istModerator">
+                  <button v-if="n.ausgeblendet" class="link small" type="button" @click="ausblenden(n, null)">einblenden</button>
+                  <select v-else-if="ausblendWahl === n.id" class="grund" aria-label="Grund für das Ausblenden" value=""
+                    @change="ausblenden(n, ($event.target as HTMLSelectElement).value as AusblendGrund)" @blur="ausblendWahl = null">
+                    <option value="" disabled>Grund …</option>
+                    <option v-for="(t, k) in AUSBLEND_GRUENDE" :key="k" :value="k">{{ t }}</option>
+                  </select>
+                  <button v-else class="link small" type="button" title="Beitrag ausblenden (Verstoß gegen die Nutzungsbedingungen)"
+                    @click="ausblendWahl = n.id">ausblenden</button>
+                </template>
+                <button v-if="!n.geloescht && (n.kontoId === auth.konto?.id || istAdmin)" class="link loeschen"
+                  type="button" :title="n.kontoId === auth.konto?.id ? 'Löschen' : 'Endgültig entfernen (Administration)'" @click="loeschen(n)">×</button>
               </div>
-              <div v-if="n.geloescht" class="text muted"><em>Nachricht gelöscht</em></div>
+              <div v-if="n.geloescht" class="text muted"><em>{{ n.adminEntfernt ? 'Von der Administration entfernt' : 'Nachricht gelöscht' }}</em></div>
+              <div v-else-if="n.ausgeblendet && !n.text && !n.anhaenge?.length" class="text muted">
+                <em>🚫 Von der Moderation ausgeblendet – {{ AUSBLEND_GRUENDE[n.grund ?? ''] ?? 'Verstoß gegen die Nutzungsbedingungen' }}</em></div>
               <template v-else>
+                <p v-if="n.ausgeblendet" class="small muted" style="margin: 0"><em>Für andere ausgeblendet – {{ AUSBLEND_GRUENDE[n.grund ?? ''] }}</em></p>
                 <div v-if="n.text" class="text">{{ n.text }}</div>
                 <div v-if="n.bootName || n.breite !== null || n.aufnahmeZeit" class="small muted zusatz">
                   <template v-if="n.bootName">⛵ <RouterLink v-if="n.kontoId === auth.konto?.id && n.bootId" :to="`/boote/${n.bootId}`">{{ n.bootName }}</RouterLink>
@@ -701,55 +790,58 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                   <a v-if="n.breite !== null && n.laenge !== null" :href="kartenLink(n.breite, n.laenge)" target="_blank" rel="noopener">📍 {{ positionText(n.breite, n.laenge) }}</a>
                   <span v-if="n.aufnahmeZeit" title="Aufnahmezeit des Fotos">📷 {{ fmtDatum(n.aufnahmeZeit) }} {{ fmtZeit(n.aufnahmeZeit) }}</span>
                 </div>
-                <ChatAnhaenge v-if="n.anhaenge?.length" :anhaenge="n.anhaenge" />
+                <ChatAnhaenge v-if="n.anhaenge?.length" :anhaenge="n.anhaenge" :moderator="istModerator" @geaendert="neuLaden" />
               </template>
             </div>
           </template>
           <p v-if="nachrichten.length === 0" class="muted" style="text-align: center">Noch keine Nachrichten.</p>
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
-        <div class="zusatz-wahl row small">
-          <button v-if="meineBoote.length" type="button" class="umschalter" :class="{ an: bootId }" :aria-pressed="!!bootId"
-            title="[B] Eigenes Boot mitsenden – die Nachricht steht zusätzlich privat in dessen Logbuch" @click="bootUmschalten">[B] ⛵</button>
-          <select v-if="bootId && meineBoote.length > 1" v-model="bootId" aria-label="Boot" class="boot-wahl">
-            <option v-for="b in meineBoote" :key="b.id" :value="b.id">{{ b.name }}{{ b.fremdboot ? ' (vereinsfremd)' : '' }}</option>
-          </select>
-          <span v-else-if="gewaehltesBoot" class="muted">{{ gewaehltesBoot.name }}</span>
-          <button v-if="gewaehltesBoot" type="button" class="umschalter" :class="{ an: gewaehltesBoot.anBord }" :aria-pressed="gewaehltesBoot.anBord"
-            :title="gewaehltesBoot.anBord ? 'Du bist an Bord – Klick: aussteigen' : 'Klick: an Bord gehen (mit Position, wenn [P] an ist)'"
-            @click="bordUmschalten">{{ gewaehltesBoot.anBord ? '✓ an Bord' : 'an Bord' }}</button>
-          <button type="button" class="umschalter" :class="{ an: position }" :aria-pressed="!!position" :disabled="positionLaedt"
-            title="[P] Eigene Position (GPS) mitsenden" @click="positionUmschalten">{{ positionLaedt ? '[P] …' : '[P] 📍' }}</button>
-          <a v-if="position" :href="kartenLink(position.breite, position.laenge)" target="_blank" rel="noopener" class="muted">
-            {{ positionText(position.breite, position.laenge) }}</a><span v-if="position" class="muted">±{{ position.genauigkeit }} m</span>
-          <button type="button" class="umschalter" :class="{ an: dateien.length }" title="Fotos oder Dokumente anhängen" @click="dateiWahl?.click()">📎</button>
-          <input ref="dateiWahl" type="file" multiple hidden
-            accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.csv,.gpx,.kml,.kmz,.zip" @change="dateienGewaehlt" />
-          <span v-if="gewaehltesBoot" class="muted">→ auch privat ins Logbuch</span>
-        </div>
-        <div v-if="dateien.length" class="row small gewaehlt">
-          <span v-for="(f, i) in dateien" :key="i" class="tag">📎 {{ f.name }}
-            <button type="button" class="link" :title="`${f.name} entfernen`" @click="dateien.splice(i, 1)">×</button></span>
-          <span v-if="sendetDateien" class="muted">wird hochgeladen …</span>
-        </div>
-        <div v-if="fotoQuelle" class="row small foto-daten">
-          <span class="muted">Aus {{ fotoQuelle.datei.name }} übernehmen:</span>
-          <label v-if="fotoQuelle.daten.aufnahme" class="check">
-            <input v-model="fotoZeitUebernehmen" type="checkbox" /> 📷 Aufnahme {{ fmtDatum(fotoQuelle.daten.aufnahme) }} {{ fmtZeit(fotoQuelle.daten.aufnahme) }}
-          </label>
-          <label v-if="fotoQuelle.daten.breite !== null && fotoQuelle.daten.laenge !== null" class="check">
-            <input v-model="fotoPositionUebernehmen" type="checkbox" /> 📍 Position {{ positionText(fotoQuelle.daten.breite, fotoQuelle.daten.laenge) }}
-            <a :href="kartenLink(fotoQuelle.daten.breite, fotoQuelle.daten.laenge)" target="_blank" rel="noopener">Karte</a>
-            <span v-if="position && fotoPositionUebernehmen" class="muted">(statt [P])</span>
-          </label>
-        </div>
-        <p v-else-if="fotosOhneDaten.length" class="small muted foto-daten">
-          Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).
-        </p>
-        <form class="eingabe" @submit.prevent="senden">
-          <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
-          <button class="btn" type="submit" :disabled="!kannSenden">Senden</button>
-        </form>
+        <p v-if="kanal.inaktiv" class="small muted eingabe">Dieser Kanal ist inaktiv – lesen geht weiter, neue Nachrichten nicht.</p>
+        <template v-else>
+          <div class="zusatz-wahl row small">
+            <button v-if="meineBoote.length" type="button" class="umschalter" :class="{ an: bootId }" :aria-pressed="!!bootId"
+              title="[B] Eigenes Boot mitsenden – die Nachricht steht zusätzlich privat in dessen Logbuch" @click="bootUmschalten">[B] ⛵</button>
+            <select v-if="bootId && meineBoote.length > 1" v-model="bootId" aria-label="Boot" class="boot-wahl">
+              <option v-for="b in meineBoote" :key="b.id" :value="b.id">{{ b.name }}{{ b.fremdboot ? ' (vereinsfremd)' : '' }}</option>
+            </select>
+            <span v-else-if="gewaehltesBoot" class="muted">{{ gewaehltesBoot.name }}</span>
+            <button v-if="gewaehltesBoot" type="button" class="umschalter" :class="{ an: gewaehltesBoot.anBord }" :aria-pressed="gewaehltesBoot.anBord"
+              :title="gewaehltesBoot.anBord ? 'Du bist an Bord – Klick: aussteigen' : 'Klick: an Bord gehen (mit Position, wenn [P] an ist)'"
+              @click="bordUmschalten">{{ gewaehltesBoot.anBord ? '✓ an Bord' : 'an Bord' }}</button>
+            <button type="button" class="umschalter" :class="{ an: position }" :aria-pressed="!!position" :disabled="positionLaedt"
+              title="[P] Eigene Position (GPS) mitsenden" @click="positionUmschalten">{{ positionLaedt ? '[P] …' : '[P] 📍' }}</button>
+            <a v-if="position" :href="kartenLink(position.breite, position.laenge)" target="_blank" rel="noopener" class="muted">
+              {{ positionText(position.breite, position.laenge) }}</a><span v-if="position" class="muted">±{{ position.genauigkeit }} m</span>
+            <button type="button" class="umschalter" :class="{ an: dateien.length }" title="Fotos oder Dokumente anhängen" @click="dateiWahl?.click()">📎</button>
+            <input ref="dateiWahl" type="file" multiple hidden
+              accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.csv,.gpx,.kml,.kmz,.zip" @change="dateienGewaehlt" />
+            <span v-if="gewaehltesBoot" class="muted">→ auch privat ins Logbuch</span>
+          </div>
+          <div v-if="dateien.length" class="row small gewaehlt">
+            <span v-for="(f, i) in dateien" :key="i" class="tag">📎 {{ f.name }}
+              <button type="button" class="link" :title="`${f.name} entfernen`" @click="dateien.splice(i, 1)">×</button></span>
+            <span v-if="sendetDateien" class="muted">wird hochgeladen …</span>
+          </div>
+          <div v-if="fotoQuelle" class="row small foto-daten">
+            <span class="muted">Aus {{ fotoQuelle.datei.name }} übernehmen:</span>
+            <label v-if="fotoQuelle.daten.aufnahme" class="check">
+              <input v-model="fotoZeitUebernehmen" type="checkbox" /> 📷 Aufnahme {{ fmtDatum(fotoQuelle.daten.aufnahme) }} {{ fmtZeit(fotoQuelle.daten.aufnahme) }}
+            </label>
+            <label v-if="fotoQuelle.daten.breite !== null && fotoQuelle.daten.laenge !== null" class="check">
+              <input v-model="fotoPositionUebernehmen" type="checkbox" /> 📍 Position {{ positionText(fotoQuelle.daten.breite, fotoQuelle.daten.laenge) }}
+              <a :href="kartenLink(fotoQuelle.daten.breite, fotoQuelle.daten.laenge)" target="_blank" rel="noopener">Karte</a>
+              <span v-if="position && fotoPositionUebernehmen" class="muted">(statt [P])</span>
+            </label>
+          </div>
+          <p v-else-if="fotosOhneDaten.length" class="small muted foto-daten">
+            Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).
+          </p>
+          <form class="eingabe" @submit.prevent="senden">
+            <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
+            <button class="btn" type="submit" :disabled="!kannSenden">Senden</button>
+          </form>
+        </template>
       </template>
       <p v-else class="muted">Wähle links einen Kanal.</p>
       <KommentarDialog v-if="kommentarOffen" :thema="kommentarOffen.thema" :titel="kommentarOffen.titel"
@@ -769,6 +861,8 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .kanal-link { display: block; text-decoration: none; color: inherit; padding: .1rem .25rem; border-radius: 6px; }
 .liste > li.aktiv .kanal-link { background: var(--sky); }
 .vorschau { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.neuer-kanal { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .6rem; }
+.grund { width: auto; font-size: .8rem; padding: .1rem .2rem; }
 .logbuch-foto { display: block; max-width: min(100%, 280px); max-height: 220px; border-radius: 6px; margin-top: .3rem; }
 .herkunft { margin: 0 0 0 auto; font-size: .72rem; }
 .verlauf-box { display: flex; flex-direction: column; min-height: 0; margin-top: 0 !important; }

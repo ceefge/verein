@@ -145,7 +145,7 @@ export interface TerminEingabe {
   umfang?: 'Termin' | 'Serie';
 }
 
-export type KanalArt = 'Verein' | 'Gruppe' | 'Event' | 'Direkt' | 'System';
+export type KanalArt = 'Verein' | 'Gruppe' | 'Event' | 'Direkt' | 'System' | 'Eigener';
 
 export interface Kanal {
   id: string;
@@ -156,6 +156,36 @@ export interface Kanal {
   letzteNachricht: string | null;
   letzterAutor: string | null;
   letzteZeit: string | null;
+  /** Inaktiv: lesbar, aber keine neuen Nachrichten. */
+  inaktiv: boolean;
+  /** Ich moderiere den Kanal. */
+  moderator: boolean;
+}
+
+/** Grund für das Ausblenden durch einen Moderator. */
+export type AusblendGrund = 'Hassrede' | 'Rechtswidrig' | 'Urheberrecht' | 'MoralEthik';
+
+export interface KanalMitgliedInfo { kontoId: string; name: string; moderator: boolean }
+
+export interface KanalInfo {
+  id: string;
+  art: KanalArt;
+  name: string;
+  inaktiv: boolean;
+  moderator: boolean;
+  admin: boolean;
+  /** Eigener Kanal und ich moderiere: Mitglieder hinzufügen/entfernen, umbenennen. */
+  mitgliederPflegen: boolean;
+  mitglieder: KanalMitgliedInfo[];
+}
+
+export interface ChatVerwaltungKanal {
+  id: string; art: KanalArt; name: string; inaktiv: boolean; mitglieder: number; nachrichten: number; letzteZeit: string | null; moderatoren: string[];
+}
+
+export interface ChatAusgeblendet {
+  nachrichtId: string; anhangId: string | null; kanalId: string; kanal: string; autor: string; erstellt: string; text: string;
+  dateiname: string | null; mimeTyp: string | null; groesse: number; grund: AusblendGrund | null; ausgeblendet: string; von: string;
 }
 
 export interface Nachricht {
@@ -176,9 +206,14 @@ export interface Nachricht {
   anhaenge: ChatAnhang[] | null;
   /** Aufnahmezeit aus einem angehängten Foto, wenn übernommen. */
   aufnahmeZeit: string | null;
+  /** Von einem Moderator ausgeblendet (Inhalt sehen nur Absender, Moderatoren, Admin). */
+  ausgeblendet: boolean;
+  grund: AusblendGrund | null;
+  /** Von der Administration entfernt. */
+  adminEntfernt: boolean;
 }
 
-export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number }
+export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number; ausgeblendet: boolean; grund: AusblendGrund | null }
 
 /** Boot, für das ich Logbuch schreibe (Chat [B]); das zuletzt benutzte zuerst. */
 export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean; anBord: boolean }
