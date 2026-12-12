@@ -16,7 +16,7 @@ namespace Verein.Api.Boote;
 /// </summary>
 public static class Fremdboote
 {
-    public sealed record AnlegenRequest(string? Name, string? Typ, string? FremdEigner, string? Liegeort, decimal? Laenge);
+    public sealed record AnlegenRequest(string? Name, string? Typ, string? FremdEigner, string? Liegeort, decimal? Laenge, bool IchSelbst = false);
 
     private static Dictionary<string, string[]> Fehler(string feld, string text) => new() { [feld] = [text] };
 
@@ -40,7 +40,7 @@ public static class Fremdboote
 
         static string Kurz(string? s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t[..max] : (s ?? "").Trim();
         var name = Kurz(req.Name, 100);
-        var eigner = Kurz(req.FremdEigner, 100);
+        var eigner = req.IchSelbst ? "" : Kurz(req.FremdEigner, 100);
         if (name.Length == 0)
         {
             return Results.ValidationProblem(Fehler("name", "Bitte den Namen des Bootes angeben."));
@@ -52,22 +52,33 @@ public static class Fremdboote
         }
 
         // Wiederverwenden statt doppelt anlegen.
-        var doppelt = await db.Boote.AsNoTracking().Where(b => b.Fremdboot && b.Name.ToLower() == name.ToLower() && b.FremdEigner.ToLower() == eigner.ToLower())
+        var doppelt = await db.Boote.AsNoTracking().Where(b => req.IchSelbst
+                ? !b.Fremdboot && b.EignerId == m.Id && b.Name.ToLower() == name.ToLower()
+                : b.Fremdboot && b.Name.ToLower() == name.ToLower() && b.FremdEigner.ToLower() == eigner.ToLower())
             .Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct);
         if (doppelt is { } vorhanden)
         {
-            return Results.Problem($"„{name}“ gibt es schon – in der Bootsliste suchen und dort einsteigen.", statusCode: StatusCodes.Status409Conflict,
+            return Results.Problem(req.IchSelbst ? $"Du hast schon ein Boot „{name}“." : $"„{name}“ gibt es schon – in der Bootsliste suchen und dort einsteigen.", statusCode: StatusCodes.Status409Conflict,
                 extensions: new Dictionary<string, object?> { ["bootId"] = vorhanden });
         }
 
         var boot = new Boot
         {
-            Name = name, Typ = Kurz(req.Typ, 100), Fremdboot = true, FremdEigner = eigner, Liegeort = Kurz(req.Liegeort, 200),
+            Name = name, Typ = Kurz(req.Typ, 100), Fremdboot = !req.IchSelbst, FremdEigner = eigner, EignerId = req.IchSelbst ? m.Id : null, Liegeort = Kurz(req.Liegeort, 200),
             Laenge = req.Laenge ?? 0, Kiel = true,
         };
         db.Boote.Add(boot);
         var heute = zeit.Heute;
         var konto = user.KontoId();
+        if (req.IchSelbst)
+        {
+            // Eigenes Boot eines Mitglieds (z. B. nie im Vereinshafen): Eigner ist, wer anlegt – kein Vereinsplatz.
+            BootAkte.Eintragen(db, boot.Id, BootEreignisArt.Aenderung,
+                $"Boot angelegt: „{name}“{(boot.Typ.Length > 0 ? $", {boot.Typ}" : "")}, Eigner {m.Vorname} {m.Nachname}.", konto, zeit.Jetzt);
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/boote/{boot.Id}", new { boot.Id });
+        }
+
         BootAkte.Eintragen(db, boot.Id, BootEreignisArt.Aenderung,
             $"Vereinsfremdes Boot angelegt: „{name}“{(boot.Typ.Length > 0 ? $", {boot.Typ}" : "")}{(eigner.Length > 0 ? $", Eigner/Vercharterer {eigner}" : "")}.",
             konto, zeit.Jetzt);

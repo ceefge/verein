@@ -303,7 +303,7 @@ export const api = {
     json<void>('POST', `/api/boote/${id}/bootsleute`, { kontoId, rolle: 'Eingewiesen', von: datum, einweiserKontoId }),
   bootsmannRolle: (id: string, bootsmannId: string, rolle: BootsmannRolle) =>
     json<void>('PUT', `/api/boote/${id}/bootsleute/${bootsmannId}/rolle`, { rolle }),
-  fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null }) =>
+  fremdbootAnlegen: (d: { name: string; typ: string; fremdEigner: string; liegeort: string; laenge: number | null; ichSelbst?: boolean }) =>
     json<{ id: string }>('POST', '/api/boote/fremd', d),
   bootPolare: (id: string) => json<PolareStand>('GET', `/api/boote/${id}/polare`),
   bootPolareSpeichern: (id: string, text: string) => json<PolareStand>('PUT', `/api/boote/${id}/polare`, { text }),

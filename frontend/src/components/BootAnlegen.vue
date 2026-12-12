@@ -17,13 +17,13 @@ const darf = computed(() => auth.hat('boote.bearbeiten'));
 const offen = ref(false);
 const art = ref<'fremd' | 'verein' | 'mitglied'>('fremd');
 const fehler = ref('');
-const neu = reactive({ name: '', typ: '', fremdEigner: '', liegeort: '', laenge: null as number | null, laeuft: false });
+const neu = reactive({ name: '', typ: '', fremdEigner: '', liegeort: '', laenge: null as number | null, ichSelbst: false, laeuft: false });
 
 async function fremdAnlegen() {
   fehler.value = '';
   neu.laeuft = true;
   try {
-    const r = await api.fremdbootAnlegen({ name: neu.name, typ: neu.typ, fremdEigner: neu.fremdEigner, liegeort: neu.liegeort, laenge: neu.laenge || null });
+    const r = await api.fremdbootAnlegen({ name: neu.name, typ: neu.typ, fremdEigner: neu.fremdEigner, liegeort: neu.liegeort, laenge: neu.laenge || null, ichSelbst: neu.ichSelbst });
     await router.push(`/boote/${r.id}`);
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -58,7 +58,9 @@ function gespeichert(name: string) {
           <div class="field"><label for="fb-name">Name des Bootes</label><input id="fb-name" v-model="neu.name" required maxlength="100" /></div>
           <div class="field"><label for="fb-typ">Typ</label><input id="fb-typ" v-model="neu.typ" maxlength="100" placeholder="z. B. Bavaria 37" /></div>
           <div class="field"><label for="fb-eigner">Eigner / Vercharterer</label>
-            <input id="fb-eigner" v-model="neu.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller" /></div>
+            <label v-if="auth.konto?.mitgliedId" class="check" style="margin-bottom: .3rem"><input v-model="neu.ichSelbst" type="checkbox" /> ich selbst
+              <span class="small muted">– mein eigenes Boot, z. B. nie im Vereinshafen</span></label>
+            <input v-if="!neu.ichSelbst" id="fb-eigner" v-model="neu.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller" /></div>
           <div class="field"><label for="fb-ort">Heimathafen</label><input id="fb-ort" v-model="neu.liegeort" maxlength="200" placeholder="z. B. Heiligenhafen" /></div>
           <div class="field"><label for="fb-l">Länge (m, optional)</label><input id="fb-l" v-model.number="neu.laenge" type="number" step="0.01" min="0" max="1000" /></div>
         </div>
