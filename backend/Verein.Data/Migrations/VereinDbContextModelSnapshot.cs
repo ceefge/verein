@@ -2332,10 +2332,18 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("NutzungsbedingungenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("nutzungsbedingungen_am");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
+
+                    b.Property<int?>("SpeicherMaxMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("speicher_max_mb");
 
                     b.Property<bool>("TermineMail")
                         .HasColumnType("boolean")
@@ -2572,6 +2580,10 @@ namespace Verein.Data.Migrations
                     b.Property<int>("SchwelleKennwort")
                         .HasColumnType("integer")
                         .HasColumnName("schwelle_kennwort");
+
+                    b.Property<int>("SpeicherStandardMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("speicher_standard_mb");
 
                     b.Property<int>("SperreIpMinuten")
                         .HasColumnType("integer")

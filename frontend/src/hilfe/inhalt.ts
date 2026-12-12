@@ -74,6 +74,25 @@ export const hilfe: HilfeAbschnitt[] = [
           '„Kanäle wählen“ über der Liste: Häkchen weg blendet einen Kanal (auch [K] oder [L]) aus – er verschwindet aus der Liste und zählt nicht mehr zu den ungelesenen Nachrichten. Die Auswahl gilt für dein Konto auf allen Geräten; „Fertig“ schließt sie.',
           '„Alle gewählten“ ganz oben ist die Mischsicht: alle eingeblendeten Kanäle samt [K] und [L] in einer Liste, zeitlich geordnet; jeder Eintrag zeigt, woher er kommt. Ein Tipp darauf öffnet den Kanal bzw. das Gespräch zum Antworten. Was die Mischsicht zeigt, gilt als gelesen.',
           'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
+          'Vor dem ersten Beitrag nimmst du die Nutzungsbedingungen an (Link unten auf jeder Seite): keine Hassrede, keine rechtswidrigen Inhalte in Text, Bild oder Ton, keine fremden Fotos, Texte oder Musik ohne Erlaubnis. Ändert der Verein die Bedingungen wesentlich, wirst du erneut gefragt.',
+        ],
+      },
+      {
+        id: 'chat-moderation', titel: 'Eigene Kanäle und Moderation', stichworte: ['kanal anlegen', 'moderator', 'moderation', 'ausblenden', 'inaktiv', 'löschen', 'hassrede', 'urheberrecht', 'nutzungsbedingungen', 'melden'],
+        text: [
+          '„+ Kanal“ legt einen eigenen Kanal an: Name eingeben, Mitglieder suchen und hinzufügen. Wer den Kanal anlegt, ist Moderator (🛡). In Direktnachrichten sind beide Moderator; in Gruppen- und Terminkanälen moderieren eingetragene Moderatoren (bei Terminen: wer den Termin angelegt hat) und alle mit dem Recht „Chat moderieren“.',
+          '„🛡 Mitglieder & Moderation“ im Kanalkopf: Moderatoren machen andere Mitglieder zu Moderatoren oder entziehen es wieder – jeder Kanal behält mindestens einen. In eigenen Kanälen fügen sie Mitglieder hinzu, entfernen sie und benennen den Kanal um. Jeder kann einen eigenen Kanal verlassen; geht das letzte Mitglied, wird der Kanal gelöscht.',
+          'Verstößt ein Beitrag oder Anhang gegen die Nutzungsbedingungen – Hassrede, rechtswidriger Inhalt, Verletzung von Urheber- oder Bildrechten, Verstoß gegen Moral und Ethik –, blendet ein Moderator ihn mit „ausblenden“ und dem Grund aus. Die anderen sehen dann nur noch „Von der Moderation ausgeblendet“; Absender und Moderatoren sehen den Inhalt weiter, gekennzeichnet. „einblenden“ macht es rückgängig.',
+          'Moderatoren und die Administration setzen einen Kanal „inaktiv“: Er bleibt lesbar, nimmt aber keine Nachrichten mehr an. Vereins- und Systemkanal bleiben immer aktiv.',
+          'Die Administration (Recht „Chat verwalten“) prüft unter Verwaltung → Chat alles Ausgeblendete und entfernt Beiträge oder Anhänge endgültig, etwa wenn das gesetzlich vorgeschrieben ist – im Kanal steht dann „Von der Administration entfernt“. Dort lassen sich auch Kanäle löschen. Jede Maßnahme steht ohne den Inhalt im Protokoll.',
+        ],
+      },
+      {
+        id: 'speicherplatz', titel: 'Speicherplatz für Anhänge und Fotos', stichworte: ['speicher', 'speicherplatz', 'kontingent', 'datenvolumen', 'voll', 'anhänge löschen', 'mb', 'video'],
+        text: [
+          'Was du hochlädst – Chat-Anhänge, Logbuch-Anhänge, Portrait- und Bootsfotos – zählt gegen dein Kontingent (Vorgabe 200 MB). Haftpflicht-Nachweise zählen nicht mit. Ist es voll, lehnt die App neue Uploads mit einem Hinweis ab.',
+          'Unter deinem Namen → „Speicherplatz“ siehst du, wie viel belegt ist, und alle deine Anhänge – größte zuerst, filterbar nach Chat, Logbuch und Fotos. Ankreuzen und „löschen“ gibt Platz frei; die Chat-Nachricht bzw. der Logbucheintrag bleibt dabei ohne Anhang stehen.',
+          'Den Standard und Ausnahmen für einzelne Benutzer legt die Verwaltung unter Verwaltung → Speicherplatz fest (Recht „Benutzer verwalten“). Videos lassen sich derzeit nicht hochladen.',
         ],
       },
     ],
@@ -487,12 +506,13 @@ export const hilfe: HilfeAbschnitt[] = [
   },
   {
     id: 'rechtliches',
-    titel: 'Impressum und Datenschutz',
+    titel: 'Rechtliches',
     artikel: [
       {
-        id: 'rechtliches-pflege', titel: 'Impressum und Datenschutzerklärung pflegen', stichworte: ['impressum', 'datenschutz', 'dsgvo', 'rechtliches', 'platzhalter'],
+        id: 'rechtliches-pflege', titel: 'Impressum, Datenschutzerklärung und Nutzungsbedingungen pflegen', stichworte: ['impressum', 'datenschutz', 'dsgvo', 'rechtliches', 'platzhalter'],
         text: [
-          'Beide Seiten sind ohne Anmeldung erreichbar und unten auf jeder Seite verlinkt. Beim ersten Mal wird ein Mustertext angezeigt – bitte anpassen, speichern und rechtlich prüfen lassen.',
+          'Alle drei Seiten sind ohne Anmeldung erreichbar und unten auf jeder Seite verlinkt. Beim ersten Mal wird ein Mustertext angezeigt – bitte anpassen, speichern und rechtlich prüfen lassen.',
+          'Die Nutzungsbedingungen gelten für Chat und Uploads; jeder Benutzer nimmt sie vor dem ersten Chat-Beitrag an. Mit „Wesentliche Änderung“ beim Speichern müssen alle sie erneut annehmen. Oben steht, wie viele Benutzer den aktuellen Stand angenommen haben.',
           'Platzhalter wie {{verein.name}} oder {{frist.anmeldungen}} werden beim Anzeigen ersetzt. So stimmen Vereinsdaten und Aufbewahrungsfristen automatisch, wenn sie sich ändern. Die Vorschau rechts zeigt das Ergebnis.',
         ],
       },

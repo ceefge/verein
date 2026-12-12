@@ -92,5 +92,6 @@ async function abmelden() {
   <footer class="fuss small">
     <RouterLink to="/impressum">Impressum</RouterLink>
     <RouterLink to="/datenschutz">Datenschutz</RouterLink>
+    <RouterLink to="/nutzungsbedingungen">Nutzungsbedingungen</RouterLink>
   </footer>
 </template>

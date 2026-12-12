@@ -6,6 +6,8 @@ export interface Konto {
   rechte: string[];
   /** Die (geänderte) Datenschutzerklärung ist noch nicht zur Kenntnis genommen. */
   datenschutzOffen?: boolean;
+  /** Die (geänderten) Nutzungsbedingungen sind noch nicht angenommen – Voraussetzung zum Schreiben im Chat. */
+  nutzungsbedingungenOffen?: boolean;
 }
 
 export interface Session {
@@ -1337,7 +1339,7 @@ export interface ProtokollEinstellungen {
   geaendertAm: string | null;
 }
 
-export type RechtstextArt = 'impressum' | 'datenschutz';
+export type RechtstextArt = 'impressum' | 'datenschutz' | 'nutzungsbedingungen';
 
 export interface Rechtstext {
   art: RechtstextArt;
@@ -1350,11 +1352,23 @@ export interface RechtstextQuelle extends Rechtstext {
   muster: boolean;
   platzhalter: { name: string; wert: string }[];
   hinweise: string[];
-  /** Nur Datenschutz: Stand, den alle Konten zur Kenntnis nehmen müssen, und wie viele das getan haben. */
+  /** Datenschutz und Nutzungsbedingungen: Stand, den alle Konten bestätigen müssen, und wie viele das getan haben. */
   kenntnisnahmeAb?: string | null;
   bestaetigt?: number;
   konten?: number;
 }
+
+// ---- Speicherplatz ----
+
+export type SpeicherArt = 'chat' | 'logbuch' | 'bild';
+
+export interface SpeicherAnhang { art: SpeicherArt; id: string; dateiname: string; mimeTyp: string; groesse: number; datum: string; ort: string; ortId: string | null }
+
+export interface SpeicherUebersicht { belegt: number; max: number; chat: number; logbuch: number; bilder: number; anhaenge: SpeicherAnhang[] }
+
+export interface SpeicherKonto { kontoId: string; name: string; email: string; belegt: number; maxMb: number | null; max: number }
+
+export interface SpeicherVerwaltung { standardMb: number; konten: SpeicherKonto[] }
 
 // ---- Bilder (Mitglied-Portrait, Boot) ----
 

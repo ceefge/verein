@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { Beitragsgruppe, Gruppe, Mitglied, MitgliedEingabe } from '@/api/types';
 import KontoEinstellungen from '@/components/KontoEinstellungen.vue';
+import SpeicherUebersicht from '@/components/SpeicherUebersicht.vue';
 import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
 import MitgliedBenutzer from '@/components/MitgliedBenutzer.vue';
 import MitgliedHafen from '@/components/MitgliedHafen.vue';
@@ -40,14 +41,14 @@ const leer = (): MitgliedEingabe => ({
 const reiter = computed(() => {
   if (neu.value) return [];
   // Konto ohne Mitgliedsdatensatz (z. B. Admin): nur die Einstellungen.
-  if (props.ich && !auth.konto?.mitgliedId) return [{ key: 'einstellungen', text: 'Einstellungen' }];
+  if (props.ich && !auth.konto?.mitgliedId) return [{ key: 'einstellungen', text: 'Einstellungen' }, { key: 'speicher', text: 'Speicherplatz' }];
   const r = [{ key: 'stammdaten', text: 'Stammdaten' }];
   if (!props.ich && auth.hat('mitglieder.lesen')) r.push({ key: 'historie', text: 'Historie' });
   if (auth.modulAktiv('beitraege') && (props.ich || auth.hat('beitraege.lesen'))) r.push({ key: 'beitraege', text: 'Beiträge' });
   if (auth.modulAktiv('arbeitsstunden')) r.push({ key: 'stunden', text: 'Arbeitsstunden' });
   if (auth.modulAktiv('hafen')) r.push({ key: 'hafen', text: 'Boote & Plätze' });
   if (auth.modulAktiv('schluessel') && (props.ich || auth.hat('schluessel.lesen'))) r.push({ key: 'schluessel', text: 'Schlüssel' });
-  if (props.ich) r.push({ key: 'einstellungen', text: 'Einstellungen' });
+  if (props.ich) r.push({ key: 'einstellungen', text: 'Einstellungen' }, { key: 'speicher', text: 'Speicherplatz' });
   return r;
 });
 const tab = computed({
@@ -128,6 +129,7 @@ function gruppeUmschalten(id: string, an: boolean) {
       <button v-for="r in reiter" :key="r.key" type="button" :class="{ aktiv: tab === r.key }" @click="tab = r.key">{{ r.text }}</button>
     </nav>
     <KontoEinstellungen v-if="tab === 'einstellungen'" />
+    <SpeicherUebersicht v-else-if="tab === 'speicher'" />
     <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
     <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" :mitgliedsnummer="mitglied?.mitgliedsnummer" />
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />

@@ -26,18 +26,29 @@ public static class Rechtstexte
     /// <summary>Stand des Mustertexts: bei wesentlichen Änderungen am Muster erhöhen.</summary>
     public static readonly DateTimeOffset MusterStand = new(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
 
-    /// <summary>Ab welchem Stand die Datenschutzerklärung zur Kenntnis genommen sein muss.</summary>
-    public static async Task<DateTimeOffset> KenntnisnahmeAbAsync(VereinDbContext db, CancellationToken ct)
+    /// <summary>Stand des Musters der Nutzungsbedingungen.</summary>
+    public static readonly DateTimeOffset MusterStandNutzung = new(2026, 12, 12, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Ab welchem Stand Datenschutzerklärung bzw. Nutzungsbedingungen bestätigt sein müssen.</summary>
+    public static async Task<DateTimeOffset> KenntnisnahmeAbAsync(VereinDbContext db, CancellationToken ct, string art = Rechtstext.Datenschutz)
     {
-        var r = await db.Rechtstexte.AsNoTracking().Where(x => x.Art == Rechtstext.Datenschutz)
+        var r = await db.Rechtstexte.AsNoTracking().Where(x => x.Art == art)
             .Select(x => new { x.KenntnisnahmeAb, x.GeaendertAm }).FirstOrDefaultAsync(ct);
-        return r is null ? MusterStand : r.KenntnisnahmeAb ?? r.GeaendertAm;
+        return r is null ? (art == Rechtstext.Nutzungsbedingungen ? MusterStandNutzung : MusterStand) : r.KenntnisnahmeAb ?? r.GeaendertAm;
     }
 
     public static async Task<bool> DatenschutzOffenAsync(VereinDbContext db, DateTimeOffset? gelesenAm, CancellationToken ct) =>
         gelesenAm is not { } g || g < await KenntnisnahmeAbAsync(db, ct);
 
-    public static string Titel(string art) => art == Rechtstext.Impressum ? "Impressum" : "Datenschutzerklärung";
+    public static async Task<bool> NutzungsbedingungenOffenAsync(VereinDbContext db, DateTimeOffset? angenommenAm, CancellationToken ct) =>
+        angenommenAm is not { } g || g < await KenntnisnahmeAbAsync(db, ct, Rechtstext.Nutzungsbedingungen);
+
+    public static string Titel(string art) => art switch
+    {
+        Rechtstext.Impressum => "Impressum",
+        Rechtstext.Nutzungsbedingungen => "Nutzungsbedingungen",
+        _ => "Datenschutzerklärung",
+    };
 
     public static void MapRechtstexte(this IEndpointRouteBuilder app)
     {
@@ -66,14 +77,16 @@ public static class Rechtstexte
             var werte = await WerteAsync(db, options.Value, ct);
             var dto = new QuelleDto(art, Titel(art), gespeichert?.Text ?? Muster(art), gespeichert is null, gespeichert?.GeaendertAm, werte,
                 Hinweise(options.Value.Verein));
-            if (art == Rechtstext.Datenschutz)
+            if (Rechtstext.MitKenntnisnahme(art))
             {
-                var ab = await KenntnisnahmeAbAsync(db, ct);
+                var ab = await KenntnisnahmeAbAsync(db, ct, art);
                 var konten = db.Konten.Where(k => !k.Gesperrt && k.Email != Konto.SystemEmail);
                 dto = dto with
                 {
                     KenntnisnahmeAb = ab, Konten = await konten.CountAsync(ct),
-                    Bestaetigt = await konten.CountAsync(k => k.DatenschutzGelesenAm != null && k.DatenschutzGelesenAm >= ab, ct),
+                    Bestaetigt = art == Rechtstext.Datenschutz
+                        ? await konten.CountAsync(k => k.DatenschutzGelesenAm != null && k.DatenschutzGelesenAm >= ab, ct)
+                        : await konten.CountAsync(k => k.NutzungsbedingungenAm != null && k.NutzungsbedingungenAm >= ab, ct),
                 };
             }
 
@@ -101,7 +114,7 @@ public static class Rechtstexte
             }
 
             var jetzt = clock.GetUtcNow();
-            if (art == Rechtstext.Datenschutz)
+            if (Rechtstext.MitKenntnisnahme(art))
             {
                 // Ohne „erneut“ bleibt der bisher geforderte Stand (z. B. bei Tippfehlern); der erste eigene Text löst immer eine Kenntnisnahme aus.
                 var bisher = r.Text.Length == 0 ? (DateTimeOffset?)null : r.KenntnisnahmeAb ?? r.GeaendertAm;
@@ -162,7 +175,63 @@ public static class Rechtstexte
         return h;
     }
 
-    public static string Muster(string art) => art == Rechtstext.Impressum ? MusterImpressum : MusterDatenschutz;
+    public static string Muster(string art) => art switch
+    {
+        Rechtstext.Impressum => MusterImpressum,
+        Rechtstext.Nutzungsbedingungen => MusterNutzungsbedingungen,
+        _ => MusterDatenschutz,
+    };
+
+    private const string MusterNutzungsbedingungen = """
+        # Nutzungsbedingungen für Chat und Uploads
+
+        Diese Bedingungen gelten für alle Beiträge im Vereinschat (Kanäle, Termin- und Gruppenchats, Direktnachrichten, [K]-Kommentare)
+        und für alles, was Sie in der Vereinsverwaltung hochladen – Texte, Fotos, Dokumente, Sprach- und Tonaufnahmen.
+
+        ## 1. Was nicht erlaubt ist
+
+        In Text, Bild und Ton ist insbesondere untersagt:
+
+        - **Hassrede:** Beleidigung, Verleumdung, Bedrohung, Herabwürdigung oder Hetze gegen Personen oder Gruppen, etwa wegen Herkunft,
+          Hautfarbe, Religion, Geschlecht, sexueller Orientierung, Behinderung oder Alter;
+        - **rechtswidrige Inhalte:** z. B. Gewaltdarstellungen, Volksverhetzung, Kennzeichen verfassungswidriger Organisationen,
+          pornografische oder jugendgefährdende Inhalte, Aufrufe zu Straftaten;
+        - **Verletzung von Urheber- und Persönlichkeitsrechten:** fremde Fotos, Texte, Musik oder Videos ohne Erlaubnis der Rechteinhaber;
+          Fotos oder Aufnahmen von Personen, die erkennbar nicht einverstanden sind;
+        - **persönliche Daten Dritter** (Adressen, Telefonnummern, Gesundheitsdaten …) ohne deren Einverständnis;
+        - **Werbung und Spam** ohne Bezug zum Vereinsleben, Kettenbriefe;
+        - **Schadsoftware** und Dateien, die Programme, Makros oder Skripte enthalten.
+
+        Bitte achten Sie auf einen freundlichen, respektvollen Umgangston – auch bei Meinungsverschiedenheiten.
+
+        ## 2. Verantwortung
+
+        Für Ihre Beiträge und Uploads sind Sie selbst verantwortlich. Laden Sie nur Inhalte hoch, an denen Sie die nötigen Rechte haben.
+
+        ## 3. Moderation
+
+        Jeder Kanal hat mindestens einen Moderator: wer den Kanal angelegt hat, und wen die Moderatoren dazu benennen; in Direktnachrichten
+        beide Beteiligten. Moderatoren dürfen Beiträge und Anhänge **ausblenden**, die gegen diese Bedingungen, gegen Moral und Ethik, gegen
+        Gesetze oder gegen Urheberrechte verstoßen. Ausgeblendetes sehen danach nur noch Absender, Moderatoren und die Administration.
+        Moderatoren und Administration können Kanäle inaktiv setzen.
+
+        Die Administration des Vereins ({{verein.vorstand}}) kann Beiträge und Anhänge **endgültig löschen**, insbesondere wenn das gesetzlich
+        vorgeschrieben ist, und Kanäle löschen. Jede Maßnahme wird – ohne den Inhalt – protokolliert.
+
+        ## 4. Verstöße melden
+
+        Wenden Sie sich bei Verstößen an die Moderatoren des Kanals oder an {{verein.email}}.
+
+        ## 5. Folgen von Verstößen
+
+        Bei Verstößen kann der Verein Beiträge entfernen und – bei schweren oder wiederholten Verstößen – den Zugang zum Chat sperren.
+        Vereinsrechtliche Maßnahmen nach der Satzung und rechtliche Schritte bleiben vorbehalten.
+
+        ## 6. Speicherplatz
+
+        Für Anhänge steht jedem Benutzer ein begrenzter Speicherplatz zur Verfügung. Unter „Meine Daten“ sehen Sie den belegten Platz und
+        können eigene Anhänge gezielt löschen.
+        """;
 
     private const string MusterImpressum = """
         # Impressum
@@ -254,7 +323,8 @@ public static class Rechtstexte
     /// <summary>Für Tests: alle Platzhalter der Muster sind bekannt.</summary>
     public static IEnumerable<string> PlatzhalterInMustern() =>
         System.Text.RegularExpressions.Regex.Matches(MusterImpressum + MusterDatenschutz, @"\{\{\s*([a-z0-9_.]+)\s*\}\}")
-            .Select(m => m.Groups[1].Value).Distinct().Order(StringComparer.Ordinal);
+            .Select(m => m.Groups[1].Value).Concat(System.Text.RegularExpressions.Regex.Matches(MusterNutzungsbedingungen, @"\{\{\s*([a-z0-9_.]+)\s*\}\}")
+                .Select(m => m.Groups[1].Value)).Distinct().Order(StringComparer.Ordinal);
 
     public static string Stand(DateTimeOffset? z, TimeZoneInfo zone) =>
         z is { } d ? TimeZoneInfo.ConvertTime(d, zone).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "";

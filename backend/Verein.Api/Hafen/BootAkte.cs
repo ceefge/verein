@@ -551,6 +551,11 @@ public static class BootAkte
         }
 
         var ich = user.KontoId();
+        if (daten is not null && await Plattform.Speicher.PruefenAsync(db, ich, daten.Length, "daten", ct) is { } voll)
+        {
+            return voll;
+        }
+
         var oeffentlich = req.Oeffentlich ?? !await db.Konten.Where(k => k.Id == ich).Select(k => k.LogbuchPrivat).FirstOrDefaultAsync(ct);
         Guid? schadenId = null;
         if (req.Schaden)

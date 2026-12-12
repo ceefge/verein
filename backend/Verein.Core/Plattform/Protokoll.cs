@@ -146,6 +146,9 @@ public sealed class ProtokollEinstellung
 
     public bool HinweisChat { get; set; } = true;
 
+    /// <summary>Speicherplatz je Benutzer für Anhänge und Fotos (MB), sofern am Konto nichts anderes steht.</summary>
+    public int SpeicherStandardMb { get; set; } = 200;
+
     public Guid? GeaendertVon { get; set; }
 
     public DateTimeOffset? GeaendertAm { get; set; }
@@ -156,9 +159,13 @@ public sealed class Rechtstext
 {
     public const string Impressum = "impressum";
     public const string Datenschutz = "datenschutz";
+    public const string Nutzungsbedingungen = "nutzungsbedingungen";
     public const int MaxText = 50_000;
 
-    public static readonly IReadOnlyList<string> Arten = [Impressum, Datenschutz];
+    public static readonly IReadOnlyList<string> Arten = [Impressum, Datenschutz, Nutzungsbedingungen];
+
+    /// <summary>Arten, deren aktueller Stand von jedem Konto bestätigt werden muss.</summary>
+    public static bool MitKenntnisnahme(string art) => art is Datenschutz or Nutzungsbedingungen;
 
     public required string Art { get; set; }
 

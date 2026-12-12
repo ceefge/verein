@@ -63,6 +63,12 @@ public sealed class Konto
 
     /// <summary>Wann die Datenschutzerklärung zuletzt zur Kenntnis genommen wurde (Nachweis der Information nach Art. 13 DSGVO, keine Einwilligung).</summary>
     public DateTimeOffset? DatenschutzGelesenAm { get; set; }
+
+    /// <summary>Wann die Nutzungsbedingungen (Chat und Uploads) zuletzt angenommen wurden – Voraussetzung zum Schreiben im Chat.</summary>
+    public DateTimeOffset? NutzungsbedingungenAm { get; set; }
+
+    /// <summary>Eigenes Speicherkontingent für Anhänge und Fotos in MB; <c>null</c> = Standard aus den Einstellungen.</summary>
+    public int? SpeicherMaxMb { get; set; }
 }
 
 public enum ChatMail

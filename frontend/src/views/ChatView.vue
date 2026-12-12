@@ -64,6 +64,21 @@ async function kanalAnlegen() {
   }
 }
 
+// ---------- Nutzungsbedingungen ----------
+const bedingungenOffen = computed(() => !!auth.konto?.nutzungsbedingungenOffen);
+const bedingungenLaeuft = ref(false);
+async function bedingungenAnnehmen() {
+  bedingungenLaeuft.value = true;
+  try {
+    await api.nutzungsbedingungenAnnehmen();
+    await auth.ladeModule();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    bedingungenLaeuft.value = false;
+  }
+}
+
 // ---------- Moderation ----------
 const istModerator = computed(() => !!kanal.value?.moderator);
 const istAdmin = computed(() => auth.hat('chat.verwalten'));
@@ -589,8 +604,10 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
         </div>
         <p class="muted" style="margin: .2rem 0">Du moderierst den Kanal und kannst weitere Moderatoren benennen. Es gelten die
           <RouterLink to="/nutzungsbedingungen">Nutzungsbedingungen</RouterLink>.</p>
+        <p v-if="bedingungenOffen" class="small"><button type="button" class="link" :disabled="bedingungenLaeuft" @click="bedingungenAnnehmen">
+          Nutzungsbedingungen annehmen</button> – nötig, bevor du einen Kanal anlegst.</p>
         <div class="row" style="gap: .3rem">
-          <button class="btn small" type="submit" :disabled="!neuerKanal.name.trim()">Anlegen</button>
+          <button class="btn small" type="submit" :disabled="!neuerKanal.name.trim() || bedingungenOffen">Anlegen</button>
           <button class="btn small secondary" type="button" @click="neuerKanal = null">Abbrechen</button>
         </div>
       </form>
@@ -798,6 +815,12 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
         </div>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
         <p v-if="kanal.inaktiv" class="small muted eingabe">Dieser Kanal ist inaktiv – lesen geht weiter, neue Nachrichten nicht.</p>
+        <div v-else-if="bedingungenOffen" class="alert info bedingungen">
+          <p style="margin: 0 0 .4rem"><strong>Bevor du schreibst:</strong> Im Chat gelten die
+            <RouterLink to="/nutzungsbedingungen" target="_blank">Nutzungsbedingungen ↗</RouterLink> – keine Hassrede, keine rechtswidrigen
+            Inhalte in Text, Bild oder Ton, keine fremden Fotos oder Texte ohne Erlaubnis. Moderatoren können Beiträge ausblenden.</p>
+          <button type="button" class="btn small" :disabled="bedingungenLaeuft" @click="bedingungenAnnehmen">Gelesen und angenommen</button>
+        </div>
         <template v-else>
           <div class="zusatz-wahl row small">
             <button v-if="meineBoote.length" type="button" class="umschalter" :class="{ an: bootId }" :aria-pressed="!!bootId"
@@ -861,6 +884,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .kanal-link { display: block; text-decoration: none; color: inherit; padding: .1rem .25rem; border-radius: 6px; }
 .liste > li.aktiv .kanal-link { background: var(--sky); }
 .vorschau { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bedingungen { margin: .4rem 0; }
 .neuer-kanal { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .6rem; }
 .grund { width: auto; font-size: .8rem; padding: .1rem .2rem; }
 .logbuch-foto { display: block; max-width: min(100%, 280px); max-height: 220px; border-radius: 6px; margin-top: .3rem; }

@@ -76,6 +76,15 @@ public static class Moderation
         _ => "Verstoß gegen die Nutzungsbedingungen",
     };
 
+    /// <summary>Wer die aktuellen Nutzungsbedingungen nicht angenommen hat, schreibt nicht im Chat: 400 mit dem Feld „nutzungsbedingungen“.</summary>
+    internal static async Task<IResult?> BedingungenOffenAsync(VereinDbContext db, Guid kontoId, CancellationToken ct)
+    {
+        var am = await db.Konten.Where(k => k.Id == kontoId).Select(k => k.NutzungsbedingungenAm).FirstOrDefaultAsync(ct);
+        return await Protokollierung.Rechtstexte.NutzungsbedingungenOffenAsync(db, am, ct)
+            ? Results.ValidationProblem(Fehler("nutzungsbedingungen", "Bitte zuerst die Nutzungsbedingungen für Chat und Uploads annehmen."))
+            : null;
+    }
+
     // ---------- Kanäle ----------
 
     private static async Task<IResult> AnlegenAsync(AnlegenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
@@ -87,6 +96,11 @@ public static class Moderation
         }
 
         var ich = user.KontoId();
+        if (await BedingungenOffenAsync(db, ich, ct) is { } offen)
+        {
+            return offen;
+        }
+
         var andere = (req.Mitglieder ?? []).Where(k => k != ich).Distinct().Take(500).ToList();
         andere = await db.Konten.Where(k => andere.Contains(k.Id) && k.Email != Konto.SystemEmail).Select(k => k.Id).ToListAsync(ct);
         var kanal = new Kanal { Art = KanalArt.Eigener, Name = name, ErstelltVon = ich };

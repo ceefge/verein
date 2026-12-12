@@ -267,6 +267,16 @@ public sealed class ChatModul : IVereinModul
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["text"] = ["Der Kanal ist inaktiv – Nachrichten sind nicht mehr möglich."] });
         }
 
+        if (await Moderation.BedingungenOffenAsync(db, ich, ct) is { } offen)
+        {
+            return offen;
+        }
+
+        if (await Plattform.Speicher.PruefenAsync(db, ich, anhaenge.Sum(a => (long)a.Daten.Length), "anhaenge", ct) is { } voll)
+        {
+            return voll;
+        }
+
         var position = req.Breite is { } br && req.Laenge is { } la ? (Math.Round(br, 6), Math.Round(la, 6)) : ((double, double)?)null;
         string? bootName = null;
         if (req.BootId is { } bootId)

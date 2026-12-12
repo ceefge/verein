@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -432,6 +432,12 @@ export const api = {
   rechtstextQuelle: (art: RechtstextArt) => json<RechtstextQuelle>('GET', `/api/rechtliches/${art}/quelle`),
   rechtstextSpeichern: (art: RechtstextArt, text: string, erneut = false) => json<void>('PUT', `/api/rechtliches/${art}`, { text, erneut }),
   datenschutzGelesen: () => json<void>('POST', '/api/konto/datenschutz'),
+  nutzungsbedingungenAnnehmen: () => json<void>('POST', '/api/konto/nutzungsbedingungen'),
+  speicher: () => json<SpeicherUebersicht>('GET', '/api/konto/speicher'),
+  speicherLoeschen: (art: 'chat' | 'logbuch', id: string) => json<void>('DELETE', `/api/konto/speicher/${art}/${id}`),
+  speicherVerwaltung: () => json<SpeicherVerwaltung>('GET', '/api/verwaltung/speicher'),
+  speicherStandard: (mb: number) => json<void>('PUT', '/api/verwaltung/speicher/standard', { mb }),
+  speicherKonto: (kontoId: string, mb: number | null) => json<void>('PUT', `/api/verwaltung/speicher/${kontoId}`, { mb }),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),

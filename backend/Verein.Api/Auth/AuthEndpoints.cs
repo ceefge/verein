@@ -14,7 +14,8 @@ public static class AuthEndpoints
     public sealed record RefreshRequest(string? RefreshToken);
 
     /// <param name="DatenschutzOffen">Die (geänderte) Datenschutzerklärung wurde noch nicht zur Kenntnis genommen.</param>
-    public sealed record KontoDto(Guid Id, string Email, string Name, Guid? MitgliedId, IReadOnlyList<string> Rechte, bool DatenschutzOffen = false);
+    public sealed record KontoDto(Guid Id, string Email, string Name, Guid? MitgliedId, IReadOnlyList<string> Rechte, bool DatenschutzOffen = false,
+        bool NutzungsbedingungenOffen = false);
 
     public sealed record SessionDto(string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresAt, KontoDto Konto);
 
@@ -55,7 +56,8 @@ public static class AuthEndpoints
             var mitgliedId = await db.Mitglieder.Where(m => m.KontoId == id).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
             var rechte = user.FindAll(Berechtigung.RechtClaim).Select(c => c.Value).Order().ToList();
             var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, konto.DatenschutzGelesenAm, ct);
-            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte, offen));
+            var nutzung = await Protokollierung.Rechtstexte.NutzungsbedingungenOffenAsync(db, konto.NutzungsbedingungenAm, ct);
+            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte, offen, nutzung));
         }).RequireAuthorization();
     }
 
@@ -64,7 +66,8 @@ public static class AuthEndpoints
         var rechte = (await svc.RechteAsync(paar.Konto.Id, ct)).Order().ToList();
         var mitgliedId = await db.Mitglieder.Where(m => m.KontoId == paar.Konto.Id).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
         var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, paar.Konto.DatenschutzGelesenAm, ct);
+        var nutzung = await Protokollierung.Rechtstexte.NutzungsbedingungenOffenAsync(db, paar.Konto.NutzungsbedingungenAm, ct);
         return new SessionDto(paar.AccessToken, paar.RefreshToken, paar.AccessExpiresAt,
-            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte, offen));
+            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte, offen, nutzung));
     }
 }

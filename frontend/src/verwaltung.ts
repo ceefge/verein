@@ -30,6 +30,9 @@ export function useVerwaltung() {
     if (auth.hat('chat.moderieren')) {
       e.push({ pfad: '/kommentare', titel: 'Kommentare', text: 'Alle [K]-Kommentare zu den Menüpunkten, neueste zuerst; beantworten und moderieren.' });
     }
+    if (auth.hat('system.benutzer')) {
+      e.push({ pfad: '/verwaltung/speicher', titel: 'Speicherplatz', text: 'Belegter Platz je Benutzer (Chat- und Logbuch-Anhänge, Fotos), Standard-Kontingent und Ausnahmen je Benutzer.' });
+    }
     if (auth.hat('chat.verwalten')) {
       e.push({ pfad: '/verwaltung/chat', titel: 'Chat', text: 'Kanäle und Moderatoren, ausgeblendete Beiträge prüfen und endgültig entfernen, Kanäle inaktiv setzen oder löschen.' });
     }
@@ -43,7 +46,7 @@ export function useVerwaltung() {
       e.push({ pfad: '/verwaltung/sicherheit', titel: 'Sicherheit', text: 'Gesperrte Konten und IP-Adressen ansehen und aufheben, Anmeldeschutz einstellen (Schwellen, Sperrdauer, Ausnahme-IPs).' });
     }
     if (auth.hat('system.module')) {
-      e.push({ pfad: '/verwaltung/rechtliches', titel: 'Impressum und Datenschutz', text: 'Öffentliche Seiten Impressum und Datenschutzerklärung pflegen (mit Mustertexten und Vorschau).' });
+      e.push({ pfad: '/verwaltung/rechtliches', titel: 'Rechtliches', text: 'Öffentliche Seiten Impressum, Datenschutzerklärung und Nutzungsbedingungen pflegen (mit Mustertexten und Vorschau).' });
     }
     if (auth.hat('system.mail')) {
       e.push({ pfad: '/verwaltung/postausgang', titel: 'Postausgang', text: 'Versendete und wartende Mails (Rechnungen, Chat-Benachrichtigungen), Fehler, erneut senden.' });

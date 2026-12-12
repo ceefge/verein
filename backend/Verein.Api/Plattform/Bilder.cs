@@ -201,6 +201,10 @@ public static class Bilder
 
         daten = neu.Daten;
         vorschau = neuVorschau.Daten;
+        if (await Speicher.PruefenAsync(db, user.KontoId(), daten.Length + vorschau.Length, "daten", ct) is { } voll)
+        {
+            return voll;
+        }
         var anzahl = await db.Bilder.CountAsync(b => b.ObjektTyp == typ && b.ObjektId == objektId, ct);
         if (anzahl >= Bild.MaxAnzahl(typ))
         {

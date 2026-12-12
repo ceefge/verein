@@ -11,7 +11,7 @@ public static class PlattformEndpoints
 {
     public sealed record EinstellungenDto(
         ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail, bool TidenStart, string TidenHafen, bool TidenWarnungen, bool LogbuchPrivat,
-        DateTimeOffset? DatenschutzGelesenAm = null);
+        DateTimeOffset? DatenschutzGelesenAm = null, DateTimeOffset? NutzungsbedingungenAm = null);
 
     public sealed record EinstellungenRequest(
         ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen, bool? LogbuchPrivat);
@@ -35,7 +35,7 @@ public static class PlattformEndpoints
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
             return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email,
-                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat, k.DatenschutzGelesenAm));
+                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat, k.DatenschutzGelesenAm, k.NutzungsbedingungenAm));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
@@ -87,6 +87,16 @@ public static class PlattformEndpoints
             return Results.NoContent();
         });
 
+        // Nutzungsbedingungen annehmen (Voraussetzung zum Schreiben im Chat).
+        konto.MapPost("/nutzungsbedingungen", async (ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var k = await db.Konten.FirstAsync(x => x.Id == user.KontoId(), ct);
+            k.NutzungsbedingungenAm = clock.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        Speicher.Map(app);
         Benutzer.Map(app.MapGroup("/api/verwaltung/benutzer").RequireRecht(Rechte.SystemBenutzer));
         Kommentare.Map(app.MapGroup("/api/kommentare").RequireAuthorization());
         Bilder.Map(app.MapGroup("/api/bilder").RequireAuthorization());

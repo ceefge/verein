@@ -5,7 +5,7 @@ import type { RechtstextArt, RechtstextQuelle } from '@/api/types';
 import { markdownZuHtml } from '@/markdown';
 import { fmtDatum } from '@/format';
 
-/** Verwaltung → Rechtliches: Impressum und Datenschutzerklärung pflegen (Markdown mit Platzhaltern, Vorschau). */
+/** Verwaltung → Rechtliches: Impressum, Datenschutzerklärung und Nutzungsbedingungen pflegen (Markdown mit Platzhaltern, Vorschau). */
 const art = ref<RechtstextArt>('impressum');
 const quelle = ref<RechtstextQuelle | null>(null);
 const text = ref('');
@@ -43,11 +43,12 @@ async function speichern() {
   fehler.value = '';
   meldung.value = '';
   try {
-    const neu = art.value === 'datenschutz' && erneut.value;
+    const neu = art.value !== 'impressum' && erneut.value;
     await api.rechtstextSpeichern(art.value, text.value, neu);
     await laden();
     meldung.value = 'Gespeichert. Die Seite ist sofort öffentlich sichtbar.'
-      + (neu ? ' Alle Benutzer werden beim nächsten Öffnen der App gebeten, die Erklärung zur Kenntnis zu nehmen.' : '');
+      + (neu ? (art.value === 'datenschutz' ? ' Alle Benutzer werden beim nächsten Öffnen der App gebeten, die Erklärung zur Kenntnis zu nehmen.'
+        : ' Alle Benutzer müssen die Nutzungsbedingungen vor dem nächsten Beitrag im Chat erneut annehmen.') : '');
   } catch (e) {
     fehler.value = (e as Error).message;
   } finally {
@@ -62,9 +63,9 @@ function einfuegen(name: string) {
 
 <template>
   <div class="container wide">
-    <h1>Impressum und Datenschutz</h1>
+    <h1>Rechtliches</h1>
     <p class="muted">
-      Beide Seiten sind ohne Anmeldung erreichbar und unten auf jeder Seite sowie auf der Anmeldeseite verlinkt.
+      Alle Seiten sind ohne Anmeldung erreichbar und unten auf jeder Seite sowie auf der Anmeldeseite verlinkt.
       Formatierung: <code># Überschrift</code>, <code>- Liste</code>, <code>**fett**</code>, <code>[Text](https://…)</code>.
       Platzhalter wie <code>{{ '{' + '{verein.name}' + '}' }}</code> werden beim Anzeigen ersetzt – so stimmen Fristen und Vereinsdaten automatisch.
     </p>
@@ -72,6 +73,7 @@ function einfuegen(name: string) {
     <nav class="tabs">
       <button type="button" :class="{ aktiv: art === 'impressum' }" @click="art = 'impressum'">Impressum</button>
       <button type="button" :class="{ aktiv: art === 'datenschutz' }" @click="art = 'datenschutz'">Datenschutzerklärung</button>
+      <button type="button" :class="{ aktiv: art === 'nutzungsbedingungen' }" @click="art = 'nutzungsbedingungen'">Nutzungsbedingungen</button>
       <span class="spacer"></span>
       <RouterLink :to="`/${art}`" target="_blank" class="tab">Öffentliche Seite ↗</RouterLink>
     </nav>
@@ -83,17 +85,19 @@ function einfuegen(name: string) {
       <p class="small muted">
         <template v-if="quelle.muster">Noch nicht gespeichert – angezeigt wird der Mustertext.</template>
         <template v-else-if="quelle.stand">Zuletzt gespeichert: {{ fmtDatum(quelle.stand) }}</template>
-        <template v-if="art === 'datenschutz' && quelle.kenntnisnahmeAb">
-          · Zur Kenntnis genommen (Stand {{ fmtDatum(quelle.kenntnisnahmeAb) }}): <strong>{{ quelle.bestaetigt }} von {{ quelle.konten }}</strong> Benutzern
+        <template v-if="art !== 'impressum' && quelle.kenntnisnahmeAb">
+          · {{ art === 'datenschutz' ? 'Zur Kenntnis genommen' : 'Angenommen' }} (Stand {{ fmtDatum(quelle.kenntnisnahmeAb) }}): <strong>{{ quelle.bestaetigt }} von {{ quelle.konten }}</strong> Benutzern
         </template>
       </p>
       <div class="rt-raster">
         <div>
           <label for="rt-text">Text</label>
           <textarea id="rt-text" v-model="text" rows="28" spellcheck="true"></textarea>
-          <label v-if="art === 'datenschutz'" class="check small" style="margin-top: .5rem">
+          <label v-if="art !== 'impressum'" class="check small" style="margin-top: .5rem">
             <input v-model="erneut" type="checkbox" :disabled="quelle.muster" />
-            <span><strong>Wesentliche Änderung</strong> – alle Benutzer beim nächsten Öffnen der App bitten, die Erklärung erneut zur Kenntnis zu nehmen.
+            <span><strong>Wesentliche Änderung</strong> – {{ art === 'datenschutz'
+              ? 'alle Benutzer beim nächsten Öffnen der App bitten, die Erklärung erneut zur Kenntnis zu nehmen.'
+              : 'alle Benutzer müssen die Nutzungsbedingungen vor dem nächsten Chat-Beitrag erneut annehmen.' }}
               Für Tippfehler und Formulierungen ohne Haken speichern.</span>
           </label>
           <div class="row" style="margin-top: .5rem">

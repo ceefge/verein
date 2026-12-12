@@ -5,7 +5,7 @@ import type { Rechtstext, RechtstextArt } from '@/api/types';
 import { markdownZuHtml } from '@/markdown';
 import { fmtDatum } from '@/format';
 
-/** Impressum bzw. Datenschutzerklärung – öffentlich, auch ohne Anmeldung (docs/PROTOKOLL.md 7.1). */
+/** Impressum, Datenschutzerklärung bzw. Nutzungsbedingungen – öffentlich, auch ohne Anmeldung (docs/PROTOKOLL.md 7.1). */
 const props = defineProps<{ art: RechtstextArt }>();
 const text = ref<Rechtstext | null>(null);
 const fehler = ref('');
@@ -34,8 +34,10 @@ const html = computed(() => (text.value ? markdownZuHtml(text.value.text) : ''))
       <p v-if="text.stand" class="small muted">Stand: {{ fmtDatum(text.stand) }}</p>
     </article>
     <p class="small">
-      <RouterLink :to="art === 'impressum' ? '/datenschutz' : '/impressum'">{{ art === 'impressum' ? 'Datenschutzerklärung' : 'Impressum' }}</RouterLink>
-      · <RouterLink to="/">Zur Vereinsverwaltung</RouterLink>
+      <template v-for="z in ([['impressum', 'Impressum'], ['datenschutz', 'Datenschutzerklärung'], ['nutzungsbedingungen', 'Nutzungsbedingungen']] as const).filter((x) => x[0] !== art)" :key="z[0]">
+        <RouterLink :to="`/${z[0]}`">{{ z[1] }}</RouterLink> ·
+      </template>
+      <RouterLink to="/">Zur Vereinsverwaltung</RouterLink>
     </p>
   </div>
 </template>
