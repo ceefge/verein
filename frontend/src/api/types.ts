@@ -1172,7 +1172,7 @@ export interface AbrechnungZeile {
   bis: string | null;
   stufe: string;
   betrag: number;
-  berechnet: { sollbuchungId: string; betrag: number; rechnung: string | null; rechnungStatus: RechnungStatus | null } | null;
+  berechnet: { sollbuchungId: string; betrag: number; rechnung: string | null; rechnungStatus: RechnungStatus | null; rechnungId: string | null } | null;
 }
 
 export interface Abrechnung {

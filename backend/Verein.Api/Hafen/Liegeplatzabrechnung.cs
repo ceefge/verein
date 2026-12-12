@@ -29,7 +29,7 @@ public static class Liegeplatzabrechnung
 
     public sealed record TarifRequest(Anlage Anlage, IReadOnlyList<StufeDto>? Stufen);
 
-    public sealed record Berechnet(Guid SollbuchungId, decimal Betrag, string? Rechnung, RechnungStatus? RechnungStatus);
+    public sealed record Berechnet(Guid SollbuchungId, decimal Betrag, string? Rechnung, RechnungStatus? RechnungStatus, Guid? RechnungId);
 
     public sealed record Zeile(Guid BelegungId, string Bereich, string Platz, Guid BootId, string Boot, decimal Laenge, Guid EignerId,
         int Mitgliedsnummer, string Eigner, DateOnly Von, DateOnly? Bis, string Stufe, decimal Betrag, Berechnet? Berechnet);
@@ -154,7 +154,7 @@ public static class Liegeplatzabrechnung
                                 where s.Jahr == jahr && s.Herkunft == herkunft && !s.Storniert && s.HerkunftId != null && ids.Contains(s.HerkunftId.Value)
                                 join r in db.Rechnungen on s.RechnungId equals r.Id into rr
                                 from r in rr.DefaultIfEmpty()
-                                select new { HerkunftId = s.HerkunftId!.Value, s.Id, s.Betrag, Nummer = r == null ? null : r.Nummer, Status = r == null ? (RechnungStatus?)null : r.Status })
+                                select new { HerkunftId = s.HerkunftId!.Value, s.Id, s.Betrag, Nummer = r == null ? null : r.Nummer, Status = r == null ? (RechnungStatus?)null : r.Status, s.RechnungId })
                 .AsNoTracking().ToListAsync(ct))
             .GroupBy(x => x.HerkunftId).ToDictionary(g => g.Key, g => g.First());
         var (alle, _) = await StufenAsync(db, o, ct);
@@ -166,7 +166,7 @@ public static class Liegeplatzabrechnung
             var b = berechnet.GetValueOrDefault(r.Id);
             return new Zeile(r.Id, r.Bereich, r.Platz, r.BootId, r.Boot, r.Laenge, r.EignerId, r.Mitgliedsnummer, r.Eigner, r.Von, r.Bis,
                 StufeText(stufe, idx > 0 ? stufen[idx - 1].BisLaenge : null), stufe.Betrag(r.Laenge),
-                b is null ? null : new Berechnet(b.Id, b.Betrag, b.Nummer, b.Status));
+                b is null ? null : new Berechnet(b.Id, b.Betrag, b.Nummer, b.Status, b.Status is null ? null : b.RechnungId));
         }).ToList();
     }
 

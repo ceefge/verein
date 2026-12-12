@@ -105,6 +105,22 @@ async function einzelnAbrechnen(z: Abrechnung['zeilen'][number]) {
   }
 }
 
+/** Rechnung (auch Entwurf) als PDF in einem neuen Fenster zeigen. */
+async function rechnungAnsehen(id: string) {
+  // Fenster sofort öffnen (sonst blockt der Popup-Schutz), Inhalt nach dem Laden setzen.
+  const fenster = window.open('', '_blank');
+  fehler.value = '';
+  try {
+    const url = URL.createObjectURL(await api.rechnungPdf(id));
+    if (fenster) fenster.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    fenster?.close();
+    fehler.value = (e as Error).message;
+  }
+}
+
 function rechnungText(z: Abrechnung['zeilen'][number]) {
   const b = z.berechnet!;
   if (!b.rechnungStatus) return 'Forderung, ohne Rechnung';
@@ -201,7 +217,9 @@ function rechnungText(z: Abrechnung['zeilen'][number]) {
                 <div v-if="z.berechnet && z.berechnet.betrag !== z.betrag" class="small muted" title="Nach aktueller Gebührenordnung">jetzt {{ fmtEuro(z.betrag) }}</div>
               </td>
               <td>
-                <span v-if="z.berechnet" class="tag ok">{{ rechnungText(z) }}</span>
+                <button v-if="z.berechnet?.rechnungId" type="button" class="tag ok tag-knopf" :title="`${rechnungText(z)} als PDF ansehen`"
+                  @click="rechnungAnsehen(z.berechnet.rechnungId)">{{ rechnungText(z) }}</button>
+                <span v-else-if="z.berechnet" class="tag ok">{{ rechnungText(z) }}</span>
                 <template v-else>
                   <span class="tag warn">offen</span>
                   <button v-if="darfAbrechnen" type="button" class="link small" style="margin-left: .4rem" :disabled="laeuft"
@@ -218,3 +236,7 @@ function rechnungText(z: Abrechnung['zeilen'][number]) {
     </template>
   </div>
 </template>
+
+<style scoped>
+.tag-knopf { border: 0; cursor: pointer; font-family: inherit; line-height: inherit; text-decoration: underline; }
+</style>
