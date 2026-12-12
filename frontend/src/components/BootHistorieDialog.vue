@@ -218,6 +218,9 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
           </div>
           <p v-else-if="logbuch.datei && logbuch.datei.type.startsWith('image/')" class="small muted" style="margin: 0">
             Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).</p>
+          <p v-if="logbuch.foto?.ortEntfernt" class="small muted" style="margin: 0">
+            📍 Die Position hat das Handy beim Auswählen aus dem Foto entfernt – im Original ist sie noch. Es kann helfen, das Foto über
+            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst den aktuellen Standort übernehmen.</p>
           <div v-if="kannStandort && !fotoPosition" class="bh-standort small">
             <template v-if="standort.breite !== null && standort.laenge !== null">
               <span>📍 Position {{ positionText(standort.breite, standort.laenge) }}

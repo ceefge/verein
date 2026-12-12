@@ -7,6 +7,11 @@ export interface FotoDaten {
   aufnahme: string | null;
   breite: number | null;
   laenge: number | null;
+  /**
+   * GPS-Block vorhanden, aber genullt: Android entfernt so die Position, wenn eine App (auch der Browser über die Fotoauswahl)
+   * das Bild ohne Berechtigung „Medien-Standort“ bekommt. Das Original im Handy hat den Ort noch.
+   */
+  ortEntfernt?: boolean;
 }
 
 const LEER: FotoDaten = { aufnahme: null, breite: null, laenge: null };
@@ -76,6 +81,7 @@ function tiff(v: DataView, start: number): FotoDaten {
   let breite: number | null = null;
   let laenge: number | null = null;
   let gpsZeit: string | null = null;
+  let ortEntfernt = false;
   const gpsZeiger = ifd0.get(0x8825);
   if (gpsZeiger) {
     const gps = ifd(u32(gpsZeiger.wert));
@@ -86,6 +92,8 @@ function tiff(v: DataView, start: number): FotoDaten {
     if (b !== null && l !== null && (b !== 0 || l !== 0)) {
       breite = ref(1) === 'S' ? -b : b;
       laenge = ref(3) === 'W' ? -l : l;
+    } else if (b === 0 && l === 0) {
+      ortEntfernt = true;
     }
     const datum = gps.get(29);
     const uhr = gps.get(7);
@@ -98,7 +106,7 @@ function tiff(v: DataView, start: number): FotoDaten {
     }
   }
 
-  return { aufnahme: aufnahmeIso(zeit, offset, gpsZeit), breite, laenge };
+  return { aufnahme: aufnahmeIso(zeit, offset, gpsZeit), breite, laenge, ortEntfernt };
 }
 
 /** EXIF-Zeit „2026:12:11 14:32:05“ → ISO mit Offset; ohne Offset als Ortszeit des Browsers. GPS-Zeit (UTC) nur als Ersatz. */

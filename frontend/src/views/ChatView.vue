@@ -441,6 +441,8 @@ const fotoPosition = computed(() => {
   const d = fotoQuelle.value?.daten;
   return fotoPositionUebernehmen.value && d && d.breite !== null && d.laenge !== null ? { breite: d.breite, laenge: d.laenge } : null;
 });
+/** Kein Foto mit Position, aber mindestens eines mit genulltem GPS-Block (Android hat den Ort entfernt). */
+const ortEntfernt = computed(() => !fotoPosition.value && dateien.value.some((f) => fotoInfo.value.get(f)?.ortEntfernt));
 const fotoZeit = computed(() => (fotoZeitUebernehmen.value ? fotoQuelle.value?.daten.aufnahme ?? null : null));
 
 async function fotosPruefen(neu: File[]) {
@@ -857,8 +859,12 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <span v-if="position && fotoPositionUebernehmen" class="muted">(statt [P])</span>
             </label>
           </div>
-          <p v-else-if="fotosOhneDaten.length" class="small muted foto-daten">
+          <p v-else-if="fotosOhneDaten.length && !ortEntfernt" class="small muted foto-daten">
             Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).
+          </p>
+          <p v-if="ortEntfernt" class="small muted foto-daten">
+            📍 Die Position hat das Handy beim Auswählen aus dem Foto entfernt – im Original ist sie noch. Es kann helfen, das Foto über
+            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst [P] für den aktuellen Standort.
           </p>
           <form class="eingabe" @submit.prevent="senden">
             <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>
