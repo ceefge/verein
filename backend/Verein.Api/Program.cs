@@ -100,6 +100,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
     {
         var db = scope.ServiceProvider.GetRequiredService<VereinDbContext>();
         await db.Database.MigrateAsync();
+        await Verein.Api.Plattform.Berechtigungsgruppen.AdminAbgleichenAsync(db, CancellationToken.None);
         await app.Services.GetRequiredService<ModulStatus>().LadenAsync(db, CancellationToken.None);
     }
 

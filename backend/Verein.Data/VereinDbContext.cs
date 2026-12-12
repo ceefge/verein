@@ -197,6 +197,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("rollen", "platform");
             e.HasIndex(x => x.Name).IsUnique();
             e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Version).IsRowVersion();
         });
         b.Entity<KontoRolle>(e =>
         {

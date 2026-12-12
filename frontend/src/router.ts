@@ -56,6 +56,7 @@ export const router = createRouter({
     { path: '/verwaltung/beitragsgruppen/:id', name: 'beitragsgruppe', component: () => import('@/views/BeitragsgruppenView.vue'), meta: { seite: 'beitragsgruppen', recht: 'mitglieder.lesen' }, props: true },
     { path: '/verwaltung/mahnwesen', name: 'mahnwesen', component: () => import('@/views/MahnEinstellungenView.vue'), meta: { seite: 'mahnwesen', modul: 'beitraege', recht: 'beitraege.lesen' } },
     { path: '/verwaltung/benutzer', name: 'benutzer', component: () => import('@/views/BenutzerView.vue'), meta: { seite: 'benutzer', recht: 'system.benutzer' } },
+    { path: '/verwaltung/berechtigungsgruppen', name: 'berechtigungsgruppen', component: () => import('@/views/BerechtigungsgruppenView.vue'), meta: { seite: 'berechtigungsgruppen', recht: 'system.benutzer' } },
     { path: '/verwaltung/sicherheit', name: 'sicherheit', component: () => import('@/views/SicherheitView.vue'), meta: { seite: 'sicherheit', recht: ['system.benutzer', 'system.protokoll'] } },
     { path: '/verwaltung/speicher', name: 'speicherverwaltung', component: () => import('@/views/SpeicherVerwaltungView.vue'), meta: { seite: 'speicherverwaltung', recht: 'system.benutzer' } },
     { path: '/verwaltung/chat', name: 'chatverwaltung', component: () => import('@/views/ChatVerwaltungView.vue'), meta: { seite: 'chatverwaltung', recht: 'chat.verwalten' } },

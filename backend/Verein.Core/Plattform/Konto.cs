@@ -86,6 +86,9 @@ public sealed class Rolle
     public required string Name { get; set; }
 
     public List<string> Rechte { get; set; } = [];
+
+    /// <summary>Optimistische Sperre (PostgreSQL <c>xmin</c>).</summary>
+    public uint Version { get; set; }
 }
 
 /// <summary>Zuordnung Konto ↔ Rolle, optional befristet (z. B. Amtszeit).</summary>

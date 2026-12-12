@@ -53,6 +53,15 @@ public static class Rechte
         BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, SystemKi, KiNutzen, BilderVerwalten,
     ];
 
+    /// <summary>
+    /// Berechtigungsgruppe „Admin“: hat immer alle Rechte (auch künftige), wird beim Start abgeglichen und ist in der
+    /// Verwaltung geschützt (Rechte nicht änderbar, nicht umbenennbar, nicht löschbar).
+    /// </summary>
+    public const string RolleAdmin = "Admin";
+
+    /// <summary>Ist das der Name der geschützten Admin-Gruppe (ohne Rücksicht auf Groß-/Kleinschreibung)?</summary>
+    public static bool IstAdmin(string? rollenName) => string.Equals(rollenName?.Trim(), RolleAdmin, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>
     public const string RolleGeschaeftsstelle = "Geschäftsstelle";
 }

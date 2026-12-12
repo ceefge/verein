@@ -121,7 +121,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'mitglieder-benutzer', titel: 'Mitglied als Benutzer freischalten', stichworte: ['benutzer', 'konto', 'anmeldung', 'kennwort', 'rolle', 'berechtigung'],
         text: [
           'Wer Benutzer verwalten darf, sieht in den Stammdaten die Karte „Benutzerkonto“. „ist Benutzer“ anhaken, Berechtigungsgruppen wählen (optional mit „gültig bis“) und „Benutzer anlegen & Kennwort erzeugen“ klicken. Das Startkennwort wird nur einmal angezeigt – bitte sicher weitergeben.',
-          'Bei bestehenden Konten lassen sich Gruppen ändern, das Konto sperren oder ein neues Kennwort erzeugen. Neue Rechte wirken nach erneuter Anmeldung des Benutzers.',
+          'Bei bestehenden Konten lassen sich Gruppen ändern, das Konto sperren oder ein neues Kennwort erzeugen. Geänderte Rechte gelten sofort; das Menü des Benutzers passt sich beim nächsten Neuladen der Seite an (spätestens nach einer Stunde).',
         ],
       },
     ],
@@ -394,7 +394,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'verwaltung-ueberblick', titel: 'Was gibt es unter Verwaltung?', stichworte: ['einstellungen', 'admin'],
         text: [
-          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module, Postausgang, Mail-Versand und KI-Assistent. Welche Einträge du siehst, hängt von deinen Rechten ab.',
+          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Berechtigungsgruppen, Module, Postausgang, Mail-Versand und KI-Assistent. Welche Einträge du siehst, hängt von deinen Rechten ab.',
         ],
       },
     ],
@@ -446,9 +446,26 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'benutzer-verwalten', titel: 'Benutzerkonten und Berechtigungsgruppen', stichworte: ['konto', 'rolle', 'recht', 'sperren', 'kennwort', 'admin', 'vorstand', 'kassenwart', 'hafenwart'],
         text: [
-          'Ein Benutzer ist ein Anmeldekonto (E-Mail + Kennwort), das einem Mitglied zugeordnet wird. Berechtigungsgruppen (Admin, Vorstand, Kassenwart, Hafenwart, Trainingsleiter, Mitglied) bestimmen, was der Benutzer sehen und tun darf; eine Gruppe kann befristet werden (z. B. Amtszeit).',
+          'Ein Benutzer ist ein Anmeldekonto (E-Mail + Kennwort), das einem Mitglied zugeordnet wird. Berechtigungsgruppen (z. B. Admin, Vorstand, Kassenwart, Hafenwart, Geschäftsstelle, Mitglied) bestimmen, was der Benutzer sehen und tun darf; die Rechte ergeben sich aus allen zugewiesenen Gruppen. Eine Gruppe kann befristet werden (z. B. Amtszeit).',
+          'Welche Rechte eine Gruppe enthält, legst du unter Verwaltung → Berechtigungsgruppen fest.',
           '„Neuer Benutzer“ erzeugt ein Startkennwort, das nur einmal angezeigt wird. „gesperrt“ beendet sofort alle Sitzungen und verhindert die Anmeldung; „Neues Kennwort“ ersetzt das bisherige. Dein eigenes Konto kannst du nicht sperren.',
           'Dasselbe geht auch direkt am Mitglied in den Stammdaten (Karte „Benutzerkonto“).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'berechtigungsgruppen',
+    titel: 'Berechtigungsgruppen',
+    artikel: [
+      {
+        id: 'berechtigungsgruppen-pflegen', titel: 'Berechtigungsgruppen anlegen und Rechte festlegen', stichworte: ['rolle', 'recht', 'rechte', 'berechtigung', 'gruppe', 'admin', 'vorstand', 'geschäftsstelle', 'hafenwart', 'kassenwart', 'ki', 'löschen', 'umbenennen'],
+        text: [
+          'Unter Verwaltung → Berechtigungsgruppen (Recht „Benutzer verwalten“) stehen alle Gruppen mit der Zahl ihrer Benutzer. „Neue Gruppe“ legt eine an, ein Klick auf eine Gruppe öffnet sie zum Bearbeiten: Name ändern und Rechte nach Bereichen (Mitglieder, Termine, Hafen & Halle, Boote, Beiträge, Arbeitsstunden, Chat, Schlüssel, System, KI-Assistent) an- oder abhaken. Das Häkchen am Bereich wählt alle Rechte des Bereichs.',
+          'Änderungen gelten sofort für alle Benutzer der Gruppe – die Rechte werden bei jedem Zugriff neu geprüft. Das Menü eines bereits angemeldeten Benutzers passt sich beim nächsten Neuladen der Seite an, spätestens nach einer Stunde.',
+          'Löschen geht nur, wenn kein Benutzer die Gruppe mehr hat; sonst steht da, wie viele Benutzer sie noch haben. Die Zuweisung entfernst du unter Verwaltung → Benutzer.',
+          '„Admin“ ist geschützt: Die Gruppe hat immer alle Rechte, auch solche, die mit neuen Funktionen dazukommen, und kann nicht umbenannt, geändert oder gelöscht werden. Damit du dich nicht selbst aussperrst, kannst du „Benutzer verwalten“ nicht aus der letzten deiner Gruppen entfernen, die dieses Recht enthält.',
+          'Jede Änderung steht im Protokoll; „Änderungshistorie“ im Formular zeigt, wer die Gruppe wann geändert hat. Eine Gruppe ohne Rechte gibt nur die Grundrechte (Kalender, Chat, eigenes Profil).',
         ],
       },
     ],

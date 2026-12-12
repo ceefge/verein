@@ -2990,6 +2990,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("rechte");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id")
                         .HasName("pk_rollen");
 

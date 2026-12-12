@@ -1291,7 +1291,10 @@ export interface EntwurfErgebnis { neu: number; ergaenzt: number; positionen: nu
 // ---------- Benutzer ----------
 export interface RolleZuordnung { rolleId: string; gueltigBis: string | null }
 
-export interface RolleInfo { id: string; name: string; rechte: string[]; benutzer: number }
+/** Berechtigungsgruppe; `geschuetzt` = Admin (hat immer alle Rechte, nicht änderbar). */
+export interface RolleInfo { id: string; name: string; rechte: string[]; benutzer: number; version: number; geschuetzt: boolean }
+
+export interface RolleEingabe { name: string; rechte: string[]; version: number }
 
 export interface BenutzerZeile {
   id: string;

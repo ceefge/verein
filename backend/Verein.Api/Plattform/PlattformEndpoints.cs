@@ -98,6 +98,7 @@ public static class PlattformEndpoints
 
         Speicher.Map(app);
         Benutzer.Map(app.MapGroup("/api/verwaltung/benutzer").RequireRecht(Rechte.SystemBenutzer));
+        Berechtigungsgruppen.Map(app.MapGroup("/api/verwaltung/benutzer/rollen").RequireRecht(Rechte.SystemBenutzer));
         Kommentare.Map(app.MapGroup("/api/kommentare").RequireAuthorization());
         Bilder.Map(app.MapGroup("/api/bilder").RequireAuthorization());
 

@@ -18,8 +18,6 @@ public static class Benutzer
 
     public sealed record RolleZuordnung(Guid RolleId, DateOnly? GueltigBis);
 
-    public sealed record RolleDto(Guid Id, string Name, IReadOnlyList<string> Rechte, int Benutzer);
-
     public sealed record BenutzerDto(Guid Id, string Email, string Name, bool Gesperrt, DateTimeOffset ErstelltAm, DateTimeOffset? ZuletztAktiv,
         MitgliedKurz? Mitglied, IReadOnlyList<RolleZuordnung> Rollen, DateTimeOffset? GesperrtBis = null, Guid? SperreId = null);
 
@@ -30,7 +28,6 @@ public static class Benutzer
     public static void Map(RouteGroupBuilder g)
     {
         g.MapGet("/", ListeAsync);
-        g.MapGet("/rollen", RollenAsync);
         g.MapPost("/", AnlegenAsync);
         g.MapPut("/{id:guid}", AendernAsync);
         g.MapPost("/{id:guid}/kennwort", KennwortAsync);
@@ -50,13 +47,6 @@ public static class Benutzer
             mitglieder.TryGetValue(k.Id, out var m) ? new MitgliedKurz(m.Id, m.Mitgliedsnummer, m.Name) : null,
             k.Rollen.Select(r => new RolleZuordnung(r.RolleId, r.GueltigBis)).ToList(),
             sperren.TryGetValue(k.Id.ToString(), out var s) ? s.Bis : null, sperren.TryGetValue(k.Id.ToString(), out var s2) ? s2.Id : null)));
-    }
-
-    private static async Task<IResult> RollenAsync(VereinDbContext db, CancellationToken ct)
-    {
-        var anzahl = await db.KontoRollen.AsNoTracking().GroupBy(r => r.RolleId).Select(x => new { x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
-        var rollen = await db.Rollen.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct);
-        return Results.Ok(rollen.Select(r => new RolleDto(r.Id, r.Name, r.Rechte, anzahl.GetValueOrDefault(r.Id))));
     }
 
     private sealed record Geprueft(string Email, string Name, Guid? MitgliedId, List<RolleZuordnung> Rollen);
@@ -148,7 +138,7 @@ public static class Benutzer
         {
             // Sich nicht selbst aussperren.
             var ids = ok.Rollen.Select(r => r.RolleId).ToList();
-            var behaeltRecht = await db.Rollen.AnyAsync(r => ids.Contains(r.Id) && r.Rechte.Contains(Rechte.SystemBenutzer), ct);
+            var behaeltRecht = await db.Rollen.AnyAsync(r => ids.Contains(r.Id) && (r.Name == Rechte.RolleAdmin || r.Rechte.Contains(Rechte.SystemBenutzer)), ct);
             if (req.Gesperrt || !behaeltRecht)
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>

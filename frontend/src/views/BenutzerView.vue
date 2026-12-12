@@ -7,22 +7,10 @@ import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { fmtRelativ, fmtTag, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import { rechtText } from '@/rechte';
 
 /** Benutzer (Anmeldekonten): Mitglied zuordnen, Berechtigungsgruppen zuweisen (optional befristet), sperren, Kennwort neu vergeben. */
 const auth = useAuthStore();
-const RECHT_TEXT: Record<string, string> = {
-  'mitglieder.lesen': 'Mitglieder lesen', 'mitglieder.bearbeiten': 'Mitglieder bearbeiten', 'gruppen.bearbeiten': 'Gruppen bearbeiten',
-  'events.bearbeiten': 'Termine bearbeiten', 'chat.moderieren': 'Chat moderieren', 'chat.verwalten': 'Chat verwalten (Kanäle löschen, Beiträge entfernen)', 'beitraege.lesen': 'Beiträge lesen',
-  'beitraege.bearbeiten': 'Beiträge bearbeiten', 'arbeitsstunden.bestaetigen': 'Arbeitsstunden bestätigen',
-  'arbeitsstunden.stundenzettel': 'Stundenzettel zentral eingeben',
-  'arbeitsdienst.einladen': 'Arbeitsdienste einladen', 'hafen.lesen': 'Hafen lesen', 'hafen.bearbeiten': 'Hafen bearbeiten',
-  'boote.lesen': 'Alle Bootsdaten sehen', 'boote.bearbeiten': 'Boote bearbeiten',
-  'versicherung.pruefen': 'Haftpflicht-Nachweise prüfen, auswerten und erinnern',
-  'schluessel.lesen': 'Tore und Schlüssel sehen', 'schluessel.bearbeiten': 'Schlüssel und Chips verwalten (ausgeben, programmieren)',
-  'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
-  'system.protokoll': 'Protokoll einsehen', 'system.ki': 'KI-Assistent einrichten (Anbieter, API-Schlüssel, Tageslimit)',
-  'ki.nutzen': 'KI-Assistent benutzen', 'bilder.verwalten': 'Bilder von Vereinsbooten pflegen, unpassende Bilder entfernen',
-};
 
 const benutzer = ref<BenutzerZeile[]>([]);
 const rollen = ref<RolleInfo[]>([]);
@@ -137,7 +125,8 @@ async function kopieren() {
       <button class="btn" type="button" @click="neu">Neuer Benutzer</button>
     </div>
     <p class="small muted">Ein Benutzer ist ein Anmeldekonto. Er wird einem Mitglied zugeordnet und bekommt Berechtigungsgruppen;
-      die Rechte ergeben sich aus allen zugewiesenen Gruppen. Eine Befristung (z. B. Amtszeit) beendet die Gruppe automatisch.</p>
+      die Rechte ergeben sich aus allen zugewiesenen Gruppen. Eine Befristung (z. B. Amtszeit) beendet die Gruppe automatisch.
+      Welche Rechte eine Gruppe hat, legst du unter <RouterLink to="/verwaltung/berechtigungsgruppen">Berechtigungsgruppen</RouterLink> fest.</p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
     <div v-if="kennwort" class="alert ok">
@@ -169,7 +158,7 @@ async function kopieren() {
             <tbody>
               <tr v-for="r in rollen" :key="r.id">
                 <td style="width: 12rem"><label class="check"><input type="checkbox" :checked="hatRolle(r.id)" @change="rolleUmschalten(r.id)" /> <strong>{{ r.name }}</strong></label></td>
-                <td class="small muted">{{ r.rechte.length ? r.rechte.map((x) => RECHT_TEXT[x] ?? x).join(' · ') : 'Grundrechte (Kalender, Chat, eigenes Profil)' }}</td>
+                <td class="small muted">{{ r.rechte.length ? r.rechte.map(rechtText).join(' · ') : 'Grundrechte (Kalender, Chat, eigenes Profil)' }}</td>
                 <td style="width: 12rem">
                   <template v-if="hatRolle(r.id)">
                     <label class="small muted" :for="`gb-${r.id}`">gültig bis</label>

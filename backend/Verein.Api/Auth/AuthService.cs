@@ -167,15 +167,23 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         return (konto, await RechteAsync(konto.Id, ct));
     }
 
-    /// <summary>Rechte aus allen Rollen, deren Gültigkeit (Amtszeit) nicht abgelaufen ist.</summary>
+    /// <summary>
+    /// Rechte aus allen Rollen, deren Gültigkeit (Amtszeit) nicht abgelaufen ist – bei jeder Anfrage frisch aus der
+    /// Datenbank, Änderungen an Gruppen wirken also sofort. Die Gruppe <see cref="Rechte.RolleAdmin"/> hat immer alle Rechte.
+    /// </summary>
     public async Task<IReadOnlySet<string>> RechteAsync(Guid kontoId, CancellationToken ct)
     {
         var heute = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var listen = await db.KontoRollen.AsNoTracking()
+        var rollen = await db.KontoRollen.AsNoTracking()
             .Where(r => r.KontoId == kontoId && (r.GueltigBis == null || r.GueltigBis >= heute))
-            .Select(r => r.Rolle!.Rechte)
+            .Select(r => new { r.Rolle!.Name, r.Rolle.Rechte })
             .ToListAsync(ct);
-        return listen.SelectMany(r => r).ToHashSet(StringComparer.Ordinal);
+        if (rollen.Any(r => r.Name == Rechte.RolleAdmin))
+        {
+            return Rechte.Alle.ToHashSet(StringComparer.Ordinal);
+        }
+
+        return rollen.SelectMany(r => r.Rechte).ToHashSet(StringComparer.Ordinal);
     }
 
     private async Task<TokenPaar> IssueAsync(Konto konto, Guid familyId, CancellationToken ct)
