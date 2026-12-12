@@ -97,8 +97,8 @@ public sealed class Boot
     /// </summary>
     public bool Fremdboot { get; set; }
 
-    /// <summary>Ein- und Aussteigen nur durch Eigner/Verwalter (sie tragen dann Mitfahrer ein); sonst darf jedes Mitglied.</summary>
-    public bool BordNurVerwalter { get; set; }
+    /// <summary>Wer ein- und aussteigt: jedes Mitglied selbst, nur die Verwalter (sie tragen Mitfahrer ein) oder gar nicht (keine Bordliste).</summary>
+    public BordModus Bord { get; set; }
 
     /// <summary>Boot kann reserviert werden: Vereinsboot von Bootsleuten und Eingewiesenen, sonst von Eigner und Mit-Verwaltern.</summary>
     public bool Reservierbar { get; set; }
@@ -163,6 +163,19 @@ public sealed class Boot
     public const int MaxYardstickQuelle = 50;
 
     public uint Version { get; set; }
+}
+
+/// <summary>Ein- und Aussteigen bei einem Boot.</summary>
+public enum BordModus
+{
+    /// <summary>Frei für alle: jedes Mitglied steigt selbst ein und aus.</summary>
+    Alle,
+
+    /// <summary>Nur Eigner und Verwalter tragen ein, wer an Bord ist.</summary>
+    NurVerwalter,
+
+    /// <summary>Nicht anbieten: keine Bordliste für dieses Boot.</summary>
+    Aus,
 }
 
 /// <summary>Wer die AIS-Position eines Bootes sehen darf: niemand, nur Eigner und Bootsleute, alle Mitglieder.</summary>

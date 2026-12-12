@@ -187,7 +187,7 @@ public static class BootAkte
         Feld("Werft", vorher.Werft, nachher.Werft);
         Feld("Masthöhe", vorher.Masthoehe is { } m1 ? M(m1) : "", nachher.Masthoehe is { } m2 ? M(m2) : "");
         Feld("Yardstick", Yardstick(vorher), Yardstick(nachher));
-        Feld("Ein-/Aussteigen", vorher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder", nachher.BordNurVerwalter ? "nur Verwalter" : "alle Mitglieder");
+        Feld("Ein-/Aussteigen", BordText(vorher.Bord), BordText(nachher.Bord));
         Feld("Reservierbar", vorher.Reservierbar ? "ja" : "nein", nachher.Reservierbar ? "ja" : "nein");
         Feld("Gasprüfung bis", vorher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "", nachher.GaspruefungBis?.ToString("dd.MM.yyyy", De) ?? "");
         if (vorher.Vereinsboot != nachher.Vereinsboot || vorher.EignerId != nachher.EignerId || vorher.FremdEigner != nachher.FremdEigner)
@@ -295,7 +295,14 @@ public static class BootAkte
         g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
     }
 
-    public sealed record ZugeordnetesBoot(Guid Id, string Name, bool Fremdboot, bool AnBord);
+    public static string BordText(BordModus m) => m switch
+    {
+        BordModus.NurVerwalter => "nur durch Verwalter",
+        BordModus.Aus => "nicht angeboten",
+        _ => "frei für alle",
+    };
+
+    public sealed record ZugeordnetesBoot(Guid Id, string Name, bool Fremdboot, bool AnBord, bool BordAus = false);
 
     /// <summary>
     /// Boote, für die ich Logbuch schreibe (Chat [B]): eigene Privatboote und laufende Zuordnungen (Verwalter, Miteigentümer, Bootsleute, Crew) sowie Boote, auf denen ich an Bord bin.
@@ -312,14 +319,14 @@ public static class BootAkte
                 || db.Mitfahrten.Any(f => f.BootId == b.Id && f.Aus == null && f.MitgliedId != null && meine.Contains(f.MitgliedId.Value)))
             .Select(b => new
             {
-                b.Id, b.Name, b.Fremdboot,
+                b.Id, b.Name, b.Fremdboot, b.Bord,
                 AnBord = db.Mitfahrten.Any(f => f.BootId == b.Id && f.Aus == null && f.MitgliedId != null && meine.Contains(f.MitgliedId.Value)),
                 Zuletzt = db.BootEreignisse.Where(e => e.BootId == b.Id && e.KontoId == ich && e.Art == BootEreignisArt.Logbuch)
                     .Max(e => (DateTimeOffset?)e.Zeit),
             }).ToListAsync(ct);
         // An Bord zuerst, dann das zuletzt benutzte.
         return Results.Ok(liste.OrderByDescending(x => x.AnBord).ThenByDescending(x => x.Zuletzt ?? DateTimeOffset.MinValue)
-            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot, x.AnBord)));
+            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot, x.AnBord, x.Bord == BordModus.Aus && !x.AnBord)));
     }
 
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)

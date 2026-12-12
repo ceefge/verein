@@ -21,7 +21,7 @@ const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: fals
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
-      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bordNurVerwalter: b.bordNurVerwalter, reservierbar: b.reservierbar }
+      kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bord: b.bord, reservierbar: b.reservierbar, eignerIchSelbst: false }
   : { ...leer, eignerId: props.eigner?.id ?? null, vereinsboot: props.vereinsboot ?? false });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
 const fehler = ref('');
@@ -55,12 +55,26 @@ async function speichern() {
     </label>
     <div v-if="b?.fremdboot" class="field">
       <label for="bfe">Eigner / Vercharterer</label>
-      <input id="bfe" v-model="form.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller, Heiligenhafen" />
-      <p class="small muted" style="margin: .2rem 0 0">Vereinsfremdes Boot (Charter, Mitfahrt) – keine Vereinsplätze.</p>
+      <label v-if="auth.konto?.mitgliedId" class="check" style="margin-bottom: .3rem">
+        <input v-model="form.eignerIchSelbst" type="checkbox" /> ich selbst
+        <span class="small muted">– wird zum Boot eines Mitglieds (dein Boot, auch wenn es nie im Vereinshafen liegt)</span>
+      </label>
+      <template v-if="!form.eignerIchSelbst">
+        <input id="bfe" v-model="form.fremdEigner" maxlength="100" placeholder="z. B. Yachtcharter Müller, Heiligenhafen" />
+        <p class="small muted" style="margin: .2rem 0 0">Vereinsfremdes Boot (Charter, Mitfahrt) – keine Vereinsplätze.</p>
+      </template>
+      <p v-else class="small muted" style="margin: .2rem 0 0">Beim Speichern wirst du Eigner. Bisherige Verwalter und die Crew bleiben
+        eingetragen; einen Liegeort außerhalb des Vereins trägst du unten unter „Liegeort“ ein.</p>
     </div>
-    <label v-if="b" class="check" style="margin-bottom: .5rem">
-      <input v-model="form.bordNurVerwalter" type="checkbox" /> Ein- und Aussteigen nur durch Verwalter (sie tragen ein, wer an Bord ist)
-    </label>
+    <fieldset v-if="b" class="field bord">
+      <legend>Ein- und Aussteigen</legend>
+      <label class="check"><input v-model="form.bord" type="radio" name="bord" value="NurVerwalter" /> nur durch Verwalter
+        <span class="small muted">– sie tragen ein, wer an Bord ist</span></label>
+      <label class="check"><input v-model="form.bord" type="radio" name="bord" value="Alle" /> frei für alle
+        <span class="small muted">– jedes Mitglied steigt selbst ein und aus</span></label>
+      <label class="check"><input v-model="form.bord" type="radio" name="bord" value="Aus" /> nicht anbieten
+        <span class="small muted">– keine Bordliste für dieses Boot</span></label>
+    </fieldset>
     <label v-if="b" class="check" style="margin-bottom: .5rem">
       <input v-model="form.reservierbar" type="checkbox" /> Reservierbar
       <span class="small muted">– {{ form.vereinsboot ? 'Bootsleute und Eingewiesene reservieren das Boot für einen Zeitraum' : 'Eigner und Mit-Verwalter reservieren das Boot für einen Zeitraum' }}</span>
@@ -122,8 +136,8 @@ async function speichern() {
 </template>
 
 <style scoped>
-.ais { border: 0; padding: 0; margin: 0 0 .75rem; }
-.ais legend { font-weight: 600; margin-bottom: .2rem; }
-.ais .check { display: block; margin: .15rem 0; }
+.ais, .bord { border: 0; padding: 0; margin: 0 0 .75rem; }
+.ais legend, .bord legend { font-weight: 600; margin-bottom: .2rem; }
+.ais .check, .bord .check { display: block; margin: .15rem 0; }
 .abschnitt { margin: .75rem 0 .25rem; font-size: .95rem; }
 </style>

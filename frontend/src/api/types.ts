@@ -220,7 +220,7 @@ export interface Nachricht {
 export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number; ausgeblendet: boolean; grund: AusblendGrund | null }
 
 /** Boot, für das ich Logbuch schreibe (Chat [B]); das zuletzt benutzte zuerst. */
-export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean; anBord: boolean }
+export interface ZugeordnetesBoot { id: string; name: string; fremdboot: boolean; anBord: boolean; /** Ein- und Aussteigen nicht angeboten. */ bordAus: boolean }
 
 export interface Person {
   kontoId: string;
@@ -645,11 +645,13 @@ export interface Boot {
   fremdboot: boolean;
   /** Nur Fremdboot: Eigner bzw. Vercharterer als Text. */
   fremdEigner: string;
-  /** Ein- und Aussteigen nur durch Verwalter (die Mitfahrer eintragen). */
-  bordNurVerwalter: boolean;
+  /** Ein- und Aussteigen: frei für alle, nur durch Verwalter (sie tragen Mitfahrer ein) oder nicht angeboten. */
+  bord: BordModus;
   /** Boot kann reserviert werden (Vereinsboot: Bootsleute und Eingewiesene; sonst Eigner und Mit-Verwalter). */
   reservierbar: boolean;
 }
+
+export type BordModus = 'Alle' | 'NurVerwalter' | 'Aus';
 
 /** Wer gerade an Bord ist. */
 export interface Mitfahrer { id: string; name: string; gast: boolean; mitgliedId: string | null; ein: string; breite: number | null; laenge: number | null }
@@ -666,6 +668,7 @@ export interface BordStand {
   nurVerwalter: boolean;
   /** Name des Bootes, auf dem ich gerade (stattdessen) an Bord bin. */
   woandersAnBord: string | null;
+  modus: BordModus;
 }
 
 /** Ein-/Aussteigen: Zeitpunkt (leer = jetzt) und optional Position. */
@@ -746,8 +749,8 @@ export interface BootKurz {
   reservierbar: boolean;
 }
 
-export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bordNurVerwalter' | 'reservierbar'>
-  & { fremdEigner?: string; bordNurVerwalter?: boolean; reservierbar?: boolean };
+export type BootEingabe = Omit<Boot, 'id' | 'eigner' | 'plaetze' | 'bootsleute' | 'notizen' | 'offeneSchaeden' | 'hauptbildId' | 'fremdboot' | 'fremdEigner' | 'bord' | 'reservierbar'>
+  & { fremdEigner?: string; bord?: BordModus; reservierbar?: boolean; eignerIchSelbst?: boolean };
 
 export type BootsmannRolle = 'Bootsmann' | 'Stellvertreter' | 'Verwalter' | 'Miteigentuemer' | 'Eingewiesen';
 export type SchadenStatus = 'Offen' | 'InArbeit' | 'Erledigt';

@@ -47,7 +47,7 @@ public sealed class HafenModul : IVereinModul
         decimal Tiefgang, bool Kiel, int? GewichtKg, string Kennzeichen, uint Version, IReadOnlyList<string> Plaetze,
         bool Vereinsboot = false, IReadOnlyList<string>? Bootsleute = null, int Notizen = 0, int OffeneSchaeden = 0, string Liegeort = "",
         Guid? HauptbildId = null, bool Ais = false, AisTracking AisTracking = AisTracking.Aus, BootKennung? Kennung = null,
-        bool Fremdboot = false, string FremdEigner = "", bool BordNurVerwalter = false, bool Reservierbar = false);
+        bool Fremdboot = false, string FremdEigner = "", BordModus Bord = BordModus.Alle, bool Reservierbar = false);
 
     /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
     public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
@@ -60,7 +60,7 @@ public sealed class HafenModul : IVereinModul
     public sealed record BootRequest(string? Name, string? Typ, Guid? EignerId, decimal Laenge, decimal Breite, decimal Tiefgang,
         bool Kiel, int? GewichtKg, string? Kennzeichen, uint Version, bool Vereinsboot = false, string? Liegeort = null,
         bool Ais = false, AisTracking? AisTracking = null, BootKennung? Kennung = null, string? FremdEigner = null,
-        bool? BordNurVerwalter = null, bool? Reservierbar = null);
+        BordModus? Bord = null, bool? Reservierbar = null, bool EignerIchSelbst = false);
 
     public sealed record PruefRequest(Guid PlatzId, Guid BootId, DateOnly Von, DateOnly? Bis);
 
@@ -284,7 +284,7 @@ public sealed class HafenModul : IVereinModul
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
             x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
-                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle), x.b.Fremdboot, x.b.FremdEigner, x.b.BordNurVerwalter,
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle), x.b.Fremdboot, x.b.FremdEigner, x.b.Bord,
             x.b.Reservierbar)).ToList();
     }
 
@@ -370,10 +370,28 @@ public sealed class HafenModul : IVereinModul
             return Results.ValidationProblem(kennFehler);
         }
 
+        // Vereinsfremdes Boot → „ich selbst“ als Eigner: wird zum Boot eines Mitglieds (z. B. eigenes Boot, das nie im Vereinshafen liegt).
+        Guid? ichAlsEigner = null;
+        if (b is { Fremdboot: true } && req.EignerIchSelbst)
+        {
+            var konto = user.KontoId();
+            ichAlsEigner = await db.Mitglieder.Where(m => m.KontoId == konto).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(ct);
+            if (ichAlsEigner is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Eigner kann nur ein Mitglied sein – dein Konto gehört zu keinem Mitglied."] });
+            }
+
+            // Nur eingetragene Verwalter/Crew (oder „Boote bearbeiten“) – nicht schon, wer gerade mitfährt.
+            if (!verwalten && !await BootAkte.IstBootsmannAsync(db, user, b.Id, zeit.Heute, ct))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Eigner werden kann nur, wer als Verwalter bzw. Crew des Bootes eingetragen ist."] });
+            }
+        }
+
         // Eigner und Bootsleute pflegen nur die Bootsdaten; Eigner und „Vereinsboot“ legt der Boote-Bearbeiter fest.
-        var fremd = b?.Fremdboot ?? false;
+        var fremd = (b?.Fremdboot ?? false) && ichAlsEigner is null;
         var vereinsboot = !fremd && (verwalten ? req.Vereinsboot : b!.Vereinsboot);
-        var eignerId = fremd ? null : verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId;
+        var eignerId = ichAlsEigner ?? (fremd ? null : verwalten ? (vereinsboot ? null : req.EignerId) : b!.EignerId);
         if (!fremd && !vereinsboot && (eignerId is null || !await db.Mitglieder.AnyAsync(m => m.Id == eignerId, ct)))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["eignerId"] = ["Bitte einen Eigner wählen oder „Vereinsboot“ ankreuzen."] });
@@ -385,7 +403,7 @@ public sealed class HafenModul : IVereinModul
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
             Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
             Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
-            GaspruefungBis = b.GaspruefungBis, Yardstick = b.Yardstick, YardstickQuelle = b.YardstickQuelle, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, BordNurVerwalter = b.BordNurVerwalter,
+            GaspruefungBis = b.GaspruefungBis, Yardstick = b.Yardstick, YardstickQuelle = b.YardstickQuelle, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, Bord = b.Bord,
             Reservierbar = b.Reservierbar,
         };
         if (b is null)
@@ -402,6 +420,11 @@ public sealed class HafenModul : IVereinModul
         b.Typ = (req.Typ ?? "").Trim();
         b.EignerId = eignerId;
         b.Vereinsboot = vereinsboot;
+        if (ichAlsEigner is not null)
+        {
+            b.Fremdboot = false;
+            b.FremdEigner = "";
+        }
         b.Laenge = req.Laenge;
         b.Breite = req.Breite;
         b.Tiefgang = req.Tiefgang;
@@ -411,9 +434,9 @@ public sealed class HafenModul : IVereinModul
         var liegeort = (req.Liegeort ?? "").Trim();
         b.Liegeort = liegeort.Length > 200 ? liegeort[..200] : liegeort;
         b.Ais = req.Ais;
-        if (req.BordNurVerwalter is { } nurVerwalter)
+        if (req.Bord is { } bord && Enum.IsDefined(bord))
         {
-            b.BordNurVerwalter = nurVerwalter;
+            b.Bord = bord;
         }
 
         if (req.Reservierbar is { } reservierbar)

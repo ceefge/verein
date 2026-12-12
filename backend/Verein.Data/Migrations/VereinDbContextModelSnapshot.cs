@@ -1098,9 +1098,11 @@ namespace Verein.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("baujahr");
 
-                    b.Property<bool>("BordNurVerwalter")
-                        .HasColumnType("boolean")
-                        .HasColumnName("bord_nur_verwalter");
+                    b.Property<string>("Bord")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bord");
 
                     b.Property<decimal>("Breite")
                         .HasPrecision(12, 2)

@@ -831,7 +831,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <option v-for="b in meineBoote" :key="b.id" :value="b.id">{{ b.name }}{{ b.fremdboot ? ' (vereinsfremd)' : '' }}</option>
             </select>
             <span v-else-if="gewaehltesBoot" class="muted">{{ gewaehltesBoot.name }}</span>
-            <button v-if="gewaehltesBoot" type="button" class="umschalter" :class="{ an: gewaehltesBoot.anBord }" :aria-pressed="gewaehltesBoot.anBord"
+            <button v-if="gewaehltesBoot && !gewaehltesBoot.bordAus" type="button" class="umschalter" :class="{ an: gewaehltesBoot.anBord }" :aria-pressed="gewaehltesBoot.anBord"
               :title="gewaehltesBoot.anBord ? 'Du bist an Bord – Klick: aussteigen' : 'Klick: an Bord gehen (mit Position, wenn [P] an ist)'"
               @click="bordUmschalten">{{ gewaehltesBoot.anBord ? '✓ an Bord' : 'an Bord' }}</button>
             <button type="button" class="umschalter" :class="{ an: position }" :aria-pressed="!!position" :disabled="positionLaedt"

@@ -101,18 +101,19 @@ async function ausfuehren(alle = false) {
 </script>
 
 <template>
-  <section v-if="stand" class="card">
+  <section v-if="stand && (stand.modus !== 'Aus' || stand.anBord.length)" class="card">
     <div class="row" style="justify-content: space-between">
       <h3 style="margin: 0">An Bord</h3>
       <span class="row" style="gap: .4rem">
         <button v-if="stand.darfSelbst && !stand.ich && !stand.woandersAnBord && aktion.art !== 'ein'" type="button" class="btn small" @click="oeffnen('ein')">Einsteigen</button>
         <button v-if="stand.ich && aktion.art !== 'aus'" type="button" class="btn small secondary" @click="oeffnen('aus', stand.ich, 'dich')">Aussteigen</button>
-        <button v-if="stand.darfEintragen && aktion.art !== 'mitfahrer'" type="button" class="btn small secondary" @click="oeffnen('mitfahrer')">Mitfahrer eintragen</button>
+        <button v-if="stand.darfEintragen && stand.modus !== 'Aus' && aktion.art !== 'mitfahrer'" type="button" class="btn small secondary" @click="oeffnen('mitfahrer')">Mitfahrer eintragen</button>
         <button v-if="stand.darfEintragen && stand.anBord.length && !aktion.art" type="button" class="btn small secondary"
           title="Alle steigen aus" @click="oeffnen('ende')">Fahrt Ende</button>
       </span>
     </div>
     <p v-if="stand.woandersAnBord" class="small muted">Du bist gerade an Bord von „{{ stand.woandersAnBord }}“ – dort zuerst aussteigen.</p>
+    <p v-else-if="stand.modus === 'Aus'" class="small muted">Ein- und Aussteigen wird für dieses Boot nicht mehr angeboten – bitte nur noch aussteigen.</p>
     <p v-else-if="stand.nurVerwalter && !stand.darfEintragen" class="small muted">Bei diesem Boot tragen die Bootsverwalter ein, wer an Bord ist.</p>
 
     <form v-if="aktion.art" class="einschub" @submit.prevent="ausfuehren()">

@@ -18,7 +18,7 @@ public static class Bord
 
     /// <summary><c>Ich</c> = meine laufende Mitfahrt; <c>DarfSelbst</c> = selbst ein-/aussteigen; <c>DarfEintragen</c> = Mitfahrer eintragen.</summary>
     public sealed record BordDto(IReadOnlyList<MitfahrerDto> AnBord, Guid? Ich, bool DarfSelbst, bool DarfEintragen, bool NurVerwalter,
-        string? WoandersAnBord);
+        string? WoandersAnBord, BordModus Modus = BordModus.Alle);
 
     public sealed record SteigenRequest(DateTimeOffset? Zeit = null, double? Breite = null, double? Laenge = null);
 
@@ -90,8 +90,9 @@ public static class Bord
             ? await (from f in db.Mitfahrten join b in db.Boote on f.BootId equals b.Id
                      where f.MitgliedId == mid2 && f.Aus == null select b.Name).FirstOrDefaultAsync(ct)
             : null;
-        var darfSelbst = l.MitgliedId is not null && (!l.Boot.BordNurVerwalter || l.Verwalter);
-        return Results.Ok(new BordDto(liste, ich, darfSelbst, l.Verwalter, l.Boot.BordNurVerwalter, woanders));
+        var aus = l.Boot.Bord == BordModus.Aus;
+        var darfSelbst = !aus && l.MitgliedId is not null && (l.Boot.Bord == BordModus.Alle || l.Verwalter);
+        return Results.Ok(new BordDto(liste, ich, darfSelbst, l.Verwalter, l.Boot.Bord == BordModus.NurVerwalter, woanders, l.Boot.Bord));
     }
 
     private static async Task<IResult> EinsteigenAsync(Guid id, SteigenRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
@@ -107,7 +108,12 @@ public static class Bord
             return Results.ValidationProblem(Fehler("bootId", "Einsteigen können nur Mitglieder."));
         }
 
-        if (l.Boot.BordNurVerwalter && !l.Verwalter)
+        if (l.Boot.Bord == BordModus.Aus)
+        {
+            return Results.ValidationProblem(Fehler("bootId", "Für dieses Boot wird Ein- und Aussteigen nicht angeboten."));
+        }
+
+        if (l.Boot.Bord == BordModus.NurVerwalter && !l.Verwalter)
         {
             return Results.ValidationProblem(Fehler("bootId", "Bei diesem Boot tragen die Bootsverwalter ein, wer an Bord ist."));
         }
@@ -156,6 +162,11 @@ public static class Bord
         if (!l.Verwalter)
         {
             return Results.Forbid();
+        }
+
+        if (l.Boot.Bord == BordModus.Aus)
+        {
+            return Results.ValidationProblem(Fehler("bootId", "Für dieses Boot wird Ein- und Aussteigen nicht angeboten."));
         }
 
         var t = req.Zeit ?? zeit.Jetzt;

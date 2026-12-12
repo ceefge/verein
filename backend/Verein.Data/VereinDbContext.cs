@@ -536,6 +536,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Kennzeichen).HasMaxLength(50);
             e.Property(x => x.Liegeort).HasMaxLength(200);
             e.Property(x => x.AisTracking).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Bord).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Eni).HasMaxLength(8);
             e.Property(x => x.Mmsi).HasMaxLength(9);
             e.Property(x => x.Rufzeichen).HasMaxLength(10);
