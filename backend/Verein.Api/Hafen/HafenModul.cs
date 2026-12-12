@@ -20,7 +20,7 @@ public sealed class HafenModul : IVereinModul
 {
     public string Key => "hafen";
 
-    public string Name => "Liegeplätze & Hafen";
+    public string Name => "Hafen & Halle";
 
     public IReadOnlyList<string> DependsOn => ["boote"];
 

@@ -161,7 +161,7 @@ onMounted(async () => {
 
 <template>
   <div class="container">
-    <h1>Liegeplätze &amp; Hafen<SeitenKnoepfe /></h1>
+    <h1>Hafen &amp; Halle<SeitenKnoepfe /></h1>
     <nav class="tabs">
       <button type="button" :class="{ aktiv: tab === 'plaetze' }" @click="tab = 'plaetze'">Plätze</button>
       <button v-if="darfWarteliste" type="button" :class="{ aktiv: tab === 'warteliste' }" @click="tab = 'warteliste'">Warteliste<span class="zahl">{{ warteliste.length }}</span></button>

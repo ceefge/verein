@@ -12,7 +12,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
 /**
  * Alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz liegen (eigene Marina, Trailer,
- * zu Hause). Plätze und Belegung bleiben unter „Hafen“.
+ * zu Hause). Plätze und Belegung bleiben unter „Hafen & Halle“.
  */
 const auth = useAuthStore();
 const route = useRoute();

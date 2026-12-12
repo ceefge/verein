@@ -10,7 +10,7 @@ namespace Verein.Api.Boote;
 
 /// <summary>
 /// Boote der Mitglieder und des Vereins – unabhängig davon, ob sie auf einem Vereinsplatz liegen. Eigenes Modul, damit ein
-/// Verein Boote auch ohne Hafenverwaltung führen kann; „Liegeplätze &amp; Hafen“ baut darauf auf.
+/// Verein Boote auch ohne Hafenverwaltung führen kann; „Hafen &amp; Halle“ baut darauf auf.
 /// Jedes Mitglied sieht Name, Länge, Eigner und Bilder (<see cref="HafenModul.BootKurzDto"/>); alle weiteren Daten
 /// brauchen <c>boote.lesen</c> (bzw. Eigner oder Bootsmann), Ändern <c>boote.bearbeiten</c> (bzw. Bootsmann).
 /// </summary>

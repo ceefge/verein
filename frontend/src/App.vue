@@ -68,7 +68,7 @@ async function abmelden() {
         </RouterLink>
         <RouterLink v-if="auth.hat('mitglieder.lesen')" to="/mitglieder">Mitglieder</RouterLink>
         <RouterLink v-if="auth.modulAktiv('boote')" to="/boote">Boote</RouterLink>
-        <RouterLink v-if="auth.modulAktiv('hafen') && auth.hat('hafen.lesen')" to="/hafen">Hafen</RouterLink>
+        <RouterLink v-if="auth.modulAktiv('hafen') && auth.hat('hafen.lesen')" to="/hafen">Hafen &amp; Halle</RouterLink>
         <RouterLink v-if="auth.modulAktiv('schluessel') && auth.hat('schluessel.lesen')" to="/schluessel">Schlüssel</RouterLink>
         <RouterLink v-if="auth.modulAktiv('tiden')" to="/tiden">Tiden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('arbeitsstunden')" to="/arbeitsstunden">Arbeitsstunden</RouterLink>

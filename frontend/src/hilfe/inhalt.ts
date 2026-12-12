@@ -133,11 +133,11 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'hafen-boote', titel: 'Bootsliste, Liegeort und PDF', stichworte: ['boot', 'eigner', 'liegeort', 'ais', 'tracking', 'transponder', 'marina', 'trailer', 'extern', 'ohne platz', 'pdf', 'bootsliste'],
         text: [
-          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen – und vereinsfremde Boote (Charter, Mitfahrt). „[+] Boot anlegen“ oben klappt das Anlegen auf: Charterboote kann jedes Mitglied anlegen, Vereins- und Mitgliedsboote wer „Boote bearbeiten“ darf.',
+          '„Boote“ (Menü zwischen „Mitglieder“ und „Hafen & Halle“, eigenes Modul) listet alle Boote der Mitglieder und des Vereins – auch die, die nicht auf einem Vereinsplatz im Hafen, in der Halle oder im Außenbereich liegen – und vereinsfremde Boote (Charter, Mitfahrt). „[+] Boot anlegen“ oben klappt das Anlegen auf: Charterboote kann jedes Mitglied anlegen, Vereins- und Mitgliedsboote wer „Boote bearbeiten“ darf.',
           'Jedes Mitglied sieht von jedem Boot Name, Länge, Eigner und Bilder. Alle weiteren Daten (Typ, Maße, Kennzeichen, Liegeort, Bootsleute, Schäden, Historie) sehen der Eigner, die Bootsleute und wer das Recht „Alle Bootsdaten sehen“ hat (Hafenwart, Vorstand, Admin).',
           'Der Filter „alle Liegeorte / mit Vereinsplatz / ohne Vereinsplatz“ grenzt die Liste ein. In der Spalte „Liegt“ stehen die Vereinsplätze; hat ein Boot keinen, steht dort der „Liegeort“ aus den Bootsdaten (z. B. „Marina Vegesack“ oder „Trailer zu Hause“), sonst „kein Vereinsplatz“.',
           'In den Bootsdaten steht auch, ob ein AIS-Transponder an Bord ist. Mit AIS legt der Eigner (oder ein Bootsmann) unter „AIS-Tracking“ fest, wer die Position des Bootes im Verein sehen darf: „aus“ – niemand, „privat“ – nur Eigner und Bootsleute, „öffentlich“ – alle Mitglieder. Ohne AIS ist das Tracking immer aus.',
-          '„Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname. Plätze, Lageplan, Warteliste und Abrechnung bleiben unter „Hafen“.',
+          '„Bootsliste (PDF)“ erstellt eine Liste zum Ausdrucken, sortiert nach Eigner oder Bootsname. Plätze, Lageplan, Warteliste und Abrechnung bleiben unter „Hafen & Halle“.',
         ],
       },
       {
@@ -239,7 +239,7 @@ export const hilfe: HilfeAbschnitt[] = [
   },
   {
     id: 'hafen',
-    titel: 'Hafen',
+    titel: 'Hafen & Halle',
     artikel: [
       {
         id: 'hafen-plaetze', titel: 'Plätze, Lageplan und Liste', stichworte: ['liegeplatz', 'steg', 'lageplan', 'winterlager', 'halle', 'stichtag', 'belegung', 'belegungsliste', 'pdf', 'drucken', 'frei', 'gesperrt'],

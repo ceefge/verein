@@ -63,7 +63,7 @@ Modul *Boote*.
 | Mitglieder | – (immer aktiv) |
 | Beiträge & SEPA | Mitglieder |
 | Boote | Mitglieder |
-| Liegeplätze & Hafen | Boote |
+| Hafen & Halle | Boote |
 | Winterlager | Boote |
 | Kranen & Slippen | Boote, Events |
 | Arbeitsdienst | Mitglieder, Events |
@@ -111,7 +111,7 @@ Modul *Boote*.
 | Versicherungsnachweis mit Ablaufdatum und Erinnerung | P1 |
 | Fotos und Dokumente zum Boot | P3 |
 
-### D. Liegeplätze & Hafen (Hafenwart)
+### D. Hafen & Halle (Hafenwart)
 
 | Feature | Prio |
 |---|---|

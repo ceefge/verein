@@ -9,7 +9,7 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
 - **Verwaltung** (Menü je nach Rechten): Gruppen, Module, Postausgang.
 - **Gruppen** als eigene Liste: anlegen, umbenennen (Chat-Kanal zieht mit), Mitglieder zuordnen/entfernen, löschen
   (gesperrt, solange Termine die Gruppe nutzen).
-- **Liegeplätze & Hafen:** Plätze je Steg bzw. Winterlagerfläche als Kachelplan zum Stichtag, Boote, Vergabe mit
+- **Hafen & Halle:** Plätze je Steg bzw. Winterlagerfläche als Kachelplan zum Stichtag, Boote, Vergabe mit
   Platzprüfung (Maße, Tiefgang, trockenfallend, Überschneidung; Warnungen nur mit Begründung übergehbar),
   Platzvorschläge, Beenden, Warteliste nach Eingangsdatum. Gebühren je Meter Bootslänge für den Beitragslauf.
 - **Arbeitsdienste:** Funktionsträger (Recht `arbeitsdienst.einladen`) laden ein – Kalendereintrag mit Zusage, Einladung

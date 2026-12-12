@@ -145,7 +145,7 @@ Jedes Modul implementiert eine gemeinsame Schnittstelle:
 public interface IVereinModule
 {
     string Key { get; }                        // "hafen"
-    string Name { get; }                       // "Liegeplätze & Hafen"
+    string Name { get; }                       // "Hafen & Halle"
     IReadOnlyList<string> DependsOn { get; }   // ["boote"]
     bool AlwaysOn => false;                    // nur "mitglieder"
     IEnumerable<PermissionDefinition> Permissions { get; }
