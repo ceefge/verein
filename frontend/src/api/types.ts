@@ -174,6 +174,8 @@ export interface Nachricht {
   laenge: number | null;
   /** Fotos und Dokumente (ohne Inhalt; der kommt über api.chatAnhang). */
   anhaenge: ChatAnhang[] | null;
+  /** Aufnahmezeit aus einem angehängten Foto, wenn übernommen. */
+  aufnahmeZeit: string | null;
 }
 
 export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number }

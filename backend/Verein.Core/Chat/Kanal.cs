@@ -71,6 +71,9 @@ public sealed class Nachricht
 
     public double? Laenge { get; set; }
 
+    /// <summary>Aufnahmezeit aus einem angehängten Foto (EXIF), wenn der Absender sie übernommen hat.</summary>
+    public DateTimeOffset? AufnahmeZeit { get; set; }
+
     public const int MaxLaenge = 4000;
 
     public const int MaxBootName = 100;

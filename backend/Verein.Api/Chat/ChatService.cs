@@ -7,7 +7,7 @@ using Verein.Data;
 namespace Verein.Api.Chat;
 
 public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht,
-    Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge);
+    Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge, DateTimeOffset? AufnahmeZeit = null);
 
 /// <summary>Anhang einer Nachricht ohne Inhalt (der kommt über <c>GET /chat/anhaenge/{id}</c>).</summary>
 public sealed record AnhangDto(Guid Id, string Dateiname, string MimeTyp, int Groesse);
@@ -123,7 +123,8 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
     }
 
     public async Task<NachrichtDto> SendenAsync(Guid kanalId, Guid kontoId, string text, CancellationToken ct,
-        Guid? bootId = null, string? bootName = null, (double Breite, double Laenge)? position = null, IReadOnlyList<NeuerAnhang>? anhaenge = null)
+        Guid? bootId = null, string? bootName = null, (double Breite, double Laenge)? position = null, IReadOnlyList<NeuerAnhang>? anhaenge = null,
+        DateTimeOffset? aufnahmeZeit = null)
     {
         var jetzt = clock.GetUtcNow();
         // ID aus demselben Zeitstempel wie „Erstellt“, damit Sortierung nach ID und Zeit übereinstimmen.
@@ -131,6 +132,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         {
             Id = Guid.CreateVersion7(jetzt), KanalId = kanalId, KontoId = kontoId, Text = text, Erstellt = jetzt,
             BootId = bootId, BootName = bootName ?? "", Breite = position?.Breite, Laenge = position?.Laenge,
+            AufnahmeZeit = aufnahmeZeit,
         };
         db.Nachrichten.Add(n);
         var liste = (anhaenge ?? []).Select((a, i) => new NachrichtAnhang
@@ -145,7 +147,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
 
         var autor = await db.Konten.Where(k => k.Id == kontoId).Select(k => k.Name).FirstAsync(ct);
         var dto = new NachrichtDto(n.Id, kanalId, kontoId, autor, n.Text, n.Erstellt, false, n.BootId, n.BootName, n.Breite, n.Laenge,
-            liste.Count == 0 ? null : liste.Select(a => new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse)).ToList());
+            liste.Count == 0 ? null : liste.Select(a => new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse)).ToList(), n.AufnahmeZeit);
         await VerteilenAsync(kanalId, "nachricht", dto, ct);
         return dto;
     }
@@ -162,6 +164,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         n.Text = string.Empty;
         n.Breite = null;
         n.Laenge = null;
+        n.AufnahmeZeit = null;
         await db.NachrichtAnhaenge.Where(a => a.NachrichtId == n.Id).ExecuteDeleteAsync(ct);
         await db.SaveChangesAsync(ct);
         await VerteilenAsync(n.KanalId, "geloescht", new { n.Id, n.KanalId }, ct);

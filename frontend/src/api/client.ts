@@ -188,6 +188,7 @@ export const api = {
   nachrichten: (kanalId: string, vor?: string) => json<Nachricht[]>('GET', `/api/chat/kanaele/${kanalId}/nachrichten${qs({ vor })}`),
   senden: (kanalId: string, text: string, zusatz: {
     bootId?: string | null; breite?: number | null; laenge?: number | null; anhaenge?: { daten: string; dateiname: string }[];
+    aufnahmeZeit?: string | null;
   } = {}) => json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text, ...zusatz }),
   chatAnhang: (id: string) => blob(`/api/chat/anhaenge/${id}`),
   booteZugeordnet: () => json<ZugeordnetesBoot[]>('GET', '/api/boote/zugeordnet'),

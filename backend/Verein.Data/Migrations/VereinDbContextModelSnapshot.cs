@@ -226,6 +226,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AufnahmeZeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aufnahme_zeit");
+
                     b.Property<Guid?>("BootId")
                         .HasColumnType("uuid")
                         .HasColumnName("boot_id");

@@ -1,6 +1,6 @@
 /**
  * Liest aus einem JPEG die Aufnahmezeit und die GPS-Position (EXIF), bevor das Bild beim Verkleinern ohne Metadaten neu kodiert wird.
- * Nur für das Boots-Logbuch, wo der Benutzer die Angaben ausdrücklich übernimmt. Andere Formate (PNG, HEIC, WebP) liefern nichts.
+ * Für Boots-Logbuch und Chat, wo der Benutzer die Angaben ausdrücklich übernimmt. Andere Formate (PNG, HEIC, WebP) liefern nichts.
  */
 export interface FotoDaten {
   /** ISO-Zeitpunkt mit Zeitzone, wenn bekannt (GPS-Zeit ist UTC; sonst EXIF-Offset bzw. Zeitzone des Browsers). */

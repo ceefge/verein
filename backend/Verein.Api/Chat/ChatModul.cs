@@ -24,9 +24,12 @@ public sealed class ChatModul : IVereinModul
     public sealed record KanalDto(Guid Id, KanalArt Art, string Name, Guid? BezugId, int Ungelesen, string? LetzteNachricht,
         string? LetzterAutor, DateTimeOffset? LetzteZeit);
 
-    /// <summary><c>BootId</c> = [B] (zusätzlich privater Logbucheintrag), <c>Breite</c>/<c>Laenge</c> = [P] eigene Position.</summary>
+    /// <summary>
+    /// <c>BootId</c> = [B] (zusätzlich privater Logbucheintrag), <c>Breite</c>/<c>Laenge</c> = [P] eigene Position oder die Position
+    /// aus einem angehängten Foto, <c>AufnahmeZeit</c> = Aufnahmezeit aus dem Foto (beides nur, wenn der Absender es übernimmt).
+    /// </summary>
     public sealed record SendenRequest(string? Text, Guid? BootId = null, double? Breite = null, double? Laenge = null,
-        List<AnhangRequest>? Anhaenge = null);
+        List<AnhangRequest>? Anhaenge = null, DateTimeOffset? AufnahmeZeit = null);
 
     /// <summary>Anhang zum Senden: Inhalt als Base64 (Fotos verkleinert der Browser vorher).</summary>
     public sealed record AnhangRequest(string? Daten, string? Dateiname);
@@ -149,7 +152,7 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge, null))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit))
             .ToListAsync(ct);
         seite.Reverse();
         return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
@@ -171,7 +174,7 @@ public sealed class ChatModul : IVereinModul
 
         var seite = await q.OrderByDescending(x => x.Id).Take(n)
             .Join(db.Konten, x => x.KontoId, k => k.Id, (x, k) => new NachrichtDto(x.Id, x.KanalId, x.KontoId, k.Name, x.Text, x.Erstellt, x.Geloescht != null,
-                x.BootId, x.BootName, x.Breite, x.Laenge, null))
+                x.BootId, x.BootName, x.Breite, x.Laenge, null, x.AufnahmeZeit))
             .ToListAsync(ct);
         seite.Reverse();
         return Results.Ok(await chat.MitAnhaengenAsync(seite, ct));
@@ -185,6 +188,11 @@ public sealed class ChatModul : IVereinModul
         if (req.Breite is < -90 or > 90 || req.Laenge is < -180 or > 180 || (req.Breite is null) != (req.Laenge is null))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["breite"] = ["Ungültige Position."] });
+        }
+
+        if (req.AufnahmeZeit is { } az && (az > zeit.Jetzt.AddDays(1) || az.Year < 1990))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["aufnahmeZeit"] = ["Ungültige Aufnahmezeit."] });
         }
 
         var anhaenge = new List<NeuerAnhang>();
@@ -254,7 +262,7 @@ public sealed class ChatModul : IVereinModul
             {
                 BootId = bootId, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = zeit.Jetzt, Oeffentlich = false,
                 Text = eintrag.Length > BootEreignis.MaxText ? eintrag[..BootEreignis.MaxText] : eintrag,
-                Breite = position?.Item1, Laenge = position?.Item2,
+                Breite = position?.Item1, Laenge = position?.Item2, AufnahmeZeit = req.AufnahmeZeit,
             };
             if (fuersLogbuch is not null && fuersLogbuch.Daten.Length <= BootAnhang.MaxBytes)
             {
@@ -268,7 +276,7 @@ public sealed class ChatModul : IVereinModul
         }
 
         // Speichert auch den Logbucheintrag (gleicher DbContext).
-        return Results.Ok(await chat.SendenAsync(id, ich, text, ct, req.BootId, bootName, position, anhaenge));
+        return Results.Ok(await chat.SendenAsync(id, ich, text, ct, req.BootId, bootName, position, anhaenge, req.AufnahmeZeit));
     }
 
     /// <summary>
