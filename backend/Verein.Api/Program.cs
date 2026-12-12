@@ -127,6 +127,36 @@ if (!string.IsNullOrEmpty(basisPfad))
     });
 }
 
+// Sicherheits-Kopfzeilen: Seiten der App nur mit eigenen Skripten (CSP); Dateien und Daten der API zusätzlich in einer Sandbox,
+// damit ein geöffnetes Dokument nie als Teil der App läuft. nosniff überall: der Browser deutet kein Format um.
+app.Use((ctx, next) =>
+{
+    // Beim Eintritt bestimmen: bei Antworten ohne Inhalt (z. B. 401) ist der Pfad beim Senden schon wieder samt Basis gesetzt.
+    var api = ctx.Request.Path.StartsWithSegments("/api");
+    ctx.Response.OnStarting(() =>
+    {
+        var h = ctx.Response.Headers;
+        h.XContentTypeOptions = "nosniff";
+        h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
+        h["Cross-Origin-Resource-Policy"] = "same-origin";
+        if (api)
+        {
+            h.ContentSecurityPolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
+        }
+        else
+        {
+            h.XFrameOptions = "DENY";
+            h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                + "font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; "
+                + "object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        }
+
+        return Task.CompletedTask;
+    });
+    return next(ctx);
+});
+
 app.UseRouting();
 app.UseDefaultFiles();
 // index.html nie aus dem Cache (verweist auf die gehashten Bundles des aktuellen Builds), /assets dagegen lange.

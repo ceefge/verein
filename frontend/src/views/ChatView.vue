@@ -724,7 +724,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
             {{ positionText(position.breite, position.laenge) }}</a><span v-if="position" class="muted">±{{ position.genauigkeit }} m</span>
           <button type="button" class="umschalter" :class="{ an: dateien.length }" title="Fotos oder Dokumente anhängen" @click="dateiWahl?.click()">📎</button>
           <input ref="dateiWahl" type="file" multiple hidden
-            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.gpx,.kml,.kmz,.zip" @change="dateienGewaehlt" />
+            accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.csv,.gpx,.kml,.kmz,.zip" @change="dateienGewaehlt" />
           <span v-if="gewaehltesBoot" class="muted">→ auch privat ins Logbuch</span>
         </div>
         <div v-if="dateien.length" class="row small gewaehlt">

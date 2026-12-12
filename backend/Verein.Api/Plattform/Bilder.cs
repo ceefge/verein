@@ -191,6 +191,16 @@ public static class Bilder
             });
         }
 
+        // Neu kodieren: entfernt versteckte Inhalte und Metadaten (GPS), auch wenn der Browser das nicht getan hat.
+        var neu = Upload.Pruefen(daten, format, "Bild");
+        var neuVorschau = Upload.Pruefen(vorschau, Bild.Format(vorschau)!, "Vorschau");
+        if (neu.Daten is null || neuVorschau.Daten is null)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["daten"] = [neu.Fehler ?? neuVorschau.Fehler!] });
+        }
+
+        daten = neu.Daten;
+        vorschau = neuVorschau.Daten;
         var anzahl = await db.Bilder.CountAsync(b => b.ObjektTyp == typ && b.ObjektId == objektId, ct);
         if (anzahl >= Bild.MaxAnzahl(typ))
         {

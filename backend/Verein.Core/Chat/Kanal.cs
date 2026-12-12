@@ -113,7 +113,7 @@ public sealed class NachrichtAnhang
     public static bool Anzeigbar(string mime) => mime.StartsWith("image/", StringComparison.Ordinal) || mime == "application/pdf";
 
     /// <summary>
-    /// Format aus den ersten Bytes, bei Office-Dateien (ZIP bzw. altes OLE-Format) und Text zusätzlich aus der Endung;
+    /// Format aus den ersten Bytes, bei Office-Dateien (ZIP-basiert; alte Formate mit Makro-Risiko nicht) und Text zusätzlich aus der Endung;
     /// <c>null</c> = nicht erlaubt.
     /// </summary>
     public static string? Format(ReadOnlySpan<byte> b, string dateiname)
@@ -146,17 +146,6 @@ public sealed class NachrichtAnhang
                 ".odp" => "application/vnd.oasis.opendocument.presentation",
                 ".kmz" => "application/vnd.google-earth.kmz",
                 ".zip" => "application/zip",
-                _ => null,
-            };
-        }
-
-        if (b.Length > 8 && b[..8].SequenceEqual(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 }))
-        {
-            return endung switch
-            {
-                ".doc" => "application/msword",
-                ".xls" => "application/vnd.ms-excel",
-                ".ppt" => "application/vnd.ms-powerpoint",
                 _ => null,
             };
         }

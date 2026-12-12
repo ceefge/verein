@@ -524,6 +524,17 @@ public static class BootAkte
             return Results.ValidationProblem(Fehler("daten", $"Anhang: Foto (JPEG, PNG, WebP) oder PDF mit höchstens {BootAnhang.MaxBytes / 1_000_000} MB."));
         }
 
+        if (daten is not null)
+        {
+            var geprueft = Plattform.Upload.Pruefen(daten, mime!, (req.Dateiname ?? "Anhang").Trim());
+            if (geprueft.Daten is null)
+            {
+                return Results.ValidationProblem(Fehler("daten", geprueft.Fehler!));
+            }
+
+            daten = geprueft.Daten;
+        }
+
         if (text.Length > BootEreignis.MaxText || (text.Length == 0 && daten is null))
         {
             return Results.ValidationProblem(Fehler("text", $"Eintrag: Text (bis {BootEreignis.MaxText} Zeichen) oder ein Anhang."));

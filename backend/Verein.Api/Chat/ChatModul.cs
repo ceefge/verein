@@ -218,6 +218,15 @@ public sealed class ChatModul : IVereinModul
                 });
             }
 
+            // Bilder neu kodieren, PDF/Office/ZIP auf aktive Inhalte prüfen.
+            var geprueft = Plattform.Upload.Pruefen(daten, mime, name);
+            if (geprueft.Daten is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["anhaenge"] = [geprueft.Fehler!] });
+            }
+
+            daten = geprueft.Daten;
+
             anhaenge.Add(new NeuerAnhang(daten, mime, name.Length > 0 ? name : "Anhang"));
         }
 

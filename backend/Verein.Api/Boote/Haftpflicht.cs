@@ -143,6 +143,13 @@ public static class Haftpflicht
             });
         }
 
+        var geprueft = Plattform.Upload.Pruefen(daten, mime, (req.Dateiname ?? "Nachweis").Trim());
+        if (geprueft.Daten is null)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["daten"] = [geprueft.Fehler!] });
+        }
+
+        daten = geprueft.Daten;
         static string Kurz(string? s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t[..max] : t;
         var v = new BootVersicherung
         {
