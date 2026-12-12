@@ -25,6 +25,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<ModulEinstellung> ModulEinstellungen => Set<ModulEinstellung>();
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
+    public DbSet<MailEinstellung> MailEinstellungen => Set<MailEinstellung>();
     public DbSet<Kommentar> Kommentare => Set<Kommentar>();
     public DbSet<ProtokollEintrag> Protokoll => Set<ProtokollEintrag>();
     public DbSet<Anmeldesperre> Anmeldesperren => Set<Anmeldesperre>();
@@ -249,6 +250,16 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("protokoll_einstellungen", "platform");
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<MailEinstellung>(e =>
+        {
+            e.ToTable("mail_einstellungen", "platform");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Host).HasMaxLength(255);
+            e.Property(x => x.Benutzer).HasMaxLength(320);
+            e.Property(x => x.KennwortGeschuetzt).HasMaxLength(4000);
+            e.Property(x => x.Von).HasMaxLength(320);
+            e.Property(x => x.VonName).HasMaxLength(200);
         });
         b.Entity<TidePegel>(e =>
         {

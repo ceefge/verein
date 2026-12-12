@@ -27,10 +27,11 @@ public static class Postausgang
 
 /// <summary>
 /// Verschickt den Postausgang mit Rate-Limit (<see cref="MailOptions.JeMinute"/>) und Wiederholung mit Backoff. Ohne
-/// SMTP-Server schreibt er .eml-Dateien in die Ablage, damit der PoC ohne Mailserver vorführbar ist.
+/// SMTP-Server schreibt er .eml-Dateien in die Ablage, damit der PoC ohne Mailserver vorführbar ist. Die SMTP-Einstellungen
+/// liest er in jeder Runde neu (<see cref="MailEinstellungen.WirksamAsync"/>): Änderungen in der Verwaltung gelten ohne Neustart.
 /// </summary>
 public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOptions<AppOptions> options, IHostEnvironment env,
-    TimeProvider clock, ILogger<MailVersandDienst> log) : BackgroundService
+    GeheimnisSchutz schutz, TimeProvider clock, ILogger<MailVersandDienst> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -51,11 +52,11 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
 
     private async Task RundeAsync(CancellationToken ct)
     {
-        var o = options.Value.Mail;
-        // Je Runde (10 s) ein Sechstel des Minutenlimits.
-        var anzahl = Math.Max(1, o.JeMinute / 6);
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<VereinDbContext>();
+        var o = (await MailEinstellungen.WirksamAsync(db, options.Value.Mail, schutz, ct)).Optionen;
+        // Je Runde (10 s) ein Sechstel des Minutenlimits.
+        var anzahl = Math.Max(1, o.JeMinute / 6);
         var jetzt = clock.GetUtcNow();
         var mails = await db.MailAusgang.Include(m => m.Anhaenge)
             .Where(m => m.Status == MailStatus.Wartend && m.NaechsterVersuch <= jetzt)
@@ -65,16 +66,12 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
             return;
         }
 
-        using var client = Client(o);
+        using var client = SmtpVersand.Client(o, env.ContentRootPath);
         foreach (var m in mails)
         {
             try
             {
-                using var msg = new MailMessage(new MailAddress(o.Von, o.VonName), new MailAddress(m.An, m.AnName))
-                {
-                    Subject = m.Betreff, Body = m.Text, IsBodyHtml = false,
-                    BodyEncoding = System.Text.Encoding.UTF8, SubjectEncoding = System.Text.Encoding.UTF8,
-                };
+                using var msg = SmtpVersand.Nachricht(o, m.An, m.AnName, m.Betreff, m.Text);
                 foreach (var a in m.Anhaenge)
                 {
                     msg.Attachments.Add(new Attachment(new MemoryStream(a.Inhalt), a.Dateiname, a.MimeTyp));
@@ -98,11 +95,23 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
         await db.SaveChangesAsync(ct);
     }
 
-    private SmtpClient Client(MailOptions o)
+    [LoggerMessage(Level = LogLevel.Error, Message = "Mailversand fehlgeschlagen")]
+    private static partial void LogFehler(ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Mail an {An} fehlgeschlagen ({Versuch}): {Fehler}")]
+    private static partial void LogVersuch(ILogger logger, string an, int versuch, string fehler);
+}
+
+/// <summary>SMTP-Client und Nachricht für Postausgang und Testmail – beide verschicken auf demselben Weg.</summary>
+public static class SmtpVersand
+{
+    /// <summary>Ohne Host: .eml-Dateien in die Ablage (kein Versand); sonst SMTP mit optionalem STARTTLS und Anmeldung.</summary>
+    public static SmtpClient Client(MailOptions o, string contentRoot)
     {
+        ArgumentNullException.ThrowIfNull(o);
         if (string.IsNullOrWhiteSpace(o.Host))
         {
-            var ablage = Path.GetFullPath(Path.Combine(env.ContentRootPath, o.Ablage));
+            var ablage = Path.GetFullPath(Path.Combine(contentRoot, o.Ablage));
             Directory.CreateDirectory(ablage);
             return new SmtpClient { DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory, PickupDirectoryLocation = ablage };
         }
@@ -116,9 +125,13 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
         return client;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Mailversand fehlgeschlagen")]
-    private static partial void LogFehler(ILogger logger, Exception ex);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Mail an {An} fehlgeschlagen ({Versuch}): {Fehler}")]
-    private static partial void LogVersuch(ILogger logger, string an, int versuch, string fehler);
+    public static MailMessage Nachricht(MailOptions o, string an, string anName, string betreff, string text)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        return new MailMessage(new MailAddress(o.Von, o.VonName), new MailAddress(an, anName))
+        {
+            Subject = betreff, Body = text, IsBodyHtml = false,
+            BodyEncoding = System.Text.Encoding.UTF8, SubjectEncoding = System.Text.Encoding.UTF8,
+        };
+    }
 }

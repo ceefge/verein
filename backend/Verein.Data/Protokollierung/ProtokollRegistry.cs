@@ -51,7 +51,7 @@ public static class ProtokollRegistry
     /// <summary>Nur „neu gesetzt“, nie der Wert.</summary>
     public static readonly IReadOnlySet<string> Geheim = new HashSet<string>(StringComparer.Ordinal)
     {
-        "PasswordHash", "TokenHash",
+        "PasswordHash", "TokenHash", "KennwortGeschuetzt",
     };
 
     private static string T(DateTimeOffset z, TimeZoneInfo zone) =>
@@ -129,6 +129,7 @@ public static class ProtokollRegistry
         [typeof(Kanal)] = Typ<Kanal>((k, _, _) => k.Name),
         [typeof(Kommentar)] = Typ<Kommentar>((k, _, _) => $"Kommentar zu {k.Thema}"),
         [typeof(ProtokollEinstellung)] = Typ<ProtokollEinstellung>((_, _, _) => "Protokoll-Einstellungen"),
+        [typeof(MailEinstellung)] = Typ<MailEinstellung>((_, _, _) => "Mail-Versand (SMTP)"),
         [typeof(Bild)] = Typ<Bild>((b, n, _) => $"Bild: {(b.ObjektTyp == Bild.Mitglied ? n(typeof(Mitglied), b.ObjektId) : n(typeof(Boot), b.ObjektId))}"
                 + (b.Unterschrift.Length > 0 ? $" – {b.Unterschrift}" : ""),
             b => (b.ObjektTyp == Bild.Mitglied ? typeof(Mitglied) : typeof(Boot), b.ObjektId), null,
@@ -188,6 +189,8 @@ public static class ProtokollRegistry
         ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["PortraitZeigen"] = "Portrait in Liste und Chat zeigen", ["Unterschrift"] = "Bildunterschrift",
         ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor", ["SchliessmittelId"] = "Schlüssel/Chip", ["Nummer"] = "Nummer",
         ["Bezeichnung"] = "Bezeichnung",
+        ["KennwortGeschuetzt"] = "Kennwort", ["Host"] = "SMTP-Server", ["StartTls"] = "STARTTLS", ["Von"] = "Absender",
+        ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
         ["Reihenfolge"] = "Reihenfolge",
     };
 

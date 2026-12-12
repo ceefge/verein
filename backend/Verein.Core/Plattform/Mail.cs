@@ -58,3 +58,36 @@ public sealed class MailAnhang
 
     public required byte[] Inhalt { get; set; }
 }
+
+/// <summary>
+/// SMTP-Einstellungen aus der Verwaltung (eine Zeile). Gibt es sie, gilt sie vollständig vor den Werten aus Umgebung bzw.
+/// appsettings (<c>App:Mail</c>); ohne Zeile gelten diese. Das Kennwort liegt nur verschlüsselt (ASP.NET Data Protection) vor.
+/// </summary>
+public sealed class MailEinstellung
+{
+    public const int EinzigeId = 1;
+
+    public int Id { get; set; } = EinzigeId;
+
+    /// <summary>SMTP-Server; leer = kein Versand (die Mails bleiben im Postausgang bzw. landen in der Ablage).</summary>
+    public string Host { get; set; } = string.Empty;
+
+    public int Port { get; set; } = 587;
+
+    public bool StartTls { get; set; } = true;
+
+    public string Benutzer { get; set; } = string.Empty;
+
+    /// <summary>Kennwort, mit Data Protection verschlüsselt; leer = keins.</summary>
+    public string KennwortGeschuetzt { get; set; } = string.Empty;
+
+    public string Von { get; set; } = string.Empty;
+
+    public string VonName { get; set; } = string.Empty;
+
+    public int JeMinute { get; set; } = 60;
+
+    public Guid? GeaendertVon { get; set; }
+
+    public DateTimeOffset? GeaendertAm { get; set; }
+}

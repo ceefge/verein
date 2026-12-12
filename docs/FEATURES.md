@@ -42,7 +42,7 @@ Aufbau wie OnlineTraining:
 | Konten, Anmeldung, Token, Kennwort-Rücksetzung | `Auth/*` |
 | Rollen und Freigabe neuer Konten | `Auth/*`, `Admin/*` |
 | Nutzungsbedingungen mit Zustimmungspflicht | `Auth/TermsGate.cs` |
-| SMTP-Einstellungen in der Verwaltung (verschlüsselt) | `Platform/SmtpSettings.cs` |
+| SMTP-Einstellungen in der Verwaltung (verschlüsselt) – im PoC umgesetzt: Verwaltung → Mail-Versand, `Plattform/MailEinstellungen.cs` | `Platform/SmtpSettings.cs` |
 | Datenexport, Konto löschen, Löschfristen | `Platform/DataExportService.cs`, `AccountService.cs`, `RetentionService.cs` |
 | Einladungen | `Invitations/*` |
 | Vereinsdesign, PDF-Grundlayout | `Brand/*`, `Documents/*` |

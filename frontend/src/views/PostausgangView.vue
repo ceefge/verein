@@ -54,7 +54,8 @@ async function wiederholen(id: string) {
     <h1>Postausgang<SeitenKnoepfe /></h1>
     <p class="small muted">
       Jede Mail landet zuerst hier und wird dann mit Begrenzung (Mails je Minute) verschickt; Fehlversuche werden wiederholt.
-      Ist kein SMTP-Server eingerichtet (<code>App:Mail:Host</code>), legt der Server die Mails als .eml-Dateien ab.
+      Ist kein SMTP-Server eingerichtet (<RouterLink to="/verwaltung/mail">Verwaltung → Mail-Versand</RouterLink>), wird nichts verschickt:
+      der Server legt die Mails als .eml-Dateien ab bzw. sie bleiben hier wartend.
     </p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="seite" class="kennzahlen">

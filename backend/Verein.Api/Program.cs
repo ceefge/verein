@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -33,6 +34,16 @@ builder.Services.AddScoped<IProtokollKontext>(sp => sp.GetRequiredService<HttpPr
 builder.Services.AddScoped<ProtokollInterceptor>();
 builder.Services.AddDbContext<VereinDbContext>((sp, o) => o.UseNpgsql(connection).UseSnakeCaseNamingConvention()
     .AddInterceptors(sp.GetRequiredService<ProtokollInterceptor>()));
+// Geheimnisse aus der Verwaltung (SMTP-Kennwort, KI-Schlüssel) verschlüsselt speichern. Die Schlüssel müssen einen Neustart
+// überleben: im Container DataProtection__KeysPath=/keys (Volume dp_keys), sonst der Standardort des Benutzers.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Verein");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+
+builder.Services.AddSingleton<GeheimnisSchutz>();
+builder.Services.AddSingleton<ISmtpPruefung, SmtpPruefung>();
 builder.Services.AddScoped<SicherheitsHinweis>();
 builder.Services.AddScoped<Anmeldeschutz>();
 

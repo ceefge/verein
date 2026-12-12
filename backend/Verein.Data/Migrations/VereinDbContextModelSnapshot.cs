@@ -2604,6 +2604,68 @@ namespace Verein.Data.Migrations
                     b.ToTable("mail_ausgang", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.MailEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Benutzer")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("benutzer");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("host");
+
+                    b.Property<int>("JeMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("je_minute");
+
+                    b.Property<string>("KennwortGeschuetzt")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("kennwort_geschuetzt");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("port");
+
+                    b.Property<bool>("StartTls")
+                        .HasColumnType("boolean")
+                        .HasColumnName("start_tls");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("von");
+
+                    b.Property<string>("VonName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("von_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mail_einstellungen");
+
+                    b.ToTable("mail_einstellungen", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.ModulEinstellung", b =>
                 {
                     b.Property<string>("Key")

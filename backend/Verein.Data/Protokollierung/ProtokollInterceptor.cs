@@ -339,7 +339,7 @@ public sealed class ProtokollInterceptor(IProtokollKontext kontext) : SaveChange
         var anzeige = ProtokollRegistry.Feldname(feld);
         if (ProtokollRegistry.Geheim.Contains(feld))
         {
-            return new FeldAenderung(anzeige, null, art == ProtokollArt.Geloescht ? null : "(neu gesetzt)");
+            return new FeldAenderung(anzeige, null, art == ProtokollArt.Geloescht ? null : neu is string { Length: 0 } ? "(entfernt)" : "(neu gesetzt)");
         }
 
         if (feld.Contains("Iban", StringComparison.OrdinalIgnoreCase))

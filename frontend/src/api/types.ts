@@ -990,6 +990,45 @@ export interface MailDetail {
   anhaenge: { id: string; dateiname: string; groesse: number }[];
 }
 
+export interface MailWerte {
+  host: string;
+  port: number;
+  startTls: boolean;
+  benutzer: string;
+  kennwortGesetzt: boolean;
+  von: string;
+  vonName: string;
+  jeMinute: number;
+}
+
+/** SMTP-Einstellungen: „Verwaltung“ (gespeichert, gilt vor) oder „Konfiguration“ (Umgebung/appsettings). Das Kennwort kommt nie zurück. */
+export interface MailEinstellungen {
+  quelle: 'Verwaltung' | 'Konfiguration';
+  wirksam: MailWerte;
+  konfiguration: MailWerte;
+  kennwortUnlesbar: boolean;
+  ablage: string;
+  geaendertVon: string | null;
+  geaendertAm: string | null;
+}
+
+export interface MailEinstellungenEingabe {
+  host: string;
+  port: number;
+  startTls: boolean;
+  benutzer: string;
+  kennwort: string;
+  kennwortLoeschen: boolean;
+  von: string;
+  vonName: string;
+  jeMinute: number;
+}
+
+export interface TestErgebnis {
+  ok: boolean;
+  meldung: string;
+}
+
 export interface MailSeite {
   gesamt: number;
   seite: number;

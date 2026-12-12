@@ -14,7 +14,7 @@ import type {
   Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootDetail, BootEingabe, BootHaftpflicht, HaftpflichtZeile, BootHistorieZeile, BootsmannRolle, SchadenStatus, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
-  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite,
+  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite, MailEinstellungen, MailEinstellungenEingabe, TestErgebnis,
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
@@ -347,6 +347,11 @@ export const api = {
   mail: (id: string) => json<MailDetail>('GET', `/api/verwaltung/mails/${id}`),
   mailAnhang: (id: string, anhangId: string) => blob(`/api/verwaltung/mails/${id}/anhaenge/${anhangId}`),
   mailWiederholen: (id: string) => json<void>('POST', `/api/verwaltung/mails/${id}/wiederholen`),
+  mailEinstellungen: () => json<MailEinstellungen>('GET', '/api/verwaltung/mail-einstellungen'),
+  mailEinstellungenSpeichern: (e: MailEinstellungenEingabe) => json<MailEinstellungen>('PUT', '/api/verwaltung/mail-einstellungen', e),
+  mailEinstellungenZuruecksetzen: () => json<MailEinstellungen>('DELETE', '/api/verwaltung/mail-einstellungen'),
+  mailVerbindungTesten: (e: MailEinstellungenEingabe) => json<TestErgebnis>('POST', '/api/verwaltung/mail-einstellungen/test', e),
+  mailTestmail: (e: MailEinstellungenEingabe) => json<TestErgebnis>('POST', '/api/verwaltung/mail-einstellungen/testmail', e),
 
   // Rechnungen
   rechnungen: (p: { art?: RechnungArt; status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),

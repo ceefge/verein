@@ -22,8 +22,12 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
 - **Rechnungen:** Entwürfe je Mitglied aus offenen Forderungen, Prüfung mit PDF-Vorschau („geprüft & weiter“),
   Massenversand in Paketen: lückenlose Nummer je Jahr erst beim Versand, Inhalt und PDF werden eingefroren; Mail mit
   PDF über den Postausgang, ohne Mailadresse Sammeldruck für die Post. Mitglieder sehen ihre Rechnungen im Profil.
-- **Mail:** Postausgang mit Rate-Limit und Wiederholung (Architektur 4.4). Ohne SMTP (`App:Mail:Host`) landen Mails als
-  .eml in `backend/Verein.Api/mail-ablage/`. Chat-Benachrichtigung je Profil: keine, sofort (gebündelt nach 5 Minuten)
+- **Mail:** Postausgang mit Rate-Limit und Wiederholung (Architektur 4.4). SMTP-Server, Absender und Zugangsdaten unter
+  **Verwaltung → Mail-Versand** (Recht `system.mail`): gespeicherte Werte gelten vor der Konfiguration (`App:Mail`, im Container
+  `SMTP_*`), das Kennwort liegt mit ASP.NET Data Protection verschlüsselt in der DB (Schlüssel unter `/keys`) und wird nie
+  angezeigt; der Versanddienst liest die Einstellungen in jeder Runde neu (kein Neustart). „Verbindung testen“ (nur
+  EHLO/STARTTLS/AUTH) und „Testmail an mich“ sind ausdrückliche Admin-Aktionen. Ohne SMTP-Server landen Mails als
+  .eml in `backend/Verein.Api/mail-ablage/` bzw. bleiben im Postausgang. Chat-Benachrichtigung je Profil: keine, sofort (gebündelt nach 5 Minuten)
   oder täglich zur gewählten Uhrzeit.
 - **Termine:** Kalender (FullCalendar, Monat/Woche/Liste, auf dem Handy Liste zuerst), Sichtbarkeit für alle oder
   eine Gruppe, wöchentliche Serien (in Vereinszeit, über die Zeitumstellung hinweg), Anmeldung mit Teilnehmerlimit,
@@ -71,7 +75,7 @@ cd frontend && npm run typecheck
 
 Die App kann unter einem Unterpfad laufen: Frontend mit `VEREIN_BASIS=/verein/` bauen (Docker-Build-Argument), Backend mit
 `App__BasisPfad=/verein`. `docker-compose.production.yml` setzt beides, hängt den Container `verein-app` ins Netz von Quescall
-und braucht nur `POSTGRES_PASSWORD` (optional SMTP). Den Caddy-Eintrag zeigt `deploy/Caddyfile.verein`.
+und braucht nur `POSTGRES_PASSWORD` (optional SMTP – oder später unter Verwaltung → Mail-Versand). Den Caddy-Eintrag zeigt `deploy/Caddyfile.verein`.
 
 Ausliefern: Der Server bekommt die Quellen per `git archive` (ohne `.git`). Die Änderungshistorie (Hilfe → Änderungshistorie)
 vorher mit `tools/changelog.sh` erzeugen und ins Archiv legen:

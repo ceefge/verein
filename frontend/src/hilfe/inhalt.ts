@@ -394,7 +394,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'verwaltung-ueberblick', titel: 'Was gibt es unter Verwaltung?', stichworte: ['einstellungen', 'admin'],
         text: [
-          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module und Postausgang. Welche Einträge du siehst, hängt von deinen Rechten ab.',
+          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module, Postausgang und Mail-Versand. Welche Einträge du siehst, hängt von deinen Rechten ab.',
         ],
       },
     ],
@@ -474,6 +474,23 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Der Postausgang zeigt alle Mails der Vereinsverwaltung (Rechnungen, Chat-Benachrichtigungen) mit Status „wartet“, „gesendet“ oder „Fehler“. Fehlgeschlagene Mails werden automatisch mehrfach erneut versucht.',
           'Ein Klick zeigt Text und Anhänge; „Erneut senden“ stößt den Versand sofort wieder an.',
+          'Verschickt wird nur, wenn ein SMTP-Server eingerichtet ist (Verwaltung → Mail-Versand). Ohne Server bleiben die Mails im Postausgang bzw. werden als Datei abgelegt – niemand bekommt sie.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mailversand',
+    titel: 'Mail-Versand',
+    artikel: [
+      {
+        id: 'mailversand-einstellungen', titel: 'SMTP-Server, Absender und Kennwort', stichworte: ['smtp', 'mail', 'e-mail', 'server', 'kennwort', 'passwort', 'starttls', 'absender', 'port', 'testmail', 'verbindung testen'],
+        text: [
+          'Unter Verwaltung → Mail-Versand trägst du ein, über welchen Mailserver (SMTP) die Vereinsverwaltung verschickt: Server, Port (meist 587), STARTTLS, Benutzer, Kennwort, Absenderadresse und -name sowie die Höchstzahl an Mails je Minute. Dafür brauchst du das Recht „Postausgang“.',
+          'Oben steht, welche Einstellungen gelten: „der Server-Konfiguration“ (Vorgaben beim Einrichten des Servers) oder „der Verwaltung“. Sobald du hier speicherst, gelten deine Werte vollständig – ohne Neustart, der Postausgang nimmt sie bei der nächsten Runde (spätestens nach 10 Sekunden). „Auf Server-Konfiguration zurücksetzen“ verwirft die gespeicherten Werte wieder.',
+          'Das Kennwort wird verschlüsselt gespeichert und nie angezeigt – du siehst nur „Kennwort gesetzt: ja/nein“. Bleibt das Feld beim Speichern leer, bleibt das bisherige Kennwort (beim ersten Speichern wird ein in der Server-Konfiguration hinterlegtes übernommen). „Kennwort löschen“ entfernt es ausdrücklich. Jede Änderung steht im Protokoll, das Kennwort dort nur als „neu gesetzt“.',
+          '„Verbindung testen“ meldet sich nur am Server an (Verbindung, STARTTLS, Anmeldung) und verschickt nichts. „Testmail an mich“ schickt eine Mail an die Adresse deines Kontos. Beide verwenden die Werte im Formular, auch wenn du noch nicht gespeichert hast. Port 465 (SSL ab Verbindungsbeginn) wird nicht unterstützt – nimm 587 mit STARTTLS.',
+          'Ist kein Server eingetragen, wird nichts verschickt: Mails bleiben im Postausgang (bzw. werden als Datei abgelegt).',
         ],
       },
     ],
