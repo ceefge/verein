@@ -1,7 +1,6 @@
-using System.Globalization;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Tables;
+using static Verein.Api.Dokumente.Pdf;
 
 namespace Verein.Api.Dokumente;
 
@@ -11,10 +10,6 @@ namespace Verein.Api.Dokumente;
 /// </summary>
 public static class StundenzettelPdf
 {
-    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
-    private const string Navy = "#012A3F";
-    private const string Accent = "#A42327";
-
     public sealed record Zeile(int Mitgliedsnummer, string Name, DateOnly Datum, decimal Stunden, string Taetigkeit, bool Bestaetigt);
 
     public sealed record Zettel(DateOnly Datum, string Bezeichnung, string? Termin, string Bemerkung, string? ErfasstVon, IReadOnlyList<Zeile> Zeilen);
@@ -25,73 +20,50 @@ public static class StundenzettelPdf
 
     /// <param name="titel">Überschrift, z. B. „Stundenzettel 2026“ oder die Bezeichnung eines einzelnen Zettels.</param>
     /// <param name="jahresliste">Liste mehrerer Zettel (je Zettel eine Überschrift, am Ende die Stunden je Mitglied) statt eines einzelnen Zettels.</param>
-    public static byte[] Erzeugen(string titel, IReadOnlyList<Zettel> zettel, bool jahresliste, DateOnly stand, VereinsDaten verein) =>
-        Document.Create(doc => doc.Page(page =>
-        {
-            page.Size(PageSizes.A4);
-            page.Margin(14, Unit.Millimetre);
-            page.DefaultTextStyle(t => t.FontSize(9).FontColor("#1d2733"));
-            var zeilen = zettel.Sum(z => z.Zeilen.Count);
-            var stunden = zettel.Sum(z => z.Zeilen.Sum(x => x.Stunden));
-            page.Header().PaddingBottom(6).BorderBottom(1.5f).BorderColor(Accent).Row(row =>
-            {
-                if (RechnungPdf.Stander.Value is { } bild)
-                {
-                    row.ConstantItem(34).PaddingRight(8).Image(bild).FitArea();
-                }
-
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text($"{titel} – {verein.Name}").FontSize(14).Bold().FontColor(Navy);
-                    c.Item().Text($"Stand {Tag(stand)} · {(jahresliste ? $"{zettel.Count} Zettel · " : "")}{zeilen} Einträge · {Std(stunden)} Stunden")
-                        .FontColor(Colors.Grey.Darken1);
-                });
-            });
-            page.Content().PaddingTop(8).Column(col =>
-            {
-                if (zettel.Count == 0)
-                {
-                    col.Item().Text("Keine Stundenzettel.").FontColor(Colors.Grey.Darken1);
-                }
-
-                foreach (var z in zettel)
-                {
-                    col.Item().PaddingBottom(12).EnsureSpace(110).Element(e => Abschnitt(e, z, jahresliste));
-                }
-
-                if (jahresliste && zettel.Count > 0)
-                {
-                    col.Item().PageBreak();
-                    col.Item().Element(e => JeMitglied(e, zettel));
-                }
-            });
-            page.Footer().AlignRight().Text(t =>
-            {
-                t.DefaultTextStyle(s => s.FontSize(8).FontColor(Colors.Grey.Darken1));
-                t.Span("Nur für den internen Gebrauch · Seite ");
-                t.CurrentPageNumber();
-                t.Span(" von ");
-                t.TotalPages();
-            });
-        })).GeneratePdf();
-
-    private static IContainer Kopf(IContainer c) => c.BorderBottom(1).BorderColor(Navy).PaddingVertical(3).PaddingRight(4);
-
-    private static IContainer Zelle(IContainer c) => c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(2.5f).PaddingRight(4);
-
-    private static void Abschnitt(IContainer container, Zettel z, bool mitTitel) => container.Column(c =>
+    public static byte[] Erzeugen(string titel, IReadOnlyList<Zettel> zettel, bool jahresliste, DateOnly stand, VereinsDaten verein)
     {
+        var doc = Dokument(9);
+        var s = Pdf.Abschnitt(doc, quer: false, 14, kopfHoehe: 46);
+        var zeilen = zettel.Sum(z => z.Zeilen.Count);
+        var stunden = zettel.Sum(z => z.Zeilen.Sum(x => x.Stunden));
+        Kopf(s, $"{titel} – {verein.Name}", $"Stand {Tag(stand)} · {(jahresliste ? $"{zettel.Count} Zettel · " : "")}{zeilen} Einträge · {Std(stunden)} Stunden");
+        FussSeiten(s, "Nur für den internen Gebrauch · ");
+
+        if (zettel.Count == 0)
+        {
+            Absatz(s, "Keine Stundenzettel.", farbe: GrauDunkel);
+        }
+
+        var erster = true;
+        foreach (var z in zettel)
+        {
+            Abschnitt(s, z, jahresliste, erster ? 0 : 12);
+            erster = false;
+        }
+
+        if (jahresliste && zettel.Count > 0)
+        {
+            s.AddPageBreak();
+            JeMitglied(s, zettel);
+        }
+
+        return Rendern(doc);
+    }
+
+    private static void Abschnitt(Section s, Zettel z, bool mitTitel, double abstand)
+    {
+        var breite = Breite(s);
+        Paragraph? letzter = null;
         if (mitTitel)
         {
-            c.Item().Row(r =>
-            {
-                r.RelativeItem().Text(t =>
-                {
-                    t.Span($"{Tag(z.Datum)}  ").SemiBold().FontColor(Navy);
-                    t.Span(z.Bezeichnung).SemiBold().FontColor(Navy);
-                });
-                r.ConstantItem(110).AlignRight().Text($"{z.Zeilen.Count} Einträge · {Std(z.Zeilen.Sum(x => x.Stunden))} Std.").SemiBold();
-            });
+            var p = s.AddParagraph();
+            p.Format.SpaceBefore = abstand;
+            p.Format.KeepWithNext = true;
+            p.Format.TabStops.AddTabStop(Unit.FromPoint(breite), TabAlignment.Right);
+            Lauf(p, $"{Tag(z.Datum)}  {z.Bezeichnung}", farbe: Navy, halbfett: true);
+            p.AddTab();
+            Lauf(p, $"{z.Zeilen.Count} Einträge · {Std(z.Zeilen.Sum(x => x.Stunden))} Std.", halbfett: true);
+            letzter = p;
         }
 
         var info = new List<string>();
@@ -117,92 +89,74 @@ public static class StundenzettelPdf
 
         if (info.Count > 0)
         {
-            c.Item().Text(string.Join(" · ", info)).FontSize(8.5f).FontColor(Colors.Grey.Darken1);
+            var p = Absatz(s, string.Join(" · ", info), 8.5, GrauDunkel, abstandOben: letzter is null ? abstand : 0);
+            p.Format.KeepWithNext = true;
         }
 
+        Abstand(s, 3);
         var abweichendesDatum = z.Zeilen.Any(x => x.Datum != z.Datum);
-        c.Item().PaddingTop(3).Table(t =>
+        var spalten = new List<double> { 22, 44, -2.2, -3 };
+        if (abweichendesDatum)
         {
-            t.ColumnsDefinition(d =>
-            {
-                d.ConstantColumn(22);
-                d.ConstantColumn(44);
-                d.RelativeColumn(2.2f);
-                d.RelativeColumn(3);
-                if (abweichendesDatum)
-                {
-                    d.ConstantColumn(58);
-                }
+            spalten.Add(58);
+        }
 
-                d.ConstantColumn(46);
-            });
-            t.Header(h =>
-            {
-                h.Cell().Element(Kopf).Text("#").SemiBold();
-                h.Cell().Element(Kopf).Text("Nr.").SemiBold();
-                h.Cell().Element(Kopf).Text("Mitglied").SemiBold();
-                h.Cell().Element(Kopf).Text("Tätigkeit").SemiBold();
-                if (abweichendesDatum)
-                {
-                    h.Cell().Element(Kopf).Text("Datum").SemiBold();
-                }
+        spalten.Add(46);
+        var t = Tabelle(s, breite, [.. spalten]);
+        var kopf = new List<string> { "#", "Nr.", "Mitglied", "Tätigkeit" };
+        if (abweichendesDatum)
+        {
+            kopf.Add("Datum");
+        }
 
-                h.Cell().Element(Kopf).AlignRight().Text("Stunden").SemiBold();
-            });
-            foreach (var (x, i) in z.Zeilen.Select((x, i) => (x, i)))
+        kopf.Add("Stunden");
+        KopfZeile(t, kopf, abstand: 3, rechtsbuendig: new HashSet<int> { kopf.Count - 1 }).KeepWith = Math.Min(3, z.Zeilen.Count);
+        foreach (var (x, i) in z.Zeilen.Select((x, i) => (x, i)))
+        {
+            var r = Zeile(t, 2.5);
+            var c = 0;
+            Absatz(r.Cells[c++], (i + 1).ToString(De), farbe: GrauDunkel);
+            Absatz(r.Cells[c++], x.Mitgliedsnummer.ToString(De));
+            Absatz(r.Cells[c++], x.Bestaetigt ? x.Name : $"{x.Name} (nicht bestätigt)");
+            Absatz(r.Cells[c++], x.Taetigkeit == z.Bezeichnung ? "" : x.Taetigkeit);
+            if (abweichendesDatum)
             {
-                t.Cell().Element(Zelle).Text((i + 1).ToString(De)).FontColor(Colors.Grey.Darken1);
-                t.Cell().Element(Zelle).Text(x.Mitgliedsnummer.ToString(De));
-                t.Cell().Element(Zelle).Text(x.Bestaetigt ? x.Name : $"{x.Name} (nicht bestätigt)");
-                t.Cell().Element(Zelle).Text(x.Taetigkeit == z.Bezeichnung ? "" : x.Taetigkeit);
-                if (abweichendesDatum)
-                {
-                    t.Cell().Element(Zelle).Text(x.Datum == z.Datum ? "" : Tag(x.Datum));
-                }
-
-                t.Cell().Element(Zelle).AlignRight().Text(Std(x.Stunden));
+                Absatz(r.Cells[c++], x.Datum == z.Datum ? "" : Tag(x.Datum));
             }
-        });
+
+            Absatz(r.Cells[c], Std(x.Stunden), ausrichtung: ParagraphAlignment.Right);
+        }
+
         if (!mitTitel)
         {
-            c.Item().AlignRight().PaddingTop(3).Text($"Summe {Std(z.Zeilen.Sum(x => x.Stunden))} Std.").Bold();
+            Absatz(s, $"Summe {Std(z.Zeilen.Sum(x => x.Stunden))} Std.", fett: true, abstandOben: 3, ausrichtung: ParagraphAlignment.Right);
         }
-    });
+    }
 
-    private static void JeMitglied(IContainer container, IReadOnlyList<Zettel> zettel) => container.Column(c =>
+    private static void JeMitglied(Section s, IReadOnlyList<Zettel> zettel)
     {
         var vergleich = StringComparer.Create(De, true);
         var je = zettel.SelectMany(z => z.Zeilen).GroupBy(x => (x.Mitgliedsnummer, x.Name))
             .Select(g => (g.Key.Mitgliedsnummer, g.Key.Name, Anzahl: g.Count(), Stunden: g.Sum(x => x.Stunden)))
             .OrderBy(x => x.Name, vergleich).ToList();
-        c.Item().Text($"Stunden je Mitglied ({je.Count} Mitglieder)").FontSize(12).Bold().FontColor(Navy);
-        c.Item().Text("Summe aller Einträge auf den Stundenzetteln oben (ohne online eingereichte Stunden).").FontSize(8.5f).FontColor(Colors.Grey.Darken1);
-        c.Item().PaddingTop(4).Table(t =>
+        Absatz(s, $"Stunden je Mitglied ({je.Count} Mitglieder)", 12, Navy, fett: true);
+        Absatz(s, "Summe aller Einträge auf den Stundenzetteln oben (ohne online eingereichte Stunden).", 8.5, GrauDunkel);
+        Abstand(s, 4);
+        var t = Tabelle(s, Breite(s), 44, -1, 60, 60);
+        KopfZeile(t, ["Nr.", "Mitglied", "Einträge", "Stunden"], abstand: 3, rechtsbuendig: new HashSet<int> { 2, 3 });
+        foreach (var x in je)
         {
-            t.ColumnsDefinition(d =>
-            {
-                d.ConstantColumn(44);
-                d.RelativeColumn();
-                d.ConstantColumn(60);
-                d.ConstantColumn(60);
-            });
-            t.Header(h =>
-            {
-                h.Cell().Element(Kopf).Text("Nr.").SemiBold();
-                h.Cell().Element(Kopf).Text("Mitglied").SemiBold();
-                h.Cell().Element(Kopf).AlignRight().Text("Einträge").SemiBold();
-                h.Cell().Element(Kopf).AlignRight().Text("Stunden").SemiBold();
-            });
-            foreach (var x in je)
-            {
-                t.Cell().Element(Zelle).Text(x.Mitgliedsnummer.ToString(De));
-                t.Cell().Element(Zelle).Text(x.Name);
-                t.Cell().Element(Zelle).AlignRight().Text(x.Anzahl.ToString(De));
-                t.Cell().Element(Zelle).AlignRight().Text(Std(x.Stunden));
-            }
+            var r = Zeile(t, 2.5);
+            Absatz(r.Cells[0], x.Mitgliedsnummer.ToString(De));
+            Absatz(r.Cells[1], x.Name);
+            Absatz(r.Cells[2], x.Anzahl.ToString(De), ausrichtung: ParagraphAlignment.Right);
+            Absatz(r.Cells[3], Std(x.Stunden), ausrichtung: ParagraphAlignment.Right);
+        }
 
-            t.Cell().ColumnSpan(3).PaddingTop(4).Text("Summe").Bold();
-            t.Cell().PaddingTop(4).AlignRight().Text(Std(je.Sum(x => x.Stunden))).Bold();
-        });
-    });
+        var summe = t.AddRow();
+        summe.TopPadding = 4;
+        summe.Cells[0].MergeRight = 2;
+        Absatz(summe.Cells[0], "Summe", fett: true);
+        Absatz(summe.Cells[3], Std(je.Sum(x => x.Stunden)), fett: true, ausrichtung: ParagraphAlignment.Right);
+    }
 }

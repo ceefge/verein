@@ -5,7 +5,7 @@ using AngleSharp.Html.Parser;
 namespace Verein.Api.Dokumente;
 
 /// <summary>
-/// Zerlegt das (serverseitig bereinigte) HTML einer Bootsbeschreibung in einfache Blöcke für QuestPDF: Überschriften, Absätze,
+/// Zerlegt das (serverseitig bereinigte) HTML einer Bootsbeschreibung in einfache Blöcke für das PDF (MigraDoc): Überschriften, Absätze,
 /// Listenpunkte, Zitate, Bilder, Linien – mit fett/kursiv/unterstrichen/durchgestrichen und Links.
 /// </summary>
 public static class HtmlBloecke

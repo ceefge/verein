@@ -73,7 +73,7 @@ flowchart LR
 | Datenexport, Konto löschen, Löschfristen | `Platform/*Service.cs` | `Platform.Web` mit Erweiterungspunkten |
 | Einladungen | `Invitations/*` | `Platform.Web` |
 | Rate-Limit, Forwarded Headers, Health | `Program.cs` | `Platform.Web` (`AddPlatform()`, `UsePlatform()`) |
-| Vereinsdesign, PDF-Grundlayout (QuestPDF) | `Brand/*`, `Documents/*` | `Platform.Documents` |
+| Vereinsdesign, PDF-Grundlayout (PDFsharp/MigraDoc) | `Brand/*`, `Documents/*` | `Platform.Documents` |
 | Frontend: API-Client mit Sitzung, Anmeldung, Profil, Rechtstexte, Admin-Grundseiten | `frontend/src/api`, Views | npm-Paket `@verein/platform-web` |
 
 **Nicht** in den Kern: alles Fachliche (Kurse, Simulator, Mitglieder, Hafen …).

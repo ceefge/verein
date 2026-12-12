@@ -1,109 +1,79 @@
-using System.Globalization;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
+using MigraDoc.DocumentObjectModel;
 using Verein.Core.Finanzen;
+using static Verein.Api.Dokumente.Pdf;
 
 namespace Verein.Api.Dokumente;
 
 /// <summary>Zahlungserinnerung bzw. Mahnung auf dem Briefbogen des Vereins (wie die Rechnung), im Vorschlag mit Wasserzeichen.</summary>
 public static class MahnungPdf
 {
-    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
-    private const string Navy = "#012A3F";
-    private const string Accent = "#A42327";
+    public static byte[] Erzeugen(MahnInhalt m, bool entwurf, VereinsDaten verein)
+    {
+        var doc = Dokument(10, Schwarz);
+        Seite(doc, m, entwurf, verein);
+        return Rendern(doc);
+    }
 
-    public static byte[] Erzeugen(MahnInhalt m, bool entwurf, VereinsDaten verein) =>
-        Document.Create(doc => Seite(doc, m, entwurf, verein)).GeneratePdf();
-
-    public static byte[] Sammeldruck(IEnumerable<MahnInhalt> mahnungen, VereinsDaten verein) =>
-        Document.Create(doc =>
+    public static byte[] Sammeldruck(IEnumerable<MahnInhalt> mahnungen, VereinsDaten verein)
+    {
+        var doc = Dokument(10, Schwarz);
+        foreach (var m in mahnungen)
         {
-            foreach (var m in mahnungen)
-            {
-                Seite(doc, m, false, verein);
-            }
-        }).GeneratePdf();
+            Seite(doc, m, false, verein);
+        }
+
+        if (doc.Sections.Count == 0)
+        {
+            doc.AddSection();
+        }
+
+        return Rendern(doc);
+    }
 
     private static string Euro(decimal b) => RechnungPdf.Euro(b);
 
     private static string Tag(DateOnly d) => RechnungPdf.Tag(d);
 
-    private static void Seite(IDocumentContainer doc, MahnInhalt m, bool entwurf, VereinsDaten verein)
+    private static void Seite(Document doc, MahnInhalt m, bool entwurf, VereinsDaten verein)
     {
         RechnungPdf.Brief(doc, verein, entwurf, m.Name, m.Strasse, m.PlzOrt,
             [("Datum", Tag(m.Datum)), ("Mitgliedsnummer", m.Mitgliedsnummer.ToString(De)), ("Zahlbar bis", Tag(m.Frist))],
-            col =>
+            s =>
             {
-                col.Item().PaddingTop(6).Text(m.Titel).FontSize(16).Bold().FontColor(m.Stufe >= 2 ? Accent : Navy);
-                col.Item().PaddingTop(4).Text($"Hallo {m.Name},");
-                col.Item().Text(m.Text ?? MahnOptions.StandardText(m.Stufe));
+                Absatz(s, m.Titel, 16, m.Stufe >= 2 ? Accent : Navy, fett: true, abstandOben: 10);
+                Absatz(s, $"Hallo {m.Name},", abstandOben: 8);
+                Absatz(s, m.Text ?? MahnOptions.StandardText(m.Stufe), abstandOben: 4);
 
-                col.Item().PaddingTop(8).Table(t =>
+                Abstand(s, 12);
+                var t = Tabelle(s, Breite(s), 78, -1, 62, 62, 62, 62);
+                KopfZeile(t, ["Rechnung", "Bezeichnung", "fällig seit", "Betrag", "bezahlt", "offen"], rechtsbuendig: new HashSet<int> { 2, 3, 4, 5 },
+                    rechts: 0);
+                foreach (var p in m.Positionen)
                 {
-                    t.ColumnsDefinition(c =>
-                    {
-                        c.ConstantColumn(78);
-                        c.RelativeColumn();
-                        c.ConstantColumn(62);
-                        c.ConstantColumn(62);
-                        c.ConstantColumn(62);
-                        c.ConstantColumn(62);
-                    });
-                    static IContainer Kopf(IContainer c) => c.BorderBottom(1).BorderColor(Navy).PaddingVertical(4);
-                    static IContainer Zelle(IContainer c) => c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(4);
-                    t.Header(h =>
-                    {
-                        h.Cell().Element(Kopf).Text("Rechnung").SemiBold();
-                        h.Cell().Element(Kopf).Text("Bezeichnung").SemiBold();
-                        h.Cell().Element(Kopf).AlignRight().Text("fällig seit").SemiBold();
-                        h.Cell().Element(Kopf).AlignRight().Text("Betrag").SemiBold();
-                        h.Cell().Element(Kopf).AlignRight().Text("bezahlt").SemiBold();
-                        h.Cell().Element(Kopf).AlignRight().Text("offen").SemiBold();
-                    });
-                    foreach (var p in m.Positionen)
-                    {
-                        t.Cell().Element(Zelle).Text(p.Rechnung is null ? "" : $"{p.Rechnung}\n{(p.Rechnungsdatum is { } d ? Tag(d) : "")}").FontSize(8.5f);
-                        t.Cell().Element(Zelle).Text(p.Zweck);
-                        t.Cell().Element(Zelle).AlignRight().Text(Tag(p.Faellig));
-                        t.Cell().Element(Zelle).AlignRight().Text(Euro(p.Betrag));
-                        t.Cell().Element(Zelle).AlignRight().Text(p.Bezahlt > 0 ? Euro(p.Bezahlt) : "");
-                        t.Cell().Element(Zelle).AlignRight().Text(Euro(p.Betrag - p.Bezahlt));
-                    }
-                });
+                    var z = Zeile(t, 4, 0);
+                    Absatz(z.Cells[0], p.Rechnung is null ? "" : $"{p.Rechnung}\n{(p.Rechnungsdatum is { } d ? Tag(d) : "")}", 8.5);
+                    Absatz(z.Cells[1], p.Zweck).Format.RightIndent = 4;
+                    Absatz(z.Cells[2], Tag(p.Faellig), ausrichtung: ParagraphAlignment.Right);
+                    Absatz(z.Cells[3], Euro(p.Betrag), ausrichtung: ParagraphAlignment.Right);
+                    Absatz(z.Cells[4], p.Bezahlt > 0 ? Euro(p.Bezahlt) : "", ausrichtung: ParagraphAlignment.Right);
+                    Absatz(z.Cells[5], Euro(p.Betrag - p.Bezahlt), ausrichtung: ParagraphAlignment.Right);
+                }
 
-                col.Item().AlignRight().Width(230).PaddingTop(6).Column(s =>
+                var summen = new List<(string, decimal, bool)> { ("offene Posten", m.Offen, false) };
+                if (m.Gebuehr > 0)
                 {
-                    void Summe(string name, decimal wert, bool fett = false) => s.Item().Row(z =>
-                    {
-                        var n = z.RelativeItem().Text(name);
-                        var w = z.ConstantItem(90).AlignRight().Text(Euro(wert));
-                        if (fett)
-                        {
-                            n.Bold();
-                            w.Bold();
-                        }
-                    });
+                    summen.Add(("Mahngebühr", m.Gebuehr, false));
+                }
 
-                    Summe("offene Posten", m.Offen);
-                    if (m.Gebuehr > 0)
-                    {
-                        Summe("Mahngebühr", m.Gebuehr);
-                    }
+                summen.Add(("Zu zahlen", m.Summe, true));
+                RechnungPdf.Summen(s, summen);
 
-                    s.Item().PaddingVertical(2).LineHorizontal(1).LineColor(Navy);
-                    Summe("Zu zahlen", m.Summe, fett: true);
-                });
-
-                col.Item().PaddingTop(10).Text($"Bitte überweise {Euro(m.Summe)} bis zum {Tag(m.Frist)} auf das unten genannte Vereinskonto. "
-                    + $"Verwendungszweck: {string.Join(", ", m.Positionen.Select(p => p.Rechnung).OfType<string>().Distinct().Append($"Mitglied {m.Mitgliedsnummer}"))}.");
-                col.Item().Text("Hast du inzwischen bezahlt, betrachte dieses Schreiben bitte als gegenstandslos. Bei Fragen oder wenn es gerade "
-                    + "schwierig ist, melde dich gern – wir finden eine Lösung.").FontColor(Colors.Grey.Darken1);
-                col.Item().PaddingTop(6).Background(Colors.Grey.Lighten4).Padding(8).Column(b =>
-                {
-                    b.Item().Text("Bankverbindung").SemiBold().FontColor(Navy);
-                    b.Item().Text($"IBAN {verein.Iban} · BIC {verein.Bic} · {verein.Bank}");
-                });
+                Absatz(s, $"Bitte überweise {Euro(m.Summe)} bis zum {Tag(m.Frist)} auf das unten genannte Vereinskonto. "
+                    + $"Verwendungszweck: {string.Join(", ", m.Positionen.Select(p => p.Rechnung).OfType<string>().Distinct().Append($"Mitglied {m.Mitgliedsnummer}"))}.",
+                    abstandOben: 14);
+                Absatz(s, "Hast du inzwischen bezahlt, betrachte dieses Schreiben bitte als gegenstandslos. Bei Fragen oder wenn es gerade "
+                    + "schwierig ist, melde dich gern – wir finden eine Lösung.", farbe: GrauDunkel, abstandOben: 4);
+                RechnungPdf.Bank(s, verein);
             });
     }
 }

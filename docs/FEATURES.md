@@ -28,7 +28,7 @@ Web-Anwendung zur Verwaltung eines Segelvereins. Sie löst die heutige Excel-Ver
 Aufbau wie OnlineTraining:
 
 - .NET 10 / ASP.NET Core Minimal APIs, EF Core + PostgreSQL, Vue 3 + Vite + TypeScript + Pinia,
-  xUnit + Testcontainers, PDFs mit QuestPDF.
+  xUnit + Testcontainers, PDFs mit PDFsharp/MigraDoc (MIT), Schrift Lato (OFL).
 - Ein Docker-Image; das Frontend wird über `wwwroot` von der API ausgeliefert.
 - Eigenes Compose-Projekt `verein` mit **eigenem Datenbank-Container**, ohne veröffentlichte Ports, am
   gemeinsamen Proxy-Netz hinter dem vorhandenen Caddy (eigene Subdomain).
