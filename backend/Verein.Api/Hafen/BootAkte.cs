@@ -369,7 +369,7 @@ public static class BootAkte
         [BootEreignisArt.Logbuch] = "Logbuch", [BootEreignisArt.Bord] = "An Bord",
     };
 
-    /// <summary>Bootsakte als PDF; <c>teile</c> = Komma-Liste aus stammdaten, historie, bilder, haftpflicht (leer = alle).</summary>
+    /// <summary>Bootsakte als PDF; <c>teile</c> = Komma-Liste aus stammdaten, beschreibung, historie, bilder, haftpflicht (leer = alle).</summary>
     private static async Task<IResult> AktePdfAsync(Guid id, string? teile, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
         Microsoft.Extensions.Options.IOptions<AppOptions> o, CancellationToken ct)
     {
@@ -378,7 +378,7 @@ public static class BootAkte
             return Results.NotFound();
         }
 
-        var gewaehlt = (teile ?? "stammdaten,historie,bilder,haftpflicht").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        var gewaehlt = (teile ?? "stammdaten,beschreibung,historie,bilder,haftpflicht").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         DateTime Lokal(DateTimeOffset t) => TimeZoneInfo.ConvertTime(t, zeit.Zone).DateTime;
         string Tag(DateOnly d) => d.ToString("dd.MM.yyyy", De);
@@ -491,7 +491,18 @@ public static class BootAkte
             haftpflicht = new(stand, angaben, v?.Datei is not null && !istPdf ? v.Datei : null, istPdf);
         }
 
-        var pdf = Dokumente.BootAktePdf.Erzeugen(new(b.Name, stammdaten, historie, bilder, haftpflicht), Lokal(zeit.Jetzt), o.Value.Verein);
+        // Beschreibung und Anhänge: wer die Akte erzeugen darf, sieht das Boot – also alles (auch Nicht-Öffentliches).
+        Dokumente.BootAktePdf.Beschreibung? beschreibung = null;
+        if (gewaehlt.Contains("beschreibung"))
+        {
+            var bildDaten = await db.BootDateien.AsNoTracking().Where(d => d.BootId == id && d.Art == BootDateiArt.Bild)
+                .ToDictionaryAsync(d => d.Id, d => d.Daten, ct);
+            var anhaenge = await db.BootDateien.AsNoTracking().Where(d => d.BootId == id && d.Art == BootDateiArt.Anhang).OrderBy(d => d.Dateiname)
+                .Select(d => new Dokumente.BootAktePdf.AnhangEintrag(d.Dateiname, d.Groesse, d.Oeffentlich)).ToListAsync(ct);
+            beschreibung = new(Dokumente.HtmlBloecke.Lesen(z.Boot.Beschreibung, i => bildDaten.GetValueOrDefault(i)), z.Boot.BeschreibungOeffentlich, anhaenge);
+        }
+
+        var pdf = Dokumente.BootAktePdf.Erzeugen(new(b.Name, stammdaten, historie, bilder, haftpflicht, beschreibung), Lokal(zeit.Jetzt), o.Value.Verein);
         if (anhang is not null)
         {
             try

@@ -8,7 +8,7 @@ const offen = ref(false);
 const laeuft = ref(false);
 const fehler = ref('');
 const haftpflichtSichtbar = ref(false);
-const teile = reactive({ stammdaten: true, historie: true, bilder: true, haftpflicht: true });
+const teile = reactive({ stammdaten: true, beschreibung: true, historie: true, bilder: true, haftpflicht: true });
 
 async function oeffnen() {
   offen.value = !offen.value;
@@ -36,6 +36,7 @@ async function erstellen() {
     <div v-if="offen" class="card akte-panel">
       <strong>Bootsakte als PDF</strong>
       <label class="check"><input v-model="teile.stammdaten" type="checkbox" /> Stammdaten</label>
+      <label class="check"><input v-model="teile.beschreibung" type="checkbox" /> Beschreibung und Anhänge (Liste)</label>
       <label class="check"><input v-model="teile.historie" type="checkbox" /> Historie</label>
       <label class="check"><input v-model="teile.bilder" type="checkbox" /> Bilder</label>
       <label v-if="haftpflichtSichtbar" class="check"><input v-model="teile.haftpflicht" type="checkbox" /> Haftpflicht mit aktueller Police</label>

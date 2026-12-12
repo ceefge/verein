@@ -20,8 +20,13 @@ public static class BootAktePdf
 
     public sealed record Haftpflicht(string Stand, IReadOnlyList<Feld> Angaben, byte[]? Foto, bool PdfAngehaengt);
 
+    public sealed record AnhangEintrag(string Dateiname, long Groesse, bool Oeffentlich);
+
+    /// <summary>„Beschreibung des Boots“ (als Blöcke) und die Liste der Anhänge.</summary>
+    public sealed record Beschreibung(IReadOnlyList<HtmlBloecke.Block> Bloecke, bool Oeffentlich, IReadOnlyList<AnhangEintrag> Anhaenge);
+
     public sealed record Inhalt(string Boot, IReadOnlyList<Feld>? Stammdaten, IReadOnlyList<HistorieEintrag>? Historie,
-        IReadOnlyList<BildEintrag>? Bilder, Haftpflicht? Haftpflicht);
+        IReadOnlyList<BildEintrag>? Bilder, Haftpflicht? Haftpflicht, Beschreibung? Beschreibung = null);
 
     public static byte[] Erzeugen(Inhalt inhalt, DateTime erstellt, VereinsDaten verein) =>
         Document.Create(doc => doc.Page(page =>
@@ -51,6 +56,41 @@ public static class BootAktePdf
                     {
                         c.Item().Element(x => Abschnitt(x, "Stammdaten"));
                         c.Item().Element(x => Felder(x, felder));
+                    });
+                }
+
+                if (inhalt.Beschreibung is { } be)
+                {
+                    col.Item().Column(c =>
+                    {
+                        c.Item().Element(x => Abschnitt(x, "Beschreibung des Boots" + (be.Oeffentlich && be.Bloecke.Count > 0 ? " (für alle Mitglieder sichtbar)" : "")));
+                        if (be.Bloecke.Count == 0)
+                        {
+                            c.Item().PaddingTop(4).Text("Keine Beschreibung.").FontColor(Colors.Grey.Darken1);
+                        }
+
+                        c.Item().PaddingTop(4).Column(z =>
+                        {
+                            z.Spacing(4);
+                            foreach (var b in be.Bloecke)
+                            {
+                                z.Item().Element(x => BlockZeichnen(x, b));
+                            }
+                        });
+                        c.Item().PaddingTop(8).Text($"Anhänge ({be.Anhaenge.Count})").SemiBold().FontColor(Navy);
+                        if (be.Anhaenge.Count == 0)
+                        {
+                            c.Item().Text("Keine Anhänge.").FontColor(Colors.Grey.Darken1);
+                        }
+
+                        foreach (var a in be.Anhaenge)
+                        {
+                            c.Item().PaddingVertical(1).Text(t =>
+                            {
+                                t.Span(a.Dateiname);
+                                t.Span($"  {Groesse(a.Groesse)}{(a.Oeffentlich ? " · öffentlich" : "")}").FontSize(8.5f).FontColor(Colors.Grey.Darken1);
+                            });
+                        }
                     });
                 }
 
@@ -152,6 +192,75 @@ public static class BootAktePdf
                 t.TotalPages();
             });
         })).GeneratePdf();
+
+    private static string Groesse(long b) => b >= 1024 * 1024
+        ? (b / 1024d / 1024d).ToString("0.0", De) + " MB"
+        : Math.Max(1, (int)Math.Round(b / 1024d)).ToString(De) + " KB";
+
+    private static void BlockZeichnen(IContainer c, HtmlBloecke.Block b)
+    {
+        switch (b.Art)
+        {
+            case HtmlBloecke.Art.Bild:
+                c.PaddingVertical(2).MaxHeight(380).AlignCenter().Image(b.Bild!).FitArea();
+                return;
+            case HtmlBloecke.Art.Linie:
+                c.PaddingVertical(3).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
+                return;
+            case HtmlBloecke.Art.Listenpunkt:
+                c.PaddingLeft(10 * Math.Max(0, b.Ebene - 1)).Row(r =>
+                {
+                    r.ConstantItem(16).Text(b.Marke ?? "");
+                    r.RelativeItem().Text(t => Laeufe(t, b.Laeufe));
+                });
+                return;
+            case HtmlBloecke.Art.Zitat:
+                c.BorderLeft(2).BorderColor(Colors.Grey.Lighten1).PaddingLeft(6).Text(t =>
+                {
+                    t.DefaultTextStyle(s => s.Italic().FontColor(Colors.Grey.Darken2));
+                    Laeufe(t, b.Laeufe);
+                });
+                return;
+            case HtmlBloecke.Art.Ueberschrift2 or HtmlBloecke.Art.Ueberschrift3 or HtmlBloecke.Art.Ueberschrift4:
+                var groesse = b.Art switch { HtmlBloecke.Art.Ueberschrift2 => 13f, HtmlBloecke.Art.Ueberschrift3 => 11.5f, _ => 10.5f };
+                c.PaddingTop(4).Text(t =>
+                {
+                    t.DefaultTextStyle(s => s.FontSize(groesse).SemiBold().FontColor(Navy));
+                    Laeufe(t, b.Laeufe);
+                });
+                return;
+            default:
+                c.Text(t => Laeufe(t, b.Laeufe));
+                return;
+        }
+    }
+
+    private static void Laeufe(TextDescriptor t, IReadOnlyList<HtmlBloecke.Lauf> laeufe)
+    {
+        foreach (var l in laeufe)
+        {
+            var span = l.Link is { Length: > 0 } link ? t.Hyperlink(l.Text, link).FontColor(Accent).Underline() : t.Span(l.Text);
+            if (l.Fett)
+            {
+                span.Bold();
+            }
+
+            if (l.Kursiv)
+            {
+                span.Italic();
+            }
+
+            if (l.Unterstrichen)
+            {
+                span.Underline();
+            }
+
+            if (l.Durchgestrichen)
+            {
+                span.Strikethrough();
+            }
+        }
+    }
 
     private static void Abschnitt(IContainer c, string titel) =>
         c.PaddingBottom(4).BorderBottom(0.8f).BorderColor(Navy).Text(titel).FontSize(12).SemiBold().FontColor(Navy);
