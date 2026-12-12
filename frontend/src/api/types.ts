@@ -179,6 +179,8 @@ export interface KanalInfo {
   /** Eigener Kanal und ich moderiere: Mitglieder hinzufügen/entfernen, umbenennen. */
   mitgliederPflegen: boolean;
   mitglieder: KanalMitgliedInfo[];
+  /** Moderatoren wurden gewarnt: an diesem Tag wird der Kanal automatisch inaktiv, wenn niemand schreibt. */
+  inaktivAb: string | null;
 }
 
 export interface ChatVerwaltungKanal {

@@ -149,6 +149,9 @@ public sealed class ProtokollEinstellung
     /// <summary>Speicherplatz je Benutzer für Anhänge und Fotos (MB), sofern am Konto nichts anderes steht.</summary>
     public int SpeicherStandardMb { get; set; } = 200;
 
+    /// <summary>Kanäle ohne Beiträge werden nach so vielen Monaten automatisch inaktiv (0 = nie).</summary>
+    public int ChatInaktivMonate { get; set; } = 12;
+
     public Guid? GeaendertVon { get; set; }
 
     public DateTimeOffset? GeaendertAm { get; set; }

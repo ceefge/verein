@@ -165,6 +165,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AktivSeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aktiv_seit");
+
                     b.Property<bool>("Archiviert")
                         .HasColumnType("boolean")
                         .HasColumnName("archiviert");
@@ -188,6 +192,10 @@ namespace Verein.Data.Migrations
                     b.Property<bool>("Inaktiv")
                         .HasColumnType("boolean")
                         .HasColumnName("inaktiv");
+
+                    b.Property<DateTimeOffset?>("InaktivHinweisAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inaktiv_hinweis_am");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2544,6 +2552,10 @@ namespace Verein.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text[]")
                         .HasColumnName("ausnahme_ips");
+
+                    b.Property<int>("ChatInaktivMonate")
+                        .HasColumnType("integer")
+                        .HasColumnName("chat_inaktiv_monate");
 
                     b.Property<int>("FensterMinuten")
                         .HasColumnType("integer")

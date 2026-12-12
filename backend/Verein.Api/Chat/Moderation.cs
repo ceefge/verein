@@ -20,8 +20,11 @@ public static class Moderation
 
     public sealed record MitgliedDto(Guid KontoId, string Name, bool Moderator);
 
+    /// <param name="InaktivAb">Moderatoren wurden gewarnt: an diesem Tag wird der Kanal automatisch inaktiv, wenn niemand schreibt.</param>
     public sealed record KanalInfoDto(Guid Id, KanalArt Art, string Name, bool Inaktiv, bool Moderator, bool Admin, bool MitgliederPflegen,
-        IReadOnlyList<MitgliedDto> Mitglieder);
+        IReadOnlyList<MitgliedDto> Mitglieder, DateTimeOffset? InaktivAb = null);
+
+    public sealed record ChatEinstellungDto(int ChatInaktivMonate);
 
     public sealed record KontoRequest(Guid KontoId);
 
@@ -65,6 +68,28 @@ public static class Moderation
         v.MapGet("/kanaele", VerwaltungKanaeleAsync);
         v.MapGet("/ausgeblendet", AusgeblendetAsync);
         v.MapDelete("/anhaenge/{id:guid}", AnhangEntfernenAsync);
+        v.MapGet("/einstellung", async (VereinDbContext db, CancellationToken ct) =>
+            Results.Ok(new ChatEinstellungDto((await Protokoll.EinstellungAsync(db, ct)).ChatInaktivMonate)));
+        v.MapPut("/einstellung", async (ChatEinstellungDto req, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (req.ChatInaktivMonate is < 0 or > 120)
+            {
+                return Results.ValidationProblem(Fehler("chatInaktivMonate", "Bitte 0 (nie) bis 120 Monate angeben."));
+            }
+
+            var e = await db.ProtokollEinstellungen.FirstOrDefaultAsync(ct);
+            if (e is null)
+            {
+                e = new ProtokollEinstellung();
+                db.ProtokollEinstellungen.Add(e);
+            }
+
+            e.ChatInaktivMonate = req.ChatInaktivMonate;
+            e.GeaendertVon = user.KontoId();
+            e.GeaendertAm = clock.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
     }
 
     internal static string GrundText(AusblendGrund? g) => g switch
@@ -123,8 +148,21 @@ public static class Moderation
             .Select(k => new { k.Id, k.Name, Mod = db.KanalMitglieder.Where(m => m.KanalId == id && m.KontoId == k.Id).Select(m => m.Moderator).First() })
             .ToListAsync(ct);
         var mitglieder = global.Select(k => new MitgliedDto(k.Id, k.Name, k.Mod || r.Kanal.Art == KanalArt.Direkt)).ToList();
+        DateTimeOffset? inaktivAb = null;
+        if (!r.Kanal.Inaktiv && r.Kanal.InaktivHinweisAm is { } hinweis)
+        {
+            var system = await Protokollierung.SicherheitsHinweis.SystemKontoAsync(db, ct);
+            var beitrag = await db.Nachrichten.Where(n => n.KanalId == id && n.KontoId != system.Id).MaxAsync(n => (DateTimeOffset?)n.Erstellt, ct);
+            var letzte = new[] { r.Kanal.ErstelltAm, r.Kanal.AktivSeit ?? DateTimeOffset.MinValue, beitrag ?? DateTimeOffset.MinValue }.Max();
+            var monate = (await Protokoll.EinstellungAsync(db, ct)).ChatInaktivMonate;
+            if (letzte <= hinweis && monate > 0)
+            {
+                inaktivAb = KanalInaktivDienst.InaktivAb(letzte, hinweis, monate);
+            }
+        }
+
         return Results.Ok(new KanalInfoDto(r.Kanal.Id, r.Kanal.Art, r.Kanal.Name, r.Kanal.Inaktiv, r.Moderator, r.Admin,
-            r.Moderator && r.Kanal.Art == KanalArt.Eigener, mitglieder));
+            r.Moderator && r.Kanal.Art == KanalArt.Eigener, mitglieder, inaktivAb));
     }
 
     private static async Task<IResult> MitgliedHinzuAsync(Guid id, KontoRequest req, ClaimsPrincipal user, VereinDbContext db, ChatService chat,
@@ -249,7 +287,7 @@ public static class Moderation
 
     /// <summary>Inaktiv: Moderator oder Administration. Ein inaktiver Kanal bleibt lesbar, nimmt aber keine Nachrichten mehr an.</summary>
     private static async Task<IResult> InaktivAsync(Guid id, InaktivRequest req, ClaimsPrincipal user, VereinDbContext db, ChatService chat,
-        CancellationToken ct)
+        TimeProvider clock, CancellationToken ct)
     {
         if (await chat.RolleAsync(id, user, ct) is not { } r || (!r.Mitglied && !r.Admin))
         {
@@ -267,6 +305,13 @@ public static class Moderation
         }
 
         r.Kanal.Inaktiv = req.Inaktiv;
+        if (!req.Inaktiv)
+        {
+            // Wieder aktiviert: zählt wie ein Beitrag, sonst setzt die tägliche Prüfung ihn gleich wieder inaktiv.
+            r.Kanal.AktivSeit = clock.GetUtcNow();
+            r.Kanal.InaktivHinweisAm = null;
+        }
+
         await db.SaveChangesAsync(ct);
         await chat.VerteilenAsync(id, "kanal", new { id }, ct);
         return Results.NoContent();

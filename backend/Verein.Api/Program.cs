@@ -48,6 +48,7 @@ builder.Services.AddSignalR();
 builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();
 builder.Services.AddHostedService<ChatMailDienst>();
 builder.Services.AddHostedService<AufbewahrungsDienst>();
+builder.Services.AddHostedService<KanalInaktivDienst>();
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var authLimit = builder.Configuration.GetValue("App:AuthRequestsPerMinute", 20);

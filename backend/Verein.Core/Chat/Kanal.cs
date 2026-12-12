@@ -48,6 +48,12 @@ public sealed class Kanal
 
     public DateTimeOffset ErstelltAm { get; set; } = DateTimeOffset.UtcNow;
 
+    /// <summary>Zuletzt (wieder) aktiviert – zählt für die automatische Inaktivität wie ein Beitrag.</summary>
+    public DateTimeOffset? AktivSeit { get; set; }
+
+    /// <summary>Wann die Moderatoren vor der automatischen Inaktivität gewarnt wurden.</summary>
+    public DateTimeOffset? InaktivHinweisAm { get; set; }
+
     /// <summary>Wer den Kanal angelegt hat (bei <see cref="KanalArt.Eigener"/>).</summary>
     public Guid? ErstelltVon { get; set; }
 

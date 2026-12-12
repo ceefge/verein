@@ -17,9 +17,15 @@ const laeuft = ref(false);
 const filter = ref('');
 const ARTEN: Record<string, string> = { Verein: 'Verein', Gruppe: 'Gruppe', Event: 'Termin', Direkt: 'Direkt', System: 'System', Eigener: 'Kanal' };
 
+const inaktivMonate = ref<number | null>(null);
+const inaktivGespeichert = ref<number | null>(null);
+
 async function laden() {
   try {
-    [kanaele.value, ausgeblendet.value] = await Promise.all([api.chatVerwaltungKanaele(), api.chatAusgeblendetListe()]);
+    const [k, a, e] = await Promise.all([api.chatVerwaltungKanaele(), api.chatAusgeblendetListe(), api.chatEinstellung()]);
+    kanaele.value = k;
+    ausgeblendet.value = a;
+    inaktivMonate.value = inaktivGespeichert.value = e.chatInaktivMonate;
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -100,6 +106,14 @@ const groesse = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toLocaleStri
     </section>
 
     <section v-else-if="reiter === 'kanaele'" class="card">
+      <form class="row auto-inaktiv small" @submit.prevent="tun(() => api.chatEinstellungSpeichern(inaktivMonate ?? 0))">
+        <label for="ch-inaktiv">Kanäle ohne Beiträge automatisch inaktiv setzen nach</label>
+        <input id="ch-inaktiv" v-model.number="inaktivMonate" type="number" min="0" max="120" style="width: 5rem" />
+        <span>Monaten (0 = nie)</span>
+        <button class="btn small secondary" type="submit" :disabled="laeuft || inaktivMonate === inaktivGespeichert">Speichern</button>
+        <span class="muted" style="flex-basis: 100%">Gilt für eigene, Gruppen- und Terminkanäle. Die Moderatoren bekommen einen Monat vorher
+          (mindestens 14 Tage) einen Hinweis im Chat-Kanal „Hinweise“; schreibt bis dahin jemand, bleibt der Kanal aktiv.</span>
+      </form>
       <div class="row" style="margin-bottom: .5rem">
         <input v-model="filter" placeholder="Kanal oder Moderator suchen …" aria-label="Kanäle filtern" style="max-width: 320px" />
         <span class="spacer"></span>
@@ -131,6 +145,8 @@ const groesse = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toLocaleStri
 </template>
 
 <style scoped>
+.auto-inaktiv { gap: .4rem; flex-wrap: wrap; align-items: center; margin-bottom: .8rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.auto-inaktiv label { margin: 0; }
 .reiter { gap: .3rem; margin-bottom: .6rem; flex-wrap: wrap; }
 .reiter button { border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: .3rem .7rem; cursor: pointer; }
 .reiter button.an { background: var(--brand, #012a3f); color: #fff; }

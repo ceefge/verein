@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import type { KanalInfo, Person } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
+import { fmtDatum } from '@/format';
 
 /**
  * Mitglieder und Moderation eines Kanals. Moderatoren (🛡) benennen weitere Moderatoren; in eigenen Kanälen pflegen sie die
@@ -71,6 +72,8 @@ const loeschen = () => window.confirm(`Kanal „${info.value?.name}“ mit allen
       <span v-if="info.inaktiv" class="tag bad">inaktiv</span>
       <span v-if="info.moderator" class="tag ok" title="Du moderierst diesen Kanal">🛡 du moderierst</span>
     </div>
+    <p v-if="info.inaktivAb" class="alert warn" style="margin: .3rem 0">⏳ Seit Langem keine Beiträge: Der Kanal wird am
+      <strong>{{ fmtDatum(info.inaktivAb) }}</strong> automatisch inaktiv, wenn bis dahin niemand schreibt.</p>
     <ul class="leute">
       <li v-for="m in info.mitglieder" :key="m.kontoId">
         <span>{{ m.name }}<span v-if="m.moderator" title="Moderator"> 🛡</span><span v-if="m.kontoId === ich()" class="muted"> (du)</span></span>
