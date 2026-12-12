@@ -44,6 +44,10 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
 
 builder.Services.AddSingleton<GeheimnisSchutz>();
 builder.Services.AddSingleton<ISmtpPruefung, SmtpPruefung>();
+// KI-Assistent: Anbieter nur nach Einrichtung unter Verwaltung → KI-Assistent; Hilfe aus dem Frontend-Build (wwwroot/hilfe.json).
+builder.Services.AddHttpClient(Verein.Api.Ki.KiClientFabrik.HttpName, c => c.Timeout = TimeSpan.FromSeconds(120));
+builder.Services.AddSingleton<Verein.Api.Ki.IKiClientFabrik, Verein.Api.Ki.KiClientFabrik>();
+builder.Services.AddSingleton<Verein.Api.Ki.HilfeInhalt>();
 builder.Services.AddScoped<SicherheitsHinweis>();
 builder.Services.AddScoped<Anmeldeschutz>();
 

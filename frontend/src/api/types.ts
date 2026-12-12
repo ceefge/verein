@@ -1029,6 +1029,66 @@ export interface TestErgebnis {
   meldung: string;
 }
 
+export interface KiAnbieterInfo {
+  key: 'mistral' | 'openai' | 'anthropic';
+  name: string;
+  standardModell: string;
+}
+
+/** KI-Zugang (Verwaltung → KI-Assistent). Der API-Schlüssel kommt nie zurück. */
+export interface KiEinstellungen {
+  aktiv: boolean;
+  anbieter: string;
+  modell: string;
+  wirksamesModell: string;
+  schluesselGesetzt: boolean;
+  schluesselUnlesbar: boolean;
+  tagesLimit: number;
+  anfragenHeute: number;
+  anbieterliste: KiAnbieterInfo[];
+  geaendertVon: string | null;
+  geaendertAm: string | null;
+}
+
+export interface KiEinstellungenEingabe {
+  aktiv: boolean;
+  anbieter: string;
+  modell: string;
+  schluessel: string;
+  schluesselLoeschen: boolean;
+  tagesLimit: number;
+}
+
+export interface AssistentStatus {
+  verfuegbar: boolean;
+  grund: string | null;
+  anbieter: string | null;
+  modell: string | null;
+  anfragenHeute: number;
+  tagesLimit: number;
+}
+
+export interface AssistentNachricht {
+  rolle: 'user' | 'assistant';
+  text: string;
+}
+
+export interface AssistentKontext {
+  pfad: string;
+  titel: string;
+  seite: string | null;
+  art: string | null;
+  id: string | null;
+}
+
+export interface AssistentAntwort {
+  text: string;
+  quellen: { id: string; titel: string; link: string }[];
+  werkzeuge: string[];
+  anfragenHeute: number;
+  tagesLimit: number;
+}
+
 export interface MailSeite {
   gesamt: number;
   seite: number;

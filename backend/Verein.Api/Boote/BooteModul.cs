@@ -52,7 +52,7 @@ public sealed class BooteModul : IVereinModul
             db.Bilder.Where(x => x.ObjektTyp == Bild.Boot && x.ObjektId == b.Id && x.Hauptbild).Select(x => (Guid?)x.Id).FirstOrDefault(), b.Fremdboot,
             b.Reservierbar);
 
-    private static async Task<IResult> UebersichtAsync(string? suche, VereinDbContext db, CancellationToken ct)
+    internal static async Task<IResult> UebersichtAsync(string? suche, VereinDbContext db, CancellationToken ct)
     {
         var q = db.Boote.AsQueryable();
         if (!string.IsNullOrWhiteSpace(suche))

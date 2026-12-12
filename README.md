@@ -29,6 +29,14 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
   EHLO/STARTTLS/AUTH) und „Testmail an mich“ sind ausdrückliche Admin-Aktionen. Ohne SMTP-Server landen Mails als
   .eml in `backend/Verein.Api/mail-ablage/` bzw. bleiben im Postausgang. Chat-Benachrichtigung je Profil: keine, sofort (gebündelt nach 5 Minuten)
   oder täglich zur gewählten Uhrzeit.
+- **KI-Assistent** (wie in Däsk, nur lesend): Chatfenster auf jeder Seite für Benutzer mit Recht `ki.nutzen` (Demo:
+  Admin, Vorstand). Kennt die komplette Onlinehilfe (beim Frontend-Build aus `src/hilfe/inhalt.ts` als `wwwroot/hilfe.json`
+  exportiert), die aktuelle Seite samt angezeigtem Datensatz und schlägt mit lesenden Werkzeugen nach (Termine, Boote,
+  Liegeplätze, Mitglieder, eigene Arbeitsstunden/Beiträge) – über die Handler der normalen Endpunkte, also mit denselben
+  Rechteprüfungen. Kontakt- und Bankdaten gehen nicht an den Anbieter. Einrichtung unter **Verwaltung → KI-Assistent**
+  (Recht `system.ki`): Anbieter Mistral, OpenAI oder Anthropic, API-Schlüssel (Data Protection, nie angezeigt), Modell,
+  an/aus, Tageslimit je Benutzer, „Verbindung testen“. Kein gespeicherter Verlauf, nur ein Zähler je Benutzer und Tag.
+  Ohne Einrichtung geht nichts an einen Anbieter.
 - **Termine:** Kalender (FullCalendar, Monat/Woche/Liste, auf dem Handy Liste zuerst), Sichtbarkeit für alle oder
   eine Gruppe, wöchentliche Serien (in Vereinszeit, über die Zeitumstellung hinweg), Anmeldung mit Teilnehmerlimit,
   Anmeldeschluss und Warteliste mit automatischem Nachrücken.

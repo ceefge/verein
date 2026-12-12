@@ -38,13 +38,19 @@ public static class Rechte
     public const string SystemBenutzer = "system.benutzer";
     public const string SystemProtokoll = "system.protokoll";
 
+    /// <summary>KI-Zugang einrichten (Anbieter, API-Schlüssel, Modell, Tageslimit) und testen.</summary>
+    public const string SystemKi = "system.ki";
+
+    /// <summary>Den KI-Assistenten benutzen (sieht dabei nur, was der Benutzer ohnehin sehen darf).</summary>
+    public const string KiNutzen = "ki.nutzen";
+
     /// <summary>Bilder von Vereinsbooten pflegen und unpassende Bilder (auch von Mitgliedern) entfernen.</summary>
     public const string BilderVerwalten = "bilder.verwalten";
 
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, ChatVerwalten, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, BilderVerwalten,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, SystemKi, KiNutzen, BilderVerwalten,
     ];
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>

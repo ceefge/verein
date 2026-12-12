@@ -90,7 +90,7 @@ public sealed class ArbeitsstundenModul : IVereinModul
         group.MapDelete("/{id:guid}", LoeschenAsync);
     }
 
-    private static async Task<KontoDto> KontoAsync(VereinDbContext db, Guid mitgliedId, int jahr, ClaimsPrincipal user, CancellationToken ct)
+    internal static async Task<KontoDto> KontoAsync(VereinDbContext db, Guid mitgliedId, int jahr, ClaimsPrincipal user, CancellationToken ct)
     {
         var gruppe = await db.Mitglieder.Where(m => m.Id == mitgliedId)
             .Join(db.Beitragsgruppen, m => m.BeitragsgruppeId, g => g.Id, (m, g) => g).AsNoTracking().FirstOrDefaultAsync(ct);

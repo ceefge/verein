@@ -58,13 +58,16 @@ public static class Rechnungen
         r.MapGet("/{id:guid}", DetailAsync).RequireRecht(Rechte.BeitraegeLesen);
         r.MapGet("/{id:guid}/pdf", PdfAsync);
         r.MapDelete("/{id:guid}", LoeschenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
-        r.MapGet("/mitglied/{id:guid}", async (Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
-            user.HatRecht(Rechte.BeitraegeLesen) || await db.Mitglieder.AnyAsync(m => m.Id == id && m.KontoId == user.KontoId(), ct)
-                ? Results.Ok(await db.Rechnungen.AsNoTracking().Where(x => x.MitgliedId == id && x.Status == RechnungStatus.Versendet)
-                    .OrderByDescending(x => x.VersendetAm)
-                    .Select(x => new MeineRechnung(x.Id, x.Nummer!, x.Jahr, x.Art, x.Datum, x.Betrag, x.Versandweg)).ToListAsync(ct))
-                : Results.NotFound());
+        r.MapGet("/mitglied/{id:guid}", MitgliedAsync);
     }
+
+    /// <summary>Versendete Rechnungen eines Mitglieds: mit „Beiträge lesen“ jedes, sonst nur das eigene (auch für den KI-Assistenten).</summary>
+    internal static async Task<IResult> MitgliedAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        user.HatRecht(Rechte.BeitraegeLesen) || await db.Mitglieder.AnyAsync(m => m.Id == id && m.KontoId == user.KontoId(), ct)
+            ? Results.Ok(await db.Rechnungen.AsNoTracking().Where(x => x.MitgliedId == id && x.Status == RechnungStatus.Versendet)
+                .OrderByDescending(x => x.VersendetAm)
+                .Select(x => new MeineRechnung(x.Id, x.Nummer!, x.Jahr, x.Art, x.Datum, x.Betrag, x.Versandweg)).ToListAsync(ct))
+            : Results.NotFound();
 
     private static bool MailOk(string email) => !string.IsNullOrWhiteSpace(email) && MailAddress.TryCreate(email.Trim(), out _);
 

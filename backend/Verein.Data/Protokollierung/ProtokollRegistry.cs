@@ -39,7 +39,7 @@ public static class ProtokollRegistry
     {
         typeof(ProtokollEintrag), typeof(Anmeldesperre), typeof(AuthToken), typeof(MailAusgang), typeof(MailAnhang),
         typeof(Nachricht), typeof(KanalMitglied), typeof(MitgliedEreignis), typeof(BootEreignis), typeof(TerminEinladung),
-        typeof(Nummernkreis), typeof(TidePegel), typeof(TideAstroWert),
+        typeof(Nummernkreis), typeof(TidePegel), typeof(TideAstroWert), typeof(KiNutzung),
     };
 
     /// <summary>Überall ignoriert.</summary>
@@ -51,7 +51,7 @@ public static class ProtokollRegistry
     /// <summary>Nur „neu gesetzt“, nie der Wert.</summary>
     public static readonly IReadOnlySet<string> Geheim = new HashSet<string>(StringComparer.Ordinal)
     {
-        "PasswordHash", "TokenHash", "KennwortGeschuetzt",
+        "PasswordHash", "TokenHash", "KennwortGeschuetzt", "SchluesselGeschuetzt",
     };
 
     private static string T(DateTimeOffset z, TimeZoneInfo zone) =>
@@ -130,6 +130,7 @@ public static class ProtokollRegistry
         [typeof(Kommentar)] = Typ<Kommentar>((k, _, _) => $"Kommentar zu {k.Thema}"),
         [typeof(ProtokollEinstellung)] = Typ<ProtokollEinstellung>((_, _, _) => "Protokoll-Einstellungen"),
         [typeof(MailEinstellung)] = Typ<MailEinstellung>((_, _, _) => "Mail-Versand (SMTP)"),
+        [typeof(KiEinstellung)] = Typ<KiEinstellung>((_, _, _) => "KI-Assistent"),
         [typeof(Bild)] = Typ<Bild>((b, n, _) => $"Bild: {(b.ObjektTyp == Bild.Mitglied ? n(typeof(Mitglied), b.ObjektId) : n(typeof(Boot), b.ObjektId))}"
                 + (b.Unterschrift.Length > 0 ? $" – {b.Unterschrift}" : ""),
             b => (b.ObjektTyp == Bild.Mitglied ? typeof(Mitglied) : typeof(Boot), b.ObjektId), null,
@@ -191,6 +192,7 @@ public static class ProtokollRegistry
         ["Bezeichnung"] = "Bezeichnung",
         ["KennwortGeschuetzt"] = "Kennwort", ["Host"] = "SMTP-Server", ["StartTls"] = "STARTTLS", ["Von"] = "Absender",
         ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
+        ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",
         ["Reihenfolge"] = "Reihenfolge",
     };
 

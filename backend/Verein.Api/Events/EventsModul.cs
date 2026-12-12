@@ -76,7 +76,7 @@ public sealed class EventsModul : IVereinModul
             .Where(t => t.Sichtbarkeit == Sichtbarkeit.Mitglieder || (t.GruppeId != null && gruppen.Contains(t.GruppeId.Value)));
     }
 
-    private static async Task<IResult> ListeAsync(DateTimeOffset von, DateTimeOffset bis, ClaimsPrincipal user, VereinDbContext db,
+    internal static async Task<IResult> ListeAsync(DateTimeOffset von, DateTimeOffset bis, ClaimsPrincipal user, VereinDbContext db,
         CancellationToken ct)
     {
         if (bis <= von || bis - von > TimeSpan.FromDays(400))
@@ -162,7 +162,7 @@ public sealed class EventsModul : IVereinModul
         return Results.File(pdf, "application/pdf", $"Kalender-{name}.pdf");
     }
 
-    private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var t = await (await SichtbarAsync(db, user, ct)).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (t is null)

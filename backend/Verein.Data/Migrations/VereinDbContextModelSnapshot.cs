@@ -2311,6 +2311,72 @@ namespace Verein.Data.Migrations
                     b.ToTable("bilder", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.KiEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aktiv");
+
+                    b.Property<string>("Anbieter")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("anbieter");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<string>("Modell")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("modell");
+
+                    b.Property<string>("SchluesselGeschuetzt")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("schluessel_geschuetzt");
+
+                    b.Property<int>("TagesLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("tages_limit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ki_einstellungen");
+
+                    b.ToTable("ki_einstellungen", "platform");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.KiNutzung", b =>
+                {
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<DateOnly>("Tag")
+                        .HasColumnType("date")
+                        .HasColumnName("tag");
+
+                    b.Property<int>("Anfragen")
+                        .HasColumnType("integer")
+                        .HasColumnName("anfragen");
+
+                    b.HasKey("KontoId", "Tag")
+                        .HasName("pk_ki_nutzung");
+
+                    b.ToTable("ki_nutzung", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.Kommentar", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3645,6 +3711,16 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_auth_tokens_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.KiNutzung", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ki_nutzung_konten_konto_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.Kommentar", b =>

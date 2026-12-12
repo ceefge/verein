@@ -394,7 +394,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'verwaltung-ueberblick', titel: 'Was gibt es unter Verwaltung?', stichworte: ['einstellungen', 'admin'],
         text: [
-          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module, Postausgang und Mail-Versand. Welche Einträge du siehst, hängt von deinen Rechten ab.',
+          'Unter „Verwaltung“ stehen die Einstellungen des Vereins: Gruppen, Beitragsgruppen, Benutzer, Module, Postausgang, Mail-Versand und KI-Assistent. Welche Einträge du siehst, hängt von deinen Rechten ab.',
         ],
       },
     ],
@@ -491,6 +491,36 @@ export const hilfe: HilfeAbschnitt[] = [
           'Das Kennwort wird verschlüsselt gespeichert und nie angezeigt – du siehst nur „Kennwort gesetzt: ja/nein“. Bleibt das Feld beim Speichern leer, bleibt das bisherige Kennwort (beim ersten Speichern wird ein in der Server-Konfiguration hinterlegtes übernommen). „Kennwort löschen“ entfernt es ausdrücklich. Jede Änderung steht im Protokoll, das Kennwort dort nur als „neu gesetzt“.',
           '„Verbindung testen“ meldet sich nur am Server an (Verbindung, STARTTLS, Anmeldung) und verschickt nichts. „Testmail an mich“ schickt eine Mail an die Adresse deines Kontos. Beide verwenden die Werte im Formular, auch wenn du noch nicht gespeichert hast. Port 465 (SSL ab Verbindungsbeginn) wird nicht unterstützt – nimm 587 mit STARTTLS.',
           'Ist kein Server eingetragen, wird nichts verschickt: Mails bleiben im Postausgang (bzw. werden als Datei abgelegt).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'ki',
+    titel: 'KI-Assistent',
+    artikel: [
+      {
+        id: 'ki-benutzen', titel: 'Den KI-Assistenten fragen', stichworte: ['ki', 'assistent', 'chatbot', 'fragen', 'hilfe', 'künstliche intelligenz'],
+        text: [
+          'Mit dem Recht „KI-Assistent benutzen“ siehst du unten rechts auf jeder Seite den Knopf „✦ Fragen“. Er öffnet ein Chatfenster (auf dem Handy bildschirmfüllend), in dem du Fragen zur Vereinsverwaltung stellen kannst – z. B. „Wie melde ich einen Schaden an meinem Boot?“, „Wie viele Arbeitsstunden fehlen mir noch?“ oder „Was kann ich auf dieser Seite tun?“.',
+          'Der Assistent kennt die komplette Onlinehilfe und weiß, auf welcher Seite du gerade bist und welchen Datensatz (Mitglied, Boot, Termin, Liegeplatz) du dir ansiehst. Bei Bedarf schlägt er Daten nach – Termine, Boote, Liegeplätze, Mitglieder, deine eigenen Arbeitsstunden, Beiträge und Rechnungen –, aber nur, was du mit deinen Rechten auch selbst sehen darfst.',
+          'Er liest nur und ändert nichts: Für Änderungen beschreibt er dir den Weg und verlinkt den passenden Hilfeartikel oder die Seite. Antworten können Fehler enthalten – im Zweifel gilt, was in der Vereinsverwaltung selbst steht.',
+          '„Neues Gespräch“ leert den Verlauf. Das Gespräch wird nirgends gespeichert und ist nach dem Neuladen der Seite weg. Ist ein Tageslimit eingestellt, steht unten, wie viele Fragen du heute noch hast.',
+        ],
+      },
+      {
+        id: 'ki-datenschutz', titel: 'Datenschutz beim KI-Assistenten', stichworte: ['datenschutz', 'ki', 'anbieter', 'daten', 'dsgvo', 'mistral', 'openai', 'anthropic'],
+        text: [
+          'Deine Frage, der bisherige Gesprächsverlauf, die aktuelle Seite und die Daten, die der Assistent für die Antwort nachschlägt, gehen an den eingestellten KI-Anbieter (Mistral, OpenAI oder Anthropic) und werden dort verarbeitet. Gib deshalb keine Daten ein, die dort nicht hingehören.',
+          'Kontakt- und Bankdaten (E-Mail, Telefon, Anschrift, Geburtsdatum, IBAN) gibt der Assistent grundsätzlich nicht an den Anbieter weiter. Die Vereinsverwaltung speichert nur, wie viele Fragen jemand an einem Tag gestellt hat – keine Inhalte. Die Zähler werden nach einer Woche gelöscht.',
+        ],
+      },
+      {
+        id: 'ki-einrichten', titel: 'KI-Assistent einrichten (Verwaltung)', stichworte: ['ki', 'api-schlüssel', 'api key', 'modell', 'anbieter', 'tageslimit', 'einrichten', 'verbindung testen'],
+        text: [
+          'Unter Verwaltung → KI-Assistent (Recht „KI-Assistent einrichten“) wählst du den Anbieter (Mistral, OpenAI oder Anthropic), trägst den API-Schlüssel ein und schaltest den Assistenten ein. Das Modell kannst du leer lassen – dann gilt die Vorgabe des Anbieters. Das Tageslimit begrenzt die Fragen je Benutzer und Tag (0 = unbegrenzt) und damit die Kosten.',
+          'Der API-Schlüssel wird verschlüsselt gespeichert und nie angezeigt, auch nicht im Protokoll. Leer lassen behält den bisherigen, „Schlüssel löschen“ entfernt ihn. „Verbindung testen“ schickt eine kurze Testfrage an den Anbieter (eine echte, ggf. kostenpflichtige Anfrage) und verwendet die Werte im Formular.',
+          'Wer den Assistenten benutzen darf, regelt das Recht „KI-Assistent benutzen“ in den Berechtigungsgruppen (Verwaltung → Benutzer). Bevor du ihn einschaltest, kläre mit dem Vorstand, ob und mit welchem Anbieter Vereinsdaten verarbeitet werden dürfen (Datenschutzerklärung, ggf. Vertrag zur Auftragsverarbeitung).',
         ],
       },
     ],

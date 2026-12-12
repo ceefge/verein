@@ -20,7 +20,8 @@ const RECHT_TEXT: Record<string, string> = {
   'versicherung.pruefen': 'Haftpflicht-Nachweise prüfen, auswerten und erinnern',
   'schluessel.lesen': 'Tore und Schlüssel sehen', 'schluessel.bearbeiten': 'Schlüssel und Chips verwalten (ausgeben, programmieren)',
   'system.module': 'Module verwalten', 'system.mail': 'Postausgang', 'system.benutzer': 'Benutzer verwalten',
-  'system.protokoll': 'Protokoll einsehen', 'bilder.verwalten': 'Bilder von Vereinsbooten pflegen, unpassende Bilder entfernen',
+  'system.protokoll': 'Protokoll einsehen', 'system.ki': 'KI-Assistent einrichten (Anbieter, API-Schlüssel, Tageslimit)',
+  'ki.nutzen': 'KI-Assistent benutzen', 'bilder.verwalten': 'Bilder von Vereinsbooten pflegen, unpassende Bilder entfernen',
 };
 
 const benutzer = ref<BenutzerZeile[]>([]);

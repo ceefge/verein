@@ -33,7 +33,7 @@ public static partial class DemoDaten
         {
             ["Admin"] = [.. Rechte.Alle],
             ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel, Rechte.SystemProtokoll, Rechte.BilderVerwalten,
-                Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen],
+                Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen, Rechte.KiNutzen],
             [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll, Rechte.BilderVerwalten, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen],
             ["Hafenwart"] = [Rechte.ArbeitsdienstEinladen, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen],
             ["Trainingsleiter"] = [Rechte.ArbeitsdienstEinladen],

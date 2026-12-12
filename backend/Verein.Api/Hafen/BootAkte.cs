@@ -342,7 +342,7 @@ public static class BootAkte
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => new ZugeordnetesBoot(x.Id, x.Name, x.Fremdboot, x.AnBord, x.Bord == BordModus.Aus && !x.AnBord)));
     }
 
-    private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    internal static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
         if (await ZugriffAsync(db, user, id, zeit.Heute, ct) is not { } z)
         {

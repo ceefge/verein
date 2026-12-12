@@ -58,16 +58,7 @@ public sealed class MitgliederModul : IVereinModul
             var m = await db.Mitglieder.AsNoTracking().Include(x => x.Gruppen).FirstOrDefaultAsync(x => x.KontoId == id, ct);
             return m is null ? Results.NotFound() : Results.Ok(Dto(m, darfBearbeiten: true));
         });
-        group.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
-        {
-            var m = await db.Mitglieder.AsNoTracking().Include(x => x.Gruppen).FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (m is null || !(user.HatRecht(Rechte.MitgliederLesen) || m.KontoId == user.KontoId()))
-            {
-                return Results.NotFound();
-            }
-
-            return Results.Ok(Dto(m, user.HatRecht(Rechte.MitgliederBearbeiten) || m.KontoId == user.KontoId()));
-        });
+        group.MapGet("/{id:guid}", DetailAsync);
         group.MapPost("/", AnlegenAsync).RequireRecht(Rechte.MitgliederBearbeiten);
         group.MapPut("/{id:guid}", AendernAsync);
 
@@ -85,7 +76,19 @@ public sealed class MitgliederModul : IVereinModul
         group.MapDelete("/gruppen/{id:guid}/mitglieder/{mitgliedId:guid}", EntfernenAsync).RequireRecht(Rechte.GruppenBearbeiten);
     }
 
-    private static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, string? suche, Guid? gruppe, string? status,
+    /// <summary>Ein Mitglied: mit „Mitglieder lesen“ jedes, sonst nur das eigene (auch für den KI-Assistenten).</summary>
+    internal static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    {
+        var m = await db.Mitglieder.AsNoTracking().Include(x => x.Gruppen).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (m is null || !(user.HatRecht(Rechte.MitgliederLesen) || m.KontoId == user.KontoId()))
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(Dto(m, user.HatRecht(Rechte.MitgliederBearbeiten) || m.KontoId == user.KontoId()));
+    }
+
+    internal static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, string? suche, Guid? gruppe, string? status,
         int seite = 1, int groesse = 50, CancellationToken ct = default)
     {
         groesse = Math.Clamp(groesse, 10, 200);

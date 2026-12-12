@@ -14,7 +14,7 @@ import type {
   Anlage, Befund, BelegungsArt, Beitragsgruppe, Boot, BootDetail, BootEingabe, BootHaftpflicht, HaftpflichtZeile, BootHistorieZeile, BootsmannRolle, SchadenStatus, BereichKurz, Bereich, Ereignis, Einsatz, Gruppe, GruppeDetail,
   Herkunft, Kanal, Konto, KontoZeile, LaufErgebnis, MeinHafen, Mitglied, MitgliedEingabe, MitgliedListe, Modul, Nachricht,
   Person, PlatzDetail, PlatzEingabe, Seite, Session, Soll, SollSeite, StundenkontoDetail, Termin, TerminEingabe, TerminListe,
-  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite, MailEinstellungen, MailEinstellungenEingabe, TestErgebnis,
+  Vorschlag, Warteeintrag, WarteStatus, Zahlungsquelle, Dienst, DienstEinladung, DienstZeile, Einstellungen, MailDetail, MailSeite, MailEinstellungen, MailEinstellungenEingabe, TestErgebnis, KiEinstellungen, KiEinstellungenEingabe, AssistentStatus, AssistentNachricht, AssistentKontext, AssistentAntwort,
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
@@ -352,6 +352,12 @@ export const api = {
   mailEinstellungenZuruecksetzen: () => json<MailEinstellungen>('DELETE', '/api/verwaltung/mail-einstellungen'),
   mailVerbindungTesten: (e: MailEinstellungenEingabe) => json<TestErgebnis>('POST', '/api/verwaltung/mail-einstellungen/test', e),
   mailTestmail: (e: MailEinstellungenEingabe) => json<TestErgebnis>('POST', '/api/verwaltung/mail-einstellungen/testmail', e),
+  kiEinstellungen: () => json<KiEinstellungen>('GET', '/api/verwaltung/ki'),
+  kiEinstellungenSpeichern: (e: KiEinstellungenEingabe) => json<KiEinstellungen>('PUT', '/api/verwaltung/ki', e),
+  kiVerbindungTesten: (e: KiEinstellungenEingabe) => json<TestErgebnis>('POST', '/api/verwaltung/ki/test', e),
+  assistentStatus: () => json<AssistentStatus>('GET', '/api/assistent/status'),
+  assistentFrage: (nachrichten: AssistentNachricht[], kontext: AssistentKontext) =>
+    json<AssistentAntwort>('POST', '/api/assistent/frage', { nachrichten, kontext }),
 
   // Rechnungen
   rechnungen: (p: { art?: RechnungArt; status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),

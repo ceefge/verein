@@ -43,6 +43,7 @@ Aufbau wie OnlineTraining:
 | Rollen und Freigabe neuer Konten | `Auth/*`, `Admin/*` |
 | Nutzungsbedingungen mit Zustimmungspflicht | `Auth/TermsGate.cs` |
 | SMTP-Einstellungen in der Verwaltung (verschlüsselt) – im PoC umgesetzt: Verwaltung → Mail-Versand, `Plattform/MailEinstellungen.cs` | `Platform/SmtpSettings.cs` |
+| KI-Assistent (nur lesend, Onlinehilfe + Werkzeuge mit den Rechten des Benutzers) – im PoC umgesetzt: Verwaltung → KI-Assistent, `Ki/*` | Däsk `AssistantTools` |
 | Datenexport, Konto löschen, Löschfristen | `Platform/DataExportService.cs`, `AccountService.cs`, `RetentionService.cs` |
 | Einladungen | `Invitations/*` |
 | Vereinsdesign, PDF-Grundlayout | `Brand/*`, `Documents/*` |

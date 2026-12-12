@@ -26,6 +26,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
     public DbSet<MailEinstellung> MailEinstellungen => Set<MailEinstellung>();
+    public DbSet<KiEinstellung> KiEinstellungen => Set<KiEinstellung>();
+    public DbSet<KiNutzung> KiNutzung => Set<KiNutzung>();
     public DbSet<Kommentar> Kommentare => Set<Kommentar>();
     public DbSet<ProtokollEintrag> Protokoll => Set<ProtokollEintrag>();
     public DbSet<Anmeldesperre> Anmeldesperren => Set<Anmeldesperre>();
@@ -250,6 +252,20 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("protokoll_einstellungen", "platform");
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<KiEinstellung>(e =>
+        {
+            e.ToTable("ki_einstellungen", "platform");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Anbieter).HasMaxLength(20);
+            e.Property(x => x.Modell).HasMaxLength(100);
+            e.Property(x => x.SchluesselGeschuetzt).HasMaxLength(4000);
+        });
+        b.Entity<KiNutzung>(e =>
+        {
+            e.ToTable("ki_nutzung", "platform");
+            e.HasKey(x => new { x.KontoId, x.Tag });
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<MailEinstellung>(e =>
         {

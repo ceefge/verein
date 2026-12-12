@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import { useVerwaltung } from '@/verwaltung';
 import DatenschutzHinweis from '@/components/DatenschutzHinweis.vue';
+import KiAssistent from '@/components/KiAssistent.vue';
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -88,6 +89,7 @@ async function abmelden() {
   <main>
     <RouterView />
   </main>
+  <KiAssistent v-if="auth.isLoggedIn && auth.hat('ki.nutzen')" :key="auth.konto?.id" />
   <DatenschutzHinweis v-if="auth.konto?.datenschutzOffen && route.name !== 'datenschutz' && route.name !== 'impressum'" />
   <footer class="fuss small">
     <RouterLink to="/impressum">Impressum</RouterLink>

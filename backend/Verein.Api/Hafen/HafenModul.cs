@@ -145,7 +145,7 @@ public sealed class HafenModul : IVereinModul
             new BelegungKurz(b.Id, boot.Id, boot.Name, boot.Laenge, boot.EignerId, m == null ? BootAkte.Verein : m.Vorname + " " + m.Nachname,
                 b.Von, b.Bis, b.Art, b.Uebergangen, boot.Breite));
 
-    private static async Task<IResult> PlaetzeAsync(VereinDbContext db, Vereinszeit zeit, Anlage? anlage, DateOnly? stichtag, CancellationToken ct)
+    internal static async Task<IResult> PlaetzeAsync(VereinDbContext db, Vereinszeit zeit, Anlage? anlage, DateOnly? stichtag, CancellationToken ct)
     {
         var tag = stichtag ?? zeit.Heute;
         var bereiche = await db.Bereiche.AsNoTracking().Where(b => anlage == null || b.Anlage == anlage)
@@ -161,7 +161,7 @@ public sealed class HafenModul : IVereinModul
     private static PlatzDto PDto(Platz p, BelegungKurz? b) =>
         new(p.Id, p.BereichId, p.Nummer, p.Platzart, p.MaxLaenge, p.MaxBreite, p.Wassertiefe, p.FaelltTrocken, p.Strom, p.Wasser, p.Gesperrt, p.Bemerkung, b);
 
-    private static async Task<IResult> PlatzAsync(Guid id, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
+    internal static async Task<IResult> PlatzAsync(Guid id, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
         var p = await db.Plaetze.AsNoTracking().Include(x => x.Bereich).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null)
@@ -706,7 +706,7 @@ public sealed class HafenModul : IVereinModul
 
     // ---------- Mitglied ----------
 
-    private static async Task<MeinHafen> FuerMitgliedAsync(VereinDbContext db, Guid mitgliedId, DateOnly heute, CancellationToken ct)
+    internal static async Task<MeinHafen> FuerMitgliedAsync(VereinDbContext db, Guid mitgliedId, DateOnly heute, CancellationToken ct)
     {
         var boote = await BootDtosAsync(db, db.Boote.Where(b => b.EignerId == mitgliedId), heute, ct);
         var belegungen = await (from bl in db.Belegungen
