@@ -35,6 +35,7 @@ public sealed class BooteModul : IVereinModul
         BootAkte.Map(group);
         Haftpflicht.Map(group);
         Fremdboote.Map(group);
+        Beschreibung.Map(group);
         Bord.Map(group);
         Polare.Map(group);
         Reservierungen.Map(group);

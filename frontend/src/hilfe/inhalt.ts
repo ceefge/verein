@@ -141,12 +141,14 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'hafen-boot', titel: 'Bootsseite, Bootsdaten und Bootsakte', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k', 'segelnummer', 'mmsi', 'gasprüfung', 'pdf', 'bootsakte'],
+        id: 'hafen-boot', titel: 'Bootsseite, Bootsdaten und Bootsakte', stichworte: ['boot', 'historie', 'kommentar', 'notiz', 'bearbeiten', 'k', 'segelnummer', 'mmsi', 'gasprüfung', 'gasanlage', 'beschreibung', 'anhang', 'bedienungsanleitung', 'pdf', 'bootsakte'],
         text: [
           'Ein Klick auf ein Boot (Menü „Boote“, Platz-Details oder im Mitglied unter „Boote & Plätze“) öffnet die Bootsseite mit Bootsdaten, Platz, Bootsleuten und Schadensmeldungen.',
           'Jedes Boot hat eine Historie: Änderungen an den Bootsdaten (alt → neu), Platzvergaben, Bootsleute und Schäden werden automatisch eingetragen. Das [K] am Boot öffnet die Historie; dort kann jeder, der das Boot sieht, freie Einträge (Kommentare) schreiben. Die Zahl am [K] zählt diese Kommentare. Eigene Kommentare kannst du löschen, der Hafenwart alle; automatische Einträge bleiben.',
           'Die ganze Bootsseite sehen der Eigner, die Bootsleute und wer „Alle Bootsdaten sehen“ darf; alle anderen sehen Name, Länge, Eigner und Bilder. Bearbeiten dürfen „Boote bearbeiten“ und die Bootsleute des Bootes.',
-          'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasprüfung gültig bis“ – eine fällige Gasprüfung wird rot markiert.',
+          'Außerdem stehen in den Bootsdaten Segelnummer, ENI, MMSI, Rufzeichen, ATIS (Binnenfunk), Baujahr, Werft, Masthöhe über Wasser und „Gasanlage“ – nur mit Gasanlage gibt es „Gasprüfung gültig bis“ (auf der Bootsseite direkt über „ändern“ einzutragen); eine fällige Gasprüfung wird rot markiert.',
+          '„Beschreibung des Boots“: freier Text mit Überschriften, Listen, Links und Bildern (Bild-Knopf, Einfügen oder Hineinziehen). „Anhänge“ nehmen z. B. Bedienungsanleitungen auf. Beides pflegt, wer das Boot bearbeiten darf; mit „öffentlich“ sehen es alle Mitglieder, sonst nur, wer das Boot sieht. Die Dateien zählen für den Speicherplatz dessen, der sie hochlädt.',
+          'Haftpflicht: Ein fehlender oder abgelaufener Nachweis ist nur bei Booten auf einem Vereinsplatz rot markiert.',
           'Mit „PDF“ neben „Bearbeiten“ entsteht die Bootsakte zum Ausdrucken. Ankreuzen, was hinein soll: Stammdaten, Historie, Bilder und – für Eigner und Prüfer – die Haftpflicht mit der aktuellen Police. Ein Foto der Police wird abgebildet, eine PDF-Police als weitere Seiten angehängt.',
         ],
       },

@@ -148,8 +148,17 @@ public sealed class Boot
     /// <summary>Masthöhe bzw. Durchfahrtshöhe über Wasserlinie in Metern.</summary>
     public decimal? Masthoehe { get; set; }
 
+    /// <summary>Boot hat eine Flüssiggasanlage (dann gilt die Gasprüfung).</summary>
+    public bool Gasanlage { get; set; }
+
     /// <summary>Gasprüfung (G 608) gültig bis.</summary>
     public DateOnly? GaspruefungBis { get; set; }
+
+    /// <summary>„Beschreibung des Boots“ als bereinigtes HTML; Bilder darin sind <see cref="BootDatei"/> (Art Bild).</summary>
+    public string Beschreibung { get; set; } = string.Empty;
+
+    /// <summary>Beschreibung sehen alle Mitglieder, nicht nur wer das Boot sieht.</summary>
+    public bool BeschreibungOeffentlich { get; set; }
 
     /// <summary>Yardstickzahl für Regatten (z. B. aus der DSV-Liste).</summary>
     public int? Yardstick { get; set; }

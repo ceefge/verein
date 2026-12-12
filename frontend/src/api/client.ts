@@ -18,7 +18,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
 } from './types';
 
@@ -427,6 +427,13 @@ export const api = {
     json<{ id: string }>('POST', `/api/bilder/${typ}/${id}`, b),
   bildAendern: (id: string, b: { unterschrift?: string; hauptbild?: boolean }) => json<void>('PUT', `/api/bilder/${id}`, b),
   bildLoeschen: (id: string) => json<void>('DELETE', `/api/bilder/${id}`),
+  bootBeschreibung: (id: string) => json<BootBeschreibung>('GET', `/api/boote/${id}/beschreibung`),
+  bootBeschreibungSpeichern: (id: string, d: { html: string; oeffentlich: boolean }) => json<void>('PUT', `/api/boote/${id}/beschreibung`, d),
+  bootDateiHochladen: (id: string, d: { daten: string; dateiname: string; art: 'Anhang' | 'Bild'; oeffentlich: boolean }) =>
+    json<BootDatei>('POST', `/api/boote/${id}/dateien`, d),
+  bootDatei: (id: string) => blob(`/api/boote/dateien/${id}`),
+  bootDateiSichtbar: (id: string, oeffentlich: boolean) => json<void>('PUT', `/api/boote/dateien/${id}`, { oeffentlich }),
+  bootDateiLoeschen: (id: string) => json<void>('DELETE', `/api/boote/dateien/${id}`),
   portraits: () => json<Portrait[]>('GET', '/api/bilder/portraits'),
   portraitZeigen: (mitgliedId: string, zeigen: boolean) => json<void>('PUT', `/api/bilder/Mitglied/${mitgliedId}/zeigen`, { zeigen }),
 

@@ -155,6 +155,43 @@ public sealed class BootAnhang
     public string Dateiname { get; set; } = string.Empty;
 }
 
+public enum BootDateiArt
+{
+    /// <summary>Anhang wie Bedienungsanleitung, in der Liste „Anhänge“.</summary>
+    Anhang,
+
+    /// <summary>In die Beschreibung eingefügtes Bild.</summary>
+    Bild,
+}
+
+/// <summary>Datei zu einem Boot: Anhang (z. B. Bedienungsanleitung) oder Bild der Beschreibung.</summary>
+public sealed class BootDatei
+{
+    public const int MaxBytes = 15_000_000;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BootId { get; set; }
+
+    public BootDateiArt Art { get; set; }
+
+    public required byte[] Daten { get; set; }
+
+    public required string MimeTyp { get; set; }
+
+    public string Dateiname { get; set; } = string.Empty;
+
+    public int Groesse { get; set; }
+
+    /// <summary>Nur Anhang: sehen alle Mitglieder (Bilder folgen der Beschreibung).</summary>
+    public bool Oeffentlich { get; set; }
+
+    /// <summary>Wer hochgeladen hat (zählt für dessen Speicherplatz).</summary>
+    public Guid? KontoId { get; set; }
+
+    public DateTimeOffset Hochgeladen { get; set; }
+}
+
 public enum SchadenStatus
 {
     Offen,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { api, ApiError } from '@/api/client';
 import type { BootHaftpflicht, HaftpflichtNachweis } from '@/api/types';
 import { dateiAlsBase64 } from '@/bild';
@@ -9,8 +9,13 @@ import { fmtTag, HAFTPFLICHT_STAND, heuteIso } from '@/format';
  * Haftpflicht eines Bootes: Eigner laden die Police als Foto/Scan hoch; wer „versicherung.pruefen“ hat, verifiziert sie
  * mit Gültigkeit oder lehnt ab. Unsichtbar für alle anderen (die API antwortet dann 404).
  */
-const props = defineProps<{ bootId: string }>();
+const props = defineProps<{ bootId: string; /** Liegt auf einem Vereinsplatz – nur dann ist ein fehlender Nachweis rot. */ lieger?: boolean }>();
 const emit = defineEmits<{ geaendert: [] }>();
+// Rot nur bei Hafenliegern; sonst neutral (Haftpflicht ist dann Sache des Eigners).
+const standKlasse = computed(() => {
+  const kl = daten.value ? HAFTPFLICHT_STAND[daten.value.stand]?.klasse ?? '' : '';
+  return kl === 'bad' && !props.lieger ? '' : kl;
+});
 const daten = ref<BootHaftpflicht | null>(null);
 const fehler = ref('');
 const meldung = ref('');
@@ -118,7 +123,7 @@ const statusText = (n: HaftpflichtNachweis) =>
   <section v-if="daten || fehler" class="card">
     <div class="row" style="justify-content: space-between">
       <h3 style="margin: 0">Haftpflicht
-        <span v-if="daten" class="tag" :class="HAFTPFLICHT_STAND[daten.stand]?.klasse" style="vertical-align: middle">
+        <span v-if="daten" class="tag" :class="standKlasse" style="vertical-align: middle">
           {{ daten.stand === 'Gueltig' ? `gültig bis ${fmtTag(daten.aktuell!.gueltigBis!)}` : HAFTPFLICHT_STAND[daten.stand]?.text }}</span>
       </h3>
       <button v-if="daten?.darfHochladen && !form.offen" type="button" class="btn small secondary" @click="hochladenOeffnen">

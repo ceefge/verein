@@ -15,7 +15,7 @@ const filter = ref<SpeicherArt | ''>('');
 const sortierung = ref<'groesse' | 'datum'>('groesse');
 const gewaehlt = ref(new Set<string>());
 
-const ARTEN: Record<SpeicherArt, string> = { chat: 'Chat', logbuch: 'Logbuch', bild: 'Foto' };
+const ARTEN: Record<SpeicherArt, string> = { chat: 'Chat', logbuch: 'Logbuch', bild: 'Foto', boot: 'Boot' };
 const schluessel = (a: SpeicherAnhang) => `${a.art}:${a.id}`;
 
 async function laden() {
@@ -47,7 +47,7 @@ function umschalten(a: SpeicherAnhang, an: boolean) {
 function link(a: SpeicherAnhang) {
   if (!a.ortId) return null;
   if (a.art === 'chat') return `/chat/${a.ortId}`;
-  if (a.art === 'logbuch' || a.ort === 'Bootsfoto') return `/boote/${a.ortId}`;
+  if (a.art === 'logbuch' || a.art === 'boot' || a.ort === 'Bootsfoto') return `/boote/${a.ortId}`;
   return '/profil';
 }
 
@@ -59,6 +59,7 @@ async function loeschen() {
   try {
     for (const a of weg) {
       if (a.art === 'bild') await api.bildLoeschen(a.id);
+      else if (a.art === 'boot') await api.bootDateiLoeschen(a.id);
       else await api.speicherLoeschen(a.art, a.id);
     }
   } catch (e) {
@@ -85,7 +86,7 @@ async function loeschen() {
         <div class="fuellung" :class="{ voll: anteil >= 0.9 }" :style="{ width: `${Math.max(anteil * 100, daten.belegt ? 1 : 0)}%` }"></div>
       </div>
       <p v-if="anteil >= 0.9" class="small" role="status">⚠️ Fast voll – neue Anhänge werden abgelehnt, sobald das Kontingent erreicht ist.</p>
-      <p class="small muted">Chat-Anhänge {{ mb(daten.chat) }} · Logbuch {{ mb(daten.logbuch) }} · Fotos {{ mb(daten.bilder) }}.
+      <p class="small muted">Chat-Anhänge {{ mb(daten.chat) }} · Logbuch {{ mb(daten.logbuch) }} · Fotos {{ mb(daten.bilder) }} · Bootsbeschreibungen und -anhänge {{ mb(daten.boot) }}.
         Haftpflicht-Nachweise zählen nicht mit. Mehr Platz vergibt die Verwaltung.</p>
 
       <div class="row werkzeug">

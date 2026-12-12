@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Verein.Api.Auth;
 using Verein.Api.Chat;
+using Verein.Core.Hafen;
 using Verein.Core.Plattform;
 using Verein.Data;
 
@@ -20,7 +21,7 @@ public static class Speicher
     public sealed record AnhangZeile(string Art, Guid Id, string Dateiname, string MimeTyp, long Groesse, DateTimeOffset Datum, string Ort,
         Guid? OrtId);
 
-    public sealed record UebersichtDto(long Belegt, long Max, long Chat, long Logbuch, long Bilder, IReadOnlyList<AnhangZeile> Anhaenge);
+    public sealed record UebersichtDto(long Belegt, long Max, long Chat, long Logbuch, long Bilder, IReadOnlyList<AnhangZeile> Anhaenge, long Boot = 0);
 
     public sealed record KontoZeile(Guid KontoId, string Name, string Email, long Belegt, int? MaxMb, long Max);
 
@@ -33,7 +34,7 @@ public static class Speicher
     private static Dictionary<string, string[]> Fehler(string feld, string text) => new() { [feld] = [text] };
 
     /// <summary>Belegter Platz je Konto (alle oder eines), in Bytes, nach Art.</summary>
-    private static async Task<Dictionary<Guid, (long Chat, long Logbuch, long Bilder)>> BelegtAsync(VereinDbContext db, Guid? konto, CancellationToken ct)
+    private static async Task<Dictionary<Guid, (long Chat, long Logbuch, long Bilder, long Boot)>> BelegtAsync(VereinDbContext db, Guid? konto, CancellationToken ct)
     {
         var chat = await (from a in db.NachrichtAnhaenge
                           join n in db.Nachrichten on a.NachrichtId equals n.Id
@@ -48,22 +49,31 @@ public static class Speicher
         var bilder = await db.Bilder.Where(b => b.HochgeladenVon != null && (konto == null || b.HochgeladenVon == konto))
             .GroupBy(b => b.HochgeladenVon!.Value)
             .Select(g => new { g.Key, Summe = g.Sum(x => (long)x.Daten.Length + x.Vorschau.Length) }).ToListAsync(ct);
-        var erg = new Dictionary<Guid, (long Chat, long Logbuch, long Bilder)>();
+        var boot = await db.BootDateien.Where(d => d.KontoId != null && (konto == null || d.KontoId == konto))
+            .GroupBy(d => d.KontoId!.Value)
+            .Select(g => new { g.Key, Summe = g.Sum(x => (long)x.Groesse) }).ToListAsync(ct);
+        var erg = new Dictionary<Guid, (long Chat, long Logbuch, long Bilder, long Boot)>();
         foreach (var x in chat)
         {
-            erg[x.Key] = (x.Summe, 0, 0);
+            erg[x.Key] = (x.Summe, 0, 0, 0);
         }
 
         foreach (var x in logbuch)
         {
             var v = erg.GetValueOrDefault(x.Key);
-            erg[x.Key] = (v.Chat, x.Summe, v.Bilder);
+            erg[x.Key] = (v.Chat, x.Summe, v.Bilder, v.Boot);
         }
 
         foreach (var x in bilder)
         {
             var v = erg.GetValueOrDefault(x.Key);
-            erg[x.Key] = (v.Chat, v.Logbuch, x.Summe);
+            erg[x.Key] = (v.Chat, v.Logbuch, x.Summe, v.Boot);
+        }
+
+        foreach (var x in boot)
+        {
+            var v = erg.GetValueOrDefault(x.Key);
+            erg[x.Key] = (v.Chat, v.Logbuch, v.Bilder, x.Summe);
         }
 
         return erg;
@@ -89,7 +99,7 @@ public static class Speicher
 
         var max = await MaxAsync(db, kontoId, ct);
         var b = (await BelegtAsync(db, kontoId, ct)).GetValueOrDefault(kontoId);
-        var belegt = b.Chat + b.Logbuch + b.Bilder;
+        var belegt = b.Chat + b.Logbuch + b.Bilder + b.Boot;
         return belegt + neu <= max
             ? null
             : Results.ValidationProblem(Fehler(feld,
@@ -168,9 +178,14 @@ public static class Speicher
         var bilder = await db.Bilder.AsNoTracking().Where(b => b.HochgeladenVon == ich)
             .Select(b => new AnhangZeile("bild", b.Id, b.Unterschrift == "" ? "Foto" : b.Unterschrift, b.MimeTyp, (long)b.Daten.Length + b.Vorschau.Length,
                 b.HochgeladenAm, b.ObjektTyp == Bild.Mitglied ? "Portrait" : "Bootsfoto", b.ObjektId)).ToListAsync(ct);
-        var alle = chat.Concat(logbuch).Concat(bilder).OrderByDescending(x => x.Groesse).ToList();
+        var boot = await (from d in db.BootDateien.AsNoTracking()
+                          join b in db.Boote on d.BootId equals b.Id
+                          where d.KontoId == ich
+                          select new AnhangZeile("boot", d.Id, d.Dateiname, d.MimeTyp, d.Groesse, d.Hochgeladen,
+                              (d.Art == BootDateiArt.Bild ? "Beschreibung " : "Anhang ") + b.Name, b.Id)).ToListAsync(ct);
+        var alle = chat.Concat(logbuch).Concat(bilder).Concat(boot).OrderByDescending(x => x.Groesse).ToList();
         return Results.Ok(new UebersichtDto(alle.Sum(x => x.Groesse), await MaxAsync(db, ich, ct), chat.Sum(x => x.Groesse),
-            logbuch.Sum(x => x.Groesse), bilder.Sum(x => x.Groesse), alle));
+            logbuch.Sum(x => x.Groesse), bilder.Sum(x => x.Groesse), alle, boot.Sum(x => x.Groesse)));
     }
 
     /// <summary>Eigenen Chat-Anhang löschen; die Nachricht bleibt, im Kanal fehlt nur der Anhang.</summary>
@@ -220,7 +235,7 @@ public static class Speicher
             .Select(k =>
             {
                 var b = belegt.GetValueOrDefault(k.Id);
-                return new KontoZeile(k.Id, k.Name, k.Email, b.Chat + b.Logbuch + b.Bilder, k.SpeicherMaxMb, (k.SpeicherMaxMb ?? standard) * Mb);
+                return new KontoZeile(k.Id, k.Name, k.Email, b.Chat + b.Logbuch + b.Bilder + b.Boot, k.SpeicherMaxMb, (k.SpeicherMaxMb ?? standard) * Mb);
             })
             .OrderByDescending(k => k.Belegt).ThenBy(k => k.Name, StringComparer.CurrentCulture).ToList()));
     }

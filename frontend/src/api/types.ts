@@ -684,6 +684,8 @@ export interface BootKennung {
   baujahr: number | null;
   werft: string;
   masthoehe: number | null;
+  /** Flüssiggasanlage an Bord; nur dann gilt die Gasprüfung. */
+  gasanlage: boolean;
   gaspruefungBis: string | null;
   /** Yardstickzahl für Regatten und ihre Herkunft (z. B. „DSV 2026“). */
   yardstick: number | null;
@@ -1365,11 +1367,17 @@ export interface RechtstextQuelle extends Rechtstext {
 
 // ---- Speicherplatz ----
 
-export type SpeicherArt = 'chat' | 'logbuch' | 'bild';
+export type SpeicherArt = 'chat' | 'logbuch' | 'bild' | 'boot';
 
 export interface SpeicherAnhang { art: SpeicherArt; id: string; dateiname: string; mimeTyp: string; groesse: number; datum: string; ort: string; ortId: string | null }
 
-export interface SpeicherUebersicht { belegt: number; max: number; chat: number; logbuch: number; bilder: number; anhaenge: SpeicherAnhang[] }
+export interface SpeicherUebersicht { belegt: number; max: number; chat: number; logbuch: number; bilder: number; boot: number; anhaenge: SpeicherAnhang[] }
+
+/** Datei zu einem Boot (Anhang wie Bedienungsanleitung). */
+export interface BootDatei { id: string; dateiname: string; mimeTyp: string; groesse: number; oeffentlich: boolean; hochgeladen: string; von: string | null }
+
+/** „Beschreibung des Boots“ (bereinigtes HTML, Bilder als img[data-datei]) und Anhänge – ohne Bootszugriff nur die öffentlichen Teile. */
+export interface BootBeschreibung { html: string; oeffentlich: boolean; darfBearbeiten: boolean; anhaenge: BootDatei[] }
 
 export interface SpeicherKonto { kontoId: string; name: string; email: string; belegt: number; maxMb: number | null; max: number }
 

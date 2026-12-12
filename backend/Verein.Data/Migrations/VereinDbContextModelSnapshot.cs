@@ -1098,6 +1098,15 @@ namespace Verein.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("baujahr");
 
+                    b.Property<string>("Beschreibung")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("beschreibung");
+
+                    b.Property<bool>("BeschreibungOeffentlich")
+                        .HasColumnType("boolean")
+                        .HasColumnName("beschreibung_oeffentlich");
+
                     b.Property<string>("Bord")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1128,6 +1137,10 @@ namespace Verein.Data.Migrations
                     b.Property<bool>("Fremdboot")
                         .HasColumnType("boolean")
                         .HasColumnName("fremdboot");
+
+                    b.Property<bool>("Gasanlage")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gasanlage");
 
                     b.Property<DateOnly?>("GaspruefungBis")
                         .HasColumnType("date")
@@ -1270,6 +1283,68 @@ namespace Verein.Data.Migrations
                         .HasName("pk_boot_anhaenge");
 
                     b.ToTable("boot_anhaenge", "hafen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootDatei", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<int>("Groesse")
+                        .HasColumnType("integer")
+                        .HasColumnName("groesse");
+
+                    b.Property<DateTimeOffset>("Hochgeladen")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hochgeladen");
+
+                    b.Property<Guid?>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<bool>("Oeffentlich")
+                        .HasColumnType("boolean")
+                        .HasColumnName("oeffentlich");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boot_dateien");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_boot_dateien_konto_id");
+
+                    b.HasIndex("BootId", "Art")
+                        .HasDatabaseName("ix_boot_dateien_boot_id_art");
+
+                    b.ToTable("boot_dateien", "hafen");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>
@@ -3304,6 +3379,22 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_boot_anhaenge_boot_historie_ereignis_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootDatei", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_boot_dateien_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_boot_dateien_konten_konto_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.BootEreignis", b =>

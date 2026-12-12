@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Person, Schaden, SchadenStatus } from '@/api/types';
+import type { BootEingabe, BootKurz, BootDetail, BootsmannRolle, MitgliedListe, Person, Schaden, SchadenStatus } from '@/api/types';
 import BootFormular from '@/components/BootFormular.vue';
 import BootHistorieDialog from '@/components/BootHistorieDialog.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
@@ -13,6 +13,7 @@ import MitgliedSuche from '@/components/MitgliedSuche.vue';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import BilderGalerie from '@/components/BilderGalerie.vue';
 import BootHaftpflicht from '@/components/BootHaftpflicht.vue';
+import BootBeschreibung from '@/components/BootBeschreibung.vue';
 import BootAktePdf from '@/components/BootAktePdf.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { AIS_TRACKING, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
@@ -33,7 +34,7 @@ const heute = heuteIso();
 const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 
 const boot = computed(() => daten.value?.boot ?? null);
-const k = computed(() => boot.value?.kennung ?? { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' });
+const k = computed(() => boot.value?.kennung ?? { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gasanlage: false, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' });
 const aktiv = (b: { von: string; bis: string | null }) => b.von <= heute && (!b.bis || b.bis >= heute);
 const zurueck = computed(() => (auth.modulAktiv('boote') ? '/boote' : '/profil?tab=hafen'));
 
@@ -151,6 +152,26 @@ function masse(b: { laenge: number; breite: number; tiefgang: number; kiel: bool
 
 
 // ---------- Schäden ----------
+// Gasprüfung direkt auf der Seite eintragen (sonst über „Bearbeiten“).
+const gasEdit = reactive({ offen: false, bis: '', laeuft: false });
+function gasOeffnen() {
+  gasEdit.bis = k.value.gaspruefungBis ?? '';
+  gasEdit.offen = true;
+}
+async function gasSpeichern() {
+  if (!boot.value) return;
+  gasEdit.laeuft = true;
+  try {
+    await api.bootAendern(boot.value.id, { ...boot.value, kennung: { ...k.value, gaspruefungBis: gasEdit.bis || null } } as BootEingabe);
+    gasEdit.offen = false;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  } finally {
+    gasEdit.laeuft = false;
+  }
+}
+
 const neuSchaden = reactive({ offen: false, titel: '', beschreibung: '' });
 const statusForm = reactive<{ id: string | null; status: SchadenStatus; bemerkung: string }>({ id: null, status: 'InArbeit', bemerkung: '' });
 const zeigeErledigte = ref(false);
@@ -227,15 +248,23 @@ async function statusSpeichern(s: Schaden) {
           <template v-if="k.baujahr || k.werft"><dt>Bau</dt><dd>{{ [k.werft, k.baujahr].filter(Boolean).join(', ') }}</dd></template>
           <template v-if="k.masthoehe"><dt>Masthöhe</dt><dd>{{ fmtZahl(k.masthoehe, 'm') }} über Wasser</dd></template>
           <template v-if="k.yardstick"><dt>Yardstick</dt><dd>{{ k.yardstick }}<span v-if="k.yardstickQuelle" class="small muted"> ({{ k.yardstickQuelle }})</span></dd></template>
-          <dt>Gasprüfung</dt>
-          <dd><template v-if="k.gaspruefungBis">gültig bis {{ fmtTag(k.gaspruefungBis) }}
-            <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="muted">–</span></dd>
+          <dt>Gasanlage</dt>
+          <dd v-if="k.gasanlage">ja · Prüfung <template v-if="k.gaspruefungBis">gültig bis {{ fmtTag(k.gaspruefungBis) }}
+            <span v-if="k.gaspruefungBis < heute" class="tag bad">fällig</span></template><span v-else class="tag warn">nicht eingetragen</span>
+            <button v-if="daten.darfBearbeiten && !gasEdit.offen" type="button" class="link small" @click="gasOeffnen">ändern</button>
+            <form v-if="gasEdit.offen" class="row" style="gap: .4rem; margin-top: .3rem" @submit.prevent="gasSpeichern">
+              <input v-model="gasEdit.bis" type="date" aria-label="Gasprüfung gültig bis" />
+              <button class="btn small" type="submit" :disabled="gasEdit.laeuft">Speichern</button>
+              <button class="btn small secondary" type="button" @click="gasEdit.offen = false">Abbrechen</button>
+            </form></dd>
+          <dd v-else class="muted">keine</dd>
         </dl>
         <p v-if="daten.darfBearbeiten && !daten.darfVerwalten && !boot.fremdboot" class="small muted" style="margin-bottom: 0">
           Du kannst die Bootsdaten pflegen; Eigner und Liegeplatz vergibt der Hafenwart.
         </p>
       </section>
-      <BootHaftpflicht v-if="!boot.fremdboot" :boot-id="boot.id" />
+      <BootHaftpflicht v-if="!boot.fremdboot" :boot-id="boot.id" :lieger="boot.plaetze.length > 0" />
+      <BootBeschreibung :boot-id="boot.id" />
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
@@ -483,6 +512,7 @@ async function statusSpeichern(s: Schaden) {
           <dt>Eigner</dt><dd>{{ kurz.eigner }}</dd>
         </dl>
       </section>
+      <BootBeschreibung :boot-id="kurz.id" />
       <BordKarte :boot-id="kurz.id" @geaendert="laden" />
       <BootReservierungen v-if="kurz.reservierbar" :boot-id="kurz.id" :vereinsboot="kurz.vereinsboot" />
       <BootPolare :boot-id="kurz.id" />

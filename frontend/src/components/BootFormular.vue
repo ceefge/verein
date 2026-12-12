@@ -17,7 +17,7 @@ const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
 const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0,
-  kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' } };
+  kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gasanlage: false, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' } };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
   ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
@@ -120,6 +120,9 @@ async function speichern() {
       <div class="field"><label for="bbj">Baujahr</label><input id="bbj" v-model.number="form.kennung.baujahr" type="number" min="1850" max="2100" /></div>
       <div class="field"><label for="bwe">Werft</label><input id="bwe" v-model="form.kennung.werft" maxlength="100" /></div>
       <div class="field"><label for="bmh">Masthöhe über Wasser (m)</label><input id="bmh" v-model.number="form.kennung.masthoehe" type="number" step="0.01" min="0" max="150" /></div>
+    </div>
+    <label class="check" style="margin-bottom: .5rem"><input v-model="form.kennung.gasanlage" type="checkbox" /> Gasanlage (Flüssiggas) an Bord</label>
+    <div v-if="form.kennung.gasanlage" class="fields">
       <div class="field"><label for="bgas">Gasprüfung (G 608) gültig bis</label><input id="bgas" v-model="form.kennung.gaspruefungBis" type="date" /></div>
     </div>
     <h4 class="abschnitt">Regatta</h4>

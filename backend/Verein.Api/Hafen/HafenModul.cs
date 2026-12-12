@@ -51,7 +51,7 @@ public sealed class HafenModul : IVereinModul
 
     /// <summary>Kennung, Funk und Bau eines Bootes (in DTO und Request gleich).</summary>
     public sealed record BootKennung(string? Eni, string? Mmsi, string? Rufzeichen, string? Atis, string? Segelnummer, int? Baujahr,
-        string? Werft, decimal? Masthoehe, DateOnly? GaspruefungBis, int? Yardstick = null, string? YardstickQuelle = null);
+        string? Werft, decimal? Masthoehe, DateOnly? GaspruefungBis, int? Yardstick = null, string? YardstickQuelle = null, bool Gasanlage = false);
 
     /// <summary>Was jedes Mitglied von einem Boot sieht: Name, Länge, Eigner, Hauptbild.</summary>
     public sealed record BootKurzDto(Guid Id, string Name, decimal Laenge, string Eigner, bool Vereinsboot, Guid? HauptbildId, bool Fremdboot,
@@ -284,7 +284,7 @@ public sealed class HafenModul : IVereinModul
             x.b.Kiel, x.b.GewichtKg, x.b.Kennzeichen, x.b.Version, plaetze[x.b.Id].ToList(), x.b.Vereinsboot, leute[x.b.Id].ToList(),
             notizen.GetValueOrDefault(x.b.Id), schaeden.GetValueOrDefault(x.b.Id), x.b.Liegeort, bilder.GetValueOrDefault(x.b.Id),
             x.b.Ais, x.b.AisTracking, new BootKennung(x.b.Eni, x.b.Mmsi, x.b.Rufzeichen, x.b.Atis, x.b.Segelnummer, x.b.Baujahr,
-                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle), x.b.Fremdboot, x.b.FremdEigner, x.b.Bord,
+                x.b.Werft, x.b.Masthoehe, x.b.GaspruefungBis, x.b.Yardstick, x.b.YardstickQuelle, x.b.Gasanlage), x.b.Fremdboot, x.b.FremdEigner, x.b.Bord,
             x.b.Reservierbar)).ToList();
     }
 
@@ -329,7 +329,7 @@ public sealed class HafenModul : IVereinModul
         }
 
         var k = req.Kennung ?? new BootKennung(b?.Eni, b?.Mmsi, b?.Rufzeichen, b?.Atis, b?.Segelnummer, b?.Baujahr, b?.Werft,
-            b?.Masthoehe, b?.GaspruefungBis, b?.Yardstick, b?.YardstickQuelle);
+            b?.Masthoehe, b?.GaspruefungBis, b?.Yardstick, b?.YardstickQuelle, b?.Gasanlage ?? false);
         static string Ziffern(string? s) => new([.. (s ?? "").Where(c => !char.IsWhiteSpace(c))]);
         var eni = Ziffern(k.Eni);
         var mmsi = Ziffern(k.Mmsi);
@@ -403,7 +403,7 @@ public sealed class HafenModul : IVereinModul
             Tiefgang = b.Tiefgang, Kiel = b.Kiel, GewichtKg = b.GewichtKg, Kennzeichen = b.Kennzeichen,
             Liegeort = b.Liegeort, Ais = b.Ais, AisTracking = b.AisTracking, Eni = b.Eni, Mmsi = b.Mmsi, Rufzeichen = b.Rufzeichen,
             Atis = b.Atis, Segelnummer = b.Segelnummer, Baujahr = b.Baujahr, Werft = b.Werft, Masthoehe = b.Masthoehe,
-            GaspruefungBis = b.GaspruefungBis, Yardstick = b.Yardstick, YardstickQuelle = b.YardstickQuelle, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, Bord = b.Bord,
+            Gasanlage = b.Gasanlage, GaspruefungBis = b.GaspruefungBis, Yardstick = b.Yardstick, YardstickQuelle = b.YardstickQuelle, Fremdboot = b.Fremdboot, FremdEigner = b.FremdEigner, Bord = b.Bord,
             Reservierbar = b.Reservierbar,
         };
         if (b is null)
@@ -454,7 +454,8 @@ public sealed class HafenModul : IVereinModul
         b.Baujahr = k.Baujahr;
         b.Werft = Kurz(k.Werft, 100);
         b.Masthoehe = k.Masthoehe;
-        b.GaspruefungBis = k.GaspruefungBis;
+        b.Gasanlage = k.Gasanlage;
+        b.GaspruefungBis = k.Gasanlage ? k.GaspruefungBis : null;
         b.Yardstick = k.Yardstick;
         b.YardstickQuelle = k.Yardstick is null ? "" : Kurz(k.YardstickQuelle, Boot.MaxYardstickQuelle);
         if (fremd)
