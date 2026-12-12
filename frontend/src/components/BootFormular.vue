@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { api } from '@/api/client';
 import type { Boot, BootEingabe } from '@/api/types';
 import MitgliedSuche from '@/components/MitgliedSuche.vue';
-import { AIS_TRACKING } from '@/format';
+import { AIS_TRACKING, BOOTSART } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /**
@@ -16,11 +16,11 @@ const emit = defineEmits<{ gespeichert: [name: string]; abbrechen: [] }>();
 const auth = useAuthStore();
 const verwalten = computed(() => auth.hat('boote.bearbeiten'));
 
-const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0,
+const leer: BootEingabe = { name: '', typ: '', eignerId: null, vereinsboot: false, laenge: 8, breite: 2.8, tiefgang: 1.4, kiel: true, art: 'SegelKiel', gewichtKg: null, kennzeichen: '', liegeort: '', ais: false, aisTracking: 'Aus', version: 0,
   kennung: { eni: '', mmsi: '', rufzeichen: '', atis: '', segelnummer: '', baujahr: null, werft: '', masthoehe: null, gasanlage: false, gaspruefungBis: null, yardstick: null, yardstickQuelle: '' } };
 const b = props.boot;
 const form = reactive<BootEingabe>(b
-  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
+  ? { name: b.name, typ: b.typ, eignerId: b.eignerId, vereinsboot: b.vereinsboot, laenge: b.laenge, breite: b.breite, tiefgang: b.tiefgang, kiel: b.kiel, art: b.art, gewichtKg: b.gewichtKg, kennzeichen: b.kennzeichen, liegeort: b.liegeort ?? '', ais: b.ais, aisTracking: b.aisTracking ?? 'Aus', version: b.version,
       kennung: { ...leer.kennung, ...(b.kennung ?? {}) }, fremdEigner: b.fremdEigner, bord: b.bord, reservierbar: b.reservierbar, eignerIchSelbst: false }
   : { ...leer, eignerId: props.eigner?.id ?? null, vereinsboot: props.vereinsboot ?? false });
 const eignerName = ref(b?.eigner ?? props.eigner?.name ?? '');
@@ -99,7 +99,13 @@ async function speichern() {
       <label for="blo">Liegeort (wenn nicht auf einem Vereinsplatz)</label>
       <input id="blo" v-model="form.liegeort" maxlength="200" placeholder="z. B. Marina Vegesack, Trailer zu Hause, Winterlager Werft Lemwerder" />
     </div>
-    <label class="check" style="margin-bottom: .75rem"><input v-model="form.kiel" type="checkbox" /> Kielboot (darf nicht trockenfallen)</label>
+    <div class="field">
+      <label for="bart">Bootstyp</label>
+      <select id="bart" v-model="form.art" @change="form.kiel = BOOTSART[form.art]?.trocken ?? false">
+        <option v-for="(a, k) in BOOTSART" :key="k" :value="k">{{ a.text }}{{ a.trocken ? ' *' : '' }}</option>
+      </select>
+      <p class="small muted" style="margin: .2rem 0 0">* sollte nicht trockenfallen</p>
+    </div>
     <label class="check" style="margin-bottom: .5rem"><input v-model="form.ais" type="checkbox" @change="!form.ais && (form.aisTracking = 'Aus')" /> AIS vorhanden</label>
     <fieldset v-if="form.ais" class="field ais">
       <legend>AIS-Tracking</legend>

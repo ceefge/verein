@@ -622,7 +622,9 @@ export interface Boot {
   laenge: number;
   breite: number;
   tiefgang: number;
+  /** Abgeleitet aus dem Bootstyp: sollte nicht trockenfallen. */
   kiel: boolean;
+  art: Bootsart;
   gewichtKg: number | null;
   kennzeichen: string;
   version: number;
@@ -652,6 +654,8 @@ export interface Boot {
 }
 
 export type BordModus = 'Alle' | 'NurVerwalter' | 'Aus';
+
+export type Bootsart = 'SegelSchwert' | 'SegelKiel' | 'Katamaran' | 'Trimaran' | 'MotorGleiter' | 'MotorVerdraenger' | 'Hausboot' | 'Sonstiges';
 
 /** Wer gerade an Bord ist. */
 export interface Mitfahrer { id: string; name: string; gast: boolean; mitgliedId: string | null; ein: string; breite: number | null; laenge: number | null }

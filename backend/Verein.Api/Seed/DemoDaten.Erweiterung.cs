@@ -280,7 +280,9 @@ public static partial class DemoDaten
             boote.Add(new Boot
             {
                 Name = Bootsnamen[rnd.Next(Bootsnamen.Length)], Typ = t.Typ, EignerId = m.Id, Laenge = t.Laenge, Breite = t.Breite,
-                Tiefgang = t.Tiefgang, Kiel = t.Kiel, GewichtKg = t.Gewicht, Kennzeichen = rnd.Next(3) == 0 ? $"SVW {rnd.Next(100, 999)}" : "",
+                Tiefgang = t.Tiefgang,
+                Art = t.Typ.StartsWith("Motorboot", StringComparison.Ordinal) ? Bootsart.MotorGleiter : t.Typ.StartsWith("Linssen", StringComparison.Ordinal) ? Bootsart.MotorVerdraenger : t.Kiel ? Bootsart.SegelKiel : Bootsart.SegelSchwert,
+                GewichtKg = t.Gewicht, Kennzeichen = rnd.Next(3) == 0 ? $"SVW {rnd.Next(100, 999)}" : "",
             });
         }
 

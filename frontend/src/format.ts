@@ -190,6 +190,18 @@ export const HAFTPFLICHT_STAND: Record<string, { text: string; klasse: string }>
 };
 
 /** AIS-Tracking-Freigabe eines Bootes. */
+/** Bootstyp; „trocken“ = sollte nicht trockenfallen (*). */
+export const BOOTSART: Record<string, { text: string; trocken: boolean }> = {
+  SegelSchwert: { text: 'Segelboot mit einklappbarem Schwert', trocken: false },
+  SegelKiel: { text: 'Segelboot mit Kiel', trocken: true },
+  Katamaran: { text: 'Katamaran', trocken: false },
+  Trimaran: { text: 'Trimaran', trocken: false },
+  MotorGleiter: { text: 'Motorboot Gleiter', trocken: false },
+  MotorVerdraenger: { text: 'Motorboot Verdränger', trocken: true },
+  Hausboot: { text: 'Hausboot', trocken: false },
+  Sonstiges: { text: 'sonstiges', trocken: false },
+};
+
 export const AIS_TRACKING: Record<string, { text: string; hinweis: string }> = {
   Aus: { text: 'aus', hinweis: 'Position wird im Verein nicht gezeigt' },
   Privat: { text: 'privat', hinweis: 'nur Eigner und Bootsleute' },

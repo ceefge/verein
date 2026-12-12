@@ -6,7 +6,7 @@ import type { Boot, BootKurz } from '@/api/types';
 import BootBild from '@/components/BootBild.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
 import BootAnlegen from '@/components/BootAnlegen.vue';
-import { fmtZahl } from '@/format';
+import { BOOTSART, fmtZahl } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
@@ -122,7 +122,7 @@ onMounted(ladeBoote);
               <span v-if="b.offeneSchaeden" class="tag bad" style="margin-left: .3rem" :title="`${b.offeneSchaeden} offene Schadensmeldung(en)`">⚠ {{ b.offeneSchaeden }} Schaden</span>
               <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
               <div v-if="b.vereinsboot && b.bootsleute.length" class="small muted">Bootsleute: {{ b.bootsleute.join(', ') }}</div></td>
-            <td>{{ b.typ }}<span v-if="!b.kiel" class="tag" style="margin-left: .3rem">ohne Kiel</span></td>
+            <td>{{ b.typ }}<div class="small muted">{{ BOOTSART[b.art]?.text }}</div></td>
             <td class="zahl">{{ fmtZahl(b.laenge) }} × {{ fmtZahl(b.breite) }} × {{ fmtZahl(b.tiefgang) }}</td>
             <td v-if="bootSortierung === 'boot'">
               <RouterLink v-if="b.eignerId" :to="`/mitglieder/${b.eignerId}?tab=hafen`" @click.stop>{{ b.eigner }}</RouterLink><template v-else>Verein</template></td>

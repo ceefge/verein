@@ -77,6 +77,19 @@ public sealed class Platz
     public uint Version { get; set; }
 }
 
+/// <summary>Bootstyp; mit * markierte sollten nicht trockenfallen (<see cref="Boot.NichtTrockenfallen"/>).</summary>
+public enum Bootsart
+{
+    SegelSchwert,
+    SegelKiel,
+    Katamaran,
+    Trimaran,
+    MotorGleiter,
+    MotorVerdraenger,
+    Hausboot,
+    Sonstiges,
+}
+
 public sealed class Boot
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -112,8 +125,12 @@ public sealed class Boot
 
     public decimal Tiefgang { get; set; }
 
-    /// <summary>Kielboot – darf nicht auf einen trockenfallenden Platz.</summary>
-    public bool Kiel { get; set; }
+    public Bootsart Art { get; set; } = Bootsart.SegelKiel;
+
+    /// <summary>Sollte nicht trockenfallen (Segelboot mit Kiel, Motorboot Verdränger) – abgeleitet aus <see cref="Art"/>.</summary>
+    public bool Kiel => NichtTrockenfallen(Art);
+
+    public static bool NichtTrockenfallen(Bootsart art) => art is Bootsart.SegelKiel or Bootsart.MotorVerdraenger;
 
     public int? GewichtKg { get; set; }
 

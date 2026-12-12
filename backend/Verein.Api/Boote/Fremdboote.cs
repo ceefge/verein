@@ -65,7 +65,7 @@ public static class Fremdboote
         var boot = new Boot
         {
             Name = name, Typ = Kurz(req.Typ, 100), Fremdboot = !req.IchSelbst, FremdEigner = eigner, EignerId = req.IchSelbst ? m.Id : null, Liegeort = Kurz(req.Liegeort, 200),
-            Laenge = req.Laenge ?? 0, Kiel = true,
+            Laenge = req.Laenge ?? 0, Art = Bootsart.SegelKiel,
         };
         db.Boote.Add(boot);
         var heute = zeit.Heute;

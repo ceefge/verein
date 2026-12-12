@@ -46,7 +46,7 @@ public static class PlatzPruefung
         {
             if (platz.FaelltTrocken && boot.Kiel)
             {
-                befunde.Add(new Befund(Schwere.Fehler, "Kielboot auf trockenfallendem Platz."));
+                befunde.Add(new Befund(Schwere.Warnung, "Das Boot sollte nicht trockenfallen, der Platz fällt trocken."));
             }
             else if (!platz.FaelltTrocken && boot.Tiefgang + MinFlottWasser > tiefe)
             {

@@ -172,7 +172,7 @@ public static class BootAkte
         Feld("Länge", M(vorher.Laenge), M(nachher.Laenge));
         Feld("Breite", M(vorher.Breite), M(nachher.Breite));
         Feld("Tiefgang", M(vorher.Tiefgang), M(nachher.Tiefgang));
-        Feld("Kiel", vorher.Kiel ? "ja" : "nein", nachher.Kiel ? "ja" : "nein");
+        Feld("Bootstyp", BootsartText(vorher.Art), BootsartText(nachher.Art));
         Feld("Gewicht", vorher.GewichtKg?.ToString(De) ?? "", nachher.GewichtKg?.ToString(De) ?? "");
         Feld("Kennzeichen", vorher.Kennzeichen, nachher.Kennzeichen);
         Feld("Liegeort", vorher.Liegeort, nachher.Liegeort);
@@ -296,6 +296,18 @@ public static class BootAkte
         g.MapPut("/{id:guid}/schaeden/{sid:guid}/status", SchadenStatusAsync);
     }
 
+    public static string BootsartText(Bootsart a) => a switch
+    {
+        Bootsart.SegelSchwert => "Segelboot mit einklappbarem Schwert",
+        Bootsart.SegelKiel => "Segelboot mit Kiel",
+        Bootsart.Katamaran => "Katamaran",
+        Bootsart.Trimaran => "Trimaran",
+        Bootsart.MotorGleiter => "Motorboot Gleiter",
+        Bootsart.MotorVerdraenger => "Motorboot Verdränger",
+        Bootsart.Hausboot => "Hausboot",
+        _ => "sonstiges",
+    };
+
     public static string BordText(BordModus m) => m switch
     {
         BordModus.NurVerwalter => "nur durch Verwalter",
@@ -390,7 +402,8 @@ public static class BootAkte
         {
             var k = b.Kennung;
             stammdaten = [new("Name", b.Name), new("Typ", b.Typ.Length > 0 ? b.Typ : "–"),
-                new("Maße", $"{M(b.Laenge)} × {M(b.Breite)}, Tiefgang {M(b.Tiefgang)}{(b.Kiel ? ", Kielboot" : ", ohne Kiel")}"),
+                new("Bootstyp", BootsartText(b.Art) + (b.Kiel ? " (sollte nicht trockenfallen)" : "")),
+                new("Maße", $"{M(b.Laenge)} × {M(b.Breite)}, Tiefgang {M(b.Tiefgang)}"),
                 new("Gewicht", b.GewichtKg is { } g ? $"{g.ToString("N0", De)} kg" : "–"), new("Kennzeichen", b.Kennzeichen.Length > 0 ? b.Kennzeichen : "–"),
                 new(b.Fremdboot ? "Eigner / Vercharterer" : "Eigner", b.Vereinsboot ? Verein : b.Eigner)];
             if (b.Bootsleute is { Count: > 0 } leute)

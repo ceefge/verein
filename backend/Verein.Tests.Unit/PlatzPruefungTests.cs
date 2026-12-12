@@ -11,9 +11,9 @@ public class PlatzPruefungTests
         Nummer = "1", MaxLaenge = laenge, MaxBreite = breite, Wassertiefe = tiefe, FaelltTrocken = trocken, Gesperrt = gesperrt,
     };
 
-    private static Boot Boot(decimal laenge = 9.6m, decimal breite = 3.2m, decimal tiefgang = 1.7m, bool kiel = true) => new()
+    private static Boot Boot(decimal laenge = 9.6m, decimal breite = 3.2m, decimal tiefgang = 1.7m, Bootsart art = Bootsart.SegelKiel) => new()
     {
-        Name = "Möwe", Laenge = laenge, Breite = breite, Tiefgang = tiefgang, Kiel = kiel,
+        Name = "Möwe", Laenge = laenge, Breite = breite, Tiefgang = tiefgang, Art = art,
     };
 
     private static IReadOnlyList<Befund> Pruefe(Platz p, Boot b, params Belegung[] andere) => PlatzPruefung.Pruefe(p, b, andere, April, null);
@@ -33,10 +33,10 @@ public class PlatzPruefungTests
         Assert.Equal(Schwere.Fehler, Assert.Single(Pruefe(Platz(breite: 2.8m), Boot(breite: 3.2m))).Schwere);
 
     [Fact]
-    public void Kielboot_nicht_auf_trockenfallendem_Platz()
+    public void Kielboot_auf_trockenfallendem_Platz_ist_Warnung()
     {
-        Assert.Contains(Pruefe(Platz(tiefe: 0.8m, trocken: true), Boot()), b => b.Schwere == Schwere.Fehler && b.Text.Contains("trocken", StringComparison.Ordinal));
-        Assert.Empty(Pruefe(Platz(tiefe: 0.8m, trocken: true), Boot(laenge: 6.5m, breite: 2m, tiefgang: 0.3m, kiel: false)));
+        Assert.Contains(Pruefe(Platz(tiefe: 0.8m, trocken: true), Boot()), b => b.Schwere == Schwere.Warnung && b.Text.Contains("trocken", StringComparison.Ordinal));
+        Assert.Empty(Pruefe(Platz(tiefe: 0.8m, trocken: true), Boot(laenge: 6.5m, breite: 2m, tiefgang: 0.3m, art: Bootsart.SegelSchwert)));
     }
 
     [Fact]

@@ -1088,6 +1088,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("ais_tracking");
 
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
                     b.Property<string>("Atis")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1155,10 +1161,6 @@ namespace Verein.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("kennzeichen");
-
-                    b.Property<bool>("Kiel")
-                        .HasColumnType("boolean")
-                        .HasColumnName("kiel");
 
                     b.Property<decimal>("Laenge")
                         .HasPrecision(12, 2)

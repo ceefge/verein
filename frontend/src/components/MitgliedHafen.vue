@@ -4,7 +4,7 @@ import { api } from '@/api/client';
 import type { Boot, MeinHafen } from '@/api/types';
 import BootFormular from '@/components/BootFormular.vue';
 import BootKnopf from '@/components/BootKnopf.vue';
-import { fmtTag, fmtZahl, heuteIso } from '@/format';
+import { BOOTSART, fmtTag, fmtZahl, heuteIso } from '@/format';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 
@@ -57,7 +57,7 @@ const aktuell = (b: { von: string; bis: string | null }) => b.von <= heute && (!
           <div class="row" style="align-items: baseline"><strong>{{ b.name }}</strong> <span class="muted">{{ b.typ }}</span><span class="spacer"></span>
             <span v-if="b.offeneSchaeden" class="tag bad">⚠ {{ b.offeneSchaeden }}</span>
             <BootKnopf :boot-id="b.id" :name="b.name" :anzahl="b.notizen" /></div>
-          <div class="small">{{ fmtZahl(b.laenge, 'm') }} × {{ fmtZahl(b.breite, 'm') }}, Tiefgang {{ fmtZahl(b.tiefgang, 'm') }}{{ b.kiel ? ', Kiel' : '' }}
+          <div class="small">{{ fmtZahl(b.laenge, 'm') }} × {{ fmtZahl(b.breite, 'm') }}, Tiefgang {{ fmtZahl(b.tiefgang, 'm') }} · {{ BOOTSART[b.art]?.text }}
             <template v-if="b.gewichtKg">, {{ fmtZahl(b.gewichtKg, 'kg') }}</template></div>
           <div v-if="b.kennzeichen" class="small muted">{{ b.kennzeichen }}</div>
           <div><span v-for="p in b.plaetze" :key="p" class="tag">{{ p }}</span>

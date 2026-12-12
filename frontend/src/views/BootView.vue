@@ -16,7 +16,7 @@ import BootHaftpflicht from '@/components/BootHaftpflicht.vue';
 import BootBeschreibung from '@/components/BootBeschreibung.vue';
 import BootAktePdf from '@/components/BootAktePdf.vue';
 import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
-import { AIS_TRACKING, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
+import { AIS_TRACKING, BOOTSART, fmtTag, fmtZahl, heuteIso, SCHADEN_STATUS } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /** Ein Boot: Stammdaten, Eigner bzw. Bootsleute (Vereinsboot), Schadensmeldungen; Historie und Kommentare über [K]. */
@@ -145,9 +145,9 @@ async function bootsmannBeenden(id: string) {
 }
 
 /** Maße; bei Fremdbooten dürfen Werte fehlen (0 = nicht angegeben). */
-function masse(b: { laenge: number; breite: number; tiefgang: number; kiel: boolean; fremdboot: boolean }) {
+function masse(b: { laenge: number; breite: number; tiefgang: number; fremdboot: boolean }) {
   const m = (v: number) => (v ? fmtZahl(v, 'm') : '–');
-  return `${m(b.laenge)} × ${m(b.breite)}, Tiefgang ${m(b.tiefgang)}${b.kiel ? ', Kielboot' : ', ohne Kiel'}`;
+  return `${m(b.laenge)} × ${m(b.breite)}, Tiefgang ${m(b.tiefgang)}`;
 }
 
 
@@ -223,6 +223,7 @@ async function statusSpeichern(s: Schaden) {
           </span>
         </div>
         <dl class="daten">
+          <dt>Bootstyp</dt><dd>{{ BOOTSART[boot.art]?.text ?? '–' }}<span v-if="boot.kiel" class="small muted"> (sollte nicht trockenfallen)</span></dd>
           <dt>Typ</dt><dd>{{ boot.typ || '–' }}</dd>
           <dt>Maße</dt><dd v-if="boot.fremdboot && !boot.laenge" class="muted">nicht angegeben</dd><dd v-else>{{ masse(boot) }}</dd>
           <dt>Gewicht</dt><dd>{{ boot.gewichtKg ? fmtZahl(boot.gewichtKg, 'kg') : '–' }}</dd>
