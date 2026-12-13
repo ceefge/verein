@@ -108,6 +108,7 @@ export const STATUS_TEXT: Record<string, string> = {
 };
 
 export const QUELLE_TEXT: Record<string, string> = { Ueberweisung: 'Überweisung', Lastschrift: 'Lastschrift', Bar: 'bar' };
+export const ZAHLWEG_TEXT: Record<string, string> = { Ueberweisung: 'Überweisung', Lastschrift: 'Lastschrift' };
 
 export const PLATZART_TEXT: Record<string, string> = {
   Ausleger: 'Ausleger', Laengsseits: 'längsseits', Fingersteg: 'Fingersteg', Halle: 'Halle', Freiflaeche: 'Freifläche',

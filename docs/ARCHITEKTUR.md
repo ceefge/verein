@@ -398,6 +398,27 @@ erDiagram
 - **CAMT.053-Import** ordnet Zahlungen über Mandatsreferenz, Verwendungszweck und Betrag zu; Unklares landet in einer
   Klärungsliste für die Kassenwartin.
 
+**Umgesetzt (PoC, Lastschriftmandate):** `finanzen.lastschriftmandate` (`Verein.Core/Finanzen/Lastschrift.cs`, Endpunkte
+`Beitraege/Lastschriftmandate.cs` unter `/api/beitraege/lastschrift`). Je Mitglied beliebig viele Mandate (Verlauf), höchstens
+eines `Aktiv` (gefilterter eindeutiger Index `ix_lastschriftmandate_mitglied_aktiv`); Mandatsreferenz eindeutig, Vorschlag
+`M{Mitgliedsnummer}-{laufend}` (SEPA-Zeichensatz, ≤ 35 Zeichen). IBAN: normalisiert, Länge je Land und Modulo 97 geprüft, mit Data
+Protection verschlüsselt (`iban_geschuetzt`, Zweck `Verein.Lastschrift.Iban.v1`), unverschlüsselt nur die Maske
+`DE•• •••• … ••12 34` (`iban_maskiert`); kein HMAC/Dublettenprüfung (bei IBANs per Wörterbuch umkehrbar, daher weggelassen).
+BIC optional mit Formatprüfung. „Abgelaufen“ wird berechnet: 36 Monate nach letzter Nutzung bzw. Unterschrift; Einmal-Mandate
+sind nach der ersten Nutzung verbraucht. Widerruf (Datum, Notiz) stellt das Mitglied auf Überweisung. Der Scan des
+unterschriebenen Mandats liegt als `bytea` in der Zeile (Upload-Prüfung wie Kassenbelege, PDF/JPEG/PNG, ≤ 10 MB).
+`mitglieder.zahlungsweise` (Überweisung/Lastschrift) ist die Vorgabe für neue Rechnungen; Lastschrift nur mit nutzbarem Mandat
+und gültiger Gläubiger-ID. `finanzen.rechnungen.zahlweg` (Bestand per Migration „Ueberweisung“) ist bis zum Versand je Rechnung
+änderbar; unversendete Entwürfe folgen Änderungen der Zahlungsweise. Beim Versand per Lastschrift: Fälligkeit = Datum + max(Zahlungsziel,
+5 Tage), `mandat_id` und `letzte_nutzung` gesetzt, PDF/Mail mit Vorabankündigung (`RechnungPdf.Zahlungshinweis`, eingefroren als
+`RechnungInhalt.Lastschrift`); ohne nutzbares Mandat geht die Rechnung als Überweisung hinaus. „Einzugsliste (CSV)“ je Fälligkeit
+mit voller IBAN (protokollierter Export). **Gläubiger-ID** liegt mangels Finanz-Einstellungsseite in der Konfiguration
+(`App:Verein:GlaeubigerId`, Vorgabe Test-ID `DE98ZZZ09999999999`) und wird in der Oberfläche nur angezeigt. Rechte: sehen
+`beitraege.lesen` (das Mitglied sieht eigene Zahlungsweise und Maske), pflegen und volle IBAN anzeigen `beitraege.bearbeiten`
+(Finanzdaten gehören zur Kasse, nicht zur Mitgliederpflege). Protokoll: `IbanGeschuetzt` nur „(neu gesetzt)“, `IbanMaskiert` als
+`DE…1234`, „IBAN angezeigt“ als eigener Eintrag; der KI-Assistent bekommt weder Mandate noch IBAN, Mandatsreferenz oder Gläubiger-ID.
+Noch offen: pain.008-Datei, Rücklastschriften als eigener Vorgang, CAMT-Abgleich.
+
 ### 5.3 Boote, Hafen, Winterlager
 
 **Umgesetzt (Boote):** Neben den Maßen führt jedes Boot AIS (vorhanden, Tracking aus/privat/öffentlich), Kennung und Funk
@@ -608,6 +629,7 @@ erDiagram
 
 - **Verschlüsselung der IBAN** auf Spaltenebene mit ASP.NET Data Protection (wie das SMTP-Passwort in
   OnlineTraining). Für die Dublettenprüfung zusätzlich ein HMAC der IBAN, zur Anzeige nur die letzten vier Stellen.
+  *(Umgesetzt für Lastschriftmandate, siehe 5.2 – ohne HMAC.)*
   → **Der Schlüsselordner `/keys` ist damit geschäftskritisch:** Geht er verloren, sind alle Bankdaten unlesbar.
   Er wird getrennt von der Datenbank, aber mit gleicher Sorgfalt gesichert.
 - **Zwei-Faktor-Anmeldung (TOTP)** im Kern, Pflicht für alle Konten mit `beitraege.bearbeiten`, `mitglieder.bearbeiten` oder

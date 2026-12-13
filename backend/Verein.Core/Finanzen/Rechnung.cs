@@ -68,6 +68,12 @@ public sealed class Rechnung
     /// <summary>Archiviertes PDF wie versendet.</summary>
     public byte[]? Pdf { get; set; }
 
+    /// <summary>Zahlweg: beim Erzeugen aus der Zahlungsweise des Mitglieds, bis zum Versand je Rechnung änderbar.</summary>
+    public Zahlweg Zahlweg { get; set; }
+
+    /// <summary>Beim Versand per Lastschrift: das genutzte Mandat.</summary>
+    public Guid? MandatId { get; set; }
+
     public uint Version { get; set; }
 }
 
@@ -90,7 +96,9 @@ public sealed record RechnungInhalt(
     string PlzOrt,
     string Email,
     IReadOnlyList<RechnungPosition> Positionen,
-    RechnungArt Art = RechnungArt.Beitrag)
+    RechnungArt Art = RechnungArt.Beitrag,
+    Zahlweg Zahlweg = Zahlweg.Ueberweisung,
+    LastschriftAngaben? Lastschrift = null)
 {
     /// <summary>Welche Forderungen in welche Rechnungsart gehören.</summary>
     public static RechnungArt ArtFuer(Herkunft h) => h is Herkunft.Liegeplatz or Herkunft.Winterlager ? RechnungArt.Liegeplatz : RechnungArt.Beitrag;

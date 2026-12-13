@@ -52,6 +52,8 @@ export interface MitgliedListe {
   austritt: string | null;
   hatKonto: boolean;
   gruppen: string[];
+  /** Zahlungsweise Lastschrift (aktives SEPA-Mandat). */
+  lastschrift: boolean;
 }
 
 export interface Mitglied {
@@ -396,9 +398,65 @@ export interface Beleg {
   mahnfrist: string | null;
   mahnungOffenId: string | null;
   mahnungOffenStatus: MahnStatus | null;
+  /** Zahlweg der Rechnung (Lastschrift → Zahlungseingang mit Quelle Lastschrift vorbelegen). */
+  rechnungZahlweg: Zahlweg | null;
 }
 export type SollStatus = 'Offen' | 'Teilbezahlt' | 'Bezahlt' | 'Storniert';
 export type Zahlungsquelle = 'Ueberweisung' | 'Lastschrift' | 'Bar';
+
+// ---------- SEPA-Lastschrift ----------
+export type Zahlweg = 'Ueberweisung' | 'Lastschrift';
+export type MandatArt = 'Wiederkehrend' | 'Einmalig';
+export type MandatStatus = 'Aktiv' | 'Widerrufen';
+
+/** SEPA-Lastschriftmandat; die IBAN nur maskiert (volle IBAN gesondert, protokolliert). */
+export interface Lastschriftmandat {
+  id: string;
+  mandatsreferenz: string;
+  unterschrieben: string;
+  kontoinhaber: string;
+  ibanMaskiert: string;
+  bic: string;
+  art: MandatArt;
+  status: MandatStatus;
+  /** 36 Monate ohne Lastschrift (SEPA-Regel). */
+  abgelaufen: boolean;
+  /** Einmal-Mandat schon genutzt. */
+  verbraucht: boolean;
+  nutzbar: boolean;
+  verfaelltAm: string;
+  verfallNah: boolean;
+  ersteNutzung: string | null;
+  letzteNutzung: string | null;
+  widerrufenAm: string | null;
+  widerrufNotiz: string | null;
+  hatScan: boolean;
+  scanDateiname: string | null;
+  erstellt: string;
+  version: number;
+}
+
+export interface LastschriftUebersicht {
+  mitgliedId: string;
+  zahlungsweise: Zahlweg;
+  glaeubigerId: string;
+  glaeubigerIdFehler: string | null;
+  darfBearbeiten: boolean;
+  referenzVorschlag: string | null;
+  kontoinhaber: string;
+  mandate: Lastschriftmandat[];
+}
+
+export interface MandatEingabe {
+  mandatsreferenz: string;
+  unterschrieben: string;
+  kontoinhaber: string;
+  iban: string;
+  bic: string;
+  art: MandatArt;
+  lastschriftAktivieren: boolean;
+  ersetzen: boolean;
+}
 
 export interface SollListe {
   id: string;
@@ -1120,6 +1178,7 @@ export interface RechnungZeile {
   betrag: number;
   versendetAm: string | null;
   mailStatus: MailStatusT | null;
+  zahlweg: Zahlweg;
 }
 
 export interface RechnungSeite {
@@ -1141,7 +1200,13 @@ export interface RechnungDetail {
   inhalt: {
     nummer: string | null; datum: string; faellig: string; mitgliedsnummer: number; name: string; strasse: string; plzOrt: string; email: string;
     positionen: { zweck: string; herkunft: Herkunft; betrag: number; bezahlt: number }[];
+    zahlweg: Zahlweg;
+    lastschrift: { mandatsreferenz: string; unterschrieben: string; ibanMaskiert: string; glaeubigerId: string; kontoinhaber: string } | null;
   };
+  /** Gespeicherter Zahlweg (bis zum Versand je Rechnung änderbar). */
+  zahlweg: Zahlweg;
+  /** Lastschrift gewählt, aber kein nutzbares Mandat: Grund (Versand dann als Überweisung). */
+  lastschriftHinweis: string | null;
   summe: number;
   bezahlt: number;
   offen: number;

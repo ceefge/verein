@@ -97,8 +97,10 @@ Modul *Boote*.
 | Feature | Prio |
 |---|---|
 | Abrechnungslauf: Sollbuchungen aus Beitragsgruppe, Aufnahmegebühr und Zusatzbeträgen (Liegeplatz, Winterlager, Arbeitsstunden-Ersatz …) | P1 |
-| SEPA-Mandate (Mandatsreferenz, Datum, Erst- und Folgelastschrift) | P1 |
-| SEPA-Lastschriftdatei (pain.008) erzeugen, Vorabankündigung per Mail | P1 |
+| SEPA-Mandate (Mandatsreferenz, Datum, Erst- und Folgelastschrift) – im PoC umgesetzt: Mandate je Mitglied mit Verlauf (höchstens eines aktiv), IBAN geprüft (Mod 97, Länge je Land) und verschlüsselt, Anzeige maskiert, volle IBAN nur auf „anzeigen“ (protokolliert), BIC optional, wiederkehrend/einmalig, erste/letzte Nutzung, Verfall nach 36 Monaten (Warnung), Widerruf mit Datum/Notiz, Scan des Mandats; Zahlungsweise je Mitglied (Lastschrift nur mit gültigem Mandat), Filter in der Mitgliederliste | P1 |
+| Zahlweg je Rechnung (Vorgabe aus der Zahlungsweise, bis zum Versand änderbar), Vorabankündigung in Rechnungs-PDF und Mail (Betrag, Einzugstag ≥ 5 Tage, maskierte IBAN, Mandatsreferenz, Gläubiger-ID), Zahlungseingang mit Quelle Lastschrift vorbelegt, Kennzeichen und Filter in der Rechnungsliste – im PoC umgesetzt | P1 |
+| „Einzugsliste“ der fälligen Lastschriften als CSV für das Online-Banking (volle IBAN, protokolliert) – im PoC umgesetzt | P1 |
+| SEPA-Lastschriftdatei (pain.008) erzeugen | P1 |
 | Kontoauszug-Import (CAMT.053), automatische Zuordnung der Zahlungen zu Sollbuchungen | P2 |
 | Offene Posten, Mahnwesen, Rücklastschriften | P2 |
 | Zuwendungsbestätigungen nach amtlichem Muster (Spenden, Mitgliedsbeiträge) | P2 |

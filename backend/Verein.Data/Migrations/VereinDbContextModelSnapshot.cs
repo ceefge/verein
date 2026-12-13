@@ -568,6 +568,130 @@ namespace Verein.Data.Migrations
                     b.ToTable("einladungen", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Lastschriftmandat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<string>("Bic")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("bic");
+
+                    b.Property<DateOnly?>("ErsteNutzung")
+                        .HasColumnType("date")
+                        .HasColumnName("erste_nutzung");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<string>("IbanGeschuetzt")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("iban_geschuetzt");
+
+                    b.Property<string>("IbanMaskiert")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("iban_maskiert");
+
+                    b.Property<string>("Kontoinhaber")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)")
+                        .HasColumnName("kontoinhaber");
+
+                    b.Property<DateOnly?>("LetzteNutzung")
+                        .HasColumnType("date")
+                        .HasColumnName("letzte_nutzung");
+
+                    b.Property<string>("Mandatsreferenz")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("mandatsreferenz");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<string>("ScanDateiname")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("scan_dateiname");
+
+                    b.Property<byte[]>("ScanDaten")
+                        .HasColumnType("bytea")
+                        .HasColumnName("scan_daten");
+
+                    b.Property<string>("ScanMimeTyp")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("scan_mime_typ");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateOnly>("Unterschrieben")
+                        .HasColumnType("date")
+                        .HasColumnName("unterschrieben");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("WiderrufNotiz")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("widerruf_notiz");
+
+                    b.Property<DateOnly?>("WiderrufenAm")
+                        .HasColumnType("date")
+                        .HasColumnName("widerrufen_am");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lastschriftmandate");
+
+                    b.HasIndex("ErstelltVon")
+                        .HasDatabaseName("ix_lastschriftmandate_erstellt_von");
+
+                    b.HasIndex("Mandatsreferenz")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lastschriftmandate_mandatsreferenz");
+
+                    b.HasIndex("MitgliedId")
+                        .HasDatabaseName("ix_lastschriftmandate_mitglied_id");
+
+                    b.HasIndex(new[] { "MitgliedId" }, "ix_lastschriftmandate_mitglied_aktiv")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lastschriftmandate_mitglied_aktiv")
+                        .HasFilter("status = 'Aktiv'");
+
+                    b.ToTable("lastschriftmandate", "finanzen");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.MahnEinstellung", b =>
                 {
                     b.Property<int>("Id")
@@ -818,6 +942,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("jahr");
 
+                    b.Property<Guid?>("MandatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mandat_id");
+
                     b.Property<Guid>("MitgliedId")
                         .HasColumnType("uuid")
                         .HasColumnName("mitglied_id");
@@ -852,8 +980,19 @@ namespace Verein.Data.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<string>("Zahlweg")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Ueberweisung")
+                        .HasColumnName("zahlweg");
+
                     b.HasKey("Id")
                         .HasName("pk_rechnungen");
+
+                    b.HasIndex("MandatId")
+                        .HasDatabaseName("ix_rechnungen_mandat_id");
 
                     b.HasIndex("MitgliedId")
                         .HasDatabaseName("ix_rechnungen_mitglied_id");
@@ -2337,6 +2476,14 @@ namespace Verein.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("vorname");
 
+                    b.Property<string>("Zahlungsweise")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Ueberweisung")
+                        .HasColumnName("zahlungsweise");
+
                     b.HasKey("Id")
                         .HasName("pk_mitglieder");
 
@@ -3722,6 +3869,22 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_einladungen_termine_termin_id");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.Lastschriftmandat", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErstelltVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_lastschriftmandate_konten_erstellt_von");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lastschriftmandate_mitglieder_mitglied_id");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.MahnPosition", b =>
                 {
                     b.HasOne("Verein.Core.Finanzen.Mahnung", null)
@@ -3757,6 +3920,12 @@ namespace Verein.Data.Migrations
 
             modelBuilder.Entity("Verein.Core.Finanzen.Rechnung", b =>
                 {
+                    b.HasOne("Verein.Core.Finanzen.Lastschriftmandat", null)
+                        .WithMany()
+                        .HasForeignKey("MandatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_rechnungen_lastschriftmandate_mandat_id");
+
                     b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
                         .WithMany()
                         .HasForeignKey("MitgliedId")

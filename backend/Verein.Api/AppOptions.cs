@@ -111,6 +111,12 @@ public sealed class VereinsDaten
 
     public string Bank { get; set; } = "Deutsche Kreditbank";
 
+    /// <summary>
+    /// Gläubiger-Identifikationsnummer für SEPA-Lastschriften (Bundesbank, Format <c>DEnnZZZ0nnnnnnnnnn</c>). Steht auf Mandaten und in
+    /// der Vorabankündigung der Rechnung; ohne gültige ID lässt sich Lastschrift nicht aktivieren. Vorgabe = Test-ID der Bundesbank (Demo).
+    /// </summary>
+    public string GlaeubigerId { get; set; } = "DE98ZZZ09999999999";
+
     public string Register { get; set; } = "Amtsgericht Bremen VR 0000 (Demo)";
 
     public string Vorstand { get; set; } = "Vorstand nach § 26 BGB: Dörte Bruns, Hauke Fischer";

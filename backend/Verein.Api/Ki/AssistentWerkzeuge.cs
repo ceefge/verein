@@ -52,6 +52,8 @@ public static class AssistentWerkzeuge
     {
         "email", "telefon", "strasse", "plz", "geburtsdatum", "iban", "bic", "kontoinhaber", "version", "darfBearbeiten", "mmsi",
         "position", "lat", "lon", "breitengrad", "laengengrad",
+        // Lastschrift: Mandate, maskierte IBAN, Mandatsreferenz und Gläubiger-ID gehen nie an den Anbieter.
+        "ibanMaskiert", "ibanGeschuetzt", "mandat", "mandate", "mandatsreferenz", "glaeubigerId", "lastschrift",
     };
 
     public static readonly IReadOnlyList<Werkzeug> Katalog =
@@ -66,7 +68,7 @@ public static class AssistentWerkzeuge
             async (k, a) => Id(a) is { } id ? await MitgliedMitBootenAsync(k, id) : OhneId),
         new("mitglieder_suchen", "Sucht aktive Mitglieder nach Name (Vor- oder Nachname) oder Mitgliedsnummer (höchstens 20); liefert die IDs für „mitglied“.", "{\"suche\": \"Name oder Nummer\"}",
             Rechte.MitgliederLesen, null,
-            async (k, a) => await MitgliederModul.ListeAsync(k.Db, k.Zeit, Text(a, "suche"), null, null, 1, 20, k.Ct)),
+            async (k, a) => await MitgliederModul.ListeAsync(k.Db, k.Zeit, Text(a, "suche"), null, null, null, 1, 20, k.Ct)),
         new("boote_suchen", "Sucht Boote nach Bootsname oder Name des Eigners (z. B. „Welches Boot hat Max Muster?“ → suche „Muster“); leere Suche = alle Boote.", "{\"suche\": \"Bootsname oder Eigner\"}", null, "boote",
             async (k, a) => await BooteModul.UebersichtAsync(Text(a, "suche"), k.Db, k.Ct)),
         new("boot", "Ein Boot nach ID (Umfang je nach Rechten des Benutzers).", "{\"id\": \"Boot-ID\"}", null, "boote",
@@ -139,7 +141,7 @@ public static class AssistentWerkzeuge
         });
     }
 
-    private static string Serialisieren(object? wert)
+    internal static string Serialisieren(object? wert)
     {
         var node = JsonSerializer.SerializeToNode(wert, Json);
         Bereinigen(node);

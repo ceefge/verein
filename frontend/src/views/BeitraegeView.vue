@@ -47,7 +47,9 @@ function oeffnen(s: SollListe) {
     return;
   }
   aktiv.value = aktiv.value === s.id ? null : s.id;
-  Object.assign(zf, { betrag: Math.round((s.betrag - s.bezahlt) * 100) / 100, datum: heuteIso(), quelle: 'Ueberweisung', bemerkung: '', grund: '' });
+  // Rechnung per Lastschrift: Zahlungseingang mit Quelle Lastschrift vorbelegen.
+  const quelle: Zahlungsquelle = s.beleg?.rechnungZahlweg === 'Lastschrift' ? 'Lastschrift' : 'Ueberweisung';
+  Object.assign(zf, { betrag: Math.round((s.betrag - s.bezahlt) * 100) / 100, datum: heuteIso(), quelle, bemerkung: '', grund: '' });
 }
 
 async function aktion(fn: () => Promise<unknown>, ok: string) {
@@ -107,7 +109,7 @@ onMounted(laden);
     </div>
     <BeitraegeTabs />
     <p class="small muted">
-      Zahlungen werden vorerst von Hand erfasst. Die Bankanbindung ist nur lesend geplant (Kontoauszüge abrufen), SEPA-Lastschriften folgen.
+      Zahlungen werden vorerst von Hand erfasst. Die Bankanbindung ist nur lesend geplant (Kontoauszüge abrufen). Lastschriften: Mandate am Mitglied, Einzugsliste unter Rechnungen → Versendet.
     </p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>

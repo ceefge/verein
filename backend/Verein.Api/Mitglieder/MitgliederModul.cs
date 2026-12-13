@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Verein.Api.Auth;
 using Verein.Api.Modulsystem;
 using Verein.Core.Chat;
+using Verein.Core.Finanzen;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
 using Verein.Data;
@@ -30,7 +31,7 @@ public sealed class MitgliederModul : IVereinModul
 
 
     public sealed record ListeEintrag(Guid Id, int Mitgliedsnummer, string Vorname, string Nachname, string Ort, string Email,
-        DateOnly Eintritt, DateOnly? Austritt, bool HatKonto, IReadOnlyList<string> Gruppen);
+        DateOnly Eintritt, DateOnly? Austritt, bool HatKonto, IReadOnlyList<string> Gruppen, bool Lastschrift = false);
 
     public sealed record Seite<T>(IReadOnlyList<T> Eintraege, int Gesamt, int SeiteNr, int Groesse);
 
@@ -88,7 +89,7 @@ public sealed class MitgliederModul : IVereinModul
         return Results.Ok(Dto(m, user.HatRecht(Rechte.MitgliederBearbeiten) || m.KontoId == user.KontoId()));
     }
 
-    internal static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, string? suche, Guid? gruppe, string? status,
+    internal static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, string? suche, Guid? gruppe, string? status, Zahlweg? zahlweg,
         int seite = 1, int groesse = 50, CancellationToken ct = default)
     {
         groesse = Math.Clamp(groesse, 10, 200);
@@ -108,13 +109,18 @@ public sealed class MitgliederModul : IVereinModul
             q = q.Where(m => m.Gruppen.Any(z => z.GruppeId == g));
         }
 
+        if (zahlweg is { } zw)
+        {
+            q = q.Where(m => m.Zahlungsweise == zw);
+        }
+
         q = Suchen(q, suche);
 
         var gesamt = await q.CountAsync(ct);
         var eintraege = await q.OrderBy(m => m.Nachname).ThenBy(m => m.Vorname).ThenBy(m => m.Mitgliedsnummer)
             .Skip((seite - 1) * groesse).Take(groesse)
             .Select(m => new ListeEintrag(m.Id, m.Mitgliedsnummer, m.Vorname, m.Nachname, m.Ort, m.Email, m.Eintritt, m.Austritt,
-                m.KontoId != null, m.Gruppen.Select(z => z.Gruppe!.Name).Order().ToList()))
+                m.KontoId != null, m.Gruppen.Select(z => z.Gruppe!.Name).Order().ToList(), m.Zahlungsweise == Zahlweg.Lastschrift))
             .ToListAsync(ct);
         return Results.Ok(new Seite<ListeEintrag>(eintraege, gesamt, seite, groesse));
     }

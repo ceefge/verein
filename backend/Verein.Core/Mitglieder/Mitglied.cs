@@ -37,6 +37,9 @@ public sealed class Mitglied
     /// <summary>Portraitfoto (Hauptbild) auch in Mitgliederliste und Chat zeigen; entscheidet nur das Mitglied selbst.</summary>
     public bool PortraitZeigen { get; set; } = true;
 
+    /// <summary>Standard-Zahlweg für Rechnungen; Lastschrift nur mit gültigem, aktivem Mandat (Modul Beiträge).</summary>
+    public Finanzen.Zahlweg Zahlungsweise { get; set; } = Finanzen.Zahlweg.Ueberweisung;
+
     public List<GruppenZugehoerigkeit> Gruppen { get; set; } = [];
 
     /// <summary>Optimistische Nebenläufigkeit (PostgreSQL <c>xmin</c>).</summary>

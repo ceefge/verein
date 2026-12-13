@@ -52,7 +52,7 @@ public static class ProtokollRegistry
     /// <summary>Nur „neu gesetzt“, nie der Wert.</summary>
     public static readonly IReadOnlySet<string> Geheim = new HashSet<string>(StringComparer.Ordinal)
     {
-        "PasswordHash", "TokenHash", "KennwortGeschuetzt", "SchluesselGeschuetzt",
+        "PasswordHash", "TokenHash", "KennwortGeschuetzt", "SchluesselGeschuetzt", "IbanGeschuetzt",
     };
 
     private static string T(DateTimeOffset z, TimeZoneInfo zone) =>
@@ -127,6 +127,9 @@ public static class ProtokollRegistry
         [typeof(MahnPosition)] = Typ<MahnPosition>((p, n, _) => $"{n(typeof(Mahnung), p.MahnungId)}: {n(typeof(Sollbuchung), p.SollbuchungId)}",
             p => (typeof(Mahnung), p.MahnungId), p => (typeof(Sollbuchung), p.SollbuchungId)),
         [typeof(MahnEinstellung)] = Typ<MahnEinstellung>((_, _, _) => "Mahnwesen"),
+        // IBAN nur maskiert (IbanMaskiert) bzw. „neu gesetzt“ (IbanGeschuetzt, siehe Geheim); der Scan selbst nicht.
+        [typeof(Lastschriftmandat)] = Typ<Lastschriftmandat>((l, n, _) => $"Lastschriftmandat {l.Mandatsreferenz} {n(typeof(Mitglied), l.MitgliedId)}",
+            l => (typeof(Mitglied), l.MitgliedId), null, nameof(Lastschriftmandat.ScanDaten), nameof(Lastschriftmandat.ScanMimeTyp), nameof(Lastschriftmandat.Erstellt)),
 
         [typeof(Konto)] = Typ<Konto>((k, _, _) => k.Name == k.Email ? k.Email : $"{k.Name} <{k.Email}>", null, null,
             nameof(Konto.ZuletztAktiv), nameof(Konto.ChatMailGemeldetBis), nameof(Konto.ChatMailLetzterTag), nameof(Konto.ErstelltAm)),
@@ -162,6 +165,8 @@ public static class ProtokollRegistry
                 return typeof(Kassenbuchung);
             case "KategorieId":
                 return typeof(KassenKategorie);
+            case "MandatId":
+                return typeof(Lastschriftmandat);
         }
 
         if (feld.EndsWith("Von", StringComparison.Ordinal) && feld.Length > 3)
@@ -208,6 +213,10 @@ public static class ProtokollRegistry
         ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
         ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",
         ["Reihenfolge"] = "Reihenfolge",
+        ["Mandatsreferenz"] = "Mandatsreferenz", ["Unterschrieben"] = "Unterschrieben am", ["Kontoinhaber"] = "Kontoinhaber",
+        ["IbanMaskiert"] = "IBAN", ["IbanGeschuetzt"] = "IBAN (verschlüsselt)", ["Bic"] = "BIC", ["ErsteNutzung"] = "Erste Nutzung",
+        ["LetzteNutzung"] = "Letzte Nutzung", ["WiderrufenAm"] = "Widerrufen am", ["WiderrufNotiz"] = "Notiz zum Widerruf",
+        ["ScanDateiname"] = "Scan des Mandats", ["Zahlungsweise"] = "Zahlungsweise", ["Zahlweg"] = "Zahlweg", ["MandatId"] = "Mandat",
         ["BelegNr"] = "Beleg-Nr.", ["StornoVonId"] = "Storno von", ["StorniertDurchId"] = "Storniert durch", ["Gezaehlt"] = "Gezählt",
     };
 

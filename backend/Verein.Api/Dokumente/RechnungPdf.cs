@@ -74,16 +74,52 @@ public static class RechnungPdf
                 summen.Add(("Zu zahlen", r.Offen, true));
                 Summen(s, summen);
 
-                Absatz(s, r.Offen > 0
-                    ? $"Bitte überweise {Euro(r.Offen)} bis zum {Tag(r.Faellig)} auf das unten genannte Vereinskonto. "
-                      + $"Verwendungszweck: {r.Nummer ?? "(Rechnungsnummer)"} / Mitglied {r.Mitgliedsnummer}."
-                    : "Der Betrag ist bereits vollständig bezahlt – vielen Dank!", abstandOben: 14);
-                Bank(s, verein);
+                Absatz(s, Zahlungshinweis(r), abstandOben: 14);
+                if (r.Lastschrift is { } l && r.Offen > 0)
+                {
+                    Lastschrift(s, l);
+                }
+                else
+                {
+                    Bank(s, verein);
+                }
+
                 if (!string.IsNullOrWhiteSpace(verein.Hinweis))
                 {
                     Absatz(s, verein.Hinweis, 8.5, GrauDunkel, abstandOben: 10);
                 }
             });
+    }
+
+    /// <summary>
+    /// Was zu tun ist: bei Lastschrift die SEPA-Vorabankündigung (Betrag, Einzugstag = Fälligkeit, maskierte IBAN, Mandatsreferenz,
+    /// Gläubiger-ID), sonst die Bitte um Überweisung. Auch für den Mailtext.
+    /// </summary>
+    public static string Zahlungshinweis(RechnungInhalt r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        if (r.Offen <= 0)
+        {
+            return "Der Betrag ist bereits vollständig bezahlt – vielen Dank!";
+        }
+
+        if (r.Lastschrift is { } l)
+        {
+            return $"Der Betrag von {Euro(r.Offen)} wird am {Tag(r.Faellig)} per SEPA-Lastschrift von deinem Konto IBAN {l.IbanMaskiert} eingezogen. "
+                + $"Mandatsreferenz {l.Mandatsreferenz}, Gläubiger-ID {l.GlaeubigerId}. Bitte sorge für ausreichende Deckung; fällt der Tag auf ein "
+                + "Wochenende oder einen Feiertag, wird am folgenden Bankarbeitstag eingezogen.";
+        }
+
+        return $"Bitte überweise {Euro(r.Offen)} bis zum {Tag(r.Faellig)} auf das unten genannte Vereinskonto. "
+            + $"Verwendungszweck: {r.Nummer ?? "(Rechnungsnummer)"} / Mitglied {r.Mitgliedsnummer}.";
+    }
+
+    private static void Lastschrift(Section s, LastschriftAngaben l)
+    {
+        var box = Box(s, HellGrau, 8, 8);
+        Absatz(box, "SEPA-Lastschrift", farbe: Navy, halbfett: true);
+        Absatz(box, $"Gläubiger-ID {l.GlaeubigerId} · Mandatsreferenz {l.Mandatsreferenz} (unterschrieben am {Tag(l.Unterschrieben)})");
+        Absatz(box, $"Konto {l.Kontoinhaber} · IBAN {l.IbanMaskiert}");
     }
 
     /// <summary>Summenblock rechts (230 pt breit); die letzte Zeile fett mit Linie darüber.</summary>

@@ -7,6 +7,7 @@ import KontoEinstellungen from '@/components/KontoEinstellungen.vue';
 import SpeicherUebersicht from '@/components/SpeicherUebersicht.vue';
 import MitgliedBeitraege from '@/components/MitgliedBeitraege.vue';
 import MitgliedBenutzer from '@/components/MitgliedBenutzer.vue';
+import MitgliedLastschrift from '@/components/MitgliedLastschrift.vue';
 import MitgliedHafen from '@/components/MitgliedHafen.vue';
 import MitgliedSchluessel from '@/components/MitgliedSchluessel.vue';
 import MitgliedHistorie from '@/components/MitgliedHistorie.vue';
@@ -131,7 +132,10 @@ function gruppeUmschalten(id: string, an: boolean) {
     <KontoEinstellungen v-if="tab === 'einstellungen'" />
     <SpeicherUebersicht v-else-if="tab === 'speicher'" />
     <MitgliedHistorie v-else-if="tab === 'historie' && mitglied" :mitglied-id="mitglied.id" :darf-notiz="auth.hat('mitglieder.bearbeiten')" />
-    <MitgliedBeitraege v-else-if="tab === 'beitraege' && mitgliedRef" :mitglied-id="mitgliedRef" :mitgliedsnummer="mitglied?.mitgliedsnummer" />
+    <template v-else-if="tab === 'beitraege' && mitgliedRef">
+      <MitgliedLastschrift v-if="mitglied" :mitglied-id="mitglied.id" :eigene="props.ich" />
+      <MitgliedBeitraege :mitglied-id="mitgliedRef" :mitgliedsnummer="mitglied?.mitgliedsnummer" />
+    </template>
     <MitgliedStunden v-else-if="tab === 'stunden' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedSchluessel v-else-if="tab === 'schluessel' && mitgliedRef" :mitglied-id="mitgliedRef" />
     <MitgliedHafen v-else-if="tab === 'hafen' && mitgliedRef" :mitglied-id="mitgliedRef"

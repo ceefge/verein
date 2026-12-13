@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile } from '@/api/types';
+import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile, Zahlweg } from '@/api/types';
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
-import { fmtDatum, fmtEuro, fmtTag, HERKUNFT_TEXT } from '@/format';
+import { fmtDatum, fmtEuro, fmtTag, heuteIso, HERKUNFT_TEXT, ZAHLWEG_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 
@@ -25,7 +25,10 @@ const laeuft = ref(false);
 const fortschritt = ref('');
 
 const erzeugen = reactive({ jahr: jetzt });
-const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: (route.query.jahr ? Number(route.query.jahr) : jetzt) as number | '', suche: (route.query.suche as string) ?? '', seite: 1 });
+const filter = reactive({ status: 'Entwurf' as RechnungStatus, jahr: (route.query.jahr ? Number(route.query.jahr) : jetzt) as number | '', suche: (route.query.suche as string) ?? '', seite: 1,
+  zahlweg: '' as Zahlweg | '' });
+// Liste „Lastschriften zum Einzug“ (CSV): fällige Lastschrift-Rechnungen bis zu diesem Tag.
+const einzugBis = ref(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
 const seite = ref<RechnungSeite | null>(null);
 const auswahl = ref<Set<string>>(new Set());
 const aktuell = ref<RechnungDetail | null>(null);
@@ -44,14 +47,15 @@ const anzahl = (s: RechnungStatus) => seite.value?.zahlen[s] ?? 0;
 async function laden() {
   fehler.value = '';
   try {
-    seite.value = await api.rechnungen({ art: art.value, status: filter.status, jahr: filter.jahr || undefined, suche: filter.suche, seite: filter.seite });
+    seite.value = await api.rechnungen({ art: art.value, status: filter.status, jahr: filter.jahr || undefined, suche: filter.suche, seite: filter.seite,
+      zahlweg: filter.zahlweg || undefined });
     auswahl.value = new Set([...auswahl.value].filter((id) => zeilen.value.some((z) => z.id === id)));
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
 
-watch(() => [filter.status, filter.jahr, art.value], () => { filter.seite = 1; schliessen(); auswahl.value = new Set(); postIds.value = []; meldung.value = ''; void laden(); });
+watch(() => [filter.status, filter.jahr, filter.zahlweg, art.value], () => { filter.seite = 1; schliessen(); auswahl.value = new Set(); postIds.value = []; meldung.value = ''; void laden(); });
 watch(() => filter.seite, laden);
 watch(() => filter.suche, () => { clearTimeout(timer); timer = setTimeout(() => { filter.seite = 1; void laden(); }, 250); });
 onMounted(async () => {
@@ -165,25 +169,26 @@ async function versenden(ids: string[] | 'geprueft') {
   fehler.value = '';
   meldung.value = '';
   postIds.value = [];
-  let mail = 0, entfallen = 0, fertig = 0;
+  let mail = 0, entfallen = 0, fertig = 0, ohneMandat = 0;
   try {
     if (ids === 'geprueft') {
       for (;;) {
         fortschritt.value = `Versende … ${fertig} von ${menge}`;
         const r = await api.rechnungenVersenden({ alleGeprueften: true, max: 20 });
         const n = r.perMail + r.perPost + r.entfallen;
-        mail += r.perMail; entfallen += r.entfallen; postIds.value.push(...r.post); fertig += n;
+        mail += r.perMail; entfallen += r.entfallen; ohneMandat += r.ohneMandat; postIds.value.push(...r.post); fertig += n;
         if (n === 0) break;
       }
     } else {
       for (let i = 0; i < ids.length; i += 20) {
         fortschritt.value = `Versende … ${i} von ${ids.length}`;
         const r = await api.rechnungenVersenden({ ids: ids.slice(i, i + 20) });
-        mail += r.perMail; entfallen += r.entfallen; postIds.value.push(...r.post);
+        mail += r.perMail; entfallen += r.entfallen; ohneMandat += r.ohneMandat; postIds.value.push(...r.post);
       }
     }
     meldung.value = `${mail} per E-Mail in den Postausgang gestellt, ${postIds.value.length} für den Postversand.`
-      + (entfallen ? ` ${entfallen} entfielen (inzwischen bezahlt).` : '');
+      + (entfallen ? ` ${entfallen} entfielen (inzwischen bezahlt).` : '')
+      + (ohneMandat ? ` ${ohneMandat} ohne nutzbares Lastschriftmandat gingen als Überweisung hinaus.` : '');
     auswahl.value = new Set();
     schliessen();
     await laden();
@@ -200,6 +205,27 @@ async function druck(p: { ids?: string[]; jahr?: number }) {
     herunterladen(await api.rechnungenDruck({ ...p, art: art.value }), `Rechnungen-Postversand.pdf`);
   } catch (e) {
     fehler.value = (e as Error).message === 'Nicht gefunden.' ? 'Keine Rechnungen für den Postversand.' : (e as Error).message;
+  }
+}
+
+async function zahlwegAendern(r: RechnungDetail, zahlweg: Zahlweg) {
+  fehler.value = '';
+  try {
+    await api.rechnungZahlweg(r.id, zahlweg);
+    await laden();
+    await oeffnen(r.id);
+  } catch (e) {
+    fehler.value = (e as Error).message;
+    await oeffnen(r.id);
+  }
+}
+
+async function einzugCsv() {
+  fehler.value = '';
+  try {
+    herunterladen(await api.lastschriftEinzugCsv({ bis: einzugBis.value || undefined }), `Lastschriften-bis-${einzugBis.value || heuteIso()}.csv`);
+  } catch (e) {
+    fehler.value = (e as Error).message;
   }
 }
 
@@ -250,6 +276,9 @@ function versandText(z: RechnungZeile) {
     <div class="row" style="margin-bottom: .75rem">
       <select v-model="filter.jahr" style="width: auto"><option value="">alle Jahre</option><option v-for="j in [jetzt + 1, jetzt, jetzt - 1, jetzt - 2]" :key="j" :value="j">{{ j }}</option></select>
       <input v-model="filter.suche" placeholder="Name oder Nummer" style="max-width: 16rem" />
+      <select v-model="filter.zahlweg" style="width: auto" aria-label="Zahlweg">
+        <option value="">alle Zahlwege</option><option value="Lastschrift">Lastschrift</option><option value="Ueberweisung">Überweisung</option>
+      </select>
       <span class="spacer"></span>
       <button v-if="darf && filter.status === 'Geprueft' && anzahl('Geprueft')" class="btn" type="button" :disabled="laeuft" @click="versenden('geprueft')">
         Alle {{ anzahl('Geprueft') }} geprüften versenden
@@ -257,6 +286,13 @@ function versandText(z: RechnungZeile) {
       <button v-if="filter.status === 'Versendet'" class="btn secondary small" type="button" @click="druck({ jahr: filter.jahr || undefined })">
         Sammeldruck Postversand
       </button>
+      <span v-if="darf && filter.status === 'Versendet'" class="row einzug">
+        <label for="einzug-bis" class="small">Lastschriften fällig bis</label>
+        <input id="einzug-bis" v-model="einzugBis" type="date" style="width: auto" />
+        <button class="btn secondary small" type="button" title="Liste für das Online-Banking (enthält die vollständigen IBANs; wird protokolliert)" @click="einzugCsv">
+          Einzugsliste (CSV)
+        </button>
+      </span>
     </div>
     <div v-if="fortschritt" class="alert info">{{ fortschritt }}</div>
 
@@ -280,6 +316,7 @@ function versandText(z: RechnungZeile) {
                 <td class="zahl">{{ fmtEuro(z.betrag) }}</td>
                 <td class="small" style="white-space: nowrap">
                   {{ versandText(z) }}
+                  <span v-if="z.zahlweg === 'Lastschrift'" class="tag" title="Zahlweg SEPA-Lastschrift">Lastschrift</span>
                   <span v-if="z.mailStatus === 'Wartend'" class="tag warn">wartet</span>
                   <span v-else-if="z.mailStatus === 'Gesendet'" class="tag ok">gesendet</span>
                   <span v-else-if="z.mailStatus === 'Fehler'" class="tag bad">Fehler</span>
@@ -319,6 +356,17 @@ function versandText(z: RechnungZeile) {
           <template v-if="aktuell.versendetAm"> · versendet {{ fmtDatum(aktuell.versendetAm) }}, fällig {{ fmtTag(aktuell.inhalt.faellig) }}</template>
         </div>
         <div v-if="aktuell.mailFehler" class="alert error small">Mail: {{ aktuell.mailFehler }}</div>
+        <div class="row small" style="margin-bottom: .4rem">
+          <label for="rz">Zahlweg</label>
+          <select v-if="darf && aktuell.status !== 'Versendet'" id="rz" :value="aktuell.zahlweg" style="width: auto"
+            @change="zahlwegAendern(aktuell, ($event.target as HTMLSelectElement).value as Zahlweg)">
+            <option value="Ueberweisung">Überweisung</option><option value="Lastschrift">Lastschrift</option>
+          </select>
+          <strong v-else id="rz">{{ ZAHLWEG_TEXT[aktuell.inhalt.zahlweg] }}</strong>
+          <span v-if="aktuell.inhalt.lastschrift" class="muted">Mandat {{ aktuell.inhalt.lastschrift.mandatsreferenz }} · {{ aktuell.inhalt.lastschrift.ibanMaskiert }}
+            · Einzug {{ fmtTag(aktuell.inhalt.faellig) }}</span>
+        </div>
+        <div v-if="aktuell.lastschriftHinweis" class="alert warn small">{{ aktuell.lastschriftHinweis }}</div>
         <div class="row" style="margin-bottom: .5rem">
           <template v-if="darf && aktuell.status === 'Entwurf'">
             <button class="btn small" type="button" @click="pruefen([aktuell.id], true, true)">✓ Geprüft &amp; weiter</button>

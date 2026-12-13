@@ -27,7 +27,7 @@ public sealed class BeitraegeModul : IVereinModul
 
     /// <summary>Rechnung und Mahnstand einer Forderung.</summary>
     public sealed record Beleg(Guid? RechnungId, string? RechnungNummer, RechnungStatus? RechnungStatus, DateOnly? RechnungFaellig, int Mahnstufe,
-        DateOnly? Mahnfrist, Guid? MahnungOffenId, MahnStatus? MahnungOffenStatus);
+        DateOnly? Mahnfrist, Guid? MahnungOffenId, MahnStatus? MahnungOffenStatus, Zahlweg? RechnungZahlweg = null);
 
     public sealed record Liste(IReadOnlyList<ListeEintrag> Eintraege, int Gesamt, decimal SummeSoll, decimal SummeBezahlt, int SeiteNr, int Groesse);
 
@@ -113,6 +113,7 @@ public sealed class BeitraegeModul : IVereinModul
         group.MapPost("/{id:guid}/storno", StornoAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         Rechnungen.Map(group);
         Mahnwesen.Map(group);
+        Lastschriftmandate.Map(group);
     }
 
     private static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, int? jahr, string? status, Herkunft? herkunft, string? suche,
@@ -175,7 +176,7 @@ public sealed class BeitraegeModul : IVereinModul
     private static async Task<Dictionary<Guid, Beleg>> BelegeAsync(VereinDbContext db, List<Guid> ids, CancellationToken ct)
     {
         var rechnungen = await db.Sollbuchungen.AsNoTracking().Where(s => ids.Contains(s.Id) && s.RechnungId != null)
-            .Join(db.Rechnungen, s => s.RechnungId, r => r.Id, (s, r) => new { s.Id, RId = r.Id, r.Nummer, r.Status, r.Faellig })
+            .Join(db.Rechnungen, s => s.RechnungId, r => r.Id, (s, r) => new { s.Id, RId = r.Id, r.Nummer, r.Status, r.Faellig, r.Zahlweg })
             .ToDictionaryAsync(x => x.Id, ct);
         var mahn = (await db.MahnPositionen.AsNoTracking().Where(p => ids.Contains(p.SollbuchungId))
                 .Join(db.Mahnungen, p => p.MahnungId, m => m.Id, (p, m) => new { p.SollbuchungId, m.Id, m.Stufe, m.Status, m.Frist })
@@ -192,7 +193,7 @@ public sealed class BeitraegeModul : IVereinModul
                 continue;
             }
 
-            ergebnis[id] = new Beleg(r?.RId, r?.Nummer, r?.Status, r?.Faellig, gesendet?.Stufe ?? 0, gesendet?.Frist, offen?.Id, offen?.Status);
+            ergebnis[id] = new Beleg(r?.RId, r?.Nummer, r?.Status, r?.Faellig, gesendet?.Stufe ?? 0, gesendet?.Frist, offen?.Id, offen?.Status, r?.Zahlweg);
         }
 
         return ergebnis;

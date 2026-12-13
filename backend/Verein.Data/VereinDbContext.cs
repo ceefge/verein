@@ -47,6 +47,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Zahlung> Zahlungen => Set<Zahlung>();
     public DbSet<Rechnung> Rechnungen => Set<Rechnung>();
     public DbSet<Nummernkreis> Nummernkreise => Set<Nummernkreis>();
+    public DbSet<Lastschriftmandat> Lastschriftmandate => Set<Lastschriftmandat>();
 
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
     public DbSet<Stundenzettel> Stundenzettel => Set<Stundenzettel>();
@@ -395,6 +396,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Nachname).HasMaxLength(100);
             e.Property(x => x.Email).HasMaxLength(320);
             e.Property(x => x.Version).IsRowVersion();
+            e.Property(x => x.Zahlungsweise).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Zahlweg.Ueberweisung).HasSentinel((Zahlweg)(-1));
             e.Ignore(x => x.AnzeigeName);
             // Unscharfe Namenssuche (pg_trgm), schnell auch bei 20.000 Einträgen.
             e.HasIndex(x => new { x.Nachname, x.Vorname }).HasMethod("gin").HasOperators("gin_trgm_ops", "gin_trgm_ops");
@@ -531,8 +533,34 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Versandweg).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Inhalt).HasColumnType("jsonb");
+            e.Property(x => x.Zahlweg).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Zahlweg.Ueberweisung).HasSentinel((Zahlweg)(-1));
             e.Property(x => x.Version).IsRowVersion();
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Lastschriftmandat>().WithMany().HasForeignKey(x => x.MandatId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Lastschriftmandat>(e =>
+        {
+            e.ToTable("lastschriftmandate", "finanzen");
+            e.HasIndex(x => x.Mandatsreferenz).IsUnique();
+            e.HasIndex(x => x.MitgliedId);
+            // Höchstens ein aktives Mandat je Mitglied.
+            e.HasIndex(x => x.MitgliedId, "ix_lastschriftmandate_mitglied_aktiv").IsUnique().HasFilter("status = 'Aktiv'")
+                .HasDatabaseName("ix_lastschriftmandate_mitglied_aktiv");
+            e.Property(x => x.Mandatsreferenz).HasMaxLength(Lastschriftmandat.MaxMandatsreferenz);
+            e.Property(x => x.Kontoinhaber).HasMaxLength(Lastschriftmandat.MaxKontoinhaber);
+            e.Property(x => x.IbanGeschuetzt).HasMaxLength(1000);
+            e.Property(x => x.IbanMaskiert).HasMaxLength(50);
+            e.Property(x => x.Bic).HasMaxLength(11);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.WiderrufNotiz).HasMaxLength(Lastschriftmandat.MaxNotiz);
+            e.Property(x => x.ScanMimeTyp).HasMaxLength(100);
+            e.Property(x => x.ScanDateiname).HasMaxLength(Lastschriftmandat.MaxDateiname);
+            e.Property(x => x.Version).IsRowVersion();
+            e.Ignore(x => x.Verfall);
+            e.Ignore(x => x.Verbraucht);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErstelltVon).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<Mahnung>(e =>
         {

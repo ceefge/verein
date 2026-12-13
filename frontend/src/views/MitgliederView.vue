@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { Gruppe, MitgliedListe, Seite } from '@/api/types';
+import type { Gruppe, MitgliedListe, Seite, Zahlweg } from '@/api/types';
 import { fmtTag } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
@@ -13,14 +13,16 @@ const router = useRouter();
 const gruppen = ref<Gruppe[]>([]);
 const seite = ref<Seite<MitgliedListe> | null>(null);
 const fehler = ref('');
-const filter = reactive({ suche: '', gruppe: '', status: 'aktiv', seite: 1 });
+const filter = reactive({ suche: '', gruppe: '', status: 'aktiv', zahlweg: '' as Zahlweg | '', seite: 1 });
+// Zahlungsweise (Lastschrift) nur, wo Beiträge aktiv sind und gelesen werden dürfen.
+const zahlwegZeigen = computed(() => auth.modulAktiv('beitraege') && auth.hat('beitraege.lesen'));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function laden() {
   fehler.value = '';
   try {
-    seite.value = await api.mitglieder({ ...filter, groesse: 50 });
+    seite.value = await api.mitglieder({ ...filter, zahlweg: filter.zahlweg || undefined, groesse: 50 });
   } catch (e) {
     fehler.value = (e as Error).message;
   }
@@ -31,7 +33,7 @@ watch(() => filter.suche, () => {
   clearTimeout(timer);
   timer = setTimeout(() => { filter.seite = 1; void laden(); }, 250);
 });
-watch(() => [filter.gruppe, filter.status], () => { filter.seite = 1; void laden(); });
+watch(() => [filter.gruppe, filter.status, filter.zahlweg], () => { filter.seite = 1; void laden(); });
 
 function blaettern(delta: number) {
   filter.seite += delta;
@@ -74,6 +76,14 @@ onMounted(async () => {
             <option value="alle">alle</option>
           </select>
         </div>
+        <div v-if="zahlwegZeigen">
+          <label for="zahlweg">Zahlungsweise</label>
+          <select id="zahlweg" v-model="filter.zahlweg">
+            <option value="">alle</option>
+            <option value="Lastschrift">Lastschrift</option>
+            <option value="Ueberweisung">Überweisung</option>
+          </select>
+        </div>
       </div>
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
@@ -87,7 +97,7 @@ onMounted(async () => {
           <tbody>
             <tr v-for="m in seite.eintraege" :key="m.id" class="klickbar" @click="router.push(`/mitglieder/${m.id}`)">
               <td>{{ m.mitgliedsnummer }}</td>
-              <td><PortraitKreis :name="`${m.vorname} ${m.nachname}`" :mitglied-id="m.id" :groesse="26" style="margin-right: .45rem" /><strong>{{ m.nachname }}</strong>, {{ m.vorname }}<span v-if="m.austritt" class="tag bad" style="margin-left: .3rem">ausgetreten</span></td>
+              <td><PortraitKreis :name="`${m.vorname} ${m.nachname}`" :mitglied-id="m.id" :groesse="26" style="margin-right: .45rem" /><strong>{{ m.nachname }}</strong>, {{ m.vorname }}<span v-if="m.austritt" class="tag bad" style="margin-left: .3rem">ausgetreten</span><span v-if="zahlwegZeigen && m.lastschrift" class="tag ok" style="margin-left: .3rem" title="Zahlungsweise SEPA-Lastschrift">Lastschrift</span></td>
               <td>{{ m.ort }}</td>
               <td class="small">{{ m.email }}</td>
               <td>{{ fmtTag(m.eintritt) }}</td>

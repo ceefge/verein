@@ -22,6 +22,7 @@ import type {
   Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
   Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung, KassenKategorie, KassenArt,
+  LastschriftUebersicht, MandatArt, MandatEingabe, Zahlweg,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -185,7 +186,7 @@ export const api = {
   modulSchalten: (key: string, aktiv: boolean) => json<void>('PUT', `/api/module/${key}`, { aktiv }),
 
   gruppen: () => json<Gruppe[]>('GET', '/api/mitglieder/gruppen'),
-  mitglieder: (p: { suche?: string; gruppe?: string; status?: string; seite?: number; groesse?: number }) =>
+  mitglieder: (p: { suche?: string; gruppe?: string; status?: string; zahlweg?: Zahlweg; seite?: number; groesse?: number }) =>
     json<Seite<MitgliedListe>>('GET', `/api/mitglieder${qs(p)}`),
   mitglied: (id: string) => json<Mitglied>('GET', `/api/mitglieder/${id}`),
   mitgliedAnlegen: (m: MitgliedEingabe) => json<{ id: string }>('POST', '/api/mitglieder', m),
@@ -382,7 +383,9 @@ export const api = {
     json<AssistentAntwort>('POST', '/api/assistent/frage', { nachrichten, kontext }),
 
   // Rechnungen
-  rechnungen: (p: { art?: RechnungArt; status?: string; jahr?: number; suche?: string; seite?: number }) => json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),
+  rechnungen: (p: { art?: RechnungArt; status?: string; jahr?: number; suche?: string; seite?: number; zahlweg?: Zahlweg }) =>
+    json<RechnungSeite>('GET', `/api/beitraege/rechnungen${qs(p)}`),
+  rechnungZahlweg: (id: string, zahlweg: Zahlweg) => json<void>('PUT', `/api/beitraege/rechnungen/${id}/zahlweg`, { zahlweg }),
   rechnung: (id: string) => json<RechnungDetail>('GET', `/api/beitraege/rechnungen/${id}`),
   rechnungPdf: (id: string) => blob(`/api/beitraege/rechnungen/${id}/pdf`),
   rechnungLoeschen: (id: string) => json<void>('DELETE', `/api/beitraege/rechnungen/${id}`),
@@ -390,7 +393,24 @@ export const api = {
     json<{ neu: number; ergaenzt: number; positionen: number }>('POST', '/api/beitraege/rechnungen/entwuerfe', { jahr, art }),
   rechnungenPruefen: (ids: string[], geprueft: boolean) => json<{ anzahl: number }>('POST', '/api/beitraege/rechnungen/pruefen', { ids, geprueft }),
   rechnungenVersenden: (p: { ids?: string[]; alleGeprueften?: boolean; max?: number }) =>
-    json<{ perMail: number; perPost: number; entfallen: number; post: string[] }>('POST', '/api/beitraege/rechnungen/versenden', p),
+    json<{ perMail: number; perPost: number; entfallen: number; post: string[]; ohneMandat: number }>('POST', '/api/beitraege/rechnungen/versenden', p),
+  // SEPA-Lastschrift: Zahlungsweise und Mandate je Mitglied
+  lastschrift: (mitgliedId: string) => json<LastschriftUebersicht>('GET', `/api/beitraege/lastschrift/mitglied/${mitgliedId}`),
+  mandatAnlegen: (mitgliedId: string, m: MandatEingabe) => json<LastschriftUebersicht>('POST', `/api/beitraege/lastschrift/mitglied/${mitgliedId}/mandate`, m),
+  zahlungsweise: (mitgliedId: string, zahlungsweise: Zahlweg) =>
+    json<LastschriftUebersicht>('PUT', `/api/beitraege/lastschrift/mitglied/${mitgliedId}/zahlungsweise`, { zahlungsweise }),
+  mandatAendern: (id: string, m: { unterschrieben: string; kontoinhaber: string; bic: string; art: MandatArt; version: number }) =>
+    json<LastschriftUebersicht>('PUT', `/api/beitraege/lastschrift/mandate/${id}`, m),
+  mandatWiderrufen: (id: string, datum: string, notiz: string) =>
+    json<LastschriftUebersicht>('POST', `/api/beitraege/lastschrift/mandate/${id}/widerruf`, { datum, notiz }),
+  mandatIban: (id: string) => json<{ iban: string }>('GET', `/api/beitraege/lastschrift/mandate/${id}/iban`),
+  mandatScanHochladen: (id: string, datei: File) => {
+    const form = new FormData();
+    form.append('datei', datei, datei.name);
+    return formular<LastschriftUebersicht>(`/api/beitraege/lastschrift/mandate/${id}/scan`, form);
+  },
+  mandatScan: (id: string) => blob(`/api/beitraege/lastschrift/mandate/${id}/scan`),
+  lastschriftEinzugCsv: (p: { von?: string; bis?: string }) => blob(`/api/beitraege/lastschrift/einzug.csv${qs(p)}`),
   rechnungenDruck: (p: { ids?: string[]; jahr?: number; art?: RechnungArt }) =>
     blob(`/api/beitraege/rechnungen/druck${p.ids?.length ? '?' + p.ids.map((i) => `ids=${i}`).join('&') : qs({ jahr: p.jahr, art: p.art })}`),
   // Liegeplatzabrechnung und Bootsliste

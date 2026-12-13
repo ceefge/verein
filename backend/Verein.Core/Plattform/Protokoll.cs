@@ -190,7 +190,7 @@ public static class ProtokollRegeln
     /// <summary>Objekttypen, deren Einträge der Finanz-Aufbewahrung unterliegen.</summary>
     public static readonly IReadOnlySet<string> FinanzTypen = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Rechnung", "Sollbuchung", "Zahlung", "Mahnung", "MahnPosition", "MahnEinstellung",
+        "Rechnung", "Sollbuchung", "Zahlung", "Mahnung", "MahnPosition", "MahnEinstellung", "Lastschriftmandat",
     };
 
     public static readonly IReadOnlySet<ProtokollArt> AnmeldeArten = new HashSet<ProtokollArt>

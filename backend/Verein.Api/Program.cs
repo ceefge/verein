@@ -114,6 +114,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
         await DemoDaten.SeedStundenzettelAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedSchluesselAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedHaftpflichtAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+        await DemoDaten.SeedLastschriftAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
     }
 }
 
