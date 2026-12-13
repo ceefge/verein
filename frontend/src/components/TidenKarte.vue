@@ -273,12 +273,12 @@ function ortBei(m: KartenMarina) {
 }
 /** Marinas ab Zoom 9, Namen ab Zoom 11; ohne die, an denen (sichtbar) ein markierter Ort liegt. */
 function marinaMarken(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
-  if (!zeigeMarinas.value || zoom < 9 || !gewaesser.value?.marinas) return [];
-  return gewaesser.value.marinas.flatMap((m) => {
+  if (!zeigeMarinas.value || zoom < 9 || !gewaesser.value?.marinas) return (zuletzt.marinas = []);
+  return (zuletzt.marinas = gewaesser.value.marinas.flatMap((m) => {
     if (zeigeOrte.value && ortBei(m)) return [];
     const q = projizieren(m.breite, m.laenge);
     return q.x < -20 || q.y < -20 || q.x > breite + 20 || q.y > hoehe + 20 ? [] : [{ m, x: q.x, y: q.y, name: zoom >= 11 && m.name !== 'Marina' }];
-  });
+  }));
 }
 const marina = computed(() => (auswahl.value?.art === 'marina' ? auswahl.value.m : null));
 function marinaWaehlen(m: KartenMarina) {
@@ -315,11 +315,11 @@ function schleusenUmschalten() {
 
 /** Schleusen ab Zoom 8, Namen ab Zoom 11. */
 function schleusenMarken(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
-  if (!zeigeSchleusen.value || zoom < 8 || !gewaesser.value) return [];
-  return gewaesser.value.schleusen.flatMap((s) => {
+  if (!zeigeSchleusen.value || zoom < 8 || !gewaesser.value) return (zuletzt.schleusen = []);
+  return (zuletzt.schleusen = gewaesser.value.schleusen.flatMap((s) => {
     const q = projizieren(s.breite, s.laenge);
     return q.x < -20 || q.y < -20 || q.x > breite + 20 || q.y > hoehe + 20 ? [] : [{ s, x: q.x, y: q.y, name: zoom >= 11 }];
-  });
+  }));
 }
 
 const schleuse = computed<KartenSchleuse | null>(() => {
@@ -451,6 +451,7 @@ function kachelnNachladen() {
 
 function beiAnsicht(a: { zoom: number; x0: number; y0: number; x1: number; y1: number }) {
   sicht.value = { zoom: a.zoom, x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 };
+  nahe.value = null;
   kachelnNachladen();
   flaechenNachladen();
 }
@@ -690,7 +691,9 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
     }
     stromMarken.push(...entflechten(kandidaten, 34, 400));
   }
-  return { chat, marken: marken.reverse(), sz, wind: windMarken, strom: stromMarken, stromLabel: zoom >= 8, orte: ortMarken, neu: neuMarke };
+  const erg = { chat, marken: marken.reverse(), sz, wind: windMarken, strom: stromMarken, stromLabel: zoom >= 8, orte: ortMarken, neu: neuMarke };
+  zuletzt.a = erg;
+  return erg;
 }
 
 // ---------- Anzeige ----------
@@ -728,6 +731,54 @@ function lage(s: KartenStation) {
 function ereignisText(e: TidenEreignis | null) {
   if (!e) return '–';
   return `${uhr(e.zeit)} · ${e.mond ? '≈' : ''}${meter(e.cm)} m${e.amtlich || e.mond ? '' : '*'}`;
+}
+
+// ---------- Treffer mit Toleranz: nächstes Element zum Zeiger hervorheben, Klick bzw. Tipp daneben wählt es ----------
+/** Zuletzt gezeichnete Marken (nicht reaktiv – nur zum Suchen beim Zeigen und Klicken). */
+const zuletzt: {
+  a: ReturnType<typeof anordnen> | null;
+  schleusen: { s: KartenSchleuse; x: number; y: number; name: boolean }[];
+  marinas: { m: KartenMarina; x: number; y: number; name: boolean }[];
+} = { a: null, schleusen: [], marinas: [] };
+/** Toleranz in Bildpunkten: Maus und Finger. */
+const TOLERANZ_MAUS = 18;
+const TOLERANZ_FINGER = 32;
+interface Treffer { schluessel: string; x: number; y: number; text: string; waehlen: () => void }
+
+function naechster(x: number, y: number, toleranz: number): Treffer | null {
+  let best: Treffer | null = null;
+  let bestD = toleranz;
+  const pruefen = (tx: number, ty: number, t: () => Treffer) => {
+    const d = Math.hypot(tx - x, ty - y);
+    if (d <= bestD) { bestD = d; best = t(); }
+  };
+  const a = zuletzt.a;
+  if (a) {
+    for (const m of a.marken) pruefen(m.x, m.y, () => ({ schluessel: `s${m.s.id}`, x: m.x, y: m.y, text: m.s.name, waehlen: () => stationWaehlen(m.s) }));
+    for (const m of a.orte) pruefen(m.x, m.y, () => ({ schluessel: `o${m.o.id}`, x: m.x, y: m.y, text: `${m.o.name} · ${kategorieText(m.o.kategorie)}`, waehlen: () => ortWaehlen(m.o) }));
+    for (const m of a.sz) pruefen(m.x, m.y, () => ({ schluessel: `z${m.z.breite},${m.z.laenge}`, x: m.x, y: m.y,
+      text: `${titel(m.z)}${m.z.name ? ` „${m.z.name}“` : ''}${m.z.kennung ? ` · ${m.z.kennung}` : ''}`, waehlen: () => szWaehlen(m.z) }));
+    for (const c of a.chat) pruefen(c.x, c.y, () => ({ schluessel: `c${c.ids[0]}`, x: c.x, y: c.y,
+      text: c.anzahl === 1 ? `${c.neueste.autor}: ${c.neueste.text || '📍'}`.slice(0, 60) : `${c.anzahl} Chat-Nachrichten`, waehlen: () => chatWaehlen(c) }));
+  }
+  for (const m of zuletzt.schleusen) pruefen(m.x, m.y, () => ({ schluessel: `l${m.s.schluessel}`, x: m.x, y: m.y,
+    text: `${m.s.name}${(m.s.verein?.ukw ?? m.s.ukw) ? ` · UKW ${m.s.verein?.ukw ?? m.s.ukw}` : ''}`, waehlen: () => schleuseWaehlen(m.s) }));
+  for (const m of zuletzt.marinas) pruefen(m.x, m.y, () => ({ schluessel: `m${m.m.breite},${m.m.laenge}`, x: m.x, y: m.y, text: m.m.name, waehlen: () => marinaWaehlen(m.m) }));
+  return best;
+}
+
+/** Hervorgehobenes Element unter bzw. nahe dem Mauszeiger. */
+const nahe = ref<Treffer | null>(null);
+function beiZeiger(p: { x: number; y: number } | null) {
+  const t = p ? naechster(p.x, p.y, TOLERANZ_MAUS) : null;
+  if (t?.schluessel !== nahe.value?.schluessel || (t && (t.x !== nahe.value?.x || t.y !== nahe.value?.y))) nahe.value = t;
+}
+/** Klick bzw. Tipp auf die freie Karte: liegt ein Element in der Nähe, wird es gewählt, sonst schließt sich das Fenster. */
+function leerklick(p: { x: number; y: number; finger: boolean }) {
+  const t = naechster(p.x, p.y, p.finger ? TOLERANZ_FINGER : TOLERANZ_MAUS);
+  if (p.finger) nahe.value = null;
+  if (t) t.waehlen();
+  else auswahl.value = null;
 }
 
 function stationWaehlen(s: KartenStation) {
@@ -783,7 +834,7 @@ function bildLaden(id: string) {
 </script>
 
 <template>
-  <div class="tiden-karte">
+  <div class="tiden-karte" :class="{ zeigt: !!nahe }">
     <div class="leiste small">
       <button type="button" class="btn secondary small ebenen-knopf" :aria-expanded="menuOffen" aria-controls="karte-ebenen"
         @click="menuOffen = !menuOffen">Ebenen{{ ebenenAnzahl ? ` (${ebenenAnzahl})` : '' }} ▾</button>
@@ -824,7 +875,7 @@ function bildLaden(id: string) {
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="status" class="karte-rahmen">
-      <SeeKarte ref="karte" :status="status" :quellen="quellen" :massstab="zeigeMassstab" @leerklick="auswahl = null" @ansicht="beiAnsicht" @markieren="markieren">
+      <SeeKarte ref="karte" :status="status" :quellen="quellen" :massstab="zeigeMassstab" @leerklick="leerklick" @zeiger="beiZeiger" @ansicht="beiAnsicht" @markieren="markieren">
         <template #default="{ projizieren, zoom, breite, hoehe }">
           <template v-for="fl in [fluesseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fl'">
             <svg v-if="fl.length" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
@@ -934,6 +985,11 @@ function bildLaden(id: string) {
               :style="{ left: `${c.x}px`, top: `${c.y}px`, opacity: c.deckkraft }"
               :title="c.anzahl === 1 ? `${c.neueste.autor} (${c.neueste.kanal}), ${wann(c.neueste.zeit)}` : `${c.anzahl} Chat-Nachrichten, neueste ${wann(c.neueste.zeit)}`"
               @click="chatWaehlen(c)">{{ c.anzahl }}</button>
+          </template>
+
+          <template v-if="nahe">
+            <span class="nahe-ring" :style="{ left: `${nahe.x}px`, top: `${nahe.y}px` }" aria-hidden="true"></span>
+            <span class="nahe-text" :style="{ left: `${nahe.x}px`, top: `${nahe.y}px` }" aria-hidden="true">{{ nahe.text }}</span>
           </template>
 
           <div v-if="station" class="fenster" data-karte-marke data-karte-scroll>
@@ -1210,6 +1266,16 @@ function bildLaden(id: string) {
 .zeiten { white-space: pre-wrap; }
 .pflege { display: flex; flex-direction: column; gap: .3rem; }
 .pflege label { display: flex; flex-direction: column; gap: .1rem; }
+.nahe-ring {
+  position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none; z-index: 4;
+  border: 2px solid var(--red, #a42327); box-shadow: 0 0 0 3px rgba(255, 255, 255, .8), 0 0 8px rgba(164, 35, 39, .45);
+}
+.nahe-text {
+  position: absolute; transform: translate(-50%, calc(-100% - 20px)); pointer-events: none; z-index: 4; white-space: nowrap; max-width: 260px;
+  overflow: hidden; text-overflow: ellipsis; background: #263238; color: #fff; font-size: .75rem; font-weight: 600; padding: .15rem .45rem;
+  border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.tiden-karte.zeigt :deep(.see-karte) { cursor: pointer; }
 .kreise path { fill: none; stroke: #6a1b9a; stroke-width: 1.3; stroke-dasharray: 6 4; opacity: .85; }
 .kreise .kreuz { stroke-dasharray: none; stroke-width: 2; }
 .kreise text { font-size: 10px; font-weight: 700; fill: #6a1b9a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }

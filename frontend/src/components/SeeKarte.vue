@@ -18,7 +18,10 @@ const props = defineProps<{ status: KartenStatus; quellen?: string[]; massstab?:
 /** ansicht: Zoom, Größe und Ausschnitt in Welteinheiten (x0/y0 links oben, x1/y1 rechts unten; bei Zoom 8 ist eine Kachel eine Einheit). */
 const emit = defineEmits<{
   ansicht: [{ zoom: number; breite: number; hoehe: number; x0: number; y0: number; x1: number; y1: number }];
-  leerklick: [];
+  /** Klick bzw. Tipp auf die freie Karte (Bildpunkte im Feld; finger: Berührung statt Maus). */
+  leerklick: [{ x: number; y: number; finger: boolean }];
+  /** Mauszeiger über der Karte ohne gedrückte Taste (null: Zeiger hat die Karte verlassen). */
+  zeiger: [{ x: number; y: number } | null];
   markieren: [{ breite: number; laenge: number; x: number; y: number }];
 }>();
 
@@ -248,7 +251,10 @@ function beimDruecken(e: PointerEvent) {
 
 function beimBewegen(e: PointerEvent) {
   const alt = zeiger.get(e.pointerId);
-  if (!alt) return;
+  if (!alt) {
+    if (e.pointerType === 'mouse' && e.buttons === 0) emit('zeiger', lokal(e));
+    return;
+  }
   const neu = lokal(e);
   if (zeiger.size >= 2) {
     haltenAbbrechen();
@@ -296,7 +302,9 @@ function beimLoslassen(e: PointerEvent) {
   haltenAbbrechen();
   if (zeiger.size === 0 && e.type === 'pointerup') doppeltAngetippt(e);
   if (zeiger.size === 0) {
-    if (!gezogen && !gehalten && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
+    if (!gezogen && !gehalten && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) {
+      emit('leerklick', { ...lokal(e), finger: e.pointerType !== 'mouse' });
+    }
     speichern();
     // Der Klick nach dem Ziehen geht (Zeigererfassung) an die Karte, nicht an eine Marke; danach zählen Klicks auf Marken wieder.
     setTimeout(() => { if (zeiger.size === 0) gezogen = false; }, 0);
@@ -362,7 +370,8 @@ onUnmounted(() => {
 <template>
   <div class="see-karte-rahmen">
   <div ref="feld" class="see-karte" @pointerdown="beimDruecken" @pointermove="beimBewegen" @pointerup="beimLoslassen"
-    @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue" @dblclick="beimDoppelklick">
+    @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue" @dblclick="beimDoppelklick"
+    @pointerleave="emit('zeiger', null)">
     <svg class="karte-svg" :width="groesse.w" :height="groesse.h" aria-hidden="true">
       <rect :width="groesse.w" :height="groesse.h" class="land" />
       <g v-for="k in zeichnen" :key="`${k.z}/${k.x}/${k.y}`" :transform="transform(k.z, k.x, k.y)">
