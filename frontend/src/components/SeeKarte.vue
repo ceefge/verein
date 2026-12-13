@@ -10,7 +10,8 @@ import { balken } from '@/karte/distanz';
  * Maus oder Finger, Zoomen mit Mausrad, zwei Fingern oder den Knöpfen. Je Zoomstufe lädt die Karte die passende Detailstufe;
  * fehlt eine Kachel noch, steht so lange die gröbere darunter. Darüber liegt der Slot für Punkte, Beschriftungen und Fenster:
  * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom. Rechtsklick bzw. langes Halten (Finger) auf eine
- * freie Stelle meldet deren Lage (Ereignis markieren), z. B. um dort einen Ort anzulegen. Wahlweise unten rechts ein Maßstab in
+ * freie Stelle meldet deren Lage (Ereignis markieren), z. B. um dort einen Ort anzulegen. Doppelklick bzw. zweimal kurz Antippen
+ * zoomt um die Stelle eine Stufe hinein. Wahlweise unten rechts ein Maßstab in
  * Kilometern und Seemeilen (für die Breite der Kartenmitte). Quellenangaben stehen unter der Karte.
  */
 const props = defineProps<{ status: KartenStatus; quellen?: string[]; massstab?: boolean }>();
@@ -173,7 +174,7 @@ function zoomUm(faktorZ: number, px: number, py: number) {
   begrenzen();
 }
 
-function lokal(e: PointerEvent | WheelEvent) {
+function lokal(e: PointerEvent | WheelEvent | MouseEvent) {
   const r = feld.value!.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
@@ -269,10 +270,31 @@ function beimBewegen(e: PointerEvent) {
   }
 }
 
+/** Doppelklick (Maus) bzw. zweimal kurz Antippen (Finger) auf die freie Karte: eine Stufe hinein, um die Stelle. */
+function beimDoppelklick(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('[data-karte-bedienung], [data-karte-marke]')) return;
+  const p = lokal(e);
+  zoomUm(1, p.x, p.y);
+  speichern();
+}
+let letzterTipp: { t: number; x: number; y: number } | null = null;
+function doppeltAngetippt(e: PointerEvent) {
+  if (e.pointerType === 'mouse' || gezogen || gehalten) return;
+  const p = lokal(e);
+  const jetzt = Date.now();
+  if (letzterTipp && jetzt - letzterTipp.t < 350 && Math.hypot(p.x - letzterTipp.x, p.y - letzterTipp.y) < 30) {
+    letzterTipp = null;
+    zoomUm(1, p.x, p.y);
+  } else {
+    letzterTipp = { t: jetzt, x: p.x, y: p.y };
+  }
+}
+
 function beimLoslassen(e: PointerEvent) {
   if (!zeiger.has(e.pointerId)) return;
   zeiger.delete(e.pointerId);
   haltenAbbrechen();
+  if (zeiger.size === 0 && e.type === 'pointerup') doppeltAngetippt(e);
   if (zeiger.size === 0) {
     if (!gezogen && !gehalten && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
     speichern();
@@ -340,7 +362,7 @@ onUnmounted(() => {
 <template>
   <div class="see-karte-rahmen">
   <div ref="feld" class="see-karte" @pointerdown="beimDruecken" @pointermove="beimBewegen" @pointerup="beimLoslassen"
-    @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue">
+    @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue" @dblclick="beimDoppelklick">
     <svg class="karte-svg" :width="groesse.w" :height="groesse.h" aria-hidden="true">
       <rect :width="groesse.w" :height="groesse.h" class="land" />
       <g v-for="k in zeichnen" :key="`${k.z}/${k.x}/${k.y}`" :transform="transform(k.z, k.x, k.y)">

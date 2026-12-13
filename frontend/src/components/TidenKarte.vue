@@ -266,10 +266,16 @@ function marinasUmschalten() {
   localStorage.setItem(SPEICHER_MARINAS, zeigeMarinas.value ? '1' : '0');
   if (!zeigeMarinas.value && auswahl.value?.art === 'marina') auswahl.value = null;
 }
-/** Marinas ab Zoom 9, Namen ab Zoom 11. */
+/** Markierter Ort im Umkreis von 150 m einer Marina (z. B. aus „Als Ort markieren“) – dann steht dort die Raute, nicht der Anker. */
+function ortBei(m: KartenMarina) {
+  return ortListe.value.find((o) => Math.abs(o.breite - m.breite) < 0.0014
+    && Math.abs(o.laenge - m.laenge) * Math.cos((m.breite * Math.PI) / 180) < 0.0014) ?? null;
+}
+/** Marinas ab Zoom 9, Namen ab Zoom 11; ohne die, an denen (sichtbar) ein markierter Ort liegt. */
 function marinaMarken(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
   if (!zeigeMarinas.value || zoom < 9 || !gewaesser.value?.marinas) return [];
   return gewaesser.value.marinas.flatMap((m) => {
+    if (zeigeOrte.value && ortBei(m)) return [];
     const q = projizieren(m.breite, m.laenge);
     return q.x < -20 || q.y < -20 || q.x > breite + 20 || q.y > hoehe + 20 ? [] : [{ m, x: q.x, y: q.y, name: zoom >= 11 && m.name !== 'Marina' }];
   });
@@ -1027,7 +1033,8 @@ function bildLaden(id: string) {
             <p v-if="marina.web" class="small zeile"><a :href="marina.web" target="_blank" rel="noopener">Website</a></p>
             <p class="small muted kopf">Aus OpenStreetMap – Angaben ohne Gewähr. Bewertungen und eigene Einträge: als Ort markieren.</p>
             <div class="row knoepfe">
-              <button type="button" class="btn small" @click="marinaAlsOrt(marina)">Als Ort markieren</button>
+              <button v-if="ortBei(marina)" type="button" class="btn small" @click="auswahl = { art: 'ort', id: ortBei(marina)!.id }">Markierten Ort öffnen</button>
+              <button v-else type="button" class="btn small" @click="marinaAlsOrt(marina)">Als Ort markieren</button>
               <button type="button" class="btn small secondary" @click="kreiseSetzen(marina.breite, marina.laenge)">◎ Distanzkreise</button>
             </div>
           </div>
