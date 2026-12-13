@@ -102,6 +102,19 @@ export async function belegVorbereiten(datei: File): Promise<File> {
     bild = zeichnen(quelle, 3000, q, false);
   }
   if ('close' in quelle) quelle.close();
-  const blob = await (await fetch(bild.url)).blob();
+  // Kein fetch(data:…): die Content-Security-Policy (connect-src 'self') blockt das („Failed to fetch“).
+  const blob = dataUrlZuBlob(bild.url);
   return new File([blob], datei.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
+/** data:-URL (Base64) in einen Blob umwandeln, ohne Netzwerkzugriff. */
+function dataUrlZuBlob(url: string): Blob {
+  const komma = url.indexOf(',');
+  const kopf = url.slice(0, komma);
+  const daten = url.slice(komma + 1);
+  const typ = /data:([^;]+)/.exec(kopf)?.[1] ?? 'application/octet-stream';
+  const roh = atob(daten);
+  const bytes = new Uint8Array(roh.length);
+  for (let i = 0; i < roh.length; i++) bytes[i] = roh.charCodeAt(i);
+  return new Blob([bytes], { type: typ });
 }
