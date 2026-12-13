@@ -415,3 +415,12 @@ export function kennungWorte(kennung: string): string {
 export function tooltip(z: Seezeichen): string {
   return `${titel(z)}${z.name ? ` „${z.name}“` : ''}${z.kennung ? ` – ${z.kennung}` : befeuert(z) ? '' : ' (unbefeuert)'}`;
 }
+
+/**
+ * Farbe für die Anzeige als kleiner Farbpunkt: Leuchttürme, Feuer und Feuerschiffe in der Farbe ihres Lichts, Tonnen und Baken in
+ * ihrer (obersten) Farbe, Kardinal- und Einzelgefahrenzeichen schwarz, Ansteuerungstonnen rot, Sonderzeichen gelb.
+ */
+export function punktFarbe(z: Seezeichen): string {
+  if (z.art === 'leuchtturm' || z.art === 'feuer') return lichtFarbe(z.licht);
+  return farbe(farbListe(z)[0], toppFarbe(z));
+}

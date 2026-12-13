@@ -8,7 +8,7 @@ import type {
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
 import {
-  beschriftung, befeuert, entflechten, farbText, KACHELN_AB, kachelnImAusschnitt, kennungWorte, massstab, rang as szRang, sichtbar, symbol,
+  beschriftung, befeuert, entflechten, farbText, KACHELN_AB, kachelnImAusschnitt, kennungWorte, massstab, punktFarbe, rang as szRang, sichtbar, symbol,
   type Symbol as SzSymbol, titel, tooltip, toppText,
 } from '@/karte/seezeichen';
 import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
@@ -62,7 +62,11 @@ const SPEICHER_SZ = 'verein.tiden.karte.seezeichen';
 const SPEICHER_CHAT = 'verein.tiden.karte.chat';
 const SPEICHER_WIND = 'verein.tiden.karte.wind';
 const SPEICHER_STROM = 'verein.tiden.karte.stroemung';
-const zeigeSeezeichen = ref(localStorage.getItem(SPEICHER_SZ) === '1');
+/** Seezeichen: aus, als Symbole wie in der Seekarte oder als kleine Farbpunkte (gemerkt; '1' = Symbole aus früheren Ständen). */
+type SzModus = 'aus' | 'symbole' | 'punkte';
+const szGespeichert = localStorage.getItem(SPEICHER_SZ);
+const szModus = ref<SzModus>(szGespeichert === '1' || szGespeichert === 'symbole' ? 'symbole' : szGespeichert === 'punkte' ? 'punkte' : 'aus');
+const zeigeSeezeichen = computed(() => szModus.value !== 'aus');
 const zeigeWind = ref(localStorage.getItem(SPEICHER_WIND) === '1');
 const zeigeStrom = ref(localStorage.getItem(SPEICHER_STROM) === '1');
 const chatAn = computed(() => auth.modulAktiv('chat'));
@@ -250,9 +254,9 @@ function beiAnsicht(a: { zoom: number; x0: number; y0: number; x1: number; y1: n
   kachelnNachladen();
 }
 
-function seezeichenUmschalten() {
-  zeigeSeezeichen.value = !zeigeSeezeichen.value;
-  localStorage.setItem(SPEICHER_SZ, zeigeSeezeichen.value ? '1' : '0');
+function seezeichenModus(m: SzModus) {
+  szModus.value = m;
+  localStorage.setItem(SPEICHER_SZ, m);
   if (zeigeSeezeichen.value && !szStand.value) void seezeichenLaden();
   else kachelnNachladen();
   if (!zeigeSeezeichen.value && auswahl.value?.art === 'seezeichen') auswahl.value = null;
@@ -340,7 +344,10 @@ onUnmounted(() => {
 type Projektion = (breite: number, laenge: number) => { x: number; y: number };
 interface StationMarke { s: KartenStation; x: number; y: number; stufe: 'details' | 'name' | 'punkt'; hervor: boolean; oben: boolean }
 interface ChatMarke { x: number; y: number; ids: string[]; anzahl: number; deckkraft: number; neueste: ChatOrt }
-interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSymbol; s: number; name: boolean; kennung: boolean }
+interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSymbol; s: number; name: boolean; kennung: boolean;
+  /** Nur als Farbpunkt: Farbe und Radius. */
+  farbe?: string; r?: number }
+const PUNKT: SzSymbol = { teile: [], oben: 0 };
 interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
   boe: number | null; von: number | null; lx: number; ly: number }
 interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
@@ -436,9 +443,13 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
       const q = p(z.breite, z.laenge);
       if (!imBild(q.x, q.y, 20)) continue;
       const b = beschriftung(z, zoom);
-      kandidaten.push({ ...q, rang: szRang(z), z, sym: symbolVon(z), s: massstab(z, zoom), name: b.name, kennung: b.kennung });
+      if (szModus.value === 'punkte') {
+        kandidaten.push({ ...q, rang: szRang(z), z, sym: PUNKT, s: 1, name: false, kennung: false, farbe: punktFarbe(z), r: szRang(z) === 0 ? 4 : 2.8 });
+      } else {
+        kandidaten.push({ ...q, rang: szRang(z), z, sym: symbolVon(z), s: massstab(z, zoom), name: b.name, kennung: b.kennung });
+      }
     }
-    sz.push(...entflechten(kandidaten, zoom >= 12 ? 9 : 7, 900));
+    sz.push(...(szModus.value === 'punkte' ? entflechten(kandidaten, 4, 2500) : entflechten(kandidaten, zoom >= 12 ? 9 : 7, 900)));
   }
 
   const windMarken: WindMarke[] = [];
@@ -574,7 +585,12 @@ function bildLaden(id: string) {
       <button type="button" class="btn secondary small ebenen-knopf" :aria-expanded="menuOffen" aria-controls="karte-ebenen"
         @click="menuOffen = !menuOffen">Ebenen{{ ebenenAnzahl ? ` (${ebenenAnzahl})` : '' }} ▾</button>
       <div id="karte-ebenen" class="ebenen" :class="{ offen: menuOffen }">
-        <label class="schalter"><input type="checkbox" :checked="zeigeSeezeichen" @change="seezeichenUmschalten" /> Seezeichen</label>
+        <label class="schalter">Seezeichen
+          <select :value="szModus" aria-label="Anzeige der Seezeichen" @change="seezeichenModus(($event.target as HTMLSelectElement).value as SzModus)">
+            <option value="aus">aus</option>
+            <option value="symbole">Symbole</option>
+            <option value="punkte">Farbpunkte</option>
+          </select></label>
         <label class="schalter"><input type="checkbox" :checked="zeigeWind" @change="windUmschalten" /> Wind</label>
         <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
@@ -626,7 +642,11 @@ function bildLaden(id: string) {
               <g v-for="m in a.sz" :key="`sz${m.z.breite},${m.z.laenge},${m.z.typ}`" class="sz" data-karte-marke
                 :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${m.s})`" @click="szWaehlen(m.z)">
                 <title>{{ tooltip(m.z) }}</title>
-                <rect x="-8" :y="m.sym.oben - 2" width="16" :height="-m.sym.oben + 5" class="treffer" />
+                <template v-if="m.farbe">
+                  <circle r="7" class="treffer" />
+                  <circle :r="m.r" :fill="m.farbe" class="sz-punkt" />
+                </template>
+                <rect v-else x="-8" :y="m.sym.oben - 2" width="16" :height="-m.sym.oben + 5" class="treffer" />
                 <path v-for="(t, j) in m.sym.teile" :key="j" :d="t.d" :fill="t.fill" :stroke="t.stroke" :stroke-width="t.sw"
                   :opacity="t.opacity" :transform="t.drehen ? `rotate(${t.drehen})` : undefined" />
                 <text v-if="m.name" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
@@ -769,7 +789,7 @@ function bildLaden(id: string) {
         <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
         Strömung: wohin sie setzt, Länge = kn
       </div>
-      <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
+      <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen<template v-if="szModus === 'punkte'"> als Farbpunkte (Farbe der Tonne bzw. des Feuers)</template>: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
       <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
     </div>
 
@@ -857,6 +877,7 @@ function bildLaden(id: string) {
 .raute.klein { width: 8px; height: 8px; border-width: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .sz { pointer-events: auto; cursor: pointer; }
 .sz .treffer { fill: transparent; stroke: none; }
+.sz-punkt { stroke: #fff; stroke-width: 1; }
 .sz-name, .sz-kennung { font-size: 10px; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .sz-name { fill: var(--navy); font-weight: 700; }
 .sz-kennung { fill: #a3176d; }
