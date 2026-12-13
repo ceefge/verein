@@ -2,7 +2,10 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { accessToken, api, url } from '@/api/client';
-import type { Kanal, Nachricht } from '@/api/types';
+import type { ChatReaktion, Kanal, Nachricht } from '@/api/types';
+
+/** Hub-Ereignis: neue Reaktionen einer Nachricht. */
+export interface ReaktionEreignis { id: string; kanalId: string; reaktionen: ChatReaktion[] }
 
 /**
  * Kanalliste mit Ungelesen-Zählern und die SignalR-Verbindung. Neue Nachrichten kommen per Hub; fällt die
@@ -21,6 +24,7 @@ export const useChatStore = defineStore('chat', () => {
   const loeschHandler = new Set<(x: { id: string; kanalId: string }) => void>();
   /** Nachricht ausgeblendet/eingeblendet oder Anhang entfernt: Ansicht lädt den Kanal neu. */
   const aenderHandler = new Set<(x: { id: string; kanalId: string }) => void>();
+  const reaktionHandler = new Set<(x: ReaktionEreignis) => void>();
   let hub: HubConnection | null = null;
 
   async function ladeKanaele() {
@@ -56,6 +60,11 @@ export const useChatStore = defineStore('chat', () => {
     return () => aenderHandler.delete(h);
   }
 
+  function onReaktion(h: (x: ReaktionEreignis) => void) {
+    reaktionHandler.add(h);
+    return () => reaktionHandler.delete(h);
+  }
+
   async function verbinden(eigeneKontoId: string) {
     if (hub && hub.state !== HubConnectionState.Disconnected) return;
     hub = new HubConnectionBuilder()
@@ -78,6 +87,7 @@ export const useChatStore = defineStore('chat', () => {
     });
     hub.on('geloescht', (x: { id: string; kanalId: string }) => loeschHandler.forEach((h) => h(x)));
     hub.on('geaendert', (x: { id: string; kanalId: string }) => aenderHandler.forEach((h) => h(x)));
+    hub.on('reaktion', (x: ReaktionEreignis) => reaktionHandler.forEach((h) => h(x)));
     // Kanal inaktiv gesetzt oder gelöscht.
     hub.on('kanal', () => void ladeKanaele());
     hub.onreconnected(() => {
@@ -109,5 +119,5 @@ export const useChatStore = defineStore('chat', () => {
     void api.gelesen(kanalId, nachrichtId).catch(() => {});
   }
 
-  return { kanaele, aktiverKanal, verbunden, ausgeblendet, ungelesen, ladeKanaele, sichtbarSetzen, onNachricht, onGeloescht, onGeaendert, verbinden, trennen, alsGelesen };
+  return { kanaele, aktiverKanal, verbunden, ausgeblendet, ungelesen, ladeKanaele, sichtbarSetzen, onNachricht, onGeloescht, onGeaendert, onReaktion, verbinden, trennen, alsGelesen };
 });

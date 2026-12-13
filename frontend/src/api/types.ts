@@ -219,7 +219,11 @@ export interface Nachricht {
   grund: AusblendGrund | null;
   /** Von der Administration entfernt. */
   adminEntfernt: boolean;
+  /** Reaktionen (👍 …), je Symbol mit den Reagierenden. */
+  reaktionen?: ChatReaktion[] | null;
 }
+
+export interface ChatReaktion { symbol: string; kontoIds: string[]; namen: string[] }
 
 export interface ChatAnhang { id: string; dateiname: string; mimeTyp: string; groesse: number; ausgeblendet: boolean; grund: AusblendGrund | null }
 

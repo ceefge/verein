@@ -42,6 +42,8 @@ public sealed class ChatModul : IVereinModul
 
     public sealed record PersonDto(Guid KontoId, string Name);
 
+    public sealed record ReaktionRequest(string? Symbol);
+
     public void AddServices(IServiceCollection services) => services.AddScoped<ChatService>();
 
     private static readonly HashSet<Guid> Keine = [];
@@ -80,6 +82,16 @@ public sealed class ChatModul : IVereinModul
         group.MapDelete("/nachrichten/{id:guid}", async (Guid id, ClaimsPrincipal user, ChatService chat, CancellationToken ct) =>
             await chat.LoeschenAsync(id, user.KontoId(), user.HatRecht(Rechte.ChatVerwalten), ct) ? Results.NoContent() : Results.NotFound());
         Moderation.Map(group);
+        // Reaktion (👍 …) auf eine Nachricht setzen bzw. zurücknehmen.
+        group.MapPost("/nachrichten/{id:guid}/reaktion", async (Guid id, ReaktionRequest req, ClaimsPrincipal user, ChatService chat, CancellationToken ct) =>
+        {
+            if (req.Symbol is not { } s || !NachrichtReaktion.Symbole.Contains(s))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["symbol"] = ["Unbekanntes Symbol."] });
+            }
+
+            return await chat.ReagierenAsync(id, user.KontoId(), s, ct) is { } liste ? Results.Ok(liste) : Results.NotFound();
+        });
         group.MapPost("/direkt", async (DirektRequest req, ClaimsPrincipal user, ChatService chat, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();

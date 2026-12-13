@@ -381,6 +381,34 @@ namespace Verein.Data.Migrations
                     b.ToTable("nachricht_anhaenge", "chat");
                 });
 
+            modelBuilder.Entity("Verein.Core.Chat.NachrichtReaktion", b =>
+                {
+                    b.Property<Guid>("NachrichtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("nachricht_id");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("symbol");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.HasKey("NachrichtId", "KontoId", "Symbol")
+                        .HasName("pk_nachricht_reaktionen");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_nachricht_reaktionen_konto_id");
+
+                    b.ToTable("nachricht_reaktionen", "chat");
+                });
+
             modelBuilder.Entity("Verein.Core.Events.Anmeldung", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4337,6 +4365,23 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_nachricht_anhaenge_nachrichten_nachricht_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Chat.NachrichtReaktion", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nachricht_reaktionen_konten_konto_id");
+
+                    b.HasOne("Verein.Core.Chat.Nachricht", null)
+                        .WithMany()
+                        .HasForeignKey("NachrichtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nachricht_reaktionen_nachrichten_nachricht_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Events.Anmeldung", b =>

@@ -1,6 +1,6 @@
 import type {
   Aenderungshistorie,
-  ChatOrt, KartenDaten, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
+  ChatOrt, ChatReaktion, KartenDaten, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -216,6 +216,8 @@ export const api = {
     aufnahmeZeit?: string | null;
   } = {}) => json<Nachricht>('POST', `/api/chat/kanaele/${kanalId}/nachrichten`, { text, ...zusatz }),
   chatAnhang: (id: string) => blob(`/api/chat/anhaenge/${id}`),
+  /** Reaktion setzen bzw. (gleiches Symbol nochmals) zurücknehmen; liefert die Reaktionen der Nachricht. */
+  reagieren: (nachrichtId: string, symbol: string) => json<ChatReaktion[]>('POST', `/api/chat/nachrichten/${nachrichtId}/reaktion`, { symbol }),
   booteZugeordnet: () => json<ZugeordnetesBoot[]>('GET', '/api/boote/zugeordnet'),
   gelesen: (kanalId: string, nachrichtId: string) => json<void>('POST', `/api/chat/kanaele/${kanalId}/gelesen`, { nachrichtId }),
   nachrichtLoeschen: (id: string) => json<void>('DELETE', `/api/chat/nachrichten/${id}`),

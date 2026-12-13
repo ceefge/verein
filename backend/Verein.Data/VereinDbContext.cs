@@ -102,6 +102,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<KanalMitglied> KanalMitglieder => Set<KanalMitglied>();
     public DbSet<Nachricht> Nachrichten => Set<Nachricht>();
     public DbSet<NachrichtAnhang> NachrichtAnhaenge => Set<NachrichtAnhang>();
+    public DbSet<NachrichtReaktion> NachrichtReaktionen => Set<NachrichtReaktion>();
 
     /// <summary>Npgsql speichert <c>timestamptz</c> nur mit Offset 0: alle Zeitpunkte vor dem Schreiben nach UTC.</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -522,6 +523,14 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Dateiname).HasMaxLength(NachrichtAnhang.MaxDateiname);
             e.Property(x => x.Grund).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Nachricht>().WithMany().HasForeignKey(x => x.NachrichtId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<NachrichtReaktion>(e =>
+        {
+            e.ToTable("nachricht_reaktionen", "chat");
+            e.HasKey(x => new { x.NachrichtId, x.KontoId, x.Symbol });
+            e.Property(x => x.Symbol).HasMaxLength(NachrichtReaktion.MaxSymbol);
+            e.HasOne<Nachricht>().WithMany().HasForeignKey(x => x.NachrichtId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Nachricht>(e =>
         {

@@ -224,3 +224,20 @@ public sealed class NachrichtAnhang
         }
     }
 }
+
+/// <summary>Reaktion eines Kontos auf eine Chatnachricht (z. B. 👍); je Konto und Symbol höchstens einmal, erneut tippen nimmt sie zurück.</summary>
+public sealed class NachrichtReaktion
+{
+    /// <summary>Erlaubte Symbole, in der Reihenfolge der Auswahl.</summary>
+    public static readonly IReadOnlyList<string> Symbole = ["👍", "❤️", "😂", "😮", "😢", "👏", "⛵", "⚓"];
+
+    public const int MaxSymbol = 16;
+
+    public Guid NachrichtId { get; set; }
+
+    public Guid KontoId { get; set; }
+
+    public required string Symbol { get; set; }
+
+    public DateTimeOffset Zeit { get; set; }
+}

@@ -10,7 +10,10 @@ namespace Verein.Api.Chat;
 /// <param name="AdminEntfernt">Von der Administration endgültig entfernt.</param>
 public sealed record NachrichtDto(Guid Id, Guid KanalId, Guid KontoId, string Autor, string Text, DateTimeOffset Erstellt, bool Geloescht,
     Guid? BootId, string BootName, double? Breite, double? Laenge, IReadOnlyList<AnhangDto>? Anhaenge, DateTimeOffset? AufnahmeZeit = null,
-    bool Ausgeblendet = false, AusblendGrund? Grund = null, bool AdminEntfernt = false);
+    bool Ausgeblendet = false, AusblendGrund? Grund = null, bool AdminEntfernt = false, IReadOnlyList<ReaktionDto>? Reaktionen = null);
+
+/// <summary>Reaktionen mit einem Symbol: wer (Konto-Ids, damit der Browser „ich“ selbst erkennt) und Namen für den Tooltip.</summary>
+public sealed record ReaktionDto(string Symbol, IReadOnlyList<Guid> KontoIds, IReadOnlyList<string> Namen);
 
 /// <summary>Anhang einer Nachricht ohne Inhalt (der kommt über <c>GET /chat/anhaenge/{id}</c>); ausgeblendet ohne Name und Typ.</summary>
 public sealed record AnhangDto(Guid Id, string Dateiname, string MimeTyp, int Groesse, bool Ausgeblendet = false, AusblendGrund? Grund = null);
@@ -164,7 +167,7 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
                 : n with { Anhaenge = n.Anhaenge.Select(a => a.Ausgeblendet ? a with { Dateiname = "", MimeTyp = "", Groesse = 0 } : a).ToList() };
         }).ToList();
 
-    /// <summary>Anhänge (ohne Inhalt) zu einer Seite Nachrichten ergänzen.</summary>
+    /// <summary>Anhänge (ohne Inhalt) und Reaktionen zu einer Seite Nachrichten ergänzen.</summary>
     public async Task<List<NachrichtDto>> MitAnhaengenAsync(List<NachrichtDto> seite, CancellationToken ct)
     {
         var ids = seite.Where(n => !n.Geloescht).Select(n => n.Id).ToList();
@@ -176,7 +179,63 @@ public sealed class ChatService(VereinDbContext db, IHubContext<ChatHub> hub, Ti
         var anhaenge = (await db.NachrichtAnhaenge.AsNoTracking().Where(a => ids.Contains(a.NachrichtId)).OrderBy(a => a.Nr)
                 .Select(a => new { a.NachrichtId, Dto = new AnhangDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse, a.Ausgeblendet != null, a.Grund) }).ToListAsync(ct))
             .ToLookup(a => a.NachrichtId, a => a.Dto);
-        return seite.Select(n => anhaenge.Contains(n.Id) ? n with { Anhaenge = anhaenge[n.Id].ToList() } : n).ToList();
+        var reaktionen = await ReaktionenAsync(ids, ct);
+        return seite.Select(n =>
+        {
+            var x = anhaenge.Contains(n.Id) ? n with { Anhaenge = anhaenge[n.Id].ToList() } : n;
+            return reaktionen.TryGetValue(n.Id, out var r) ? x with { Reaktionen = r } : x;
+        }).ToList();
+    }
+
+    /// <summary>Reaktionen je Nachricht, Symbole in der Reihenfolge der Auswahl, je Symbol in der Reihenfolge des Reagierens.</summary>
+    public async Task<Dictionary<Guid, IReadOnlyList<ReaktionDto>>> ReaktionenAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var roh = await (from r in db.NachrichtReaktionen.AsNoTracking()
+                         join k in db.Konten on r.KontoId equals k.Id
+                         where ids.Contains(r.NachrichtId)
+                         orderby r.Zeit
+                         select new { r.NachrichtId, r.Symbol, r.KontoId, k.Name }).ToListAsync(ct);
+        int Rang(string s)
+        {
+            var i = NachrichtReaktion.Symbole.ToList().IndexOf(s);
+            return i < 0 ? int.MaxValue : i;
+        }
+
+        return roh.GroupBy(r => r.NachrichtId).ToDictionary(g => g.Key, g => (IReadOnlyList<ReaktionDto>)g.GroupBy(r => r.Symbol)
+            .OrderBy(s => Rang(s.Key))
+            .Select(s => new ReaktionDto(s.Key, s.Select(r => r.KontoId).ToList(), s.Select(r => r.Name).ToList())).ToList());
+    }
+
+    /// <summary>
+    /// Reaktion umschalten (setzen bzw. zurücknehmen): nur in Kanälen, in denen das Konto Mitglied ist, nicht bei gelöschten oder
+    /// ausgeblendeten Nachrichten und nicht in inaktiven Kanälen. Verteilt die neuen Reaktionen an alle im Kanal.
+    /// </summary>
+    public async Task<IReadOnlyList<ReaktionDto>?> ReagierenAsync(Guid nachrichtId, Guid kontoId, string symbol, CancellationToken ct)
+    {
+        var n = await (from x in db.Nachrichten
+                       join k in db.Kanaele on x.KanalId equals k.Id
+                       where x.Id == nachrichtId && x.Geloescht == null && x.Ausgeblendet == null && !k.Inaktiv && !k.Archiviert
+                             && db.KanalMitglieder.Any(m => m.KanalId == x.KanalId && m.KontoId == kontoId)
+                       select new { x.Id, x.KanalId }).FirstOrDefaultAsync(ct);
+        if (n is null)
+        {
+            return null;
+        }
+
+        var da = await db.NachrichtReaktionen.FirstOrDefaultAsync(r => r.NachrichtId == nachrichtId && r.KontoId == kontoId && r.Symbol == symbol, ct);
+        if (da is null)
+        {
+            db.NachrichtReaktionen.Add(new NachrichtReaktion { NachrichtId = nachrichtId, KontoId = kontoId, Symbol = symbol, Zeit = clock.GetUtcNow() });
+        }
+        else
+        {
+            db.NachrichtReaktionen.Remove(da);
+        }
+
+        await db.SaveChangesAsync(ct);
+        var liste = (await ReaktionenAsync([nachrichtId], ct)).GetValueOrDefault(nachrichtId) ?? [];
+        await VerteilenAsync(n.KanalId, "reaktion", new { n.Id, n.KanalId, Reaktionen = liste }, ct);
+        return liste;
     }
 
     public async Task<NachrichtDto> SendenAsync(Guid kanalId, Guid kontoId, string text, CancellationToken ct,

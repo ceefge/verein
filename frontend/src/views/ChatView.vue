@@ -10,6 +10,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import PortraitKreis from '@/components/PortraitKreis.vue';
 import KommentarDialog from '@/components/KommentarDialog.vue';
 import ChatAnhaenge from '@/components/ChatAnhaenge.vue';
+import ChatReaktionen from '@/components/ChatReaktionen.vue';
 import KanalPanel from '@/components/KanalPanel.vue';
 import { dateiAlsBase64 } from '@/bild';
 import { hilfeAbschnitt } from '@/hilfe/inhalt';
@@ -603,6 +604,11 @@ onMounted(() => {
     if (x.kanalId === props.kanalId) void neuLaden();
     else if (mischAnsicht.value) void mischungLaden();
   }));
+  abmelden.push(chat.onReaktion((x) => {
+    const n = nachrichten.value.find((m) => m.id === x.id)
+      ?? misch.value.flatMap((e) => (e.art === 'n' && e.n.id === x.id ? [e.n] : []))[0];
+    if (n) n.reaktionen = x.reaktionen;
+  }));
   abmelden.push(chat.onGeloescht((x) => {
     const n = nachrichten.value.find((m) => m.id === x.id)
       ?? misch.value.flatMap((e) => (e.art === 'n' && e.n.id === x.id ? [e.n] : []))[0];
@@ -857,6 +863,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
                   <span v-if="n.aufnahmeZeit" title="Aufnahmezeit des Fotos">📷 {{ fmtDatum(n.aufnahmeZeit) }} {{ fmtZeit(n.aufnahmeZeit) }}</span>
                 </div>
                 <ChatAnhaenge v-if="n.anhaenge?.length" :anhaenge="n.anhaenge" :moderator="istModerator" @geaendert="neuLaden" />
+                <ChatReaktionen :nachricht="n" :aktiv="!n.ausgeblendet && !kanal.inaktiv" />
               </template>
             </div>
           </template>
