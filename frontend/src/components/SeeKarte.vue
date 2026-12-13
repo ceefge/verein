@@ -3,15 +3,17 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch
 import { api } from '@/api/client';
 import type { KartenStatus } from '@/api/types';
 import { AUSDEHNUNG, breiteVon, kachelGroesse, laengeVon, mx, my, pfad } from '@/karte/karte';
+import { balken } from '@/karte/distanz';
 
 /**
  * Seekarte als SVG: Kacheln mit Wasser und Küste vom eigenen Server (Web-Mercator), Land ist der Hintergrund. Verschieben mit
  * Maus oder Finger, Zoomen mit Mausrad, zwei Fingern oder den Knöpfen. Je Zoomstufe lädt die Karte die passende Detailstufe;
  * fehlt eine Kachel noch, steht so lange die gröbere darunter. Darüber liegt der Slot für Punkte, Beschriftungen und Fenster:
  * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom. Rechtsklick bzw. langes Halten (Finger) auf eine
- * freie Stelle meldet deren Lage (Ereignis markieren), z. B. um dort einen Ort anzulegen.
+ * freie Stelle meldet deren Lage (Ereignis markieren), z. B. um dort einen Ort anzulegen. Wahlweise unten rechts ein Maßstab in
+ * Kilometern und Seemeilen (für die Breite der Kartenmitte). Quellenangaben stehen unter der Karte.
  */
-const props = defineProps<{ status: KartenStatus; quellen?: string[] }>();
+const props = defineProps<{ status: KartenStatus; quellen?: string[]; massstab?: boolean }>();
 /** ansicht: Zoom, Größe und Ausschnitt in Welteinheiten (x0/y0 links oben, x1/y1 rechts unten; bei Zoom 8 ist eine Kachel eine Einheit). */
 const emit = defineEmits<{
   ansicht: [{ zoom: number; breite: number; hoehe: number; x0: number; y0: number; x1: number; y1: number }];
@@ -59,6 +61,12 @@ function zentrieren(breite: number, laenge: number, zmin = 0) {
 }
 
 const skala = computed(() => 2 ** ansicht.z);
+
+/** Maßstabsbalken für die Breite der Kartenmitte. */
+const massstabBalken = computed(() => {
+  const b = breiteVon(ansicht.y);
+  return [balken(b, ansicht.z, 'km'), balken(b, ansicht.z, 'sm')];
+});
 
 /** Grad → Bildpunkte im Kartenfeld. */
 function projizieren(breite: number, laenge: number) {
@@ -328,6 +336,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <div class="see-karte-rahmen">
   <div ref="feld" class="see-karte" @pointerdown="beimDruecken" @pointermove="beimBewegen" @pointerup="beimLoslassen"
     @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue">
     <svg class="karte-svg" :width="groesse.w" :height="groesse.h" aria-hidden="true">
@@ -348,10 +357,14 @@ onUnmounted(() => {
       <button type="button" title="Verkleinern" aria-label="Verkleinern" @click="zoomKnopf(-1)">−</button>
       <button type="button" title="Ganzes Revier" aria-label="Ganzes Revier zeigen" @click="einpassen(); speichern()">⤢</button>
     </div>
-    <div class="quelle small" data-karte-bedienung>
-      Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)<template
-        v-for="q in quellen ?? []" :key="q"><br />{{ q }}</template>
+    <div v-if="massstab && bereit" class="massstab" aria-label="Maßstab">
+      <div v-for="m in massstabBalken" :key="m.text" class="balken" :style="{ width: `${m.px.toFixed(0)}px` }">{{ m.text }}</div>
     </div>
+  </div>
+  <p class="quelle small muted">
+    Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)<template
+      v-for="q in quellen ?? []" :key="q"> · {{ q }}</template>
+  </p>
   </div>
 </template>
 
@@ -386,9 +399,14 @@ onUnmounted(() => {
   width: 2.1rem; height: 2.1rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--navy);
   font-size: 1.15rem; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
 }
-.quelle {
-  position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .8); padding: 0 .4rem; font-size: .7rem;
-  border-top-left-radius: 6px; color: var(--muted); text-align: right; max-width: 70%;
-}
+.quelle { margin: .2rem 0 0; font-size: .7rem; text-align: right; }
 .quelle a { color: inherit; }
+.massstab {
+  position: absolute; right: .5rem; bottom: .5rem; display: flex; flex-direction: column; align-items: flex-end; gap: .2rem;
+  pointer-events: none; font-size: .68rem; font-weight: 600; color: #263238;
+}
+.balken {
+  border: 2px solid #263238; border-top: 0; height: .85rem; line-height: .7rem; text-align: center; background: rgba(255, 255, 255, .7);
+  font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 2.2rem; box-sizing: border-box;
+}
 </style>

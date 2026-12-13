@@ -13,6 +13,7 @@ import {
 } from '@/karte/seezeichen';
 import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
 import { kategorieText, OHNE_BEWERTUNG, RAUTEN_FARBEN, rautenFarbe, schnittText } from '@/karte/orte';
+import { type Einheit, kreis, ringe, zahl } from '@/karte/distanz';
 import OrtFenster from '@/components/OrtFenster.vue';
 import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
@@ -73,6 +74,13 @@ const ortListe = ref<OrtKurz[]>([]);
 type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen }
   | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number } | null;
 const auswahl = ref<Auswahl>(null);
+/** Lage des gewählten bzw. neu markierten Ortes – Mitte für Distanzkreise. */
+const kreisPunkt = computed(() => {
+  const a = auswahl.value;
+  if (a?.art === 'neu') return { breite: a.breite, laenge: a.laenge };
+  if (a?.art === 'ort') return ortListe.value.find((o) => o.id === a.id) ?? null;
+  return null;
+});
 
 const stationen = computed(() => daten.value?.stationen ?? []);
 const station = computed(() => (auswahl.value?.art === 'station' ? stationen.value.find((s) => s.id === (auswahl.value as { id: string }).id) ?? null : null));
@@ -153,6 +161,40 @@ function orteUmschalten() {
 }
 
 /** Rechtsklick bzw. langes Halten auf die Karte: dort einen Ort markieren. */
+// ---------- Maßstab und Distanzkreise ----------
+const SPEICHER_MASSSTAB = 'verein.tiden.karte.massstab';
+const SPEICHER_EINHEIT = 'verein.tiden.karte.einheit';
+const zeigeMassstab = ref(localStorage.getItem(SPEICHER_MASSSTAB) !== '0');
+function massstabUmschalten() {
+  zeigeMassstab.value = !zeigeMassstab.value;
+  localStorage.setItem(SPEICHER_MASSSTAB, zeigeMassstab.value ? '1' : '0');
+}
+/** Mitte der Distanzkreise (nicht gespeichert – gilt bis zum Entfernen oder Verlassen der Karte). */
+const kreisMitte = ref<{ breite: number; laenge: number } | null>(null);
+const kreisEinheit = ref<Einheit>(localStorage.getItem(SPEICHER_EINHEIT) === 'km' ? 'km' : 'sm');
+watch(kreisEinheit, (e) => localStorage.setItem(SPEICHER_EINHEIT, e));
+function kreiseSetzen(breite: number, laenge: number) {
+  kreisMitte.value = { breite, laenge };
+  auswahl.value = null;
+}
+
+/** Ringe um die Mitte als SVG-Pfade mit Beschriftung am Nordpunkt; Abstand je nach Zoom, bis an den Rand des Ausschnitts. */
+function kreiseZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  const m = kreisMitte.value;
+  if (!m) return null;
+  const mitte = projizieren(m.breite, m.laenge);
+  const ecken = [[0, 0], [breite, 0], [0, hoehe], [breite, hoehe]].map(([x, y]) => Math.hypot(x! - mitte.x, y! - mitte.y));
+  const reichweite = Math.max(...ecken);
+  return {
+    mitte,
+    ringe: ringe(m.breite, zoom, kreisEinheit.value, reichweite).map((r) => {
+      const pkt = kreis(m.breite, m.laenge, r.meter).map((g) => projizieren(g.breite, g.laenge));
+      const d = `M${pkt.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}Z`;
+      return { d, text: `${zahl(r.wert)} ${kreisEinheit.value}`, lx: pkt[0]!.x, ly: pkt[0]!.y };
+    }),
+  };
+}
+
 function markieren(p: { breite: number; laenge: number }) {
   if (!zeigeOrte.value) orteUmschalten();
   auswahl.value = { art: 'neu', breite: p.breite, laenge: p.laenge };
@@ -537,6 +579,7 @@ function bildLaden(id: string) {
         <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
         <button type="button" class="btn secondary small" :disabled="schritt <= 0" title="Früher" aria-label="Früher" @click="schrittWechseln(-1)">◀</button>
@@ -550,10 +593,27 @@ function bildLaden(id: string) {
       <span v-if="zeigeWind && windHinweis" class="muted">{{ windHinweis }}</span>
       <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted">{{ stromHinweis }}</span>
     </div>
+    <div v-if="kreisMitte" class="leiste small kreis-leiste">
+      <span>◎ Distanzkreise um {{ lageText(kreisMitte.breite, kreisMitte.laenge) }}</span>
+      <span class="einheit" role="group" aria-label="Einheit der Distanzkreise">
+        <button v-for="e in (['sm', 'km'] as const)" :key="e" type="button" class="btn small" :class="{ secondary: kreisEinheit !== e }"
+          :aria-pressed="kreisEinheit === e" @click="kreisEinheit = e">{{ e === 'sm' ? 'Seemeilen' : 'Kilometer' }}</button>
+      </span>
+      <button type="button" class="link small" @click="kreisMitte = null">entfernen</button>
+    </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="status" class="karte-rahmen">
-      <SeeKarte ref="karte" :status="status" :quellen="quellen" @leerklick="auswahl = null" @ansicht="beiAnsicht" @markieren="markieren">
+      <SeeKarte ref="karte" :status="status" :quellen="quellen" :massstab="zeigeMassstab" @leerklick="auswahl = null" @ansicht="beiAnsicht" @markieren="markieren">
         <template #default="{ projizieren, zoom, breite, hoehe }">
+          <template v-for="k in [kreiseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'k'">
+            <svg v-if="k" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+              <g class="kreise">
+                <path v-for="(r, i) in k.ringe" :key="`r${i}`" :d="r.d" />
+                <path :d="`M${k.mitte.x - 6},${k.mitte.y}h12M${k.mitte.x},${k.mitte.y - 6}v12`" class="kreuz" />
+                <text v-for="(r, i) in k.ringe" :key="`t${i}`" :x="r.lx.toFixed(1)" :y="(r.ly - 3).toFixed(1)" text-anchor="middle">{{ r.text }}</text>
+              </g>
+            </svg>
+          </template>
           <template v-for="a in [anordnen(projizieren, zoom, breite, hoehe)]" :key="'a'">
             <svg class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
               <g v-for="(m, i) in a.strom" :key="`st${i}`" class="strom" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`">
@@ -622,25 +682,6 @@ function bildLaden(id: string) {
               @click="chatWaehlen(c)">{{ c.anzahl }}</button>
           </template>
 
-          <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length" class="legende small" :class="{ verdeckt: auswahl }">
-            <div v-if="zeigeOrte && ortListe.length" class="eintrag-l rauten-legende">
-              Orte:
-              <span v-for="f in RAUTEN_FARBEN" :key="f.sterne" class="l-ort" :title="`${f.sterne} Sterne im Schnitt`">
-                <span class="raute klein" :style="{ background: f.farbe }"></span>{{ f.sterne }}</span>
-              <span class="l-ort" title="noch keine Bewertung"><span class="raute klein" :style="{ background: OHNE_BEWERTUNG }"></span>–</span>
-            </div>
-            <div v-if="zeigeWind && wind" class="eintrag-l">
-              <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(22, 3)" transform="translate(13 7) rotate(90)" class="l-wind" /></svg>
-              Wind (DWD): wohin er weht, Zahl = Bft
-            </div>
-            <div v-if="zeigeStrom && strom?.verfuegbar" class="eintrag-l">
-              <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
-              Strömung: wohin sie setzt, Länge = kn
-            </div>
-            <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
-            <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
-          </div>
-
           <div v-if="station" class="fenster" data-karte-marke data-karte-scroll>
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
             <h3>{{ station.name }}</h3>
@@ -663,6 +704,7 @@ function bildLaden(id: string) {
             <div class="row knoepfe">
               <button type="button" class="btn small" @click="emit('waehlen', station.id, 'tabelle')">Tabelle</button>
               <button type="button" class="btn small secondary" @click="emit('waehlen', station.id, 'verlauf')">Tagesverlauf</button>
+              <button type="button" class="btn small secondary" title="Distanzkreise um diesen Hafen" @click="kreiseSetzen(station.breite, station.laenge)">◎ Distanzkreise</button>
             </div>
           </div>
 
@@ -675,11 +717,14 @@ function bildLaden(id: string) {
             </p>
             <p v-if="farbText(szAuswahl)" class="small zeile">Farbe: {{ farbText(szAuswahl) }}</p>
             <p v-if="toppText(szAuswahl)" class="small zeile">Toppzeichen: {{ toppText(szAuswahl) }}</p>
-            <p class="small zeile muted">{{ lageText(szAuswahl.breite, szAuswahl.laenge) }}</p>
+            <p class="small zeile muted">{{ lageText(szAuswahl.breite, szAuswahl.laenge) }}
+              <button type="button" class="link small" @click="kreiseSetzen(szAuswahl.breite, szAuswahl.laenge)">◎ Distanzkreise</button></p>
             <p class="small muted kopf">Aus OpenSeaMap (OpenStreetMap), Stand {{ szStand ? new Date(szStand).toLocaleDateString('de-DE') : '–' }} – nicht zur Navigation.</p>
           </div>
 
           <div v-else-if="ortAuswahl || neuAuswahl" class="fenster ort" data-karte-marke data-karte-scroll>
+            <button v-if="kreisPunkt" type="button" class="link small kreis-knopf" title="Distanzkreise um diesen Punkt"
+              @click="kreiseSetzen(kreisPunkt.breite, kreisPunkt.laenge)">◎ Distanzkreise hier</button>
             <OrtFenster :ort-id="ortAuswahl" :neu="neuAuswahl" @schliessen="auswahl = null" @geaendert="ortGeaendert"
               @lage="(l) => { if (auswahl?.art === 'neu') auswahl = { art: 'neu', breite: l.breite, laenge: l.laenge } }" />
           </div>
@@ -709,6 +754,25 @@ function bildLaden(id: string) {
       </div>
     </div>
     <p v-else-if="!fehler" class="muted">Lade …</p>
+    <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length" class="legende small">
+      <div v-if="zeigeOrte && ortListe.length" class="eintrag-l rauten-legende">
+        Orte:
+        <span v-for="f in RAUTEN_FARBEN" :key="f.sterne" class="l-ort" :title="`${f.sterne} Sterne im Schnitt`">
+          <span class="raute klein" :style="{ background: f.farbe }"></span>{{ f.sterne }}</span>
+        <span class="l-ort" title="noch keine Bewertung"><span class="raute klein" :style="{ background: OHNE_BEWERTUNG }"></span>–</span>
+      </div>
+      <div v-if="zeigeWind && wind" class="eintrag-l">
+        <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(22, 3)" transform="translate(13 7) rotate(90)" class="l-wind" /></svg>
+        Wind (DWD): wohin er weht, Zahl = Bft
+      </div>
+      <div v-if="zeigeStrom && strom?.verfuegbar" class="eintrag-l">
+        <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
+        Strömung: wohin sie setzt, Länge = kn
+      </div>
+      <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
+      <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
+    </div>
+
     <p class="small muted hinweis">
       Punkte: Häfen mit Tidenauskunft – mit Wetter jetzt (DWD), Wind (Pfeil in Zugrichtung, Beaufort) und Wasserstand der nächsten
       24 Stunden, wenn Platz ist; ein Klick zeigt die Einzelheiten.<template v-if="chatAn && zeigeChat"> Schwarze Kreise: Chat-Nachrichten
@@ -717,7 +781,9 @@ function bildLaden(id: string) {
       zuerst Leuchttürme und Feuerschiffe, beim Hineinzoomen befeuerte Kardinal- und Ansteuerungstonnen, dann alle Tonnen und Baken.</template><template
         v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
-        v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template>
+        v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
+        v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
+      Hafen, Seezeichen oder Ort antippen (bzw. Rechtsklick/langes Halten auf eine freie Stelle) und „◎ Distanzkreise“ wählen.
       <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.
     </p>
   </div>
@@ -802,18 +868,18 @@ function bildLaden(id: string) {
 .strom { pointer-events: auto; }
 .strom path { fill: #00838f; stroke: #fff; stroke-width: .8; stroke-linejoin: round; opacity: .9; }
 .strom-text { font-size: 9px; fill: #006064; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
-.legende {
-  position: absolute; left: .5rem; top: .5rem; background: rgba(255, 255, 255, .9); border: 1px solid var(--line); border-radius: 6px;
-  padding: .25rem .45rem; font-size: .72rem; line-height: 1.35; max-width: calc(100% - 4rem); pointer-events: none;
-}
+.legende { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .3rem; font-size: .75rem; line-height: 1.35; }
 .eintrag-l { display: flex; align-items: center; gap: .3rem; }
 .l-wind { fill: #37474f; }
 .l-strom { fill: #00838f; }
-@media (max-width: 700px) {
-  .legende.verdeckt { display: none; }
-}
+.kreise path { fill: none; stroke: #6a1b9a; stroke-width: 1.3; stroke-dasharray: 6 4; opacity: .85; }
+.kreise .kreuz { stroke-dasharray: none; stroke-width: 2; }
+.kreise text { font-size: 10px; font-weight: 700; fill: #6a1b9a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.kreis-leiste { margin-top: .3rem; }
+.kreis-leiste .einheit { display: inline-flex; gap: .2rem; }
+.kreis-knopf { display: block; margin: 0 1.6rem .2rem 0; }
 .fenster {
-  position: absolute; left: .5rem; bottom: 1.4rem; width: min(22rem, calc(100% - 1rem)); max-height: calc(100% - 2rem); overflow: auto;
+  position: absolute; left: .5rem; bottom: .5rem; width: min(22rem, calc(100% - 1rem)); max-height: calc(100% - 2rem); overflow: auto;
   background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
   pointer-events: auto; cursor: auto;
 }

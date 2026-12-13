@@ -191,6 +191,7 @@ Modul *Boote*.
 | **Benachrichtigung per Mail**, im Profil einstellbar: aus · sofort · gesammelt (täglich), je Kanal; nur Erwähnungen | P1 |
 | **Austausch mit OnlineTraining** (aktivierbar): Kommentare aus Trainings-Teams (`TeamComment`) erscheinen im Chat und umgekehrt | P3 |
 | Dateianhänge / Bilder | P3 |
+| **Reaktionen** auf Nachrichten: 👍 ❤️ 😂 😮 😢 👏 ⛵ ⚓ je Konto und Symbol einmal, erneut tippen nimmt sie zurück; Anzahl unter der Nachricht, eigene hervorgehoben, Namen im Tooltip; live per SignalR (`reaktion`); nicht bei gelöschten, ausgeblendeten Nachrichten und in inaktiven Kanälen. API `POST /api/chat/nachrichten/{id}/reaktion` | P2 | umgesetzt |
 
 ### K. CMS für Trainingsleiter
 
@@ -251,7 +252,10 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | Zeitwahl für Wind und Strömung: jetzt, +3 h … +48 h (◀ ▶), Legende der eingeschalteten Ebenen, Quellenangaben (DWD, Strömungsquelle, OpenSeaMap) unten rechts; mobil Ebenen im Menü „Ebenen ▾“ | P3 | umgesetzt |
 | **Orte markieren** per Rechtsklick bzw. langem Halten (600 ms, Finger) an Land oder auf See: Name, Kategorie (Hafen, Marina, Ankerplatz, Strand & Bucht, Gaststätte), *persönlich/privat* oder *für alle im Verein*, Lage aus der Stelle, optional GPS des Geräts oder Position aus einem Foto (EXIF); Einträge wie im Chat mit 0–5 Sternen, Langtext (4000) und bis zu 6 Fotos (verkleinert, serverseitig neu kodiert, zählen zum Speicherplatz, unter „Meine Daten“ löschbar); mit Boot ([B]-Regeln) zusätzlich privater Logbucheintrag „📍 Name (Kategorie) ★★★★☆“ mit Position und erstem Foto; Chat-Pseudokanal **[O] Orte** (öffentliche und eigene private, auch in „Alle gewählten“, Klick öffnet `/tiden?ansicht=karte&ort=<id>`); Ändern/Löschen eigener Orte und Einträge, öffentliche auch mit `chat.moderieren`; privat stellen nur ohne fremde Einträge. API `/api/tiden/orte` | P2 | umgesetzt |
 | Ebene „Markierte Orte“ (an, gemerkt): Raute je Ort in der Farbe des Schnitts (neueste Bewertung je Konto, gerundet): grün 5★, hellgrün 4★, gelb 3★, orange 2★, rot 1★, schwarz 0★, grau ohne Bewertung; private gestrichelt, Name ab Zoom 9, Legende | P2 | umgesetzt |
-| Kartendaten © OpenStreetMap-Mitwirkende (ODbL) auf der Karte; Detailstufe `App:Karte:Detail` (`vereinfacht`/`voll`), `App:Karte:AutoLaden`, `App:Karte:ErneuernTage` (90) | P3 | umgesetzt |
+| Ebene „Maßstab (km und sm)“ (an, gemerkt): zwei Balken unten rechts für die Breite der Kartenmitte, runde Werte 1/2/5·10ⁿ | P2 | umgesetzt |
+| **Distanzkreise** um einen Hafen, ein Seezeichen, einen Ort oder eine per Rechtsklick/langem Halten gewählte Stelle („◎ Distanzkreise“): Großkreis-Ringe in Seemeilen oder Kilometern (umschaltbar, gemerkt), Abstand nach Zoom, bis an den Rand des Ausschnitts, beschriftet; Leiste über der Karte mit Lage, Einheit und „entfernen“ | P2 | umgesetzt |
+| Erklärungen (Legende) und Quellenangaben stehen unter der Karte, nicht in ihr | P2 | umgesetzt |
+| Kartendaten © OpenStreetMap-Mitwirkende (ODbL) unter der Karte; Detailstufe `App:Karte:Detail` (`vereinfacht`/`voll`), `App:Karte:AutoLaden`, `App:Karte:ErneuernTage` (90) | P3 | umgesetzt |
 
 ### M. Kopplung mit OnlineTraining (aktivierbar)
 
