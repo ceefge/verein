@@ -1,0 +1,328 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch } from 'vue';
+import { api } from '@/api/client';
+import type { KartenStatus } from '@/api/types';
+import { AUSDEHNUNG, kachelGroesse, mx, my, pfad } from '@/karte/karte';
+
+/**
+ * Seekarte als SVG: Kacheln mit Wasser und Küste vom eigenen Server (Web-Mercator), Land ist der Hintergrund. Verschieben mit
+ * Maus oder Finger, Zoomen mit Mausrad, zwei Fingern oder den Knöpfen. Je Zoomstufe lädt die Karte die passende Detailstufe;
+ * fehlt eine Kachel noch, steht so lange die gröbere darunter. Darüber liegt der Slot für Punkte, Beschriftungen und Fenster:
+ * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom.
+ */
+const props = defineProps<{ status: KartenStatus }>();
+const emit = defineEmits<{ ansicht: [{ zoom: number; breite: number; hoehe: number }]; leerklick: [] }>();
+
+const SPEICHER = 'verein.tiden.karte.ansicht';
+const feld = ref<HTMLElement | null>(null);
+const groesse = reactive({ w: 0, h: 0 });
+/** Mitte in Welteinheiten und Zoom (Bruchteile erlaubt). */
+const ansicht = reactive({ x: 0, y: 0, z: 6 });
+const bereit = ref(false);
+
+const gebietWelt = computed(() => {
+  const [w, s, o, n] = props.status.gebiet;
+  return { x0: mx(w), x1: mx(o), y0: my(n), y1: my(s) };
+});
+const minZoomAnsicht = computed(() => props.status.minZoom - 0.5);
+const maxZoomAnsicht = computed(() => props.status.maxZoom + 3);
+
+function begrenzen() {
+  const g = gebietWelt.value;
+  ansicht.z = Math.min(maxZoomAnsicht.value, Math.max(minZoomAnsicht.value, ansicht.z));
+  ansicht.x = Math.min(g.x1, Math.max(g.x0, ansicht.x));
+  ansicht.y = Math.min(g.y1, Math.max(g.y0, ansicht.y));
+}
+
+/** Ganzes Gebiet zeigen. */
+function einpassen() {
+  const g = gebietWelt.value;
+  if (!groesse.w || !groesse.h) return;
+  ansicht.x = (g.x0 + g.x1) / 2;
+  ansicht.y = (g.y0 + g.y1) / 2;
+  ansicht.z = Math.log2(Math.min(groesse.w / (g.x1 - g.x0), groesse.h / (g.y1 - g.y0)));
+  begrenzen();
+}
+
+/** Auf einen Punkt (Grad) zentrieren, mindestens auf Zoom zmin. */
+function zentrieren(breite: number, laenge: number, zmin = 0) {
+  ansicht.x = mx(laenge);
+  ansicht.y = my(breite);
+  ansicht.z = Math.max(ansicht.z, zmin);
+  begrenzen();
+}
+
+const skala = computed(() => 2 ** ansicht.z);
+
+/** Grad → Bildpunkte im Kartenfeld. */
+function projizieren(breite: number, laenge: number) {
+  return { x: (mx(laenge) - ansicht.x) * skala.value + groesse.w / 2, y: (my(breite) - ansicht.y) * skala.value + groesse.h / 2 };
+}
+
+// ---------- Kacheln ----------
+interface Kachel { wasser: string; kueste: string; voll: boolean }
+/** Über alle Aufrufe der Karte hinweg (gleicher Stand der Karte); null = kein Inhalt bzw. nicht vorhanden. */
+const zwischenspeicher = shallowReactive(new Map<string, Kachel | null>());
+const laufend = new Set<string>();
+
+const ebene = computed(() => Math.min(props.status.maxZoom, Math.max(props.status.minZoom, Math.round(ansicht.z))));
+
+function schluessel(z: number, x: number, y: number) {
+  return `${props.status.version}/${z}/${x}/${y}`;
+}
+
+/** Sichtbare Kacheln der aktuellen Ebene (im Gebiet). */
+const sichtbar = computed(() => {
+  const z = ebene.value;
+  const t = kachelGroesse(z);
+  const s = skala.value;
+  const x0 = ansicht.x - groesse.w / 2 / s;
+  const x1 = ansicht.x + groesse.w / 2 / s;
+  const y0 = ansicht.y - groesse.h / 2 / s;
+  const y1 = ansicht.y + groesse.h / 2 / s;
+  const g = gebietWelt.value;
+  const ax = Math.floor(Math.max(x0, g.x0) / t);
+  const bx = Math.floor(Math.min(x1, g.x1) / t);
+  const ay = Math.floor(Math.max(y0, g.y0) / t);
+  const by = Math.floor(Math.min(y1, g.y1) / t);
+  const liste: { z: number; x: number; y: number }[] = [];
+  for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) liste.push({ z, x, y });
+  return liste;
+});
+
+let ladeTimer: ReturnType<typeof setTimeout> | undefined;
+function nachladen() {
+  clearTimeout(ladeTimer);
+  ladeTimer = setTimeout(() => {
+    const version = props.status.version;
+    if (!version) return;
+    for (const k of sichtbar.value) {
+      const s = schluessel(k.z, k.x, k.y);
+      if (zwischenspeicher.has(s) || laufend.has(s)) continue;
+      laufend.add(s);
+      api.tidenKarteKachel(k.z, k.x, k.y, version)
+        .then((j) => zwischenspeicher.set(s, j.v ? { wasser: '', kueste: '', voll: true }
+          : j.w ? { wasser: pfad(j.w, true), kueste: pfad(j.k, false), voll: false } : null))
+        .catch(() => zwischenspeicher.set(s, null))
+        .finally(() => laufend.delete(s));
+    }
+  }, 60);
+}
+watch(sichtbar, nachladen);
+
+/** Zu zeichnende Kacheln: geladene der Ebene, für fehlende die nächste geladene gröbere (zuerst gezeichnet). */
+const zeichnen = computed(() => {
+  const erg = new Map<string, { z: number; x: number; y: number; k: Kachel }>();
+  const ersatz = new Map<string, { z: number; x: number; y: number; k: Kachel }>();
+  for (const k of sichtbar.value) {
+    const s = schluessel(k.z, k.x, k.y);
+    const d = zwischenspeicher.get(s);
+    if (d) {
+      erg.set(s, { ...k, k: d });
+      continue;
+    }
+    if (d === null) continue;
+    for (let z = k.z - 1, x = k.x >> 1, y = k.y >> 1; z >= props.status.minZoom; z--, x >>= 1, y >>= 1) {
+      const e = zwischenspeicher.get(schluessel(z, x, y));
+      if (e !== undefined) {
+        if (e) ersatz.set(schluessel(z, x, y), { z, x, y, k: e });
+        break;
+      }
+    }
+  }
+  return [...[...ersatz.values()].sort((a, b) => a.z - b.z), ...erg.values()];
+});
+
+function transform(z: number, x: number, y: number) {
+  const t = kachelGroesse(z);
+  const s = skala.value;
+  const px = (x * t - ansicht.x) * s + groesse.w / 2;
+  const py = (y * t - ansicht.y) * s + groesse.h / 2;
+  return `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${((t * s) / AUSDEHNUNG).toFixed(6)})`;
+}
+
+// ---------- Bedienung ----------
+const zeiger = new Map<number, { x: number; y: number }>();
+let gezogen = false;
+let start: { x: number; y: number } | null = null;
+
+function zoomUm(faktorZ: number, px: number, py: number) {
+  // Punkt unter dem Zeiger bleibt stehen.
+  const vorher = skala.value;
+  const wx = ansicht.x + (px - groesse.w / 2) / vorher;
+  const wy = ansicht.y + (py - groesse.h / 2) / vorher;
+  ansicht.z += faktorZ;
+  begrenzen();
+  const s = skala.value;
+  ansicht.x = wx - (px - groesse.w / 2) / s;
+  ansicht.y = wy - (py - groesse.h / 2) / s;
+  begrenzen();
+}
+
+function lokal(e: PointerEvent | WheelEvent) {
+  const r = feld.value!.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function beimRad(e: WheelEvent) {
+  // In Fenstern über der Karte (z. B. einer Liste) scrollt das Rad wie gewohnt.
+  if ((e.target as HTMLElement).closest('[data-karte-scroll]')) return;
+  e.preventDefault();
+  const p = lokal(e);
+  const schritt = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  zoomUm(-schritt / 300, p.x, p.y);
+}
+
+function abstand() {
+  const [a, b] = [...zeiger.values()];
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+}
+
+function beimDruecken(e: PointerEvent) {
+  // Marken und Knöpfe bekommen ihre Klicks selbst (keine Zeigererfassung, sonst ginge der Klick an die Karte).
+  if ((e.target as HTMLElement).closest('[data-karte-bedienung], [data-karte-marke]')) return;
+  zeiger.set(e.pointerId, lokal(e));
+  feld.value?.setPointerCapture(e.pointerId);
+  gezogen = false;
+  start = lokal(e);
+}
+
+function beimBewegen(e: PointerEvent) {
+  const alt = zeiger.get(e.pointerId);
+  if (!alt) return;
+  const neu = lokal(e);
+  if (zeiger.size >= 2) {
+    const vorher = abstand();
+    const [a, b] = [...zeiger.values()];
+    zeiger.set(e.pointerId, neu);
+    const nachher = abstand();
+    if (vorher > 0 && nachher > 0 && a && b) zoomUm(Math.log2(nachher / vorher), (a.x + b.x) / 2, (a.y + b.y) / 2);
+    gezogen = true;
+    return;
+  }
+  zeiger.set(e.pointerId, neu);
+  ansicht.x -= (neu.x - alt.x) / skala.value;
+  ansicht.y -= (neu.y - alt.y) / skala.value;
+  begrenzen();
+  if (start && Math.hypot(neu.x - start.x, neu.y - start.y) > 4) gezogen = true;
+}
+
+function beimLoslassen(e: PointerEvent) {
+  if (!zeiger.has(e.pointerId)) return;
+  zeiger.delete(e.pointerId);
+  if (zeiger.size === 0) {
+    if (!gezogen && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
+    speichern();
+  }
+}
+
+/** Ein Klick auf eine Marke im Slot zählt nicht, wenn die Karte gerade gezogen wurde. */
+function warGezogen() {
+  return gezogen;
+}
+defineExpose({ einpassen, zentrieren, warGezogen });
+
+function zoomKnopf(d: number) {
+  zoomUm(d, groesse.w / 2, groesse.h / 2);
+  speichern();
+}
+
+let speicherTimer: ReturnType<typeof setTimeout> | undefined;
+function speichern() {
+  clearTimeout(speicherTimer);
+  speicherTimer = setTimeout(() => localStorage.setItem(SPEICHER, JSON.stringify({ x: ansicht.x, y: ansicht.y, z: ansicht.z })), 300);
+}
+
+watch(() => [ansicht.z, groesse.w, groesse.h], () => emit('ansicht', { zoom: ansicht.z, breite: groesse.w, hoehe: groesse.h }));
+
+let beobachter: ResizeObserver | undefined;
+onMounted(() => {
+  const el = feld.value!;
+  el.addEventListener('wheel', beimRad, { passive: false });
+  beobachter = new ResizeObserver(() => {
+    groesse.w = el.clientWidth;
+    groesse.h = el.clientHeight;
+    if (!bereit.value && groesse.w > 0) {
+      bereit.value = true;
+      try {
+        const v = JSON.parse(localStorage.getItem(SPEICHER) ?? 'null') as { x: number; y: number; z: number } | null;
+        if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)) Object.assign(ansicht, v);
+        else einpassen();
+      } catch {
+        einpassen();
+      }
+      begrenzen();
+    }
+    nachladen();
+  });
+  beobachter.observe(el);
+});
+onUnmounted(() => {
+  feld.value?.removeEventListener('wheel', beimRad);
+  beobachter?.disconnect();
+  clearTimeout(ladeTimer);
+  clearTimeout(speicherTimer);
+});
+</script>
+
+<template>
+  <div ref="feld" class="see-karte" @pointerdown="beimDruecken" @pointermove="beimBewegen" @pointerup="beimLoslassen"
+    @pointercancel="beimLoslassen">
+    <svg class="karte-svg" :width="groesse.w" :height="groesse.h" aria-hidden="true">
+      <rect :width="groesse.w" :height="groesse.h" class="land" />
+      <g v-for="k in zeichnen" :key="`${k.z}/${k.x}/${k.y}`" :transform="transform(k.z, k.x, k.y)">
+        <rect v-if="k.k.voll" :x="-64" :y="-64" :width="AUSDEHNUNG + 128" :height="AUSDEHNUNG + 128" class="wasser" />
+        <template v-else>
+          <path :d="k.k.wasser" class="wasser" fill-rule="nonzero" />
+          <path :d="k.k.kueste" class="kueste" vector-effect="non-scaling-stroke" />
+        </template>
+      </g>
+    </svg>
+    <div v-if="bereit" class="ueberlagerung">
+      <slot :projizieren="projizieren" :zoom="ansicht.z" :breite="groesse.w" :hoehe="groesse.h" />
+    </div>
+    <div class="knoepfe" data-karte-bedienung>
+      <button type="button" title="Vergrößern" aria-label="Vergrößern" @click="zoomKnopf(1)">+</button>
+      <button type="button" title="Verkleinern" aria-label="Verkleinern" @click="zoomKnopf(-1)">−</button>
+      <button type="button" title="Ganzes Revier" aria-label="Ganzes Revier zeigen" @click="einpassen(); speichern()">⤢</button>
+    </div>
+    <div class="quelle small" data-karte-bedienung>
+      Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.see-karte {
+  --karte-wasser: #c9dfee;
+  --karte-land: #f2efe6;
+  --karte-kueste: #6f93ab;
+  position: relative;
+  width: 100%;
+  height: 70vh;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--karte-land);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.see-karte:active { cursor: grabbing; }
+.karte-svg { display: block; }
+.land { fill: var(--karte-land); }
+.wasser { fill: var(--karte-wasser); stroke: none; }
+.kueste { fill: none; stroke: var(--karte-kueste); stroke-width: 1; stroke-linejoin: round; }
+.ueberlagerung { position: absolute; inset: 0; pointer-events: none; }
+.knoepfe { position: absolute; right: .5rem; top: .5rem; display: flex; flex-direction: column; gap: .25rem; }
+.knoepfe button {
+  width: 2.1rem; height: 2.1rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--navy);
+  font-size: 1.15rem; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+.quelle {
+  position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .8); padding: 0 .4rem; font-size: .7rem;
+  border-top-left-radius: 6px; color: var(--muted);
+}
+.quelle a { color: inherit; }
+</style>

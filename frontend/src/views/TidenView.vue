@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
 import type { TidenEreignis, TidenKalender, TidenRevier, TidenTag, TidenWetter } from '@/api/types';
@@ -9,11 +9,15 @@ import TidenKurve from '@/components/TidenKurve.vue';
 import WetterKurz from '@/components/WetterKurz.vue';
 import WetterAbschnitte from '@/components/WetterAbschnitte.vue';
 
+/** Die Karte erst laden, wenn sie gebraucht wird (eigenes Bundle). */
+const TidenKarte = defineAsyncComponent(() => import('@/components/TidenKarte.vue'));
+
 /**
  * Tidenkalender: je Revier die wichtigen Häfen, je Tag Hoch- und Niedrigwasser mit Uhrzeit und Höhe über Seekartennull.
  * Die nächsten Tage stammen aus der amtlichen BSH-Vorhersage, danach rechnet die Vereinsverwaltung selbst (markiert).
  * Alternativ zeigt der Tagesverlauf den Wasserstand eines Tages als Kurve. Für die nächsten Tage steht dazu die Wettervorhersage
- * des DWD (MOSMIX) der nächstgelegenen Station; fehlt sie, bleiben die Tiden trotzdem sichtbar.
+ * des DWD (MOSMIX) der nächstgelegenen Station; fehlt sie, bleiben die Tiden trotzdem sichtbar. Die Karte zeigt alle Häfen auf der
+ * Seekarte „Revier Nordsee/Ostsee“ mit Wetter, Wind und Wasserstand der nächsten 24 Stunden sowie Chat-Nachrichten mit Ortsangabe.
  */
 const route = useRoute();
 const router = useRouter();
@@ -28,9 +32,10 @@ const revier = ref('');
 const hafen = ref('');
 const monat = ref(ersterDesMonats(new Date()));
 const kalender = ref<TidenKalender | null>(null);
-type Ansicht = 'tabelle' | 'verlauf';
-const ansicht = ref<Ansicht>(
-  ((route.query.ansicht as string) || localStorage.getItem(SPEICHER_ANSICHT)) === 'verlauf' ? 'verlauf' : 'tabelle');
+type Ansicht = 'tabelle' | 'verlauf' | 'karte';
+const ANSICHTEN: Ansicht[] = ['tabelle', 'verlauf', 'karte'];
+const ansichtWunsch = (route.query.ansicht as string) || localStorage.getItem(SPEICHER_ANSICHT) || '';
+const ansicht = ref<Ansicht>(ANSICHTEN.includes(ansichtWunsch as Ansicht) ? (ansichtWunsch as Ansicht) : 'tabelle');
 const tag = ref(startTag());
 const tagDaten = ref<TidenTag | null>(null);
 const laedt = ref(false);
@@ -117,8 +122,17 @@ function ansichtWaehlen(a: Ansicht) {
   if (a === 'tabelle') monat.value = ersterDesMonats(tag.value);
 }
 
-/** Kopfangaben (Bezug, Mittelwerte, Quellen) aus der gerade gezeigten Ansicht. */
-const info = computed(() => (ansicht.value === 'verlauf' ? tagDaten.value : kalender.value));
+/** Kopfangaben (Bezug, Mittelwerte, Quellen) aus der gerade gezeigten Ansicht (die Karte hat eigene Hinweise). */
+const info = computed(() => (ansicht.value === 'karte' ? null : ansicht.value === 'verlauf' ? tagDaten.value : kalender.value));
+
+/** Aus der Karte: Hafen wählen und in Tabelle oder Tagesverlauf wechseln. */
+function ausKarte(id: string, a: 'tabelle' | 'verlauf') {
+  const r = reviere.value.find((x) => x.haefen.some((h) => h.id === id));
+  if (r) revier.value = r.name;
+  hafenWaehlen(id);
+  if (a === 'verlauf') tag.value = startTagHeute();
+  ansichtWaehlen(a);
+}
 
 /** Angezeigter Tag bzw. Monat reicht in die langfristige Vorausberechnung (ab diesem Tag, sonst null). */
 const langfrist = computed(() => {
@@ -221,7 +235,7 @@ const hatBerechnete = computed(() => info.value?.ereignisse.some((e) => !e.amtli
 const hatMond = computed(() => info.value?.ereignisse.some((e) => e.mond) ?? false);
 
 async function laden() {
-  if (!hafen.value) return;
+  if (!hafen.value || ansicht.value === 'karte') return;
   laedt.value = true;
   fehler.value = '';
   try {
@@ -245,6 +259,8 @@ function adresseNachziehen() {
   if (ansicht.value === 'verlauf') {
     query.ansicht = 'verlauf';
     query.tag = iso(tag.value);
+  } else if (ansicht.value === 'karte') {
+    query.ansicht = 'karte';
   }
   void router.replace({ query });
 }
@@ -318,7 +334,7 @@ onMounted(async () => {
 
 <template>
   <div class="container wide">
-    <h1>Tidenkalender<SeitenKnoepfe /></h1>
+    <h1>Tidenkalender &amp; Wetter<SeitenKnoepfe /></h1>
 
     <div v-if="reviere.length" class="auswahl">
       <select :value="revier" aria-label="Revier" @change="revierWaehlen(($event.target as HTMLSelectElement).value)">
@@ -336,6 +352,7 @@ onMounted(async () => {
       <div class="umschalter" role="group" aria-label="Ansicht">
         <button type="button" :class="{ aktiv: ansicht === 'tabelle' }" :aria-pressed="ansicht === 'tabelle'" @click="ansichtWaehlen('tabelle')">Tabelle</button>
         <button type="button" :class="{ aktiv: ansicht === 'verlauf' }" :aria-pressed="ansicht === 'verlauf'" @click="ansichtWaehlen('verlauf')">Tagesverlauf</button>
+        <button type="button" :class="{ aktiv: ansicht === 'karte' }" :aria-pressed="ansicht === 'karte'" @click="ansichtWaehlen('karte')">Karte</button>
       </div>
       <template v-if="ansicht === 'tabelle'">
         <span class="datumswahl">
@@ -347,7 +364,7 @@ onMounted(async () => {
           <button type="button" class="link" @click="monat = ersterDesMonats(new Date())">Heute</button>
         </span>
       </template>
-      <template v-else>
+      <template v-else-if="ansicht === 'verlauf'">
         <span class="datumswahl">
           <button type="button" class="btn secondary small" :disabled="!kannTagZurueck" title="Vortag" aria-label="Vortag" @click="tagWechseln(-1)">◀</button>
           <span class="wochentag" aria-hidden="true">{{ wochentag }}</span>
@@ -374,6 +391,8 @@ onMounted(async () => {
     </div>
 
     <div v-if="info?.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
+
+    <TidenKarte v-if="ansicht === 'karte' && hafen" :hafen="hafen" @waehlen="ausKarte" />
 
     <template v-if="ansicht === 'verlauf' && tagDaten">
       <div class="card verlauf">

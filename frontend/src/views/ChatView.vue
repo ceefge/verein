@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type { AusblendGrund, Kanal, KommentarFeed, Nachricht, Person, ZugeordnetesBoot } from '@/api/types';
 import { AUSBLEND_GRUENDE, fmtDatum, fmtRelativ, fmtZeit } from '@/format';
@@ -24,6 +24,7 @@ const props = defineProps<{ kanalId?: string }>();
 const auth = useAuthStore();
 const chat = useChatStore();
 const router = useRouter();
+const route = useRoute();
 
 const nachrichten = ref<Nachricht[]>([]);
 const text = ref('');
@@ -341,10 +342,28 @@ async function oeffnen() {
     aeltereVorhanden.value = nachrichten.value.length >= 50;
     await nachUnten();
     gelesen();
+    if (typeof route.query.nachricht === 'string') await zurNachricht(route.query.nachricht);
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
+
+/** Aus der Karte im Tidenkalender (/chat/<kanal>?nachricht=<id>): ältere Seiten nachladen, bis die Nachricht da ist, dann hinscrollen. */
+const hervorgehoben = ref<string | null>(null);
+async function zurNachricht(id: string) {
+  for (let i = 0; i < 20 && !nachrichten.value.some((n) => n.id === id) && aeltereVorhanden.value; i++) await aeltereLaden();
+  if (!nachrichten.value.some((n) => n.id === id)) return;
+  hervorgehoben.value = id;
+  await nextTick();
+  document.getElementById(`n-${id}`)?.scrollIntoView({ block: 'center' });
+  setTimeout(() => {
+    if (hervorgehoben.value === id) hervorgehoben.value = null;
+  }, 4000);
+}
+watch(() => route.query.nachricht, (id) => {
+  // Nur im schon geöffneten Kanal; beim Kanalwechsel erledigt das oeffnen().
+  if (typeof id === 'string' && nachrichten.value[0]?.kanalId === props.kanalId) void zurNachricht(id);
+});
 
 async function aeltereLaden() {
   const erste = nachrichten.value[0];
@@ -779,7 +798,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           <p v-if="!aeltereVorhanden && nachrichten.length" class="small muted" style="text-align: center">Anfang des Kanals</p>
           <template v-for="(n, i) in nachrichten" :key="n.id">
             <div v-if="neuerTag(i)" class="tag-trenner small muted">{{ fmtDatum(n.erstellt) }}</div>
-            <div class="nachricht" :class="{ eigene: n.kontoId === auth.konto?.id }">
+            <div :id="`n-${n.id}`" class="nachricht" :class="{ eigene: n.kontoId === auth.konto?.id, hervor: hervorgehoben === n.id }">
               <div class="kopf small">
                 <PortraitKreis :name="n.autor" :konto-id="n.kontoId" :groesse="22" /> <strong>{{ n.autor }}</strong> <span class="muted">{{ fmtZeit(n.erstellt) }}</span>
                 <span v-if="n.ausgeblendet && !n.geloescht" class="tag bad" :title="AUSBLEND_GRUENDE[n.grund ?? ''] ?? ''">ausgeblendet</span>
@@ -902,6 +921,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .nachricht { max-width: 75%; margin: .35rem 0; padding: .45rem .7rem; border-radius: 10px; background: var(--sky); }
 .nachricht.eigene { margin-left: auto; background: #fdf3e1; }
 .nachricht.kommentar { cursor: pointer; }
+.nachricht.hervor { box-shadow: 0 0 0 2px var(--red); transition: box-shadow .4s; }
 .nachricht.kommentar:hover { outline: 1px solid var(--line); }
 .nachricht .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kopf { display: flex; gap: .4rem; align-items: baseline; }

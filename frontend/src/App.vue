@@ -71,7 +71,7 @@ async function abmelden() {
         <RouterLink v-if="auth.modulAktiv('boote')" to="/boote">Boote</RouterLink>
         <RouterLink v-if="auth.modulAktiv('hafen') && auth.hat('hafen.lesen')" to="/hafen">Hafen &amp; Halle</RouterLink>
         <RouterLink v-if="auth.modulAktiv('schluessel') && auth.hat('schluessel.lesen')" to="/schluessel">Schlüssel</RouterLink>
-        <RouterLink v-if="auth.modulAktiv('tiden')" to="/tiden">Tiden</RouterLink>
+        <RouterLink v-if="auth.modulAktiv('tiden')" to="/tiden">Tiden &amp; Wetter</RouterLink>
         <RouterLink v-if="auth.modulAktiv('arbeitsstunden')" to="/arbeitsstunden">Arbeitsstunden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('beitraege') && auth.hat('beitraege.lesen')" to="/beitraege">Beiträge</RouterLink>
         <RouterLink v-if="auth.modulAktiv('kassenbuch') && auth.hat('kassenbuch.lesen')" to="/kassenbuch">Kassenbuch</RouterLink>

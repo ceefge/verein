@@ -1,5 +1,6 @@
 import type {
   Aenderungshistorie,
+  ChatOrt, KartenDaten, KartenKachel, KartenStatus, KartenWetter, SeezeichenAntwort,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -449,6 +450,13 @@ export const api = {
   tidenPdf: (id: string, monat: string) => blob(`/api/tiden/${encodeURIComponent(id)}/kalender.pdf${qs({ monat })}`),
   tidenJahrPdf: (id: string, jahr: number) => blob(`/api/tiden/${encodeURIComponent(id)}/jahr.pdf${qs({ jahr: String(jahr) })}`),
   tidenAktualisieren: () => json<{ aktualisiert: number }>('POST', '/api/tiden/aktualisieren'),
+  tidenKarte: () => json<KartenDaten>('GET', '/api/tiden/karte'),
+  tidenKarteStatus: () => json<KartenStatus>('GET', '/api/tiden/karte/status'),
+  tidenKarteWetter: () => json<KartenWetter[] | undefined>('GET', '/api/tiden/karte/wetter'),
+  tidenKarteKachel: (z: number, x: number, y: number, version: string) =>
+    json<KartenKachel>('GET', `/api/tiden/karte/kachel/${z}/${x}/${y}${qs({ v: version })}`),
+  tidenSeezeichen: () => json<SeezeichenAntwort>('GET', '/api/tiden/karte/seezeichen'),
+  chatOrte: (tage?: number) => json<ChatOrt[]>('GET', `/api/chat/orte${qs({ tage })}`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>
     blob('/api/hafen/belegung.pdf', { anlage, stichtag, inhalt, svg }),

@@ -1881,3 +1881,98 @@ export interface KassenbuchungEingabe {
   text: string;
   belegNr: string;
 }
+
+/** Stand der Seekarte (Kacheln baut der Server aus den OSM-Wasserflächen). */
+export interface KartenStatus {
+  bereit: boolean;
+  /** Stand der Kacheln (für die Adresse und den Browser-Cache). */
+  version: string | null;
+  minZoom: number;
+  maxZoom: number;
+  /** West, Süd, Ost, Nord in Grad. */
+  gebiet: [number, number, number, number];
+  laeuft: boolean;
+  phase: string;
+  fehler: string | null;
+  erstellt: string | null;
+  quelleStand: string | null;
+  quelle: string | null;
+}
+
+/** Hafen auf der Karte: Lage, Wasserstand der nächsten 24 h ab start im Abstand schrittMinuten, nächste HW/NW. */
+export interface KartenStation {
+  id: string;
+  name: string;
+  revier: string;
+  breite: number;
+  laenge: number;
+  bezug: string;
+  mthwCm: number | null;
+  mtnwCm: number | null;
+  start: string;
+  schrittMinuten: number;
+  cm: (number | null)[];
+  ereignisse: TidenEreignis[];
+}
+
+export interface KartenDaten {
+  stand: string;
+  karte: KartenStatus;
+  stationen: KartenStation[];
+}
+
+/** Wetter jetzt (Drei-Stunden-Abschnitt des DWD) mit Tageswerten für einen Hafen. */
+export interface KartenWetter {
+  id: string;
+  station: string;
+  stationName: string | null;
+  zeit: string;
+  symbol: string;
+  beschreibung: string;
+  temp: number | null;
+  tempMax: number | null;
+  tempMin: number | null;
+  windBft: number | null;
+  windKn: number | null;
+  boeKn: number | null;
+  richtung: string | null;
+  richtungGrad: number | null;
+}
+
+/** Eine Kachel der Seekarte: Wasserringe und Küstenlinien in Kachelkoordinaten 0…4096; v = ganz Wasser. */
+export interface KartenKachel {
+  w?: number[][];
+  k?: number[][];
+  v?: number;
+}
+
+export interface Seezeichen {
+  breite: number;
+  laenge: number;
+  art: 'leuchtturm' | 'feuer' | 'feuerschiff' | 'tonne';
+  name: string;
+  kennung: string;
+}
+
+export interface SeezeichenAntwort {
+  bereit: boolean;
+  laedt: boolean;
+  fehler: string | null;
+  stand: string | null;
+  liste: Seezeichen[];
+}
+
+/** Chat-Nachricht mit Ortsangabe (nur lesbare, höchstens 21 Tage alt). */
+export interface ChatOrt {
+  id: string;
+  kanalId: string;
+  kanal: string;
+  art: string;
+  breite: number;
+  laenge: number;
+  zeit: string;
+  autor: string;
+  text: string;
+  bild: string | null;
+  bootName: string;
+}
