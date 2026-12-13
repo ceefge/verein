@@ -137,11 +137,12 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'mitglieder-lastschrift', titel: 'Zahlungsweise und SEPA-Lastschriftmandat', stichworte: ['lastschrift', 'sepa', 'mandat', 'einzugsermächtigung', 'iban', 'bic', 'kontoinhaber', 'mandatsreferenz', 'gläubiger-id', 'widerruf', 'widerrufen', 'überweisung', 'zahlungsweise', 'bankverbindung', 'scan'],
         text: [
-          'Am Mitglied unter „Beiträge“ steht die Karte „Zahlungsweise & Lastschriftmandat“. Standard ist Überweisung. Lastschrift lässt sich nur einschalten, wenn ein gültiges, aktives SEPA-Lastschriftmandat hinterlegt ist und der Verein eine gültige Gläubiger-ID hat (sie steht auf der Karte und wird in der Konfiguration gepflegt). Pflegen darf das, wer „Beiträge bearbeiten“ hat; sehen, wer „Beiträge lesen“ hat.',
+          'Am Mitglied unter „Beiträge“ steht die Karte „Zahlungsweise & Lastschriftmandat“. Standard ist Überweisung. Lastschrift lässt sich nur einschalten, wenn ein gültiges, aktives SEPA-Lastschriftmandat hinterlegt ist und der Verein eine gültige Gläubiger-ID hat (sie steht auf der Karte und wird unter „Verwaltung → Bankverbindung & SEPA“ gepflegt). Pflegen darf das, wer „Beiträge bearbeiten“ hat; sehen, wer „Beiträge lesen“ hat.',
           '„Mandat erfassen“: Mandatsreferenz (vorgeschlagen aus Mitgliedsnummer und laufender Nummer, z. B. M1001-01, beim Erfassen änderbar), Datum der Unterschrift, Kontoinhaber (vorbelegt mit dem Namen), IBAN, BIC (optional) und Art (wiederkehrend oder einmalig). Die IBAN wird auf Prüfsumme und Länge geprüft und verschlüsselt gespeichert; angezeigt wird sie nur maskiert (DE•• •••• … ••12 34). Mit „anzeigen“ siehst du die volle IBAN – das wird im Protokoll vermerkt. Der Scan bzw. das Foto des unterschriebenen Mandats (PDF, JPEG, PNG) lässt sich hochladen und in einem neuen Tab ansehen.',
           'Je Mitglied gibt es höchstens ein aktives Mandat. Bei einer neuen Bankverbindung „Neues Mandat erfassen“ – das bisherige wird dabei widerrufen und bleibt unter „Frühere Mandate“ sichtbar. „Widerrufen“ (mit Datum und Notiz) beendet das Mandat und stellt das Mitglied zurück auf Überweisung; noch nicht versendete Rechnungsentwürfe werden mit umgestellt (und müssen neu geprüft werden).',
-          'SEPA-Regel: Ein Mandat verfällt, wenn 36 Monate lang nicht eingezogen wurde. Die Karte warnt 90 Tage vorher und zeigt ein verfallenes Mandat als „verfallen“; dann geht keine Lastschrift mehr, ein neues Mandat ist nötig. Die „letzte Nutzung“ setzt der Rechnungsversand (Fälligkeit der Lastschrift).',
-          'Als Mitglied siehst du unter Profil → „Beiträge“ deine Zahlungsweise und dein Mandat (IBAN maskiert). Ändern kannst du sie dort nicht – bitte an den Kassenwart wenden.',
+          'SEPA-Regel: Ein Mandat verfällt, wenn 36 Monate lang nicht eingezogen wurde. Die Karte warnt 90 Tage vorher und zeigt ein verfallenes Mandat als „verfallen“; dann geht keine Lastschrift mehr, ein neues Mandat ist nötig. Die „letzte Nutzung“ setzt der Rechnungsversand bzw. der gebuchte Lastschriftlauf.',
+          'Hat das Mitglied online eine neue Bankverbindung angegeben, steht auf der Karte „Online erteiltes Mandat – wird geprüft“ (und unter „Beiträge → Lastschrift“ mit Zähler am Reiter). „Bestätigen“ macht es zum aktiven Mandat (das bisherige wird widerrufen) und stellt auf Lastschrift; „Ablehnen…“ verlangt einen Grund. Das Mitglied bekommt in beiden Fällen eine Mail. Rücklastschriften der letzten 12 Monate stehen auf der Karte; ab zwei gibt es einen Hinweis.',
+          'Als Mitglied siehst du unter Profil → „Beiträge“ deine Zahlungsweise und dein Mandat (IBAN maskiert). Mit „Lastschrift erteilen“ bzw. „Bankverbindung ändern“ gibst du Kontoinhaber, IBAN und optional BIC an, liest den Mandatstext und bestätigst ihn mit dem Häkchen. Das neue Mandat ist zunächst „wird geprüft“ – bis der Kassenwart es bestätigt, gilt die bisherige Bankverbindung weiter. Gespeichert werden Zeitpunkt, IP-Adresse und der Mandatstext. „Lastschrift widerrufen“ beendet das Mandat; künftige Rechnungen bezahlst du dann per Überweisung. Zu allem bekommst du eine Mail.',
         ],
       },
       {
@@ -407,12 +408,29 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'beitraege-lastschrift', titel: 'Rechnungen per SEPA-Lastschrift', stichworte: ['lastschrift', 'sepa', 'zahlweg', 'vorabankündigung', 'pre-notification', 'einzug', 'einzugsliste', 'csv', 'mandat', 'gläubiger-id', 'rücklastschrift', 'überweisung'],
+        id: 'beitraege-lastschrift', titel: 'Rechnungen per SEPA-Lastschrift', stichworte: ['lastschrift', 'sepa', 'zahlweg', 'vorabankündigung', 'pre-notification', 'einzug', 'einzugsliste', 'csv', 'mandat', 'gläubiger-id', 'rücklastschrift', 'überweisung', 'pain.008', 'xml', 'lastschriftlauf'],
         text: [
           'Jede Rechnung hat einen Zahlweg. Beim Erzeugen (Beitragslauf mit Entwürfen, Liegeplatzabrechnung, Rechnung einzeln) gilt die Zahlungsweise des Mitglieds: mit aktivem Mandat Lastschrift, sonst Überweisung. In der Rechnungsliste steht bei Lastschrift das Kennzeichen „Lastschrift“, der Filter „alle Zahlwege“ grenzt ein. Bis zum Versand lässt sich der Zahlweg je Rechnung in der Vorschau umstellen; die Rechnung muss danach erneut geprüft werden.',
-          'Bei Lastschrift ersetzt die Rechnung (PDF und Mail) die Bitte um Überweisung durch die SEPA-Vorabankündigung: Betrag, Einzugstag (die Fälligkeit, mindestens 5 Tage nach Rechnungsdatum), maskierte IBAN, Mandatsreferenz und Gläubiger-ID. Ist das Mandat beim Versand nicht mehr nutzbar (widerrufen, verfallen, Einmal-Mandat genutzt), geht die Rechnung als Überweisung hinaus – die Meldung nach dem Versand nennt die Anzahl.',
-          'Unter „Rechnungen → Versendet“ erzeugt „Einzugsliste (CSV)“ die Lastschriften mit offenem Betrag, die bis zum gewählten Tag fällig sind (Kontoinhaber, IBAN, BIC, Betrag, Mandatsreferenz, Datum der Unterschrift, Fälligkeit, Sequenz FRST/RCUR/OOFF, Verwendungszweck) – zum Erfassen im Online-Banking. Die Liste enthält die vollständigen IBANs; sie erfordert „Beiträge bearbeiten“ und wird protokolliert. Eine SEPA-XML-Datei (pain.008) erzeugt die Vereinsverwaltung noch nicht.',
-          'Ist der Einzug gelaufen, buchst du den Zahlungseingang wie gewohnt unter „Beiträge“ – bei Lastschrift-Rechnungen ist die Quelle „Lastschrift“ schon vorgewählt. Platzt eine Lastschrift (Rücklastschrift), bleibt die Forderung offen und läuft ganz normal ins Mahnwesen.',
+          'Bei Lastschrift ersetzt die Rechnung (PDF und Mail) die Bitte um Überweisung durch die SEPA-Vorabankündigung: Betrag, Einzugstag (die Fälligkeit: Rechnungsdatum plus Vorlauf aus „Verwaltung → Bankverbindung & SEPA“, mindestens 5 Tage), maskierte IBAN, Mandatsreferenz und Gläubiger-ID. Ist das Mandat beim Versand nicht mehr nutzbar (widerrufen, verfallen, Einmal-Mandat genutzt), geht die Rechnung als Überweisung hinaus – die Meldung nach dem Versand nennt die Anzahl.',
+          'Unter „Rechnungen → Versendet“ erzeugt „Einzugsliste (CSV)“ die Lastschriften mit offenem Betrag, die bis zum gewählten Tag fällig sind (Kontoinhaber, IBAN, BIC, Betrag, Mandatsreferenz, Datum der Unterschrift, Fälligkeit, Sequenz FRST/RCUR/OOFF, Verwendungszweck) – zum Erfassen im Online-Banking. Die Liste enthält die vollständigen IBANs; sie erfordert „Beiträge bearbeiten“ und wird protokolliert. Bequemer ist der SEPA-Lastschriftlauf (nächster Artikel).',
+          'Ohne Lastschriftlauf buchst du den Zahlungseingang wie gewohnt unter „Beiträge“ – bei Lastschrift-Rechnungen ist die Quelle „Lastschrift“ schon vorgewählt.',
+        ],
+      },
+      {
+        id: 'beitraege-sepa-lauf', titel: 'SEPA-Lastschriftlauf (pain.008)', stichworte: ['lastschriftlauf', 'pain.008', 'xml', 'sepa-datei', 'online-banking', 'einzug', 'frst', 'rcur', 'erstlastschrift', 'folgelastschrift', 'gebucht', 'stornieren', 'hibiscus'],
+        text: [
+          'Unter „Beiträge → Lastschrift“ wählst du „fällig bis“, siehst mit „Vorschau“ alle versendeten Lastschrift-Rechnungen mit nutzbarem Mandat, die noch in keinem Lauf sind, und legst mit „Lauf erstellen“ den Lastschriftlauf an. Der Einzugstag ist die Fälligkeit, frühestens aber der zweite Bankarbeitstag ab heute.',
+          '„SEPA-Datei (XML)“ lädt die Datei im Format pain.008 herunter – sie wird im Online-Banking hochgeladen. Die Datei enthält je Sequenz (Erst-, Folge- oder Einmal-Lastschrift) und Einzugstag einen Sammler; Verwendungszweck ist Rechnungsnummer, Mitgliedsnummer und Inhalt, die Rechnungsnummer dient zugleich als Ende-zu-Ende-Referenz. Umlaute werden umgeschrieben (ä → ae). Das Herunterladen wird protokolliert.',
+          'Status: „erstellt“ → „an Bank übergeben“ (vermerkt, dass die Datei eingereicht ist) → „gebucht“. „Als eingegangen buchen“ legt für jede Lastschrift die Zahlung (Quelle Lastschrift) an, vermerkt das Mandat als genutzt und macht aus der nächsten Lastschrift auf dasselbe Mandat eine Folgelastschrift. Eine Rechnung kommt nur einmal in einen Lauf; erst „Stornieren…“ (mit Grund, z. B. wenn die Bank die Datei abgelehnt hat) gibt sie für einen neuen Lauf frei.',
+          'Die Test-Gläubiger-ID der Bundesbank (DE98ZZZ09999999999) erzeugt eine gültige Datei, die echte Banken aber ablehnen – die Seite warnt. Später kann ein Bankanschluss (Hibiscus) das Buchen und die Rücklastschriften automatisch übernehmen.',
+        ],
+      },
+      {
+        id: 'beitraege-ruecklastschrift', titel: 'Rücklastschrift erfassen', stichworte: ['rücklastschrift', 'rückgabe', 'geplatzt', 'widerspruch', 'deckung', 'am04', 'md06', 'ac04', 'gebühr', 'bankgebühr'],
+        text: [
+          'Kommt eine Lastschrift zurück, öffnest du den Lauf unter „Beiträge → Lastschrift“ (oder die Rechnung) und klickst bei der gebuchten Lastschrift „Rücklastschrift…“. Anzugeben sind Datum, Rückgabegrund (z. B. AM04 Deckung unzureichend, MD06 Widerspruch, AC04 Konto erloschen) und die weiterberechnete Bankgebühr (Vorschlag aus „Verwaltung → Bankverbindung & SEPA“).',
+          'Die Zahlung wird als Gegenbuchung zurückgenommen: Die Rechnung ist wieder offen und erscheint im Mahnwesen. Die Gebühr wird eine eigene Forderung „Rücklastschriftgebühr“. Bei Gründen, nach denen das Mandat nicht mehr taugt (Konto erloschen oder gesperrt, kein Mandat, Widerspruch u. a.), wird das Mandat widerrufen und das Mitglied auf Überweisung gestellt.',
+          'Mit dem Häkchen (Vorgabe an) geht eine freundliche Mail mit Betrag, Grund und Bankverbindung in den Postausgang. Ab zwei Rücklastschriften in 12 Monaten erscheint ein Hinweis am Mitglied.',
         ],
       },
       {
@@ -533,6 +551,14 @@ export const hilfe: HilfeAbschnitt[] = [
     id: 'mahnwesen',
     titel: 'Mahnwesen',
     artikel: [
+      {
+        id: 'verwaltung-bankverbindung', titel: 'Bankverbindung & SEPA', stichworte: ['bankverbindung', 'iban', 'bic', 'kontoinhaber', 'gläubiger-id', 'glaeubiger', 'vorlauf', 'rücklastschriftgebühr', 'vereinskonto'],
+        text: [
+          'Unter „Verwaltung → Bankverbindung & SEPA“ stehen Kontoinhaber, IBAN, BIC und Bank des Vereinskontos, die Gläubiger-Identifikationsnummer, der Vorlauf bis zum Einzug (mindestens 5 Tage) und der Vorschlag für die Rücklastschriftgebühr. Rechnungen, Mahnungen, Mails und die SEPA-Datei lesen diese Werte.',
+          'Solange hier nichts gespeichert ist, gelten die Werte aus der Konfiguration des Servers; „Auf Konfiguration zurücksetzen“ verwirft die gespeicherten Werte. IBAN und Gläubiger-ID werden auf ihre Prüfziffern geprüft; bei der Test-ID der Bundesbank warnt die Seite deutlich.',
+          'Sehen darf das, wer „Beiträge lesen“ hat, ändern nur mit „Beiträge bearbeiten“. Jede Änderung steht im Protokoll. Bereits versendete Rechnungen bleiben unverändert.',
+        ],
+      },
       {
         id: 'mahnwesen-regeln', titel: 'Fristen, Gebühren und Texte der Mahnungen', stichworte: ['mahnfrist', 'frist', 'karenz', 'mahngebühr', 'gebühr', 'abstand', 'mahntext', 'anschreiben'],
         text: [

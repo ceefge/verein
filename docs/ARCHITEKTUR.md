@@ -393,7 +393,7 @@ erDiagram
 - **pain.008:** eigene Erzeugung in `Verein.Core/Sepa` (kein externer Dienst). Version nach aktueller Vorgabe der
   Deutschen Kreditwirtschaft (derzeit pain.008.001.08 – vor der Umsetzung gegen die Spezifikation der Hausbank
   prüfen). Tests validieren jede erzeugte Datei gegen das XSD.
-- Gläubiger-ID, Vereinskonto und Vorlaufzeiten in den Einstellungen des Finanz-Moduls.
+- Gläubiger-ID, Vereinskonto und Vorlaufzeiten unter „Verwaltung → Bankverbindung & SEPA“ (umgesetzt, 5.2.1).
 - **IBAN-Prüfung** (Modulo 97) bei Eingabe, BIC wird aus der IBAN nicht erraten, sondern optional gepflegt.
 - **CAMT.053-Import** ordnet Zahlungen über Mandatsreferenz, Verwendungszweck und Betrag zu; Unklares landet in einer
   Klärungsliste für die Kassenwartin.
@@ -412,12 +412,57 @@ und gültiger Gläubiger-ID. `finanzen.rechnungen.zahlweg` (Bestand per Migratio
 änderbar; unversendete Entwürfe folgen Änderungen der Zahlungsweise. Beim Versand per Lastschrift: Fälligkeit = Datum + max(Zahlungsziel,
 5 Tage), `mandat_id` und `letzte_nutzung` gesetzt, PDF/Mail mit Vorabankündigung (`RechnungPdf.Zahlungshinweis`, eingefroren als
 `RechnungInhalt.Lastschrift`); ohne nutzbares Mandat geht die Rechnung als Überweisung hinaus. „Einzugsliste (CSV)“ je Fälligkeit
-mit voller IBAN (protokollierter Export). **Gläubiger-ID** liegt mangels Finanz-Einstellungsseite in der Konfiguration
-(`App:Verein:GlaeubigerId`, Vorgabe Test-ID `DE98ZZZ09999999999`) und wird in der Oberfläche nur angezeigt. Rechte: sehen
+mit voller IBAN (protokollierter Export). **Bankverbindung und Gläubiger-ID** pflegt die Kasse unter „Verwaltung → Bankverbindung
+& SEPA“ (`finanzen.bank_einstellungen`, eine Zeile; leer = Konfiguration `App:Verein:*`, Vorgabe Test-ID `DE98ZZZ09999999999`),
+siehe 5.2.1. Rechte: sehen
 `beitraege.lesen` (das Mitglied sieht eigene Zahlungsweise und Maske), pflegen und volle IBAN anzeigen `beitraege.bearbeiten`
 (Finanzdaten gehören zur Kasse, nicht zur Mitgliederpflege). Protokoll: `IbanGeschuetzt` nur „(neu gesetzt)“, `IbanMaskiert` als
 `DE…1234`, „IBAN angezeigt“ als eigener Eintrag; der KI-Assistent bekommt weder Mandate noch IBAN, Mandatsreferenz oder Gläubiger-ID.
-Noch offen: pain.008-Datei, Rücklastschriften als eigener Vorgang, CAMT-Abgleich.
+Noch offen: CAMT-Abgleich bzw. Bankanschluss (siehe 5.2.2).
+
+#### 5.2.1 SEPA-Lastschriftlauf, Rücklastschriften, Online-Mandate (umgesetzt)
+
+- **Bankverbindung** (`BankEinstellung`, `Beitraege/Bankverbindung.cs`): Kontoinhaber, IBAN, BIC, Bank, Gläubiger-ID, Vorlauf
+  (5–60 Tage, Vorgabe 14), Rücklastschriftgebühr. `Bankverbindung.VereinsDatenAsync` führt DB und `AppOptions.Verein` zusammen
+  (DB gewinnt, Briefkopf bleibt Konfiguration); Rechnungen, Mahnungen, Mails, Zahlungsziel und pain.008 lesen nur noch darüber.
+  Das Vereinskonto steht auf jeder Rechnung und gilt nicht als geheim (Klartext, protokolliert); Mitglieds-IBANs bleiben verschlüsselt.
+- **Lastschriftlauf** (`finanzen.lastschrifteinzuege` + `einzug_posten`, `Beitraege/Lastschrifteinzuege.cs`): Posten = versendete
+  Lastschrift-Rechnung mit aktivem Mandat und offenem Betrag, die in keinem nicht stornierten Lauf steht (genau einmal einziehen).
+  Snapshot je Posten (Mandatsreferenz, Unterschrift, Kontoinhaber, BIC, Sequenz, Einzugstag = max(Fälligkeit, 2. TARGET-Bankarbeitstag),
+  EndToEndId = Rechnungsnummer, Verwendungszweck); Gläubigerdaten am Lauf. Die XML (`SepaXml`, pain.008.001.08, UTF-8 ohne BOM) wird
+  bei jedem Download aus Snapshot + entschlüsselter Mandats-IBAN neu erzeugt – keine Datei mit Klartext-IBANs in der DB. Sequenz:
+  OOFF für Einmal-Mandate, FRST solange `lastschriftmandate.erster_einzug` leer ist, sonst RCUR. Status `Erstellt → Uebergeben →
+  Gebucht`, `Storniert` gibt die Rechnungen frei. Erstellen läuft unter pg-Advisory-Lock; Erstellen, Download (`ProtokollArt.Export`),
+  Statuswechsel stehen im Protokoll.
+- **Rücklastschrift**: negative Zahlung (Quelle Lastschrift, verknüpft über `zahlungen.einzug_posten_id`) statt Storno – der Verlauf
+  bleibt sichtbar, `Bezahlt` sinkt, Rechnung und Mahnwesen sehen den Posten wieder offen. Gebühr als `Sollbuchung` mit
+  `Herkunft.Ruecklastschrift`. R-Codes in `Ruecklastschrift.Gruende`; AC01/AC04/AC06/AG01/MD01/MD06/MD07 widerrufen das Mandat und
+  stellen auf Überweisung. Eine zurückgegebene Erstlastschrift setzt `erster_einzug` zurück (nächste wieder FRST). Optional Mail
+  (Anlass `ruecklastschrift`, nur Postausgang). Die Rechnung kommt nicht automatisch in den nächsten Lauf – sie läuft ins Mahnwesen.
+- **Online-Mandat** (`Beitraege/MandatOnline.cs`): Mitglied erteilt unter Profil → Beiträge ein Mandat (`Quelle Online`, Status
+  `ZuPruefen`, Zeitpunkt, IP wie im Protokoll, Mandatstext mit maskierter IBAN). Das alte Mandat bleibt aktiv, bis die Kasse
+  bestätigt (altes → `Widerrufen`, neues → `Aktiv`, Zahlungsweise Lastschrift) oder mit Grund ablehnt (`Abgelehnt`). Widerruf durch
+  das Mitglied: aktives widerrufen, offenes abgelehnt, Überweisung. Rate-Limit `mitglied-bank` (10/10 min) plus höchstens 3
+  Online-Mandate je 24 h; Mails (Anlass `lastschrift-mandat`) in den Postausgang. Protokoll ohne `OnlineText`/`OnlineIp`, KI-Filter
+  entfernt EndToEndId, Verwendungszweck, Rückgaben, Online-Daten.
+
+#### 5.2.2 Bankanschluss über Hibiscus (geplant)
+
+Hibiscus (Jameica, mit HBCI/FinTS-Zugang des Vereinskontos) läuft beim Kassenwart oder als Hibiscus-Server; die Vereinsverwaltung
+bekommt **keine** Bankzugangsdaten.
+
+- **Einreichen**: Statt manuellem Upload übergibt ein Dienst den Lauf an Hibiscus – entweder als pain.008-Datei (Import in Hibiscus,
+  „SEPA-Sammellastschrift“) oder über die XML-RPC-Schnittstelle des Hibiscus-Servers (Sammellastschrift anlegen; genaue Methode bei der Umsetzung gegen die Hibiscus-Version prüfen). Danach
+  `POST …/einzuege/{id}/uebergeben`.
+- **Bestätigen**: Kontoumsätze per CAMT.053 (Tagesauszug) bzw. CAMT.054 (Sammlerauflösung) importieren. Gutschrift eines Sammlers
+  bzw. Einzelposten → `Lastschrifteinzuege.EinzugBestaetigenAsync(db, einzugId, endToEndIds, datum, kontoId: null, …)`; ohne
+  `endToEndIds` werden alle offenen Posten gebucht.
+- **Rückgaben**: Rücklastschriften (CAMT mit `RtrInf/Rsn/Cd`, Bank-Transaktionscode Rücklastschrift) →
+  `Lastschrifteinzuege.RuecklastschriftErfassenAsync(db, endToEndId, datum, grund, gebuehr, mailSenden, …)`; die Bankgebühr steht im
+  Umsatz (`ChrgsInf`) und kann als Gebühr übernommen werden.
+- **Zuordnung** ausschließlich über die **EndToEndId** (= Rechnungsnummer, je Lauf eindeutig; `einzug_posten.end_to_end_id` ist
+  indiziert). Mehrfach gelieferte Umsätze sind unkritisch: beide Hooks prüfen den Posten-Status und sind idempotent (Konflikt statt
+  Doppelbuchung). Überweisungen (CAMT ohne Lastschriftbezug) später über Verwendungszweck/Rechnungsnummer.
 
 ### 5.3 Boote, Hafen, Winterlager
 

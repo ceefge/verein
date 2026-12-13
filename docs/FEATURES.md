@@ -100,9 +100,13 @@ Modul *Boote*.
 | SEPA-Mandate (Mandatsreferenz, Datum, Erst- und Folgelastschrift) – im PoC umgesetzt: Mandate je Mitglied mit Verlauf (höchstens eines aktiv), IBAN geprüft (Mod 97, Länge je Land) und verschlüsselt, Anzeige maskiert, volle IBAN nur auf „anzeigen“ (protokolliert), BIC optional, wiederkehrend/einmalig, erste/letzte Nutzung, Verfall nach 36 Monaten (Warnung), Widerruf mit Datum/Notiz, Scan des Mandats; Zahlungsweise je Mitglied (Lastschrift nur mit gültigem Mandat), Filter in der Mitgliederliste | P1 |
 | Zahlweg je Rechnung (Vorgabe aus der Zahlungsweise, bis zum Versand änderbar), Vorabankündigung in Rechnungs-PDF und Mail (Betrag, Einzugstag ≥ 5 Tage, maskierte IBAN, Mandatsreferenz, Gläubiger-ID), Zahlungseingang mit Quelle Lastschrift vorbelegt, Kennzeichen und Filter in der Rechnungsliste – im PoC umgesetzt | P1 |
 | „Einzugsliste“ der fälligen Lastschriften als CSV für das Online-Banking (volle IBAN, protokolliert) – im PoC umgesetzt | P1 |
-| SEPA-Lastschriftdatei (pain.008) erzeugen | P1 |
+| SEPA-Lastschriftdatei (pain.008.001.08) erzeugen – im PoC umgesetzt: Lastschriftlauf je Stichtag (Vorschau, ein Sammler je Sequenz FRST/RCUR/OOFF und Einzugstag, EndToEndId = Rechnungsnummer, Verwendungszweck transliteriert ≤ 140 Zeichen, BIC oder NOTPROVIDED), Status erstellt → übergeben → gebucht bzw. storniert, keine Rechnung doppelt, „gebucht“ legt Lastschrift-Zahlungen an und schaltet das Mandat auf Folgelastschrift, Download protokolliert | P1 |
+| Bankverbindung & SEPA in der Verwaltung (Kontoinhaber, IBAN, BIC, Bank, Gläubiger-ID mit Warnung bei der Test-ID, Vorlauf, Rücklastschriftgebühr) – gespeichert vor Konfiguration, protokolliert – im PoC umgesetzt | P1 |
+| Rücklastschriften – im PoC umgesetzt: Erfassen mit Datum, R-Code (deutsche Texte) und Gebühr; Gegenbuchung, Gebühr als Forderung, Rechnung wieder offen fürs Mahnwesen; bei endgültigen Gründen (AC04, AC06, MD01, MD06 …) Mandat widerrufen und Überweisung; Hinweis ab 2 Rückgaben in 12 Monaten; Mail an das Mitglied (Postausgang) | P1 |
+| Selbstpflege der Bankverbindung durch Mitglieder – im PoC umgesetzt: Online-Mandat im Profil (IBAN geprüft, Mandatstext, Zustimmung, Zeitpunkt und IP gespeichert), Status „zu prüfen“ bis zur Bestätigung durch den Kassenwart (bestätigen/ablehnen mit Grund, Zähler am Reiter), Widerruf durch das Mitglied, Mails, Begrenzung je Tag | P1 |
+| Bankanschluss (Hibiscus): pain.008 hochladen, Kontoumsätze/Rückgaben (CAMT.053/054) abholen und über die EndToEndId zuordnen | P2 |
 | Kontoauszug-Import (CAMT.053), automatische Zuordnung der Zahlungen zu Sollbuchungen | P2 |
-| Offene Posten, Mahnwesen, Rücklastschriften | P2 |
+| Offene Posten, Mahnwesen | P2 |
 | Zuwendungsbestätigungen nach amtlichem Muster (Spenden, Mitgliedsbeiträge) | P2 |
 | Export für Steuerberater (DATEV-CSV) | P3 |
 | Kassenbuch / Buchhaltung nach Sphären der Gemeinnützigkeit | **bewusst nicht geplant** – bleibt bei Kassenwartin bzw. Steuerberater (GoBD), versorgt über den Export |
