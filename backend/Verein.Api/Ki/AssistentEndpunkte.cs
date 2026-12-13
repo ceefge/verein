@@ -21,7 +21,7 @@ namespace Verein.Api.Ki;
 /// </summary>
 public static class AssistentEndpunkte
 {
-    private const int MaxSchritte = 3;
+    private const int MaxSchritte = 4;
     private const int MaxVerlauf = 8;
     private const int MaxFrage = 2000;
 
@@ -126,7 +126,7 @@ public static class AssistentEndpunkte
                 var aufruf = mitWerkzeugen ? Werkzeugaufruf(roh, werkzeuge) : null;
                 if (aufruf is not { } a)
                 {
-                    if (mitWerkzeugen && roh.StartsWith("TOOL ", StringComparison.OrdinalIgnoreCase))
+                    if (mitWerkzeugen && roh.TrimStart('`', '*', ' ').StartsWith("TOOL", StringComparison.OrdinalIgnoreCase))
                     {
                         beobachtungen.Add($"{AssistentWerkzeuge.Kuerzen(roh, 200)} → dieses Werkzeug gibt es nicht oder es steht dem Benutzer nicht zur Verfügung.");
                         continue;
@@ -231,7 +231,10 @@ public static class AssistentEndpunkte
                 sb.AppendLine(CultureInfo.InvariantCulture, $"- {w.Name}: {w.Beschreibung} Argumente: {w.Argumente}");
             }
 
-            sb.AppendLine("Hast du genug Informationen, antworte normal (ohne TOOL-Zeile).");
+            sb.AppendLine("Fragt der Benutzer nach konkreten Daten (Personen, Boote, Termine, Plätze, Stunden, Beiträge), rufe ZUERST ein passendes "
+                + "Werkzeug auf, auch wenn du glaubst, die Antwort zu kennen – das bisherige Gespräch enthält keine Daten. Behaupte nie, dass "
+                + "etwas nicht existiert, ohne danach gesucht zu haben; bleibt eine Suche leer, versuche einen kürzeren Begriff (z. B. nur den Nachnamen).");
+            sb.AppendLine("Hast du genug Informationen aus den Werkzeug-Ergebnissen, antworte normal (ohne TOOL-Zeile).");
         }
         else
         {
@@ -293,8 +296,10 @@ public static class AssistentEndpunkte
     /// <summary>Erkennt „TOOL name {json}“; nur angebotene (erlaubte) Werkzeuge.</summary>
     internal static (string Name, JsonElement Args, string Roh)? Werkzeugaufruf(string text, IReadOnlyList<AssistentWerkzeuge.Werkzeug> erlaubt)
     {
+        // Modelle setzen die Zeile gern in Backticks oder Fettdruck oder schreiben „TOOL:“ – das tolerieren.
         var zeile = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault(l => l.StartsWith("TOOL ", StringComparison.OrdinalIgnoreCase));
+            .Select(l => l.Trim('`', '*', '-', '>', ' '))
+            .FirstOrDefault(l => l.Length > 5 && l.StartsWith("TOOL", StringComparison.OrdinalIgnoreCase) && (l[4] == ' ' || l[4] == ':'));
         if (zeile is null)
         {
             return null;

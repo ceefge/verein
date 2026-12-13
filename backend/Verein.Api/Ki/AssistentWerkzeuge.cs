@@ -11,6 +11,7 @@ using Verein.Api.Beitraege;
 using Verein.Api.Boote;
 using Verein.Api.Events;
 using Verein.Api.Hafen;
+using Verein.Api.Kassenbuch;
 using Verein.Api.Mitglieder;
 using Verein.Api.Modulsystem;
 using Verein.Core.Plattform;
@@ -59,14 +60,14 @@ public static class AssistentWerkzeuge
             (k, a) => Task.FromResult<object?>(HilfeSuchen(k, Text(a, "text")))),
         new("hilfe_artikel", "Liest einen Hilfeartikel oder Abschnitt vollständig.", "{\"id\": \"Artikel- oder Abschnitts-ID\"}", null, null,
             (k, a) => Task.FromResult<object?>(HilfeArtikel(k, Text(a, "id")))),
-        new("mein_profil", "Eigene Mitgliedsdaten des Benutzers.", "{}", null, null,
-            async (k, _) => await EigenesMitgliedAsync(k) is { } id ? await MitgliederModul.DetailAsync(id, k.User, k.Db, k.Ct) : KeinMitglied),
-        new("mitglied", "Ein Mitglied nach ID (nur wenn der Benutzer es sehen darf).", "{\"id\": \"Mitglied-ID\"}", null, null,
-            async (k, a) => Id(a) is { } id ? await MitgliederModul.DetailAsync(id, k.User, k.Db, k.Ct) : OhneId),
-        new("mitglieder_suchen", "Sucht aktive Mitglieder nach Name oder Mitgliedsnummer (höchstens 20).", "{\"suche\": \"Name oder Nummer\"}",
+        new("mein_profil", "Eigene Mitgliedsdaten des Benutzers mit seinen Booten.", "{}", null, null,
+            async (k, _) => await EigenesMitgliedAsync(k) is { } id ? await MitgliedMitBootenAsync(k, id) : KeinMitglied),
+        new("mitglied", "Ein Mitglied nach ID mit seinen Booten (nur wenn der Benutzer es sehen darf).", "{\"id\": \"Mitglied-ID\"}", null, null,
+            async (k, a) => Id(a) is { } id ? await MitgliedMitBootenAsync(k, id) : OhneId),
+        new("mitglieder_suchen", "Sucht aktive Mitglieder nach Name (Vor- oder Nachname) oder Mitgliedsnummer (höchstens 20); liefert die IDs für „mitglied“.", "{\"suche\": \"Name oder Nummer\"}",
             Rechte.MitgliederLesen, null,
             async (k, a) => await MitgliederModul.ListeAsync(k.Db, k.Zeit, Text(a, "suche"), null, null, 1, 20, k.Ct)),
-        new("boote_suchen", "Sucht Boote nach Name oder Eigner.", "{\"suche\": \"Bootsname oder Eigner\"}", null, "boote",
+        new("boote_suchen", "Sucht Boote nach Bootsname oder Name des Eigners (z. B. „Welches Boot hat Max Muster?“ → suche „Muster“); leere Suche = alle Boote.", "{\"suche\": \"Bootsname oder Eigner\"}", null, "boote",
             async (k, a) => await BooteModul.UebersichtAsync(Text(a, "suche"), k.Db, k.Ct)),
         new("boot", "Ein Boot nach ID (Umfang je nach Rechten des Benutzers).", "{\"id\": \"Boot-ID\"}", null, "boote",
             async (k, a) => Id(a) is { } id ? await BootAkte.DetailAsync(id, k.User, k.Db, k.Zeit, k.Ct) : OhneId),
@@ -92,6 +93,9 @@ public static class AssistentWerkzeuge
             async (k, a) => Id(a) is not { } id ? OhneId
                 : k.User.HatRecht(Rechte.BeitraegeLesen) || await k.Db.Mitglieder.AnyAsync(m => m.Id == id && m.KontoId == k.User.KontoId(), k.Ct)
                     ? await BeitraegeAsync(k, id) : KeineBerechtigung),
+        new("kassenbuch", "Kassenbuch der Barkasse: Vortrag, Buchungen mit laufendem Saldo, Einnahmen/Ausgaben, Kassenzählungen und aktueller "
+            + "Kassenbestand für ein Jahr (Standard: laufendes) oder einen Monat.", "{\"jahr\": 2026, \"monat\": 12}", Rechte.KassenbuchLesen, "kassenbuch",
+            async (k, a) => await KassenbuchModul.ListeAsync(Zahl(a, "jahr"), Zahl(a, "monat"), k.Db, k.Zeit, k.Ct)),
     ];
 
     private static readonly object OhneId = new { fehler = "Bitte eine gültige ID angeben." };
@@ -172,6 +176,25 @@ public static class AssistentWerkzeuge
     {
         var kontoId = k.User.KontoId();
         return await k.Db.Mitglieder.Where(m => m.KontoId == kontoId).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(k.Ct);
+    }
+
+    /// <summary>Mitglied (Handler des Endpunkts, gleiche Rechteprüfung) und – wenn sichtbar und das Bootsmodul aktiv ist – seine Boote als Eigner.</summary>
+    private static async Task<object?> MitgliedMitBootenAsync(Kontext k, Guid id)
+    {
+        var detail = await MitgliederModul.DetailAsync(id, k.User, k.Db, k.Ct);
+        if (detail is not (IValueHttpResult { Value: var mitglied } and IStatusCodeHttpResult { StatusCode: null or 200 }))
+        {
+            return detail;
+        }
+
+        if (!k.Dienste.GetRequiredService<ModulStatus>().IstAktiv("boote"))
+        {
+            return mitglied;
+        }
+
+        var boote = await k.Db.Boote.AsNoTracking().Where(b => b.EignerId == id).OrderBy(b => b.Name)
+            .Select(b => new { b.Id, b.Name, b.Typ, b.Laenge, b.Vereinsboot }).ToListAsync(k.Ct);
+        return new { mitglied, booteAlsEigner = boote };
     }
 
     private static async Task<object> BeitraegeAsync(Kontext k, Guid mitgliedId)

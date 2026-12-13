@@ -232,6 +232,9 @@ public class KiAssistentTests
         Assert.Equal("hilfe_suchen", a!.Value.Name);
         Assert.Equal("Mail", a.Value.Args.GetProperty("text").GetString());
         Assert.Null(AssistentEndpunkte.Werkzeugaufruf("Einfach eine Antwort.", alle));
+        Assert.Equal("boote_suchen", AssistentEndpunkte.Werkzeugaufruf("`TOOL boote_suchen {\"suche\": \"Gathmann\"}`", alle)?.Name);
+        Assert.Equal("boote_suchen", AssistentEndpunkte.Werkzeugaufruf("**TOOL: boote_suchen {\"suche\": \"Gathmann\"}**", alle)?.Name);
+        Assert.Null(AssistentEndpunkte.Werkzeugaufruf("TOOLS sind toll", alle));
         Assert.Null(AssistentEndpunkte.Werkzeugaufruf("TOOL loesche_alles {}", alle));
         Assert.Null(AssistentEndpunkte.Werkzeugaufruf("TOOL mitglieder_suchen {}", [.. alle.Where(w => w.Name != "mitglieder_suchen")]));
     }
