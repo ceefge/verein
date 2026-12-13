@@ -325,6 +325,7 @@ public class KarteEbenenTests
         Assert.StartsWith(OpenMeteoStroemung.Standard, urls[0], StringComparison.Ordinal);
         Assert.Contains("latitude=54.1,54.1&longitude=7.25,7.75", urls[0], StringComparison.Ordinal);
         Assert.Contains("hourly=ocean_current_velocity,ocean_current_direction", urls[0], StringComparison.Ordinal);
+        Assert.Contains("cell_selection=nearest", urls[0], StringComparison.Ordinal);
         var p = Assert.Single(d.Punkte);
         Assert.Equal(17, p.Werte.Count);
         Assert.Equal(new Stroemung.StromWertDto(1.0, 90), p.Werte[0]);

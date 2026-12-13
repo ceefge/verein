@@ -95,7 +95,10 @@ public sealed class OpenMeteoStroemung(HttpClient http, StroemungOptionen o) : I
         {
             var url = $"{basis}?latitude={string.Join(',', teil.Select(p => p.Breite.ToString("0.###", Inv)))}"
                       + $"&longitude={string.Join(',', teil.Select(p => p.Laenge.ToString("0.###", Inv)))}"
-                      + $"&hourly=ocean_current_velocity,ocean_current_direction&timezone=GMT&forecast_days={tage.ToString(Inv)}";
+                      + $"&hourly=ocean_current_velocity,ocean_current_direction&timezone=GMT&forecast_days={tage.ToString(Inv)}"
+                      // Ohne "nearest" sucht die Marine-API zu Landpunkten eine Meereszelle und liefert Strömung mitten in Jütland oder Fünen;
+                      // so kommt an Land null zurück, und der Punkt wird als Land gemerkt.
+                      + "&cell_selection=nearest";
             using var antwort = await http.GetAsync(new Uri(url), ct);
             antwort.EnsureSuccessStatusCode();
             erg.AddRange(Lesen(await antwort.Content.ReadAsStringAsync(ct)).Where(r => r.Werte.Count == 0 || r.Werte.Any(w => w.Zeit >= von && w.Zeit <= bis)));
