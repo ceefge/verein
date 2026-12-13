@@ -228,7 +228,7 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | Anfangsbestand nachträglich (Hinweis + Knopf, Datum ≤ erste Buchung, steht am Tag zuerst) | P2 | umgesetzt |
 | PDF-Ausdruck eines Jahres/Monats (A4 quer, Vortrag, Saldo, Summen, Storno- und Beleg-Markierung, „Seite x von y“) | P3 | umgesetzt |
 
-### L3. Tidenkalender (Modul `tiden`)
+### L3. Tidenkalender & Wetter (Modul `tiden`)
 
 | Feature | Prio | Stand |
 |---|---|---|
@@ -239,6 +239,12 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | Zwischenspeicher je Station 1 h, nach Fehler letztes Ergebnis bis 24 h; ohne DWD zeigt der Kalender die Tiden mit Hinweis „Wettervorhersage derzeit nicht verfügbar“ | P3 | umgesetzt |
 | KI-Assistent: Werkzeug `wetter` (Vorhersage je Tag für einen Hafen) | P3 | umgesetzt |
 | DWD-Abrufe ohne TLS-Sitzungswiederaufnahme (Fehler „invalid session id“ unter OpenSSL 3), Verbindungen max. 2 min, ein Wiederholversuch bei TLS-Fehler | P2 | umgesetzt |
+| Seite heißt „Tidenkalender & Wetter“; Ansichten **Tabelle / Tagesverlauf / Karte** (in Adresse `?ansicht=` und im Browser gemerkt) | P2 | umgesetzt |
+| **Karte „Revier Nordsee/Ostsee“** (3,5–15,5° O, 52,9–56,2° N): eigene Seekarte als SVG ohne fremde Kartendienste – Wasser, Land, Küstenlinie aus den OSM-Wasserflächen (osmdata.openstreetmap.de), vom Server einmalig geladen und als Kacheln Zoom 5–10 gebaut (Clipper2), im Browser mit ETag lange zwischengespeichert; Verschieben/Zoomen mit Maus, Rad, Fingern und Knöpfen, mobil 70 % Bildschirmhöhe; „Karte wird vorbereitet …“ bis zum ersten Bau | P2 | umgesetzt |
+| Häfen auf der Karte: Punkt und Name, wenn Platz ist Wettersymbol, Wind (Pfeil + Bft) und Wasserstand der nächsten 24 h als Minikurve mit HW/NW (gewählter Hafen immer); Klick: Wasserstand jetzt mit Tendenz, nächstes HW/NW, Kurve mit Uhrzeiten, Wetter, Sprung zu Tabelle/Tagesverlauf | P2 | umgesetzt |
+| Chat-Nachrichten mit Ortsangabe auf der Karte: nur lesbare Kanäle (Mitgliedschaft, nicht archiviert, nicht ausgeblendet), ohne gelöschte und fremde moderierte, höchstens 21 Tage; gebündelt als schwarzer Kreis mit Anzahl, Deckkraft nach neuester Nachricht (heute 100 %, gestern 80 %, linear bis 0 % nach 21 Tagen); Klick öffnet die Nachricht (`/chat/<kanal>?nachricht=<id>`, hervorgehoben) bzw. eine Liste mit Vorschaubild | P2 | umgesetzt |
+| Ebene „Seezeichen“ (aus): Leuchttürme, Leuchtfeuer, Feuerschiffe, Ansteuerungstonnen aus Overpass, 30 Tage gespeichert | P3 | umgesetzt |
+| Kartendaten © OpenStreetMap-Mitwirkende (ODbL) auf der Karte; Detailstufe `App:Karte:Detail` (`vereinfacht`/`voll`), `App:Karte:AutoLaden`, `App:Karte:ErneuernTage` (90) | P3 | umgesetzt |
 
 ### M. Kopplung mit OnlineTraining (aktivierbar)
 

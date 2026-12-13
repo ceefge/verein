@@ -201,6 +201,32 @@ public interface IVereinModule
   Hafens. Der Geodienst braucht je Abfrage oft 4–6 s: `DwdWarnungenDienst` holt die Warnungen der gewählten Häfen alle 10 Minuten
   im Hintergrund (beide Abfragen parallel), die Startseite liest aus dem Zwischenspeicher; scheitert ein Abruf, gilt das letzte
   Ergebnis noch eine Stunde. Die Kachel ist knapp gehalten (HW/NW, Warnungen nur wenn vorhanden), Erklärungen im Tidenkalender.
+- **Karte** (Ansicht „Karte“ der Seite „Tidenkalender & Wetter“): eigene Seekarte „Revier Nordsee/Ostsee“
+  (`KartenGebiet.Revier`, 3,5–15,5° O, 52,9–56,2° N – Deutsche Bucht, Elbe/Weser/Jade/Ems, Westküste Schleswig-Holsteins,
+  Kieler und Mecklenburger Bucht bis Rügen). Wie in OnlineTraining baut der Server die Karte selbst, der Browser lädt nichts
+  von fremden Servern:
+  - `RevierKarte` lädt zur Laufzeit einmalig die OSM-Wasserflächen von osmdata.openstreetmap.de – Vorgabe
+    `simplified-water-polygons-split-3857.zip` (rund 25–30 MB, EPSG:3857, für kleine Maßstäbe vereinfacht), mit
+    `App:Karte:Detail=voll` `water-polygons-split-4326.zip` (rund 900 MB, bis Zoom 12). Der Shapefile-Leser
+    (`RevierKarteBau.ShapefileLesen`, Typ 5, Projektion an der Hülle erkannt) behält nur Polygone, die die Kacheln des Gebiets
+    bei Zoom 5 berühren, und legt sie als `karte/wasser/polygone.bin.gz` ab (Neubau ohne neuen Download).
+  - Kacheln im Web-Mercator-Raster (256 px) je Zoomstufe 5–10: Wasser je Kachel zugeschnitten (mit 64/4096 Rand), vereinigt
+    (Teilungslinien der Quelle verschwinden) und auf 0,5 px vereinfacht (Clipper2 1.5.4); Küstenlinie = Ringkanten ohne die
+    Schnittkanten am Kachelrand. JSON in Kachelkoordinaten 0…4096: `{"w":[…],"k":[…]}`, ganz Wasser `{"v":1}`, Land ohne
+    Eintrag. Ablage `karte/revier-v1/z{z}.json.gz` + `meta.json` (Stand = Version), im Speicher je Zoomstufe nach Bedarf.
+  - `RevierKarteDienst` baut 30 s nach dem Start, wenn die Karte fehlt oder älter als `App:Karte:ErneuernTage` (90) ist, und
+    sieht täglich nach; ein Aufruf der Karte weckt ihn sofort. `App:Karte:AutoLaden=false` schaltet alle Downloads ab.
+  - Endpunkte: `GET /api/tiden/karte/status`, `GET /api/tiden/karte/kachel/{z}/{x}/{y}?v=<Stand>` (ETag, `private,
+    max-age=2592000`, 304 bei passendem `If-None-Match`, 404 außerhalb von Gebiet/Zoomstufen), `GET /api/tiden/karte` (Häfen
+    mit Lage, Wasserstand der nächsten 24 h im 30-Minuten-Raster aus BSH-Kurve bzw. interpoliert, HW/NW; 10 min im Speicher),
+    `GET /api/tiden/karte/wetter` (MOSMIX-Abschnitt „jetzt“ je Hafen, Stationen parallel, 15 min), `GET
+    /api/tiden/karte/seezeichen` (Overpass wie OnlineTraining: Leuchttürme, `light_major`, Feuerschiffe, `buoy_safe_water`;
+    `karte/seezeichen.json`, 30 Tage; erst beim Einschalten der Ebene).
+  - Frontend: `SeeKarte.vue` (SVG, Web-Mercator, Ziehen/Rad/Pinch/Knöpfe, Detailstufe nach Zoom, gröbere Kachel als Ersatz
+    bis zum Laden, Ausschnitt in `localStorage`), `TidenKarte.vue` (Häfen mit Kollisionsprüfung nach Bildschirmabstand,
+    Chat-Bündel, Fenster), `karte/karte.ts` (Projektion, Deckkraft, Bündelung); als eigenes Bundle nachgeladen.
+  - Lizenz: Kartendaten © OpenStreetMap-Mitwirkende, ODbL – Hinweis unten rechts auf der Karte und in der Hilfe. Die
+    abgeleiteten Kacheln werden nur angemeldeten Mitgliedern ausgeliefert.
 - Ausdrücklich **nicht amtlich und nicht zur Navigation**; Quellenangabe auf Seite und PDF.
 
 ### 4.1b Schlüssel & Tore (Modul `schluessel`)
@@ -627,6 +653,10 @@ erDiagram
   „sofort“ wird um einige Minuten verzögert und gebündelt (keine Mail je Nachricht), „täglich“ als Digest. Kein Mail,
   wenn die Person in der Zwischenzeit gelesen hat.
 - **Aufbewahrung:** konfigurierbare Frist (z. B. 24 Monate), danach werden Nachrichten gelöscht.
+- **Orte auf der Karte** (`GET /api/chat/orte?tage=`, `ChatOrte`): Nachrichten mit Position der letzten höchstens 21 Tage nach
+  denselben Regeln wie beim Lesen – nur Kanäle mit Mitgliedschaft, nicht archiviert, nicht unter „Kanäle wählen“ ausgeblendet,
+  ohne gelöschte; moderiert Ausgeblendetes nur für Absender, Moderatoren des Kanals und „Chat verwalten“ (`ChatService.Filtern`).
+  Deep Link `/chat/<kanal>?nachricht=<id>` lädt ältere Seiten nach und hebt die Nachricht hervor.
 
 ### 5.6 CMS
 
@@ -782,7 +812,7 @@ Dafür braucht OnlineTraining neue Endpunkte und Webhooks – das ist eine Ände
 |---|---|---|
 | Compose-Projekt | `verein` | `onlinetraining` |
 | Container | `verein-app`, `verein-db` | `onlinetraining-app`, `onlinetraining-db` |
-| Volumes | `pgdata`, `dp_keys`, `uploads` | `pgdata`, `dp_keys`, `mapdata` |
+| Volumes | `pgdata`, `dp_keys`, `verein_data` (`/data`, App:DatenVerzeichnis) | `pgdata`, `dp_keys`, `mapdata` |
 | Lokale Ports (Entwicklung) | 5130 / 5535 | 5120 / 5534 |
 | Proxy-Netz | gemeinsames externes Netz (`PROXY_NETWORK`) | dto. |
 | Deploy | `deploy/deploy.sh`, GitHub Environment `production` | dto. |
@@ -791,7 +821,8 @@ Caddy bekommt einen zusätzlichen Site-Block für die Subdomain der Vereinsverwa
 
 ### 10.2 Backup und Wiederherstellung
 
-- **Täglich** `pg_dump` (komprimiert, verschlüsselt) plus Sicherung von `dp_keys` und `uploads`.
+- **Täglich** `pg_dump` (komprimiert, verschlüsselt) plus Sicherung von `dp_keys` und `uploads`. `verein_data` (Seekarte,
+  Seezeichen) lässt sich jederzeit neu erzeugen und gehört nicht ins Backup.
 - **Außer Haus** (zweiter Standort / Cloud-Speicher), Aufbewahrung z. B. 7 täglich, 4 wöchentlich, 12 monatlich.
 - **Wiederherstellung wird geübt** (mindestens halbjährlich, dokumentiert in `deploy/RESTORE.md`). Ein Backup, das nie
   zurückgespielt wurde, ist keins.
