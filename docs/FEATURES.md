@@ -39,7 +39,7 @@ Aufbau wie OnlineTraining:
 
 | Baustein | Herkunft in OnlineTraining |
 |---|---|
-| Konten, Anmeldung, Token, Kennwort-Rücksetzung | `Auth/*` |
+| Konten, Anmeldung, Token, Kennwort-Rücksetzung – im PoC umgesetzt: Zugangsdaten weitergeben (Mail über den Postausgang oder Text in die Zwischenablage für WhatsApp), Startkennwort nur für die erste Anmeldung (`Konto.MussKennwortAendern`, bis dahin 403 außer `/api/auth/*`; gilt auch nach Admin-Reset), „Kennwort vergessen“ mit einmal verwendbarem Link (60 min, nur Hash gespeichert, gleiche Antwort für jede Adresse, Limit je IP und 3 Mails/Stunde je Konto, beendet alle Sitzungen), Anmelde-Link mit vorbelegter E-Mail, QR-Code „Auf dem Handy öffnen“ in der Hilfe, Web-App-Manifest und Hinweis „Vereinsverwaltung merken“ (Lesezeichen bzw. Startbildschirm); `Auth/KennwortEndpoints.cs`, `Auth/KennwortPflicht.cs` | `Auth/*` |
 | Rollen und Freigabe neuer Konten | `Auth/*`, `Admin/*` |
 | Nutzungsbedingungen mit Zustimmungspflicht | `Auth/TermsGate.cs` |
 | SMTP-Einstellungen in der Verwaltung (verschlüsselt) – im PoC umgesetzt: Verwaltung → Mail-Versand, `Plattform/MailEinstellungen.cs` | `Platform/SmtpSettings.cs` |

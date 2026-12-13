@@ -32,6 +32,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(email: string, password: string) {
     setSession(await api.login(email, password));
+    // Mit Startkennwort ist bis zum Festlegen eines eigenen alles außer der Anmeldung gesperrt.
+    if (!konto.value?.mussKennwortAendern) await ladeModule();
+  }
+
+  /** Eigenes Kennwort festgelegt: Pflicht aufheben und Module laden. */
+  async function kennwortGeaendert() {
+    if (session.value) setSession({ ...session.value, konto: { ...session.value.konto, mussKennwortAendern: false } });
     await ladeModule();
   }
 
@@ -42,5 +49,5 @@ export const useAuthStore = defineStore('auth', () => {
     if (token) await api.logout(token).catch(() => {});
   }
 
-  return { session, konto, isLoggedIn, module, hat, modulAktiv, ladeModule, login, logout };
+  return { session, konto, isLoggedIn, module, hat, modulAktiv, ladeModule, login, kennwortGeaendert, logout };
 });

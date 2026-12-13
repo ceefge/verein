@@ -21,6 +21,8 @@ export const router = createRouter({
     { path: '/datenschutz', name: 'datenschutz', component: () => import('@/views/RechtlichesView.vue'), meta: { oeffentlich: true }, props: { art: 'datenschutz' } },
     { path: '/nutzungsbedingungen', name: 'nutzungsbedingungen', component: () => import('@/views/RechtlichesView.vue'), meta: { oeffentlich: true }, props: { art: 'nutzungsbedingungen' } },
     { path: '/anmelden', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { oeffentlich: true } },
+    { path: '/kennwort-neu', name: 'kennwort-neu', component: () => import('@/views/KennwortNeuView.vue'), meta: { oeffentlich: true } },
+    { path: '/kennwort-festlegen', name: 'kennwort-festlegen', component: () => import('@/views/KennwortFestlegenView.vue') },
     { path: '/termine', name: 'kalender', component: () => import('@/views/KalenderView.vue'), meta: { seite: 'termine', modul: 'events' } },
     { path: '/termine/neu', name: 'termin-neu', component: () => import('@/views/TerminFormView.vue'), meta: { seite: 'termine', modul: 'events', recht: 'events.bearbeiten' } },
     { path: '/termine/:id', name: 'termin', component: () => import('@/views/TerminView.vue'), meta: { seite: 'termine', modul: 'events' }, props: true },
@@ -86,6 +88,10 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore();
   if (to.meta.oeffentlich) return true;
   if (!auth.isLoggedIn) return { name: 'login', query: { weiter: to.fullPath } };
+  // Startkennwort bzw. vom Admin zurückgesetzt: erst ein eigenes Kennwort festlegen.
+  if (auth.konto?.mussKennwortAendern) {
+    return to.name === 'kennwort-festlegen' ? true : { name: 'kennwort-festlegen', query: { weiter: to.fullPath } };
+  }
   if (auth.module.length === 0) await auth.ladeModule().catch(() => {});
   if (to.meta.modul && !auth.modulAktiv(to.meta.modul)) return { name: 'start' };
   const recht = to.meta.recht;

@@ -15,7 +15,7 @@ public static class AuthEndpoints
 
     /// <param name="DatenschutzOffen">Die (geänderte) Datenschutzerklärung wurde noch nicht zur Kenntnis genommen.</param>
     public sealed record KontoDto(Guid Id, string Email, string Name, Guid? MitgliedId, IReadOnlyList<string> Rechte, bool DatenschutzOffen = false,
-        bool NutzungsbedingungenOffen = false);
+        bool NutzungsbedingungenOffen = false, bool MussKennwortAendern = false);
 
     public sealed record SessionDto(string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresAt, KontoDto Konto);
 
@@ -57,8 +57,10 @@ public static class AuthEndpoints
             var rechte = user.FindAll(Berechtigung.RechtClaim).Select(c => c.Value).Order().ToList();
             var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, konto.DatenschutzGelesenAm, ct);
             var nutzung = await Protokollierung.Rechtstexte.NutzungsbedingungenOffenAsync(db, konto.NutzungsbedingungenAm, ct);
-            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte, offen, nutzung));
+            return Results.Ok(new KontoDto(konto.Id, konto.Email, konto.Name, mitgliedId, rechte, offen, nutzung, konto.MussKennwortAendern));
         }).RequireAuthorization();
+
+        auth.MapKennwort();
     }
 
     private static async Task<SessionDto> SessionAsync(TokenPaar paar, AuthService svc, VereinDbContext db, CancellationToken ct)
@@ -68,6 +70,6 @@ public static class AuthEndpoints
         var offen = await Protokollierung.Rechtstexte.DatenschutzOffenAsync(db, paar.Konto.DatenschutzGelesenAm, ct);
         var nutzung = await Protokollierung.Rechtstexte.NutzungsbedingungenOffenAsync(db, paar.Konto.NutzungsbedingungenAm, ct);
         return new SessionDto(paar.AccessToken, paar.RefreshToken, paar.AccessExpiresAt,
-            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte, offen, nutzung));
+            new KontoDto(paar.Konto.Id, paar.Konto.Email, paar.Konto.Name, mitgliedId, rechte, offen, nutzung, paar.Konto.MussKennwortAendern));
     }
 }

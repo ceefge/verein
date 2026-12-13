@@ -177,6 +177,9 @@ export const api = {
   login: (email: string, password: string) => json<Session>('POST', '/api/auth/login', { email, password }),
   logout: (refreshToken: string) => json<void>('POST', '/api/auth/logout', { refreshToken }),
   ich: () => json<Konto>('GET', '/api/auth/ich'),
+  kennwortAendern: (altesKennwort: string, neuesKennwort: string) => json<void>('POST', '/api/auth/kennwort', { altesKennwort, neuesKennwort }),
+  kennwortVergessen: (email: string) => json<{ meldung: string }>('POST', '/api/auth/kennwort-vergessen', { email }),
+  kennwortNeu: (token: string, kennwort: string) => json<{ email: string }>('POST', '/api/auth/kennwort-neu', { token, kennwort }),
 
   module: () => json<Modul[]>('GET', '/api/module'),
   modulSchalten: (key: string, aktiv: boolean) => json<void>('PUT', `/api/module/${key}`, { aktiv }),
@@ -404,9 +407,12 @@ export const api = {
   rolleAnlegen: (r: RolleEingabe) => json<RolleInfo>('POST', '/api/verwaltung/benutzer/rollen', r),
   rolleAendern: (id: string, r: RolleEingabe) => json<RolleInfo>('PUT', `/api/verwaltung/benutzer/rollen/${id}`, r),
   rolleLoeschen: (id: string) => json<void>('DELETE', `/api/verwaltung/benutzer/rollen/${id}`),
-  benutzerAnlegen: (b: BenutzerEingabe) => json<{ id: string; kennwort: string }>('POST', '/api/verwaltung/benutzer', b),
+  benutzerAnlegen: (b: BenutzerEingabe) => json<{ id: string; kennwort: string; vereinsname: string }>('POST', '/api/verwaltung/benutzer', b),
   benutzerAendern: (id: string, b: BenutzerEingabe) => json<void>('PUT', `/api/verwaltung/benutzer/${id}`, b),
-  benutzerKennwort: (id: string) => json<{ id: string; kennwort: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
+  benutzerKennwort: (id: string) => json<{ id: string; kennwort: string; vereinsname: string }>('POST', `/api/verwaltung/benutzer/${id}/kennwort`),
+  benutzerZugangSenden: (id: string, kennwort: string, zurueckgesetzt: boolean) =>
+    json<void>('POST', `/api/verwaltung/benutzer/${id}/zugang-senden`, { kennwort, zurueckgesetzt }),
+  benutzerMailversand: () => json<{ eingerichtet: boolean }>('GET', '/api/verwaltung/benutzer/mailversand'),
   /** Leer (undefined), wenn die Anzeige auf der Startseite abgeschaltet ist. */
   kalenderReservierungen: (von: Date, bis: Date, nurMeine: boolean) =>
     json<KalenderReservierung[]>('GET', `/api/boote/reservierungen${qs({ von: von.toISOString(), bis: bis.toISOString(), nurMeine: nurMeine ? 'true' : null })}`),

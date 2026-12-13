@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Verein.Core.Plattform;
@@ -8,8 +9,28 @@ using Verein.Data;
 namespace Verein.Api.Plattform;
 
 /// <summary>Mails in den Postausgang stellen (gleiche Transaktion wie der Auslöser; gespeichert wird vom Aufrufer).</summary>
-public static class Postausgang
+public static partial class Postausgang
 {
+    /// <summary>Anlässe mit Zugangsdaten bzw. Reset-Link: nach dem Versand wird die gespeicherte Kopie maskiert.</summary>
+    public static readonly IReadOnlySet<string> MitGeheimnis = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Benutzer.AnlassZugang, Auth.KennwortEndpoints.AnlassReset,
+    };
+
+    /// <summary>Startkennwort und Reset-Token im Text unkenntlich machen (Anzeige im Postausgang, gespeicherte Kopie nach Versand).</summary>
+    public static string Maskieren(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        text = KennwortMuster().Replace(text, "${z}••••••••");
+        return TokenMuster().Replace(text, "${z}••••••••");
+    }
+
+    [GeneratedRegex(@"(?<z>Kennwort \(nur für die [^)\r\n]*\): )[^\r\n]+")]
+    private static partial Regex KennwortMuster();
+
+    [GeneratedRegex(@"(?<z>kennwort-neu\?token=)[A-Za-z0-9_\-]+")]
+    private static partial Regex TokenMuster();
+
     public static MailAusgang Einreihen(VereinDbContext db, string an, string anName, string betreff, string text, string anlass,
         DateTimeOffset jetzt, Guid? bezugId = null, params MailAnhang[] anhaenge)
     {
@@ -80,6 +101,11 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
                 await client.SendMailAsync(msg, ct);
                 m.Status = MailStatus.Gesendet;
                 m.Gesendet = clock.GetUtcNow();
+                if (Postausgang.MitGeheimnis.Contains(m.Anlass))
+                {
+                    m.Text = Postausgang.Maskieren(m.Text);
+                }
+
                 m.Fehler = string.Empty;
             }
             catch (Exception ex) when (ex is SmtpException or FormatException or IOException or InvalidOperationException)

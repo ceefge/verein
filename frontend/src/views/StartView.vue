@@ -6,6 +6,7 @@ import { fmtEuro, fmtRelativ, fmtTag, fmtZahl, fmtZeitraum, heuteIso, kategorieF
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import MerkenKarte from '@/components/MerkenKarte.vue';
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -68,6 +69,7 @@ onMounted(async () => {
   <div class="container">
     <h1>Moin, {{ auth.konto?.name.split(' ')[0] }}!<SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
+    <MerkenKarte />
     <section v-if="tiden" class="card tiden-start" aria-label="Tiden">
       <RouterLink :to="`/tiden?hafen=${tiden.id}&ansicht=verlauf`" class="tiden-kopf" title="Zum Tidenkalender">
         Tiden {{ tiden.name }} →

@@ -8,6 +8,8 @@ export interface Konto {
   datenschutzOffen?: boolean;
   /** Die (geänderten) Nutzungsbedingungen sind noch nicht angenommen – Voraussetzung zum Schreiben im Chat. */
   nutzungsbedingungenOffen?: boolean;
+  /** Startkennwort bzw. vom Admin zurückgesetzt: erst ein eigenes Kennwort festlegen, vorher ist alles andere gesperrt. */
+  mussKennwortAendern?: boolean;
 }
 
 export interface Session {

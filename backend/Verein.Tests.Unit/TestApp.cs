@@ -102,17 +102,28 @@ public sealed class TestAnmeldung(IOptionsMonitor<AuthenticationSchemeOptions> o
     public const string KontoKopf = "X-Test-Konto";
     public const string RechteKopf = "X-Test-Rechte";
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(KontoKopf, out var konto))
         {
-            return Task.FromResult(AuthenticateResult.NoResult());
+            return AuthenticateResult.NoResult();
         }
 
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, konto.ToString()), new(ClaimTypes.Name, "Test") };
         claims.AddRange(Request.Headers[RechteKopf].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(r => new Claim(Berechtigung.RechtClaim, r.Trim())));
+
+        // Wie TokenAuthenticationHandler: Pflicht zum Kennwortwechsel aus dem Konto.
+        if (Guid.TryParse(konto.ToString(), out var id))
+        {
+            var db = Context.RequestServices.GetRequiredService<VereinDbContext>();
+            if (await db.Konten.AsNoTracking().AnyAsync(k => k.Id == id && k.MussKennwortAendern))
+            {
+                claims.Add(new Claim(KennwortPflicht.Claim, "1"));
+            }
+        }
+
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Schema));
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Schema)));
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, Schema));
     }
 }

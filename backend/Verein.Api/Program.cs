@@ -176,12 +176,16 @@ app.Use((ctx, next) =>
 app.UseRouting();
 app.UseDefaultFiles();
 // index.html nie aus dem Cache (verweist auf die gehashten Bundles des aktuellen Builds), /assets dagegen lange.
+var dateiTypen = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+dateiTypen.Mappings[".webmanifest"] = "application/manifest+json"; // Web-App-Manifest (Startbildschirm)
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = dateiTypen,
     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl =
         ctx.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
 });
 app.UseAuthentication();
+app.UseKennwortPflicht();
 app.UseRateLimiter();
 app.UseAuthorization();
 

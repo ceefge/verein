@@ -110,6 +110,9 @@ async function speichern() {
       </label>
     </template>
 
+    <h3>Anmeldung</h3>
+    <p class="small" style="margin-top: 0"><RouterLink to="/kennwort-festlegen">Kennwort ändern</RouterLink></p>
+
     <h3>Datenschutz</h3>
     <p class="small" style="margin-top: 0">
       <template v-if="datenschutzGelesenAm">Datenschutzerklärung zur Kenntnis genommen am {{ fmtDatum(datenschutzGelesenAm) }}.</template>

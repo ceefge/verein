@@ -38,7 +38,7 @@ public static class ProtokollRegistry
     /// <summary>Nie protokolliert: eigener Verlauf, technische Daten oder zu viel Rauschen.</summary>
     public static readonly IReadOnlySet<Type> Ausgenommen = new HashSet<Type>
     {
-        typeof(ProtokollEintrag), typeof(Anmeldesperre), typeof(AuthToken), typeof(MailAusgang), typeof(MailAnhang),
+        typeof(ProtokollEintrag), typeof(Anmeldesperre), typeof(AuthToken), typeof(KennwortReset), typeof(MailAusgang), typeof(MailAnhang),
         typeof(Nachricht), typeof(KanalMitglied), typeof(MitgliedEreignis), typeof(BootEreignis), typeof(TerminEinladung),
         typeof(Nummernkreis), typeof(TidePegel), typeof(TideAstroWert), typeof(KiNutzung),
     };

@@ -7,6 +7,7 @@ import AenderungsHistorie from '@/components/AenderungsHistorie.vue';
 import { fmtRelativ, fmtTag, fmtZeit } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
+import ZugangWeitergeben from '@/components/ZugangWeitergeben.vue';
 import { rechtText } from '@/rechte';
 
 /** Benutzer (Anmeldekonten): Mitglied zuordnen, Berechtigungsgruppen zuweisen (optional befristet), sperren, Kennwort neu vergeben. */
@@ -16,7 +17,7 @@ const benutzer = ref<BenutzerZeile[]>([]);
 const rollen = ref<RolleInfo[]>([]);
 const fehler = ref('');
 const meldung = ref('');
-const kennwort = ref<{ name: string; email: string; kennwort: string } | null>(null);
+const kennwort = ref<{ id: string; name: string; email: string; kennwort: string; vereinsname: string; zurueckgesetzt: boolean } | null>(null);
 const suche = ref('');
 const filterRolle = ref('');
 const nurGesperrt = ref(false);
@@ -92,7 +93,8 @@ async function speichern() {
       meldung.value = `Benutzer „${form.name || form.email}“ gespeichert.`;
     } else {
       const r = await api.benutzerAnlegen(daten);
-      kennwort.value = { name: form.name || form.mitgliedName, email: form.email, kennwort: r.kennwort };
+      kennwort.value = { id: r.id, name: form.name || form.mitgliedName.replace(/ \(\d+\)$/, ''), email: form.email.trim().toLowerCase(), kennwort: r.kennwort,
+        vereinsname: r.vereinsname, zurueckgesetzt: false };
     }
     form.offen = false;
     await laden();
@@ -105,15 +107,11 @@ async function neuesKennwort() {
   if (!form.id || !window.confirm(`Neues Kennwort für „${form.name}“ erzeugen? Das alte gilt dann nicht mehr, laufende Sitzungen werden beendet.`)) return;
   try {
     const r = await api.benutzerKennwort(form.id);
-    kennwort.value = { name: form.name, email: form.email, kennwort: r.kennwort };
+    kennwort.value = { id: form.id, name: form.name, email: form.email, kennwort: r.kennwort, vereinsname: r.vereinsname, zurueckgesetzt: true };
     form.offen = false;
   } catch (e) {
     fehler.value = (e as Error).message;
   }
-}
-
-async function kopieren() {
-  if (kennwort.value) await navigator.clipboard?.writeText(kennwort.value.kennwort).catch(() => undefined);
 }
 </script>
 
@@ -129,12 +127,8 @@ async function kopieren() {
       Welche Rechte eine Gruppe hat, legst du unter <RouterLink to="/verwaltung/berechtigungsgruppen">Berechtigungsgruppen</RouterLink> fest.</p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="meldung" class="alert ok">{{ meldung }}</div>
-    <div v-if="kennwort" class="alert ok">
-      <strong>Kennwort für {{ kennwort.name }} ({{ kennwort.email }}):</strong>
-      <code style="font-size: 1.1rem; margin: 0 .5rem">{{ kennwort.kennwort }}</code>
-      <button type="button" class="btn secondary small" @click="kopieren">Kopieren</button>
-      <div class="small">Wird nur jetzt angezeigt. Bitte sicher weitergeben; das Mitglied sollte es nach der ersten Anmeldung ändern.</div>
-    </div>
+    <ZugangWeitergeben v-if="kennwort" :key="kennwort.kennwort" :konto-id="kennwort.id" :name="kennwort.name" :email="kennwort.email"
+      :kennwort="kennwort.kennwort" :vereinsname="kennwort.vereinsname" :zurueckgesetzt="kennwort.zurueckgesetzt" />
 
     <form v-if="form.offen" class="card" style="margin-bottom: 1rem" @submit.prevent="speichern">
       <h3 style="margin-top: 0">{{ form.id ? `Benutzer „${form.name}“ bearbeiten` : 'Neuer Benutzer' }}</h3>

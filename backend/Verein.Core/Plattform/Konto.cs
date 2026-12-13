@@ -69,6 +69,12 @@ public sealed class Konto
 
     /// <summary>Eigenes Speicherkontingent für Anhänge und Fotos in MB; <c>null</c> = Standard aus den Einstellungen.</summary>
     public int? SpeicherMaxMb { get; set; }
+
+    /// <summary>
+    /// Startkennwort bzw. vom Admin zurückgesetztes Kennwort: Bis der Benutzer ein eigenes festgelegt hat, sind außer
+    /// Anmeldung, „ich“, Kennwort ändern und Abmelden alle Schnittstellen gesperrt (HTTP 403).
+    /// </summary>
+    public bool MussKennwortAendern { get; set; }
 }
 
 public enum ChatMail
@@ -121,6 +127,28 @@ public sealed class AuthToken
     public DateTimeOffset? RevokedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// „Kennwort vergessen“: einmal verwendbarer Link per Mail. In der DB liegt nur der SHA-256-Hash des Tokens; ein neuer
+/// Antrag macht ältere offene Tokens des Kontos ungültig.
+/// </summary>
+public sealed class KennwortReset
+{
+    public static readonly TimeSpan Gueltigkeit = TimeSpan.FromMinutes(60);
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid KontoId { get; set; }
+
+    public required string TokenHash { get; set; }
+
+    public DateTimeOffset ErstelltAm { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    /// <summary>Benutzt oder durch einen neueren Antrag ersetzt.</summary>
+    public DateTimeOffset? VerbrauchtAm { get; set; }
 }
 
 public enum AuthTokenArt

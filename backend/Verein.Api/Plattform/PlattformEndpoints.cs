@@ -144,7 +144,8 @@ public static class PlattformEndpoints
                 .Select(x => new MailDetail(x.Id, x.An, x.AnName, x.Betreff, x.Text, x.Anlass, x.Status, x.Fehler, x.Erstellt, x.Gesendet,
                     x.Anhaenge.Select(a => new AnhangDto(a.Id, a.Dateiname, a.Inhalt.Length)).ToList()))
                 .FirstOrDefaultAsync(ct);
-            return m is null ? Results.NotFound() : Results.Ok(m);
+            // Startkennwort bzw. Reset-Link nie im Postausgang anzeigen.
+            return m is null ? Results.NotFound() : Results.Ok(m with { Text = Postausgang.Maskieren(m.Text) });
         });
         mails.MapGet("/{id:guid}/anhaenge/{anhangId:guid}", async (Guid id, Guid anhangId, VereinDbContext db, CancellationToken ct) =>
         {

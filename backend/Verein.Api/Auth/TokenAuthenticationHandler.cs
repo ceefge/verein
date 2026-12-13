@@ -48,6 +48,11 @@ public sealed class TokenAuthenticationHandler(
             new(ClaimTypes.Email, r.Konto.Email),
             new(ClaimTypes.Name, r.Konto.Name),
         };
+        if (r.Konto.MussKennwortAendern)
+        {
+            claims.Add(new Claim(KennwortPflicht.Claim, "1"));
+        }
+
         claims.AddRange(r.Rechte.Select(recht => new Claim(Berechtigung.RechtClaim, recht)));
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));

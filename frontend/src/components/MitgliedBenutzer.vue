@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import type { BenutzerZeile, RolleInfo, RolleZuordnung } from '@/api/types';
 import { fmtRelativ } from '@/format';
 import { useAuthStore } from '@/stores/auth';
+import ZugangWeitergeben from '@/components/ZugangWeitergeben.vue';
 
 /**
  * Benutzerkonto direkt am Mitglied: „ist Benutzer“ anhaken, Berechtigungsgruppen wählen, sperren, Kennwort neu.
@@ -20,7 +21,7 @@ const gesperrt = ref(false);
 const email = ref('');
 const fehler = ref('');
 const meldung = ref('');
-const kennwort = ref('');
+const kennwort = ref<{ id: string; email: string; kennwort: string; vereinsname: string; zurueckgesetzt: boolean } | null>(null);
 const laeuft = ref(false);
 const selbst = computed(() => !!konto.value && konto.value.id === auth.konto?.id);
 const geaendert = computed(() => {
@@ -59,7 +60,7 @@ async function speichern() {
   laeuft.value = true;
   fehler.value = '';
   meldung.value = '';
-  kennwort.value = '';
+  kennwort.value = null;
   const daten = { email: email.value, name: konto.value?.name ?? props.name, mitgliedId: props.mitgliedId, gesperrt: gesperrt.value,
     rollen: auswahl.value.map((r) => ({ rolleId: r.rolleId, gueltigBis: r.gueltigBis || null })) };
   try {
@@ -68,7 +69,7 @@ async function speichern() {
       meldung.value = 'Benutzerkonto gespeichert.';
     } else {
       const r = await api.benutzerAnlegen(daten);
-      kennwort.value = r.kennwort;
+      kennwort.value = { id: r.id, email: email.value.trim().toLowerCase(), kennwort: r.kennwort, vereinsname: r.vereinsname, zurueckgesetzt: false };
       meldung.value = `${props.name} ist jetzt Benutzer.`;
     }
     await laden();
@@ -83,7 +84,8 @@ async function speichern() {
 async function neuesKennwort() {
   if (!konto.value || !window.confirm(`Neues Kennwort für ${props.name} erzeugen? Das alte gilt dann nicht mehr.`)) return;
   try {
-    kennwort.value = (await api.benutzerKennwort(konto.value.id)).kennwort;
+    const r = await api.benutzerKennwort(konto.value.id);
+    kennwort.value = { id: r.id, email: konto.value.email, kennwort: r.kennwort, vereinsname: r.vereinsname, zurueckgesetzt: true };
     meldung.value = 'Neues Kennwort erzeugt.';
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -98,9 +100,9 @@ async function neuesKennwort() {
       <span v-if="konto" class="tag" :class="konto.gesperrt ? 'bad' : 'ok'">{{ konto.gesperrt ? 'gesperrt' : 'aktiv' }}</span>
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
-    <div v-if="meldung" class="alert ok">{{ meldung }}
-      <template v-if="kennwort"><br />Kennwort (wird nur jetzt angezeigt): <code style="font-size: 1.05rem">{{ kennwort }}</code></template>
-    </div>
+    <div v-if="meldung && !kennwort" class="alert ok">{{ meldung }}</div>
+    <ZugangWeitergeben v-if="kennwort" :key="kennwort.kennwort" :konto-id="kennwort.id" :name="konto?.name ?? name" :email="kennwort.email"
+      :kennwort="kennwort.kennwort" :vereinsname="kennwort.vereinsname" :zurueckgesetzt="kennwort.zurueckgesetzt" />
     <label class="check" style="margin: .5rem 0">
       <input v-model="aktiv" type="checkbox" :disabled="!!konto" /> <strong>ist Benutzer</strong> (kann sich anmelden)
     </label>

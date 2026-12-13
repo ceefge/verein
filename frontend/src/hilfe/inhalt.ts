@@ -24,6 +24,22 @@ export const hilfe: HilfeAbschnitt[] = [
           'In der Hilfe oben stehen zwei Knöpfe: „Alle Kommentare“ listet alle Kommentare, neueste zuerst; „Änderungshistorie“ zeigt, was wann neu in die Vereinsverwaltung kam – mit Suche, automatisch aus der Versionsverwaltung erzeugt.',
         ],
       },
+      {
+        id: 'anmeldung', titel: 'Anmelden, erstes Kennwort und Kennwort vergessen', stichworte: ['anmelden', 'login', 'kennwort', 'passwort', 'vergessen', 'zurücksetzen', 'erste anmeldung', 'startkennwort', 'ändern'],
+        text: [
+          'Deine Zugangsdaten bekommst du vom Verein per Mail oder Nachricht (z. B. WhatsApp): einen Link zur Anmeldung, deine E-Mail-Adresse als Benutzer und ein Kennwort, das nur für die erste Anmeldung gilt. Der Link füllt die E-Mail-Adresse schon aus – du kannst sie im Anmeldeformular ändern.',
+          'Bei der ersten Anmeldung (und nachdem ein Admin dein Kennwort zurückgesetzt hat) legst du sofort ein eigenes Kennwort fest: mindestens 10 Zeichen, nicht deine E-Mail-Adresse, nicht das bisherige. Vorher geht nichts anderes.',
+          'Kennwort vergessen? Auf der Anmeldeseite „Kennwort vergessen?“ anklicken und deine E-Mail-Adresse eingeben. Falls die Adresse bei uns registriert ist, bekommst du eine Mail mit einem Link; er gilt 60 Minuten und nur einmal. Damit legst du ein neues Kennwort fest, alle bisherigen Sitzungen (auch auf anderen Geräten) werden beendet. Ist der Link abgelaufen, fordere einfach einen neuen an. Aus Sicherheitsgründen sagt die Seite nie, ob es die Adresse gibt; Anfragen sind begrenzt (höchstens 3 Mails je Stunde).',
+          'Dein Kennwort ändern kannst du jederzeit unter Profil → „Einstellungen“ → „Kennwort ändern“.',
+        ],
+      },
+      {
+        id: 'merken', titel: 'Als Lesezeichen merken, auf dem Handy öffnen', stichworte: ['lesezeichen', 'favorit', 'startbildschirm', 'home-bildschirm', 'app', 'installieren', 'handy', 'qr', 'qr-code', 'smartphone'],
+        text: [
+          'Nach dem Festlegen deines ersten Kennworts zeigt die Übersicht einmal die Karte „Vereinsverwaltung merken“: am Computer als Lesezeichen mit Strg+D (Mac: ⌘+D), auf Android-Handys (Chrome, Edge) mit „Zum Startbildschirm hinzufügen“ wie eine App, auf iPhone/iPad in Safari über das Teilen-Symbol → „Zum Home-Bildschirm“. Mit „Erledigt“ verschwindet die Karte.',
+          'In der Hilfe oben steht „Auf dem Handy öffnen“: ein QR-Code mit dem Link zur Anmeldung, deiner E-Mail-Adresse und der Hilfe als Ziel. Mit der Handy-Kamera scannen, Kennwort eingeben – fertig. Den Benutzernamen kannst du im Anmeldeformular ändern.',
+        ],
+      },
     ],
   },
   {
@@ -120,7 +136,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'mitglieder-benutzer', titel: 'Mitglied als Benutzer freischalten', stichworte: ['benutzer', 'konto', 'anmeldung', 'kennwort', 'rolle', 'berechtigung'],
         text: [
-          'Wer Benutzer verwalten darf, sieht in den Stammdaten die Karte „Benutzerkonto“. „ist Benutzer“ anhaken, Berechtigungsgruppen wählen (optional mit „gültig bis“) und „Benutzer anlegen & Kennwort erzeugen“ klicken. Das Startkennwort wird nur einmal angezeigt – bitte sicher weitergeben.',
+          'Wer Benutzer verwalten darf, sieht in den Stammdaten die Karte „Benutzerkonto“. „ist Benutzer“ anhaken, Berechtigungsgruppen wählen (optional mit „gültig bis“) und „Benutzer anlegen & Kennwort erzeugen“ klicken. Das Startkennwort wird nur einmal angezeigt und gilt nur für die erste Anmeldung; mit „Per Mail senden“ oder „In Zwischenablage kopieren“ gibst du die Zugangsdaten weiter (siehe Benutzer → „Zugangsdaten weitergeben“).',
           'Bei bestehenden Konten lassen sich Gruppen ändern, das Konto sperren oder ein neues Kennwort erzeugen. Geänderte Rechte gelten sofort; das Menü des Benutzers passt sich beim nächsten Neuladen der Seite an (spätestens nach einer Stunde).',
         ],
       },
@@ -507,8 +523,17 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Ein Benutzer ist ein Anmeldekonto (E-Mail + Kennwort), das einem Mitglied zugeordnet wird. Berechtigungsgruppen (z. B. Admin, Vorstand, Kassenwart, Hafenwart, Geschäftsstelle, Mitglied) bestimmen, was der Benutzer sehen und tun darf; die Rechte ergeben sich aus allen zugewiesenen Gruppen. Eine Gruppe kann befristet werden (z. B. Amtszeit).',
           'Welche Rechte eine Gruppe enthält, legst du unter Verwaltung → Berechtigungsgruppen fest.',
-          '„Neuer Benutzer“ erzeugt ein Startkennwort, das nur einmal angezeigt wird. „gesperrt“ beendet sofort alle Sitzungen und verhindert die Anmeldung; „Neues Kennwort“ ersetzt das bisherige. Dein eigenes Konto kannst du nicht sperren.',
+          '„Neuer Benutzer“ erzeugt ein Startkennwort, das nur einmal angezeigt wird. „gesperrt“ beendet sofort alle Sitzungen und verhindert die Anmeldung; „Neues Kennwort“ ersetzt das bisherige und beendet alle Sitzungen des Benutzers. Dein eigenes Konto kannst du nicht sperren.',
           'Dasselbe geht auch direkt am Mitglied in den Stammdaten (Karte „Benutzerkonto“).',
+        ],
+      },
+      {
+        id: 'benutzer-zugang', titel: 'Zugangsdaten weitergeben und erste Anmeldung', stichworte: ['zugangsdaten', 'mail', 'whatsapp', 'zwischenablage', 'kopieren', 'startkennwort', 'erste anmeldung', 'kennwort zurücksetzen', 'passwort'],
+        text: [
+          'Nach „Anlegen“ und nach „Neues Kennwort“ erscheint das Kennwort mit zwei Knöpfen: „Per Mail senden“ stellt eine Mail an die Anmelde-Adresse in den Postausgang; „In Zwischenablage kopieren“ kopiert denselben Text, z. B. zum Einfügen in WhatsApp. Er enthält die Adresse zum Merken als Lesezeichen, den Link zur ersten Anmeldung (E-Mail schon ausgefüllt), den Benutzer (E-Mail) und das Kennwort. Bei „Neues Kennwort“ heißt es „Dein Kennwort wurde zurückgesetzt“.',
+          'Das Kennwort gilt nur für die nächste Anmeldung: Danach muss der Benutzer sofort ein eigenes festlegen, vorher kann er nichts anderes tun. Per Mail verschicken geht nur, solange das so ist – hat er schon ein eigenes Kennwort, erzeugst du bei Bedarf ein neues.',
+          'Ist unter Verwaltung → Mail-Versand noch kein Mailserver eingetragen, weist die Seite darauf hin; die Mail bleibt dann im Postausgang liegen. Im Postausgang ist das Kennwort für andere Admins unkenntlich, nach dem Versand wird es auch in der gespeicherten Kopie entfernt.',
+          'Vergessene Kennwörter setzen Benutzer selbst über „Kennwort vergessen?“ auf der Anmeldeseite zurück – dafür braucht es keinen Admin.',
         ],
       },
     ],
@@ -675,7 +700,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'profil-historie', titel: 'Meine Änderungshistorie', stichworte: ['historie', 'änderungen', 'anmeldungen', 'protokoll', 'fehlversuch', 'datenschutz'],
         text: [
           '„Meine Änderungshistorie“ zeigt, wann deine Mitglieds- und Kontodaten geändert wurden (Feld, alt und neu) und wann du dich angemeldet hast – auch fehlgeschlagene Anmeldeversuche mit IP-Adresse. Wer geändert hat, erscheint nur mit seiner Funktion (z. B. „Geschäftsstelle“), deine eigenen Änderungen als „Sie“.',
-          'Siehst du Anmeldeversuche, die nicht von dir stammen, lass dein Kennwort neu vergeben und informiere den Vorstand.',
+          'Siehst du Anmeldeversuche, die nicht von dir stammen, ändere dein Kennwort (Einstellungen → „Kennwort ändern“) und informiere den Vorstand.',
         ],
       },
     ],

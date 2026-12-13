@@ -217,7 +217,7 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
     }
 
-    private static bool VerifyPassword(string password, string hash)
+    public static bool VerifyPassword(string password, string hash)
     {
         try
         {
@@ -229,7 +229,7 @@ public sealed class AuthService(VereinDbContext db, TimeProvider clock)
         }
     }
 
-    private static string RandomToken() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+    public static string RandomToken() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
-    private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    public static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

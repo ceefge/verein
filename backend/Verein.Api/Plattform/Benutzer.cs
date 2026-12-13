@@ -2,7 +2,9 @@ using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
+using Verein.Api.Protokollierung;
 using Verein.Core.Plattform;
 using Verein.Data;
 
@@ -10,7 +12,9 @@ namespace Verein.Api.Plattform;
 
 /// <summary>
 /// Benutzerverwaltung: Anmeldekonten anlegen, einem Mitglied zuordnen, Berechtigungsgruppen (Rollen, optional befristet)
-/// zuweisen, sperren und Kennwort neu vergeben. Das Startkennwort wird einmalig angezeigt, nie gespeichert.
+/// zuweisen, sperren und Kennwort neu vergeben. Das Startkennwort wird einmalig angezeigt, nie im Klartext gespeichert; es gilt
+/// nur für die erste Anmeldung (<see cref="Konto.MussKennwortAendern"/>). Weitergeben per Zwischenablage (Oberfläche) oder per
+/// Mail (<c>zugang-senden</c>: die Oberfläche schickt das eben erzeugte Kennwort zurück, es wird gegen den Hash geprüft).
 /// </summary>
 public static class Benutzer
 {
@@ -23,7 +27,14 @@ public static class Benutzer
 
     public sealed record BenutzerRequest(string? Email, string? Name, Guid? MitgliedId, IReadOnlyList<RolleZuordnung>? Rollen, bool Gesperrt = false);
 
-    public sealed record KennwortDto(Guid Id, string Kennwort);
+    public sealed record KennwortDto(Guid Id, string Kennwort, string Vereinsname);
+
+    /// <param name="Zurueckgesetzt">Kennwort vom Admin neu vergeben (statt neuem Konto) – nur für den Wortlaut der Mail.</param>
+    public sealed record ZugangRequest(string? Kennwort, bool Zurueckgesetzt);
+
+    public sealed record MailversandDto(bool Eingerichtet);
+
+    public const string AnlassZugang = "zugangsdaten";
 
     public static void Map(RouteGroupBuilder g)
     {
@@ -31,6 +42,8 @@ public static class Benutzer
         g.MapPost("/", AnlegenAsync);
         g.MapPut("/{id:guid}", AendernAsync);
         g.MapPost("/{id:guid}/kennwort", KennwortAsync);
+        g.MapPost("/{id:guid}/zugang-senden", ZugangSendenAsync);
+        g.MapGet("/mailversand", MailversandAsync);
     }
 
     private static async Task<IResult> ListeAsync(VereinDbContext db, TimeProvider clock, CancellationToken ct)
@@ -101,7 +114,7 @@ public static class Benutzer
         }
     }
 
-    private static async Task<IResult> AnlegenAsync(BenutzerRequest req, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> AnlegenAsync(BenutzerRequest req, VereinDbContext db, IOptions<AppOptions> options, CancellationToken ct)
     {
         var (ok, fehler) = await PruefenAsync(req, null, db, ct);
         if (ok is null)
@@ -110,14 +123,14 @@ public static class Benutzer
         }
 
         var kennwort = NeuesKennwort();
-        var k = new Konto { Email = ok.Email, Name = ok.Name, PasswordHash = AuthService.HashPassword(kennwort) };
+        var k = new Konto { Email = ok.Email, Name = ok.Name, PasswordHash = AuthService.HashPassword(kennwort), MussKennwortAendern = true };
         k.Rollen.AddRange(ok.Rollen.Select(r => new KontoRolle { KontoId = k.Id, RolleId = r.RolleId, GueltigBis = r.GueltigBis }));
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Konten.Add(k);
         await db.SaveChangesAsync(ct);
         await MitgliedZuordnenAsync(db, k.Id, ok.MitgliedId, ct);
         await tx.CommitAsync(ct);
-        return Results.Ok(new KennwortDto(k.Id, kennwort));
+        return Results.Ok(new KennwortDto(k.Id, kennwort, options.Value.Verein.Name));
     }
 
     private static async Task<IResult> AendernAsync(Guid id, BenutzerRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
@@ -177,7 +190,7 @@ public static class Benutzer
         return Results.NoContent();
     }
 
-    private static async Task<IResult> KennwortAsync(Guid id, VereinDbContext db, CancellationToken ct)
+    private static async Task<IResult> KennwortAsync(Guid id, VereinDbContext db, IOptions<AppOptions> options, CancellationToken ct)
     {
         var k = await db.Konten.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (k is null)
@@ -187,14 +200,102 @@ public static class Benutzer
 
         var kennwort = NeuesKennwort();
         k.PasswordHash = AuthService.HashPassword(kennwort);
+        k.MussKennwortAendern = true;
         await db.SaveChangesAsync(ct);
         await SitzungenBeendenAsync(db, id, ct);
-        return Results.Ok(new KennwortDto(id, kennwort));
+        return Results.Ok(new KennwortDto(id, kennwort, options.Value.Verein.Name));
     }
 
-    private static Task<int> SitzungenBeendenAsync(VereinDbContext db, Guid kontoId, CancellationToken ct) =>
-        db.AuthTokens.Where(t => t.KontoId == kontoId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTimeOffset.UtcNow), ct);
+    /// <summary>
+    /// Zugangsdaten per Mail (Postausgang). Nur solange das Startkennwort noch gilt (sonst 409) und nur mit genau diesem
+    /// Kennwort – im Klartext liegt es nirgends, die Oberfläche hat es gerade eben bekommen.
+    /// </summary>
+    private static async Task<IResult> ZugangSendenAsync(Guid id, ZugangRequest req, VereinDbContext db, IOptions<AppOptions> options,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var k = await db.Konten.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Email != Konto.SystemEmail, ct);
+        if (k is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!k.MussKennwortAendern)
+        {
+            return Results.Problem("Der Benutzer hat inzwischen ein eigenes Kennwort festgelegt – die Zugangsdaten gelten nicht mehr. "
+                + "Bei Bedarf „Neues Kennwort“ erzeugen.", statusCode: StatusCodes.Status409Conflict);
+        }
+
+        if (!AuthService.VerifyPassword(req.Kennwort ?? string.Empty, k.PasswordHash))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["kennwort"] = ["Das Kennwort passt nicht (mehr) zu diesem Benutzer."],
+            });
+        }
+
+        var o = options.Value;
+        var jetzt = clock.GetUtcNow();
+        Postausgang.Einreihen(db, k.Email, k.Name, (req.Zurueckgesetzt ? "Dein Kennwort wurde zurückgesetzt – " : "Dein Zugang – ") + o.Verein.Name,
+            ZugangsText(k.Name, o.Verein.Name, o.BasisUrl, k.Email, req.Kennwort!, req.Zurueckgesetzt), AnlassZugang, jetzt, k.Id);
+        Protokoll.Ereignis(db, ProtokollArt.Sicherheit, "Konto", k.Id, k.Email, "Zugangsdaten per Mail verschickt");
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Ob Mails wirklich verschickt werden (SMTP-Server eingetragen) – ohne landen sie nur in der Ablage.</summary>
+    private static async Task<IResult> MailversandAsync(VereinDbContext db, IOptions<AppOptions> options, GeheimnisSchutz schutz, CancellationToken ct)
+    {
+        var w = await MailEinstellungen.WirksamAsync(db, options.Value.Mail, schutz, ct);
+        return Results.Ok(new MailversandDto(!string.IsNullOrWhiteSpace(w.Optionen.Host)));
+    }
+
+    /// <summary>
+    /// Text der Zugangsdaten für Mail und Zwischenablage (WhatsApp): schlicht, ohne Formatierung. Die Oberfläche baut für die
+    /// Zwischenablage denselben Text (<c>frontend/src/zugang.ts</c>).
+    /// </summary>
+    public static string ZugangsText(string name, string verein, string basisUrl, string email, string kennwort, bool zurueckgesetzt)
+    {
+        var basis = basisUrl.TrimEnd('/');
+        var einleitung = zurueckgesetzt
+            ? $"dein Kennwort für die Vereinsverwaltung von {verein} wurde zurückgesetzt."
+            : $"für dich wurde ein Zugang zur Vereinsverwaltung von {verein} eingerichtet.";
+        var anmeldung = zurueckgesetzt ? "Anmelden" : "Erste Anmeldung";
+        return $"""
+            Hallo {name},
+
+            {einleitung}
+
+            Zum Merken als Favorit/Lesezeichen:
+            {basis}/
+
+            {anmeldung}:
+            {basis}/anmelden?email={Uri.EscapeDataString(email)}
+
+            Benutzer: {email}
+            {KennwortZeile}{kennwort}
+
+            Bei der Anmeldung legst du gleich ein eigenes, neues Kennwort fest.
+
+            Viele Grüße
+            {verein}
+            """;
+    }
+
+    /// <summary>Beginn der Kennwortzeile – daran erkennt <see cref="Postausgang.Maskieren"/> das Kennwort.</summary>
+    public const string KennwortZeile = "Kennwort (nur für die nächste Anmeldung): ";
+
+    /// <summary>Alle Sitzungen des Kontos widerrufen (Sperren, neues Kennwort, Kennwort vergessen).</summary>
+    public static async Task SitzungenBeendenAsync(VereinDbContext db, Guid kontoId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var jetzt = DateTimeOffset.UtcNow;
+        foreach (var t in await db.AuthTokens.Where(t => t.KontoId == kontoId && t.RevokedAt == null).ToListAsync(ct))
+        {
+            t.RevokedAt = jetzt;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
 
     /// <summary>Gut lesbares Startkennwort (ohne verwechselbare Zeichen), 14 Zeichen in Gruppen.</summary>
     private static string NeuesKennwort()

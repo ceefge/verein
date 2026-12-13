@@ -2581,6 +2581,48 @@ namespace Verein.Data.Migrations
                     b.ToTable("bilder", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.KennwortReset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ErstelltAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt_am");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("VerbrauchtAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verbraucht_am");
+
+                    b.HasKey("Id")
+                        .HasName("pk_kennwort_resets");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_kennwort_resets_token_hash");
+
+                    b.HasIndex("KontoId", "ErstelltAm")
+                        .HasDatabaseName("ix_kennwort_resets_konto_id_erstellt_am");
+
+                    b.ToTable("kennwort_resets", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.KiEinstellung", b =>
                 {
                     b.Property<int>("Id")
@@ -2748,6 +2790,10 @@ namespace Verein.Data.Migrations
                     b.Property<bool>("LogbuchPrivat")
                         .HasColumnType("boolean")
                         .HasColumnName("logbuch_privat");
+
+                    b.Property<bool>("MussKennwortAendern")
+                        .HasColumnType("boolean")
+                        .HasColumnName("muss_kennwort_aendern");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -4049,6 +4095,16 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_auth_tokens_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Plattform.KennwortReset", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_kennwort_resets_konten_konto_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Plattform.KiNutzung", b =>

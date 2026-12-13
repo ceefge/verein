@@ -23,6 +23,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Rolle> Rollen => Set<Rolle>();
     public DbSet<KontoRolle> KontoRollen => Set<KontoRolle>();
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
+    public DbSet<KennwortReset> KennwortResets => Set<KennwortReset>();
     public DbSet<ModulEinstellung> ModulEinstellungen => Set<ModulEinstellung>();
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
@@ -268,6 +269,14 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("auth_tokens", "platform");
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.KontoId);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<KennwortReset>(e =>
+        {
+            e.ToTable("kennwort_resets", "platform");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.KontoId, x.ErstelltAm });
+            e.Property(x => x.TokenHash).HasMaxLength(64);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ModulEinstellung>(e =>
