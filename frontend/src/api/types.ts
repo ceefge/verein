@@ -1699,6 +1699,46 @@ export interface TidenPunkt {
   messungCm: number | null;
 }
 
+/** Drei Stunden eines Tages aus der DWD-Vorhersage (Zeit = Beginn). */
+export interface WetterAbschnitt {
+  zeit: string;
+  symbol: string;
+  temp: number | null;
+  regenMm: number | null;
+  windBft: number | null;
+  windKn: number | null;
+  boeKn: number | null;
+  richtung: string | null;
+  richtungGrad: number | null;
+}
+
+/** Wetter eines Tages (DWD MOSMIX): Symbol, °C, mm/%, Wind tagsüber und stärkste Böe; Richtung = woher. */
+export interface WetterTag {
+  datum: string;
+  symbol: string;
+  beschreibung: string;
+  tempMax: number | null;
+  tempMin: number | null;
+  regenMm: number | null;
+  regenRisiko: number | null;
+  windBft: number | null;
+  windKn: number | null;
+  boeBft: number | null;
+  boeKn: number | null;
+  richtung: string | null;
+  richtungGrad: number | null;
+  abschnitte: WetterAbschnitt[];
+}
+
+export interface TidenWetter {
+  hafen: string;
+  station: string;
+  stationName: string | null;
+  ausgabe: string | null;
+  verfuegbar: boolean;
+  tage: WetterTag[];
+}
+
 export interface TidenTag {
   id: string;
   name: string;

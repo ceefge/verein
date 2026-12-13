@@ -48,11 +48,22 @@ public sealed class TidenModul : IVereinModul
             c.Timeout = TimeSpan.FromSeconds(60);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
         });
+        services.AddTransient<DwdHttp.TlsWiederholung>();
         services.AddHttpClient<DwdWarnungen>(c =>
-        {
-            c.Timeout = TimeSpan.FromSeconds(40);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
-        });
+            {
+                c.Timeout = TimeSpan.FromSeconds(40);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
+            })
+            .ConfigurePrimaryHttpMessageHandler(DwdHttp.Handler)
+            .AddHttpMessageHandler<DwdHttp.TlsWiederholung>();
+        services.AddHttpClient<DwdWetter>(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(40);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Tidenkalender/1.0");
+            })
+            .ConfigurePrimaryHttpMessageHandler(DwdHttp.Handler)
+            .AddHttpMessageHandler<DwdHttp.TlsWiederholung>();
+        services.AddOptions<WetterOptionen>().BindConfiguration(WetterOptionen.Section);
         services.AddHostedService<TidenDienst>();
         services.AddHostedService<DwdWarnungenDienst>();
     }
@@ -101,6 +112,7 @@ public sealed class TidenModul : IVereinModul
         group.MapGet("/{id}/kalender.pdf", PdfAsync);
         group.MapGet("/{id}/jahr.pdf", JahrPdfAsync);
         group.MapGet("/{id}/tag", TagAsync);
+        group.MapGet("/{id}/wetter", WetterAsync);
         group.MapPost("/aktualisieren", async (VereinDbContext db, TidenQuellen q, TimeProvider clock, CancellationToken ct) =>
             Results.Ok(new { aktualisiert = await TidenDienst.AlleAktualisierenAsync(db, q, clock.GetUtcNow(), true, ct) }))
             .RequireRecht(Rechte.SystemModule);
@@ -285,6 +297,30 @@ public sealed class TidenModul : IVereinModul
         return new TagDto(p.Id, p.Name, p.Revier, k.Bezug, datum, k.MthwCm, k.MtnwCm, sonne?.Item1, sonne?.Item2, punkte,
             ereignisse.Where(e => e.Zeit >= start && e.Zeit < ende).ToList(), k.Mond.Where(m => m.Zeit >= start && m.Zeit < ende).ToList(),
             p.BshText, p.BshStand, p.ModellQuelle, p.ModellStand, k.AmtlichBis, k.AbgleichAn, k.MondTage);
+    }
+
+    /// <summary>
+    /// Wettervorhersage (DWD MOSMIX) der nächsten Tage für den Hafen: Station nach Lage des Pegels. Antwortet auch ohne DWD
+    /// (<see cref="WetterDto.Verfuegbar"/> = false); abgeschaltet (<see cref="WetterOptionen.Aus"/>) ohne Inhalt.
+    /// </summary>
+    private static async Task<IResult> WetterAsync(string id, VereinDbContext db, Vereinszeit zeit, DwdWetter dwd, IOptions<WetterOptionen> o,
+        CancellationToken ct)
+    {
+        var p = await db.TidePegel.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Aktiv, ct);
+        if (p is null)
+        {
+            return Results.NotFound();
+        }
+
+        return o.Value.Aus ? Results.NoContent() : Results.Ok(await WetterFuerAsync(p, dwd, zeit, o.Value, ct));
+    }
+
+    internal static async Task<WetterDto> WetterFuerAsync(TidePegel p, DwdWetter dwd, Vereinszeit zeit, WetterOptionen o, CancellationToken ct)
+    {
+        var station = Wetterstationen.Fuer(p.Id, p.Breite, p.Laenge, o);
+        var v = await dwd.FuerAsync(station, ct);
+        var name = Wetterstationen.Name(station) ?? (v?.Name is { } n ? DwdWarnungen.Ereignis(n) : null);
+        return new WetterDto(p.Id, station, name, v?.Ausgabe, v is not null, v is null ? [] : DwdWetter.Tage(v, zeit.Zone, zeit.Heute));
     }
 
     /// <summary>Woran die eigene Berechnung abgeglichen ist: „BSH“ oder der BSH-Nachbarpegel eines Pegels, den das BSH nicht führt.</summary>

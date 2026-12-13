@@ -224,6 +224,18 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | Anfangsbestand nachträglich (Hinweis + Knopf, Datum ≤ erste Buchung, steht am Tag zuerst) | P2 | umgesetzt |
 | PDF-Ausdruck eines Jahres/Monats (A4 quer, Vortrag, Saldo, Summen, Storno- und Beleg-Markierung, „Seite x von y“) | P3 | umgesetzt |
 
+### L3. Tidenkalender (Modul `tiden`)
+
+| Feature | Prio | Stand |
+|---|---|---|
+| HW/NW je Hafen und Revier: BSH-Vorhersage (mit Windeinfluss), danach eigenes harmonisches Modell bzw. Mondnäherung; Tagesverlauf als Kurve; PDF Monat/Jahr | P2 | umgesetzt |
+| Startseite: nächste Tiden des gewählten Hafens mit DWD-Wetterwarnungen (Gemeinde und Küstengebiet) | P2 | umgesetzt |
+| **Wettervorhersage je Tag** in der Tidentabelle: DWD MOSMIX_L der nächstgelegenen Station (Open Data, KMZ), Symbol aus dem markantesten Wetter 6–21 Uhr bzw. der Bewölkung, Höchst-/Tiefsttemperatur, Niederschlag mm mit Wahrscheinlichkeit, Wind tagsüber in Bft/kn mit Richtungspfeil, stärkste Böe; Klick zeigt die Werte alle drei Stunden, auch im Tagesverlauf; mobil kompakt in der Tageszelle | P3 | umgesetzt |
+| Station je Hafen nach Lage des Pegels (Helgoland, List, St. Peter-Ording, Norderney, Bremerhaven, Cuxhaven, Hamburg, Emden, Bremen), überschreibbar per `TidenWetter:Stationen:<hafen>`; Vorgabe ohne Lage `TidenWetter:Standard` (10224 Bremen); abschaltbar mit `TidenWetter:Aus` | P3 | umgesetzt |
+| Zwischenspeicher je Station 1 h, nach Fehler letztes Ergebnis bis 24 h; ohne DWD zeigt der Kalender die Tiden mit Hinweis „Wettervorhersage derzeit nicht verfügbar“ | P3 | umgesetzt |
+| KI-Assistent: Werkzeug `wetter` (Vorhersage je Tag für einen Hafen) | P3 | umgesetzt |
+| DWD-Abrufe ohne TLS-Sitzungswiederaufnahme (Fehler „invalid session id“ unter OpenSSL 3), Verbindungen max. 2 min, ein Wiederholversuch bei TLS-Fehler | P2 | umgesetzt |
+
 ### M. Kopplung mit OnlineTraining (aktivierbar)
 
 | Feature | Prio |

@@ -339,6 +339,15 @@ export const hilfe: HilfeAbschnitt[] = [
           'Fährst du mit der Maus über die Grafik (oder tippst darauf), siehst du die Werte zu jeder Uhrzeit im 10-Minuten-Raster; mit der Tastatur geht das über die Pfeiltasten.',
         ],
       },
+      {
+        id: 'tiden-wetter', titel: 'Wettervorhersage zu den Tiden', stichworte: ['wetter', 'vorhersage', 'dwd', 'mosmix', 'wind', 'böen', 'beaufort', 'bft', 'knoten', 'temperatur', 'regen', 'niederschlag', 'symbol'],
+        text: [
+          'Für heute und die nächsten rund neun Tage steht in der Tabelle neben dem Tag das Wetter: ein Symbol (sonnig, heiter, wolkig, bedeckt, Nebel, Sprühregen, Regen, Schauer, Gewitter, Schnee, Schneeregen), die höchste und tiefste Temperatur des Tages, die Niederschlagsmenge in mm (mit der Wahrscheinlichkeit für Niederschlag tagsüber) und der Wind. Auf dem Handy steht das Wetter kompakt unter dem Datum.',
+          'Beim Wind steht die mittlere Stärke tagsüber (6–21 Uhr) in Beaufort, dahinter in Knoten und die stärkste Böe des Tages in Knoten. Der Pfeil zeigt, wohin der Wind weht; die Buchstaben (z. B. SW) sagen, woher er kommt. Fährst du mit der Maus über das Wetter, siehst du alles ausgeschrieben.',
+          'Ein Klick auf das Wetter eines Tages klappt die Werte alle drei Stunden auf (Symbol, Temperatur, Niederschlag, Wind und Böen); im Tagesverlauf stehen sie unter der Grafik.',
+          'Die Daten stammen aus der Stationsvorhersage MOSMIX des Deutschen Wetterdienstes (Quelle: Deutscher Wetterdienst) für die Wetterstation, die dem Hafen am nächsten liegt – sie steht unter dem Kalender. Die Vorhersage wird viermal täglich neu gerechnet und von der Vereinsverwaltung stündlich geholt. Ist der DWD gerade nicht erreichbar, siehst du die Tiden trotzdem, mit dem Hinweis „Wettervorhersage derzeit nicht verfügbar“. Für Törns gelten zusätzlich Seewetterbericht und Warnungen des DWD.',
+        ],
+      },
     ],
   },
   {

@@ -19,7 +19,7 @@ import type {
   EntwurfKurz, MahnEinstellungen, MahnVorschlag, MahnSeite, MahnDetail, MahnungKurz, MahnStatus,
   MeineRechnung, RechnungDetail, RechnungSeite, RechnungArt, Tarif, Tarifstufe, Abrechnung,
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
-  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart,
+  Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart, TidenWetter,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
   Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung, KassenKategorie, KassenArt,
   LastschriftUebersicht, MandatArt, MandatEingabe, Zahlweg,
@@ -444,6 +444,8 @@ export const api = {
   tidenReviere: () => json<TidenRevier[]>('GET', '/api/tiden'),
   tidenKalender: (id: string, von: string, bis: string) => json<TidenKalender>('GET', `/api/tiden/${encodeURIComponent(id)}${qs({ von, bis })}`),
   tidenTag: (id: string, datum: string) => json<TidenTag>('GET', `/api/tiden/${encodeURIComponent(id)}/tag${qs({ datum })}`),
+  /** Wettervorhersage des DWD für den Hafen; undefined, wenn abgeschaltet. */
+  tidenWetter: (id: string) => json<TidenWetter | undefined>('GET', `/api/tiden/${encodeURIComponent(id)}/wetter`),
   tidenPdf: (id: string, monat: string) => blob(`/api/tiden/${encodeURIComponent(id)}/kalender.pdf${qs({ monat })}`),
   tidenJahrPdf: (id: string, jahr: number) => blob(`/api/tiden/${encodeURIComponent(id)}/jahr.pdf${qs({ jahr: String(jahr) })}`),
   tidenAktualisieren: () => json<{ aktualisiert: number }>('POST', '/api/tiden/aktualisieren'),

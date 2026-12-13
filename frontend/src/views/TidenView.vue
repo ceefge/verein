@@ -2,15 +2,18 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { TidenEreignis, TidenKalender, TidenRevier, TidenTag } from '@/api/types';
+import type { TidenEreignis, TidenKalender, TidenRevier, TidenTag, TidenWetter } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import TidenKurve from '@/components/TidenKurve.vue';
+import WetterKurz from '@/components/WetterKurz.vue';
+import WetterAbschnitte from '@/components/WetterAbschnitte.vue';
 
 /**
  * Tidenkalender: je Revier die wichtigen Häfen, je Tag Hoch- und Niedrigwasser mit Uhrzeit und Höhe über Seekartennull.
  * Die nächsten Tage stammen aus der amtlichen BSH-Vorhersage, danach rechnet die Vereinsverwaltung selbst (markiert).
- * Alternativ zeigt der Tagesverlauf den Wasserstand eines Tages als Kurve.
+ * Alternativ zeigt der Tagesverlauf den Wasserstand eines Tages als Kurve. Für die nächsten Tage steht dazu die Wettervorhersage
+ * des DWD (MOSMIX) der nächstgelegenen Station; fehlt sie, bleiben die Tiden trotzdem sichtbar.
  */
 const route = useRoute();
 const router = useRouter();
@@ -180,6 +183,40 @@ function stand(z: string | null) {
   return z ? new Date(z).toLocaleString('de-DE', { timeZone: ZONE, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
 }
 
+/** Wettervorhersage des DWD für den gewählten Hafen; unabhängig von den Tiden geladen, Fehler stören den Kalender nicht. */
+const wetter = ref<TidenWetter | null>(null);
+const wetterFehlt = ref(false);
+const wetterOffen = ref<string | null>(null);
+
+async function wetterLaden() {
+  const id = hafen.value;
+  if (!id) return;
+  try {
+    const w = await api.tidenWetter(id);
+    if (id !== hafen.value) return;
+    wetter.value = w ?? null;
+    wetterFehlt.value = !!w && !w.verfuegbar;
+  } catch {
+    if (id !== hafen.value) return;
+    wetter.value = null;
+    wetterFehlt.value = true;
+  }
+}
+
+const wetterJeTag = computed(() => new Map((wetter.value?.tage ?? []).map((w) => [w.datum, w])));
+const zeigeWetter = computed(() => tage.value.some((t) => wetterJeTag.value.has(t.schluessel)));
+const spalten = computed(() => (zeigeWetter.value ? 7 : 6));
+/** Angezeigter Monat bzw. Tag liegt in den nächsten Tagen – nur dann lohnt der Hinweis, dass das Wetter fehlt. */
+const wetterErwartet = computed(() => {
+  const von = tagVon(new Date());
+  const bis = tagVon(new Date(Date.now() + 7 * 864e5));
+  if (ansicht.value === 'verlauf') return iso(tag.value) >= von && iso(tag.value) <= bis;
+  return tage.value.some((t) => t.schluessel >= von && t.schluessel <= bis);
+});
+function wetterUmschalten(schluessel: string) {
+  wetterOffen.value = wetterOffen.value === schluessel ? null : schluessel;
+}
+
 const hatBerechnete = computed(() => info.value?.ereignisse.some((e) => !e.amtlich && !e.mond) ?? false);
 const hatMond = computed(() => info.value?.ereignisse.some((e) => e.mond) ?? false);
 
@@ -249,6 +286,13 @@ async function aktualisieren() {
     fehler.value = (e as Error).message;
   }
 }
+
+watch(hafen, () => {
+  wetter.value = null;
+  wetterFehlt.value = false;
+  wetterOffen.value = null;
+  void wetterLaden();
+});
 
 watch([hafen, monat, tag, ansicht], () => {
   adresseNachziehen();
@@ -341,6 +385,11 @@ onMounted(async () => {
           </span>
         </p>
         <p v-if="tagZusatz" class="small muted zusatz">{{ tagZusatz }}</p>
+        <div v-if="wetterJeTag.get(iso(tag))" class="wetter-tag">
+          <WetterKurz :tag="wetterJeTag.get(iso(tag))!" />
+          <WetterAbschnitte :abschnitte="wetterJeTag.get(iso(tag))!.abschnitte" />
+        </div>
+        <p v-else-if="wetterFehlt && wetterErwartet" class="small muted">Wettervorhersage derzeit nicht verfügbar.</p>
       </div>
     </template>
 
@@ -351,13 +400,24 @@ onMounted(async () => {
       <div v-else class="table-wrap card flach">
         <table class="tiden">
           <thead>
-            <tr><th>Tag</th><th colspan="4">Hoch- und Niedrigwasser</th><th>Mond</th></tr>
+            <tr><th>Tag</th><th v-if="zeigeWetter" class="wetter-spalte">Wetter</th><th colspan="4">Hoch- und Niedrigwasser</th><th>Mond</th></tr>
           </thead>
           <tbody>
-            <tr v-for="t in tage" :key="t.schluessel" :class="{ heute: t.heute, we: t.wochenende }">
+            <template v-for="t in tage" :key="t.schluessel">
+            <tr :class="{ heute: t.heute, we: t.wochenende }">
               <td class="tag-zelle">
                 <button type="button" class="link tag-link" title="Tagesverlauf anzeigen" @click="tagOeffnen(t.datum)">
                   {{ t.datum.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) }}
+                </button>
+                <button v-if="wetterJeTag.get(t.schluessel)" type="button" class="wetter-knopf wetter-mobil"
+                  :aria-expanded="wetterOffen === t.schluessel" @click="wetterUmschalten(t.schluessel)">
+                  <WetterKurz :tag="wetterJeTag.get(t.schluessel)!" kompakt />
+                </button>
+              </td>
+              <td v-if="zeigeWetter" class="wetter-spalte">
+                <button v-if="wetterJeTag.get(t.schluessel)" type="button" class="wetter-knopf" title="Wetter im Tagesverlauf (3 Stunden)"
+                  :aria-expanded="wetterOffen === t.schluessel" @click="wetterUmschalten(t.schluessel)">
+                  <WetterKurz :tag="wetterJeTag.get(t.schluessel)!" />
                 </button>
               </td>
               <td v-for="i in 4" :key="i" class="ereignis">
@@ -376,11 +436,19 @@ onMounted(async () => {
               </td>
               <td class="small muted">{{ t.mond ?? '' }}</td>
             </tr>
-            <tr v-if="!tage.length"><td colspan="6" class="muted">Für diesen Monat liegen keine Daten vor.</td></tr>
-            <tr v-else-if="!kalender.ereignisse.length"><td colspan="6" class="muted">Für diesen Hafen gibt es noch keine Daten – sie werden alle zwei Stunden abgerufen.</td></tr>
+            <tr v-if="wetterOffen === t.schluessel && wetterJeTag.get(t.schluessel)" class="wetter-detail">
+              <td :colspan="spalten">
+                <span class="small muted">{{ wetterJeTag.get(t.schluessel)!.beschreibung }} – Wetter alle drei Stunden:</span>
+                <WetterAbschnitte :abschnitte="wetterJeTag.get(t.schluessel)!.abschnitte" />
+              </td>
+            </tr>
+            </template>
+            <tr v-if="!tage.length"><td :colspan="spalten" class="muted">Für diesen Monat liegen keine Daten vor.</td></tr>
+            <tr v-else-if="!kalender.ereignisse.length"><td :colspan="spalten" class="muted">Für diesen Hafen gibt es noch keine Daten – sie werden alle zwei Stunden abgerufen.</td></tr>
           </tbody>
         </table>
       </div>
+      <p v-if="wetterFehlt && wetterErwartet" class="small muted">Wettervorhersage derzeit nicht verfügbar.</p>
     </template>
 
     <template v-if="info">
@@ -418,6 +486,12 @@ onMounted(async () => {
           <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, verändert;
           PEGELONLINE der WSV, DL-DE/Zero-2.0.<template v-if="info.bshStand"> Stand BSH {{ stand(info.bshStand) }}<template v-if="info.modellStand">,</template><template v-else>.</template></template><template
             v-if="info.modellStand"> Berechnung {{ stand(info.modellStand) }}.</template>
+        </p>
+        <p v-if="wetter?.verfuegbar && wetter.tage.length">
+          Wetter: Quelle: <a href="https://www.dwd.de" target="_blank" rel="noopener">Deutscher Wetterdienst (DWD)</a>, MOSMIX-Stationsvorhersage
+          {{ wetter.stationName ?? wetter.station }}<template v-if="wetter.ausgabe">, Stand {{ stand(wetter.ausgabe) }}</template>, verändert. Temperatur
+          höchste/tiefste des Tages, Niederschlag Tagessumme (Wahrscheinlichkeit tagsüber), Wind tagsüber 6–21 Uhr gemittelt in Beaufort, Böen über den
+          ganzen Tag in Knoten; der Pfeil zeigt, wohin der Wind weht, die Buchstaben, woher er kommt. Klick aufs Wetter zeigt die Werte alle drei Stunden.
         </p>
       </div>
     </template>
@@ -458,7 +532,15 @@ onMounted(async () => {
 .zusatz { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
 .chip { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hinweis p { margin: .3rem 0; }
+.wetter-spalte { white-space: nowrap; }
+.wetter-knopf { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.wetter-knopf:hover :deep(.temp strong) { text-decoration: underline; }
+.wetter-mobil { display: none; }
+.wetter-detail td { background: #f8fafc; padding: .4rem .6rem .6rem; }
+.wetter-tag { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--line); display: grid; gap: .4rem; }
 @media (max-width: 700px) {
+  .wetter-spalte { display: none; }
+  .wetter-mobil { display: block; margin-top: .15rem; }
   .ereignis { white-space: normal; }
   .tiden td { padding: .3rem .3rem; font-size: .85rem; }
 }

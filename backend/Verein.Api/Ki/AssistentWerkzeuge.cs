@@ -14,6 +14,7 @@ using Verein.Api.Hafen;
 using Verein.Api.Kassenbuch;
 using Verein.Api.Mitglieder;
 using Verein.Api.Modulsystem;
+using Verein.Api.Tiden;
 using Verein.Core.Plattform;
 using Verein.Data;
 
@@ -54,6 +55,8 @@ public static class AssistentWerkzeuge
         "position", "lat", "lon", "breitengrad", "laengengrad",
         // Lastschrift: Mandate, maskierte IBAN, Mandatsreferenz und Gläubiger-ID gehen nie an den Anbieter.
         "ibanMaskiert", "ibanGeschuetzt", "mandat", "mandate", "mandatsreferenz", "glaeubigerId", "lastschrift",
+        // Lastschriftläufe und Rücklastschriften: Referenzen, Gläubigerkonto und Nachweise der Online-Erteilung ebenso nicht.
+        "endToEndId", "einzug", "einzuege", "rueckgaben", "glaeubigerIban", "onlineIp", "onlineText", "verwendungszweck",
     };
 
     public static readonly IReadOnlyList<Werkzeug> Katalog =
@@ -99,6 +102,10 @@ public static class AssistentWerkzeuge
             + "Kassenbestand für ein Jahr (Standard: laufendes) oder einen Monat. Je Buchung die angehängten Beleg-Dateien (Name, Größe, "
             + "wer/wann – ohne Inhalt; Anzahl = Länge der Liste „belege“), Kategorie als Name, „festgeschriebenBis“ (abgeschlossener Zeitraum).", "{\"jahr\": 2026, \"monat\": 12}", Rechte.KassenbuchLesen, "kassenbuch",
             async (k, a) => await KassenbuchModul.ListeAsync(Zahl(a, "jahr"), Zahl(a, "monat"), k.Db, k.Zeit, k.Ct)),
+        new("wetter", "Wettervorhersage des Deutschen Wetterdienstes (MOSMIX) für die nächsten Tage an einem Hafen des Tidenkalenders: je Tag "
+            + "Wetter, Höchst-/Tiefsttemperatur °C, Niederschlag mm und Wahrscheinlichkeit %, mittlerer Wind tagsüber und stärkste Böe in "
+            + "Beaufort und Knoten mit Richtung (woher). Ohne Hafen der Hafen der eigenen Startseite.", "{\"hafen\": \"Hafen-ID oder Name, z. B. Cuxhaven\"}",
+            null, "tiden", WetterAsync),
     ];
 
     private static readonly object OhneId = new { fehler = "Bitte eine gültige ID angeben." };
@@ -205,6 +212,48 @@ public static class AssistentWerkzeuge
         var forderungen = await BeitraegeModul.FuerMitgliedAsync(k.Db, mitgliedId, k.Ct);
         var rechnungen = await Rechnungen.MitgliedAsync(mitgliedId, k.User, k.Db, k.Ct) is IValueHttpResult { Value: var r } ? r : null;
         return new { forderungen = forderungen.Take(30), rechnungen };
+    }
+
+    /// <summary>Wetter am genannten Hafen (ID oder Teil des Namens), sonst am Startseiten-Hafen des Benutzers.</summary>
+    private static async Task<object?> WetterAsync(Kontext k, JsonElement a)
+    {
+        var o = k.Dienste.GetRequiredService<Microsoft.Extensions.Options.IOptions<WetterOptionen>>().Value;
+        if (o.Aus)
+        {
+            return new { fehler = "Die Wettervorhersage ist abgeschaltet." };
+        }
+
+        var pegel = await k.Db.TidePegel.AsNoTracking().Where(p => p.Aktiv).OrderBy(p => p.Reihenfolge).ToListAsync(k.Ct);
+        var wunsch = Text(a, "hafen")?.Trim();
+        var p = string.IsNullOrEmpty(wunsch) ? null
+            : pegel.FirstOrDefault(x => x.Id == wunsch)
+              ?? pegel.FirstOrDefault(x => x.Name.Contains(wunsch, StringComparison.OrdinalIgnoreCase));
+        if (p is null && !string.IsNullOrEmpty(wunsch))
+        {
+            return new { fehler = $"Hafen „{wunsch}“ nicht gefunden.", haefen = pegel.Select(x => x.Name) };
+        }
+
+        if (p is null)
+        {
+            var eigener = await k.Db.Konten.AsNoTracking().Where(x => x.Id == k.User.KontoId()).Select(x => x.TidenHafen).FirstOrDefaultAsync(k.Ct);
+            p = pegel.FirstOrDefault(x => x.Id == eigener) ?? pegel.FirstOrDefault(x => x.Id == Konto.StandardTidenHafen) ?? pegel.FirstOrDefault();
+        }
+
+        if (p is null)
+        {
+            return new { fehler = "Kein Hafen im Tidenkalender aktiv." };
+        }
+
+        var w = await TidenModul.WetterFuerAsync(p, k.Dienste.GetRequiredService<DwdWetter>(), k.Zeit, o, k.Ct);
+        return new
+        {
+            hafen = p.Name, station = w.StationName ?? w.Station, ausgegeben = w.Ausgabe, w.Verfuegbar, quelle = "Deutscher Wetterdienst (MOSMIX)",
+            tage = w.Tage.Select(t => new
+            {
+                t.Datum, wetter = t.Beschreibung, t.TempMax, t.TempMin, t.RegenMm, regenWahrscheinlichkeit = t.RegenRisiko,
+                t.WindBft, t.WindKn, t.BoeBft, t.BoeKn, t.Richtung,
+            }),
+        };
     }
 
     private static async Task<object?> TermineAsync(Kontext k, JsonElement a)
