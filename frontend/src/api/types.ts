@@ -386,7 +386,7 @@ export interface AusgabeEingabe {
 
 // ---------- Beiträge ----------
 
-export type Herkunft = 'Beitrag' | 'Liegeplatz' | 'Winterlager' | 'Arbeitsdienst' | 'Sonstiges' | 'Mahngebuehr';
+export type Herkunft = 'Beitrag' | 'Liegeplatz' | 'Winterlager' | 'Arbeitsdienst' | 'Sonstiges' | 'Mahngebuehr' | 'Ruecklastschrift';
 
 /** Rechnung und Mahnstand einer Forderung. */
 export interface Beleg {
@@ -407,7 +407,7 @@ export type Zahlungsquelle = 'Ueberweisung' | 'Lastschrift' | 'Bar';
 // ---------- SEPA-Lastschrift ----------
 export type Zahlweg = 'Ueberweisung' | 'Lastschrift';
 export type MandatArt = 'Wiederkehrend' | 'Einmalig';
-export type MandatStatus = 'Aktiv' | 'Widerrufen';
+export type MandatStatus = 'Aktiv' | 'Widerrufen' | 'ZuPruefen' | 'Abgelehnt';
 
 /** SEPA-Lastschriftmandat; die IBAN nur maskiert (volle IBAN gesondert, protokolliert). */
 export interface Lastschriftmandat {
@@ -434,6 +434,20 @@ export interface Lastschriftmandat {
   scanDateiname: string | null;
   erstellt: string;
   version: number;
+  /** Papier (vom Kassenwart erfasst) oder vom Mitglied online erteilt. */
+  quelle: 'Papier' | 'Online';
+  onlineErteiltAm: string | null;
+  ablehnungsgrund: string | null;
+  /** Erster gebuchter Einzug – danach Folgelastschriften (RCUR). */
+  ersterEinzug: string | null;
+}
+
+export interface LastschriftRueckgabe {
+  datum: string;
+  grund: string;
+  grundText: string;
+  endToEndId: string;
+  betrag: number;
 }
 
 export interface LastschriftUebersicht {
@@ -445,6 +459,14 @@ export interface LastschriftUebersicht {
   referenzVorschlag: string | null;
   kontoinhaber: string;
   mandate: Lastschriftmandat[];
+  /** Die Test-Gläubiger-ID der Bundesbank ist eingetragen (nicht für echte Einzüge). */
+  testGlaeubigerId: boolean;
+  /** Rücklastschriften der letzten 12 Monate. */
+  rueckgaben: LastschriftRueckgabe[] | null;
+  rueckgabeWarnung: boolean;
+  /** Das eigene Mitglied: darf die Bankverbindung selbst ändern bzw. die Lastschrift widerrufen. */
+  darfSelbst: boolean;
+  glaeubiger: string;
 }
 
 export interface MandatEingabe {
@@ -1207,6 +1229,8 @@ export interface RechnungDetail {
   zahlweg: Zahlweg;
   /** Lastschrift gewählt, aber kein nutzbares Mandat: Grund (Versand dann als Überweisung). */
   lastschriftHinweis: string | null;
+  /** Lastschrift dieser Rechnung im Lastschriftlauf (falls vorhanden). */
+  einzug: import('./sepa').EinzugPostenKurz | null;
   summe: number;
   bezahlt: number;
   offen: number;

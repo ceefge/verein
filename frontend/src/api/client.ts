@@ -106,7 +106,7 @@ async function raw(method: string, path: string, body?: unknown, retry = true): 
   return res;
 }
 
-async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await raw(method, path, body);
   if (!res.ok) {
     let message = res.status === 403 ? 'Dafür fehlt die Berechtigung.' : `Fehler ${res.status}`;
@@ -123,7 +123,7 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 /** Datei (z. B. PDF) mit Anmeldung laden – für Vorschau per Object-URL oder Download. */
-async function blob(path: string, body?: unknown): Promise<Blob> {
+export async function blob(path: string, body?: unknown): Promise<Blob> {
   const res = await raw(body === undefined ? 'GET' : 'POST', path, body);
   if (!res.ok) throw new ApiError(res.status, res.status === 404 ? 'Nicht gefunden.' : `Fehler ${res.status}`);
   return res.blob();

@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
 import type { RechnungArt, RechnungDetail, RechnungSeite, RechnungStatus, RechnungZeile, Zahlweg } from '@/api/types';
 import BeitraegeTabs from '@/components/BeitraegeTabs.vue';
+import RuecklastschriftDialog from '@/components/RuecklastschriftDialog.vue';
+import { POSTEN_STATUS_TEXT } from '@/api/sepa';
 import { fmtDatum, fmtEuro, fmtTag, heuteIso, HERKUNFT_TEXT, ZAHLWEG_TEXT } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
@@ -86,8 +88,20 @@ function alleUmschalten() {
   auswahl.value = alleGewaehlt.value ? new Set() : new Set(zeilen.value.filter((z) => z.status !== 'Versendet').map((z) => z.id));
 }
 
+/** Rücklastschrift an der Rechnung erfassen (gebuchte Lastschrift aus einem Lastschriftlauf). */
+const rueckgabeOffen = ref(false);
+
+async function rueckgabeFertig(r: { mandatUngueltig: boolean; warnung: boolean }) {
+  rueckgabeOffen.value = false;
+  meldung.value = 'Rücklastschrift gebucht – die Rechnung ist wieder offen und erscheint im Mahnwesen.'
+    + (r.mandatUngueltig ? ' Mandat unbrauchbar, Mitglied zahlt jetzt per Überweisung.' : '')
+    + (r.warnung ? ' Achtung: mindestens zwei Rücklastschriften in 12 Monaten.' : '');
+  if (aktuell.value) await oeffnen(aktuell.value.id);
+}
+
 async function oeffnen(id: string) {
   fehler.value = '';
+  rueckgabeOffen.value = false;
   try {
     const [d, b] = await Promise.all([api.rechnung(id), api.rechnungPdf(id)]);
     if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value);
@@ -292,6 +306,7 @@ function versandText(z: RechnungZeile) {
         <button class="btn secondary small" type="button" title="Liste für das Online-Banking (enthält die vollständigen IBANs; wird protokolliert)" @click="einzugCsv">
           Einzugsliste (CSV)
         </button>
+        <RouterLink class="btn small" to="/beitraege/lastschrift" title="SEPA-Datei (pain.008) für das Online-Banking, mit Status und Rücklastschriften">SEPA-Lastschriftlauf</RouterLink>
       </span>
     </div>
     <div v-if="fortschritt" class="alert info">{{ fortschritt }}</div>
@@ -367,6 +382,15 @@ function versandText(z: RechnungZeile) {
             · Einzug {{ fmtTag(aktuell.inhalt.faellig) }}</span>
         </div>
         <div v-if="aktuell.lastschriftHinweis" class="alert warn small">{{ aktuell.lastschriftHinweis }}</div>
+        <div v-if="aktuell.einzug" class="small" style="margin-bottom: .5rem">
+          Lastschriftlauf <RouterLink to="/beitraege/lastschrift">{{ aktuell.einzug.msgId }}</RouterLink> · Einzug {{ fmtTag(aktuell.einzug.einzugsdatum) }}
+          · {{ fmtEuro(aktuell.einzug.betrag) }} · <strong>{{ POSTEN_STATUS_TEXT[aktuell.einzug.status] }}</strong>
+          <template v-if="aktuell.einzug.rueckgabeGrund"> ({{ fmtTag(aktuell.einzug.rueckgabeAm!) }}: {{ aktuell.einzug.rueckgabeGrund }} – {{ aktuell.einzug.rueckgabeText }})</template>
+          <button v-if="darf && aktuell.einzug.status === 'Gebucht' && !rueckgabeOffen" class="btn secondary small" type="button" style="margin-left: .4rem"
+            @click="rueckgabeOffen = true">Rücklastschrift…</button>
+          <RuecklastschriftDialog v-if="rueckgabeOffen" :end-to-end-id="aktuell.einzug.endToEndId" :betrag="aktuell.einzug.betrag" :name="aktuell.inhalt.name"
+            @fertig="rueckgabeFertig" @abbrechen="rueckgabeOffen = false" />
+        </div>
         <div class="row" style="margin-bottom: .5rem">
           <template v-if="darf && aktuell.status === 'Entwurf'">
             <button class="btn small" type="button" @click="pruefen([aktuell.id], true, true)">✓ Geprüft &amp; weiter</button>

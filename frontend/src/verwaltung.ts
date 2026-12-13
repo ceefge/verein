@@ -19,6 +19,7 @@ export function useVerwaltung() {
       e.push({ pfad: '/verwaltung/beitragsgruppen', titel: 'Beitragsgruppen', text: 'Jahresbeitrag und Arbeitsstunden je Gruppe, neue Gruppen anlegen, inaktiv setzen, zugeordnete Mitglieder.' });
     }
     if (auth.hat('beitraege.lesen') && auth.modulAktiv('beitraege')) {
+      e.push({ pfad: '/verwaltung/bankverbindung', titel: 'Bankverbindung & SEPA', text: 'Vereinskonto (IBAN, BIC, Bank), Gläubiger-ID, Vorlauf der Lastschrift und Rücklastschriftgebühr – für Rechnungen, Mahnungen und die SEPA-Datei.' });
       e.push({ pfad: '/verwaltung/mahnwesen', titel: 'Mahnwesen', text: 'Karenz, Abstand zwischen den Stufen, Zahlungsfrist, Mahngebühren und Anschreiben der Zahlungserinnerung und Mahnungen.' });
     }
     if (auth.hat('kassenbuch.bearbeiten') && auth.modulAktiv('kassenbuch')) {

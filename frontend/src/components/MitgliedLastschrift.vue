@@ -1,26 +1,30 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
+import { sepaApi, type MandatText } from '@/api/sepa';
 import type { Lastschriftmandat, LastschriftUebersicht, MandatArt } from '@/api/types';
 import { belegVorbereiten } from '@/bild';
-import { fmtTag, heuteIso, ZAHLWEG_TEXT } from '@/format';
+import { fmtEuro, fmtTag, fmtZeitstempel, heuteIso, ZAHLWEG_TEXT } from '@/format';
 
 /**
  * Zahlungsweise und SEPA-Lastschriftmandat eines Mitglieds: aktives Mandat (IBAN nur maskiert, volle IBAN auf „anzeigen“ – protokolliert),
- * Verlauf, Mandat erfassen/ändern/widerrufen, Lastschrift aktivieren/deaktivieren, Scan des unterschriebenen Mandats.
- * Pflegen mit „Beiträge bearbeiten“; das Mitglied selbst sieht seine Angaben nur.
+ * Verlauf, Mandat erfassen/ändern/widerrufen, Lastschrift aktivieren/deaktivieren, Scan des unterschriebenen Mandats, Rücklastschriften.
+ * Pflegen mit „Beiträge bearbeiten“. Das Mitglied selbst (Profil) kann online ein neues Mandat erteilen (Status „zu prüfen“, der Kassenwart
+ * bestätigt oder lehnt ab) und die Lastschrift widerrufen.
  */
 const props = defineProps<{ mitgliedId: string; eigene?: boolean }>();
 const u = ref<LastschriftUebersicht | null>(null);
 const fehler = ref('');
 const meldung = ref('');
 const laeuft = ref(false);
-const modus = ref<'' | 'neu' | 'aendern' | 'widerruf'>('');
+const modus = ref<'' | 'neu' | 'aendern' | 'widerruf' | 'selbst'>('');
 const ibanVoll = ref<Record<string, string>>({});
 const verlaufOffen = ref(false);
 
 const aktiv = computed(() => u.value?.mandate.find((m) => m.status === 'Aktiv') ?? null);
-const verlauf = computed(() => u.value?.mandate.filter((m) => m.status !== 'Aktiv') ?? []);
+/** Online vom Mitglied erteilt, vom Kassenwart noch nicht bestätigt. */
+const offen = computed(() => u.value?.mandate.find((m) => m.status === 'ZuPruefen') ?? null);
+const verlauf = computed(() => u.value?.mandate.filter((m) => m.status !== 'Aktiv' && m.status !== 'ZuPruefen') ?? []);
 const darf = computed(() => !!u.value?.darfBearbeiten && !props.eigene);
 const lastschrift = computed(() => u.value?.zahlungsweise === 'Lastschrift');
 
@@ -126,7 +130,52 @@ async function scanAnsehen(m: Lastschriftmandat) {
   }
 }
 
+// ---------- Selbstpflege durch das Mitglied ----------
+const mandatText = ref<MandatText | null>(null);
+const selbst = reactive({ kontoinhaber: '', iban: '', bic: '', zustimmung: false });
+const ablehnGrund = ref('');
+const ablehnenOffen = ref(false);
+
+async function erteilenOeffnen() {
+  fehler.value = '';
+  try {
+    mandatText.value = await sepaApi.mandatText();
+    Object.assign(selbst, { kontoinhaber: mandatText.value.kontoinhaber, iban: '', bic: '', zustimmung: false });
+    modus.value = 'selbst';
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+function selbstIbanFormatieren() {
+  selbst.iban = selbst.iban.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1 ');
+}
+
+async function erteilen() {
+  await ausfuehren(() => sepaApi.mandatErteilen({ ...selbst }),
+    'Danke! Das Mandat ist eingegangen und wird vom Kassenwart geprüft. Bis dahin gilt die bisherige Bankverbindung.');
+}
+
+async function selbstWiderrufen() {
+  if (!window.confirm('Die Lastschrift wirklich widerrufen? Künftige Rechnungen zahlst du dann per Überweisung. Bereits angekündigte Einzüge können noch erfolgen.')) return;
+  await ausfuehren(() => sepaApi.lastschriftWiderrufen(), 'Lastschrift widerrufen – künftige Rechnungen bitte überweisen.');
+}
+
+async function bestaetigen(m: Lastschriftmandat) {
+  if (!window.confirm(`Online-Mandat ${m.mandatsreferenz} bestätigen?${aktiv.value ? ` Das bisherige Mandat ${aktiv.value.mandatsreferenz} wird dabei widerrufen.` : ''}`)) return;
+  await ausfuehren(() => sepaApi.mandatBestaetigen(m.id), 'Mandat bestätigt – das Mitglied wird per Mail informiert.');
+}
+
+async function ablehnen(m: Lastschriftmandat) {
+  if (!ablehnGrund.value.trim()) return;
+  await ausfuehren(() => sepaApi.mandatAblehnen(m.id, ablehnGrund.value.trim()), 'Mandat abgelehnt – das Mitglied wird per Mail informiert.');
+  ablehnenOffen.value = false;
+  ablehnGrund.value = '';
+}
+
 function zustand(m: Lastschriftmandat): { text: string; klasse: string } {
+  if (m.status === 'ZuPruefen') return { text: 'wird geprüft', klasse: 'warn' };
+  if (m.status === 'Abgelehnt') return { text: 'nicht übernommen', klasse: 'bad' };
   if (m.status === 'Widerrufen') return { text: `widerrufen${m.widerrufenAm ? ` am ${fmtTag(m.widerrufenAm)}` : ''}`, klasse: '' };
   if (m.abgelaufen) return { text: 'verfallen', klasse: 'bad' };
   if (m.verbraucht) return { text: 'genutzt (einmalig)', klasse: '' };
@@ -149,7 +198,41 @@ function zustand(m: Lastschriftmandat): { text: string; klasse: string } {
         Gläubiger-ID des Vereins: <strong>{{ u.glaeubigerId || '–' }}</strong>
         <span v-if="u.glaeubigerIdFehler" class="tag bad" :title="u.glaeubigerIdFehler">ungültig</span>
       </p>
-      <div v-if="u.glaeubigerIdFehler && darf" class="alert warn small">{{ u.glaeubigerIdFehler }} Sie wird in der Konfiguration gepflegt (App:Verein:GlaeubigerId); ohne sie lässt sich Lastschrift nicht aktivieren.</div>
+      <div v-if="u.glaeubigerIdFehler && darf" class="alert warn small">{{ u.glaeubigerIdFehler }} Sie wird unter
+        <RouterLink to="/verwaltung/bankverbindung">Verwaltung → Bankverbindung &amp; SEPA</RouterLink> gepflegt; ohne sie lässt sich Lastschrift nicht aktivieren.</div>
+      <div v-else-if="u.testGlaeubigerId && darf" class="alert warn small">
+        Eingetragen ist die Test-Gläubiger-ID der Bundesbank – echte Banken lehnen Lastschriften damit ab.
+        <RouterLink to="/verwaltung/bankverbindung">Eigene Gläubiger-ID eintragen</RouterLink>
+      </div>
+      <div v-if="u.rueckgabeWarnung && !props.eigene" class="alert warn small">
+        {{ u.rueckgaben?.length }} Rücklastschriften in den letzten 12 Monaten – die Lastschrift für dieses Mitglied überdenken.
+      </div>
+      <ul v-if="u.rueckgaben?.length && !props.eigene" class="small rueckgaben">
+        <li v-for="r in u.rueckgaben" :key="r.endToEndId + r.datum">Rücklastschrift {{ fmtTag(r.datum) }} · Rechnung {{ r.endToEndId }} · {{ fmtEuro(r.betrag) }} · {{ r.grund }} – {{ r.grundText }}</li>
+      </ul>
+
+      <div v-if="offen" class="mandat offen">
+        <div class="kopf">
+          <strong>{{ props.eigene ? 'Deine neue Bankverbindung' : 'Online erteiltes Mandat' }} {{ offen.mandatsreferenz }}</strong>
+          <span class="tag warn">wird geprüft</span>
+        </div>
+        <p class="small" style="margin: .3rem 0">
+          {{ offen.kontoinhaber }} · {{ offen.ibanMaskiert }}{{ offen.bic ? ` · ${offen.bic}` : '' }}
+          · erteilt {{ offen.onlineErteiltAm ? fmtZeitstempel(offen.onlineErteiltAm) : fmtTag(offen.unterschrieben) }}
+        </p>
+        <p v-if="props.eigene" class="small muted" style="margin: 0">Der Kassenwart prüft die Angaben; bis dahin gilt die bisherige Bankverbindung. Du bekommst eine Mail.</p>
+        <div v-else-if="darf" class="row knoepfe">
+          <template v-if="ablehnenOffen">
+            <input v-model="ablehnGrund" placeholder="Grund (geht an das Mitglied)" maxlength="500" />
+            <button class="btn danger small" type="button" :disabled="laeuft || !ablehnGrund.trim()" @click="ablehnen(offen)">Ablehnen</button>
+            <button class="btn secondary small" type="button" @click="ablehnenOffen = false">Abbrechen</button>
+          </template>
+          <template v-else>
+            <button class="btn small" type="button" :disabled="laeuft" @click="bestaetigen(offen)">Bestätigen</button>
+            <button class="btn secondary small" type="button" :disabled="laeuft" @click="ablehnenOffen = true">Ablehnen…</button>
+          </template>
+        </div>
+      </div>
 
       <div v-if="aktiv" class="mandat">
         <div class="kopf">
@@ -189,7 +272,33 @@ function zustand(m: Lastschriftmandat): { text: string; klasse: string } {
         <button v-if="aktiv" type="button" class="btn secondary small" :disabled="laeuft" @click="aendernOeffnen(aktiv)">Bearbeiten</button>
         <button v-if="aktiv" type="button" class="btn danger small" :disabled="laeuft" @click="widerruf.datum = heuteIso(); widerruf.notiz = ''; modus = 'widerruf'">Widerrufen</button>
       </div>
-      <p v-else-if="props.eigene" class="small muted">Änderungen an Zahlungsweise oder Bankverbindung bitte über den Kassenwart.</p>
+      <div v-else-if="props.eigene && u.darfSelbst && !modus" class="row knoepfe">
+        <button type="button" class="btn small" :disabled="laeuft" @click="erteilenOeffnen">{{ aktiv ? 'Bankverbindung ändern' : 'Lastschrift erteilen' }}</button>
+        <button v-if="aktiv || offen" type="button" class="btn danger small" :disabled="laeuft" @click="selbstWiderrufen">Lastschrift widerrufen</button>
+      </div>
+      <p v-else-if="props.eigene && !modus" class="small muted">Änderungen an Zahlungsweise oder Bankverbindung bitte über den Kassenwart.</p>
+
+      <form v-if="modus === 'selbst' && mandatText" class="formular" @submit.prevent="erteilen">
+        <h4>SEPA-Lastschriftmandat erteilen</h4>
+        <div v-if="mandatText.hindernis" class="alert warn small">{{ mandatText.hindernis }}</div>
+        <div class="fields">
+          <div class="field"><label for="ms-kto">Kontoinhaber</label><input id="ms-kto" v-model="selbst.kontoinhaber" maxlength="70" required /></div>
+          <div class="field breit"><label for="ms-iban">IBAN</label><input id="ms-iban" v-model="selbst.iban" autocomplete="off" spellcheck="false"
+            placeholder="DE00 0000 0000 0000 0000 00" required @blur="selbstIbanFormatieren" /></div>
+          <div class="field"><label for="ms-bic">BIC (optional)</label><input id="ms-bic" v-model.trim="selbst.bic" maxlength="11" autocomplete="off" /></div>
+        </div>
+        <div class="mandattext small">
+          <p><strong>Zahlungsempfänger:</strong> {{ mandatText.glaeubiger }} · <strong>Gläubiger-ID:</strong> {{ mandatText.glaeubigerId }}
+            · <strong>Mandatsreferenz:</strong> {{ mandatText.mandatsreferenz }}</p>
+          <p style="white-space: pre-line">{{ mandatText.text }}</p>
+        </div>
+        <label class="check"><input v-model="selbst.zustimmung" type="checkbox" required /> Ich erteile dieses SEPA-Lastschriftmandat für das angegebene Konto.</label>
+        <p class="small muted">Gespeichert werden Zeitpunkt, IP-Adresse und der Mandatstext. Die IBAN wird geprüft und verschlüsselt abgelegt. Der Kassenwart bestätigt das Mandat; bis dahin gilt die bisherige Bankverbindung.</p>
+        <div class="row">
+          <button class="btn small" type="submit" :disabled="laeuft || !selbst.zustimmung || !!mandatText.hindernis">Mandat erteilen</button>
+          <button class="btn secondary small" type="button" @click="modus = ''">Abbrechen</button>
+        </div>
+      </form>
 
       <form v-if="modus === 'neu'" class="formular" @submit.prevent="anlegen">
         <h4>{{ aktiv ? 'Neues Mandat (ersetzt das bisherige)' : 'SEPA-Lastschriftmandat erfassen' }}</h4>
@@ -249,7 +358,9 @@ function zustand(m: Lastschriftmandat): { text: string; klasse: string } {
           <li v-for="m in verlauf" :key="m.id" class="small">
             <strong>{{ m.mandatsreferenz }}</strong> · {{ m.ibanMaskiert }} · unterschrieben {{ fmtTag(m.unterschrieben) }}
             · <span class="tag" :class="zustand(m).klasse">{{ zustand(m).text }}</span>
+            <template v-if="m.quelle === 'Online'"> · online erteilt</template>
             <template v-if="m.widerrufNotiz"> · {{ m.widerrufNotiz }}</template>
+            <template v-if="m.ablehnungsgrund"> · {{ m.ablehnungsgrund }}</template>
             <button v-if="m.hatScan" type="button" class="link small" @click="scanAnsehen(m)">Scan</button>
           </li>
         </ul>
@@ -271,6 +382,9 @@ function zustand(m: Lastschriftmandat): { text: string; klasse: string } {
 .formular h4 { margin: .2rem 0 .5rem; }
 .upload { position: relative; margin-left: .5rem; cursor: pointer; }
 .upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.mandat.offen { border-color: var(--warn, #d9a400); }
+.mandattext { background: var(--bg-soft, #f6f8fa); border-radius: 6px; padding: .4rem .7rem; margin: .5rem 0; max-height: 16rem; overflow: auto; }
+.rueckgaben { padding-left: 1.1rem; margin: .2rem 0 .6rem; }
 .verlauf ul { padding-left: 1.1rem; margin: .4rem 0 0; }
 .verlauf li { margin-bottom: .25rem; }
 </style>

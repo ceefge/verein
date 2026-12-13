@@ -95,6 +95,7 @@ export function heuteIso(): string {
 
 export const HERKUNFT_TEXT: Record<string, string> = {
   Beitrag: 'Beitrag', Liegeplatz: 'Liegeplatz', Winterlager: 'Winterlager', Arbeitsdienst: 'Arbeitsdienst', Sonstiges: 'Sonstiges', Mahngebuehr: 'Mahngebühr',
+  Ruecklastschrift: 'Rücklastschriftgebühr',
 };
 
 export const STATUS_KLASSE: Record<string, string> = {
