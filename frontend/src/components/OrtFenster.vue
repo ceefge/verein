@@ -12,7 +12,8 @@ import { KATEGORIEN, kategorieText, rautenFarbe, schnittText, sterneText } from 
  * Fenster zu einem markierten Ort in der Karte: neu anlegen (Lage aus Rechtsklick bzw. langem Halten, wahlweise GPS des Geräts
  * oder aus einem Foto) oder ansehen – mit Bewertung im Schnitt und den Einträgen (Text, Sterne, Fotos, Boot) wie im Chat.
  */
-const props = defineProps<{ ortId?: string | null; neu?: { breite: number; laenge: number } | null }>();
+/** neu: Lage eines neuen Ortes, wahlweise mit vorbelegtem Namen und Kategorie (z. B. aus einer Marina der Karte). */
+const props = defineProps<{ ortId?: string | null; neu?: { breite: number; laenge: number; name?: string; kategorie?: OrtKategorie } | null }>();
 const emit = defineEmits<{
   schliessen: [];
   /** Ort angelegt, geändert oder gelöscht (null): Karte lädt die Liste neu. */
@@ -206,7 +207,7 @@ async function laden() {
   schreiben.value = false;
   if (props.neu) {
     detail.value = null;
-    Object.assign(ortForm, { name: '', kategorie: 'Ankerplatz', oeffentlich: false, breite: props.neu.breite, laenge: props.neu.laenge });
+    Object.assign(ortForm, { name: props.neu.name ?? '', kategorie: props.neu.kategorie ?? 'Ankerplatz', oeffentlich: false, breite: props.neu.breite, laenge: props.neu.laenge });
     eintragLeeren();
     return;
   }
@@ -218,7 +219,11 @@ async function laden() {
     fehler.value = (e as Error).message;
   }
 }
-watch(() => [props.ortId, props.neu?.breite, props.neu?.laenge], laden);
+watch(() => [props.ortId, !!props.neu, props.neu?.name, props.neu?.kategorie], laden);
+// Neue Lage (GPS, Foto, andere Stelle) übernehmen, ohne schon Eingegebenes zu verwerfen.
+watch(() => [props.neu?.breite, props.neu?.laenge], () => {
+  if (props.neu) Object.assign(ortForm, { breite: props.neu.breite, laenge: props.neu.laenge });
+});
 watch(detail, (d) => d && bilderLaden(d));
 
 onMounted(() => {

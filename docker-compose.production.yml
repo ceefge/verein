@@ -42,6 +42,8 @@ services:
       - App__DatenVerzeichnis=/data
       # Strömungspfeile der Karte: Open-Meteo Marine (Météo-France SMOC, CC BY 4.0) – DWD/BSH bieten keine offene Strömungsvorhersage.
       - App__Karte__Stroemung__Quelle=${KARTE_STROEMUNG:-OpenMeteo}
+      # Küstenlinie in voller Genauigkeit (Kacheln bis Zoom 12, Ansicht bis 15); "vereinfacht" reicht nur bis Zoom 10.
+      - App__Karte__Detail=${KARTE_DETAIL:-voll}
     volumes:
       - dp_keys:/keys
       # Seekarte (OSM-Wasserflächen, Kacheln, Seezeichen) – lässt sich neu erzeugen, gehört nicht ins Backup.

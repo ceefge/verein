@@ -1,6 +1,6 @@
 import type {
   Aenderungshistorie,
-  ChatOrt, ChatReaktion, KartenDaten, KartenFluss, KartenGewaesser, SchleuseVereinEingabe, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
+  ChatOrt, ChatReaktion, KartenDaten, KartenFlaeche, KartenFluss, KartenGewaesser, SchleuseVereinEingabe, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -460,6 +460,7 @@ export const api = {
     json<KartenKachel>('GET', `/api/tiden/karte/kachel/${z}/${x}/${y}${qs({ v: version })}`),
   tidenSeezeichen: () => json<SeezeichenAntwort>('GET', '/api/tiden/karte/seezeichen'),
   tidenGewaesser: () => json<KartenGewaesser>('GET', '/api/tiden/karte/gewaesser'),
+  tidenFlaechen: (x: number, y: number, stand: string) => json<KartenFlaeche[]>('GET', `/api/tiden/karte/flaechen/${x}/${y}?v=${encodeURIComponent(stand)}`),
   tidenFluesse: (stand: string) => json<KartenFluss[]>('GET', `/api/tiden/karte/fluesse?v=${encodeURIComponent(stand)}`),
   schleuseSpeichern: (e: SchleuseVereinEingabe) => json<void>('PUT', '/api/tiden/karte/schleusen', e),
   schleuseZuruecksetzen: (schluessel: string) => json<void>('DELETE', `/api/tiden/karte/schleusen?schluessel=${encodeURIComponent(schluessel)}`),

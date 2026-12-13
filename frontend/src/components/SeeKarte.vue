@@ -276,6 +276,8 @@ function beimLoslassen(e: PointerEvent) {
   if (zeiger.size === 0) {
     if (!gezogen && !gehalten && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
     speichern();
+    // Der Klick nach dem Ziehen geht (Zeigererfassung) an die Karte, nicht an eine Marke; danach zählen Klicks auf Marken wieder.
+    setTimeout(() => { if (zeiger.size === 0) gezogen = false; }, 0);
   }
 }
 

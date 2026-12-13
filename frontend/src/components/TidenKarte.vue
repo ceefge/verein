@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, shall
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type {
-  ChatOrt, KartenDaten, KartenFluss, KartenGewaesser, KartenSchleuse, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
+  ChatOrt, KartenDaten, KartenFlaeche, KartenFluss, KartenGewaesser, KartenMarina, KartenSchleuse, OrtKategorie, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
@@ -77,7 +77,8 @@ const zeigeOrte = ref(localStorage.getItem(SPEICHER_ORTE) !== '0');
 const ortListe = ref<OrtKurz[]>([]);
 
 type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen }
-  | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number } | { art: 'schleuse'; schluessel: string } | null;
+  | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number; name?: string; kategorie?: OrtKategorie }
+  | { art: 'schleuse'; schluessel: string } | { art: 'marina'; m: KartenMarina } | null;
 const auswahl = ref<Auswahl>(null);
 /** Lage des gewählten bzw. neu markierten Ortes – Mitte für Distanzkreise. */
 const kreisPunkt = computed(() => {
@@ -96,7 +97,8 @@ const chatAuswahl = computed(() => {
   return orte.value.filter((o) => a.ids.includes(o.id));
 });
 const ortAuswahl = computed(() => (auswahl.value?.art === 'ort' ? auswahl.value.id : null));
-const neuAuswahl = computed(() => (auswahl.value?.art === 'neu' ? { breite: auswahl.value.breite, laenge: auswahl.value.laenge } : null));
+const neuAuswahl = computed(() => (auswahl.value?.art === 'neu'
+  ? { breite: auswahl.value.breite, laenge: auswahl.value.laenge, name: auswahl.value.name, kategorie: auswahl.value.kategorie } : null));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 async function statusAbwarten() {
@@ -191,11 +193,95 @@ async function gewaesserLaden() {
     const g = await api.tidenGewaesser();
     gewaesser.value = g;
     if (g.laedt) gwTimer = setTimeout(gewaesserLaden, 8000);
+    flaechenNachladen();
     if (g.bereit && g.stand && g.stand !== fluesseStand) {
       fluesseStand = g.stand;
       fluesse.value = (await api.tidenFluesse(g.stand)).map(linieVorbereiten);
     }
   } catch { /* ohne Flüsse und Schleusen */ }
+}
+
+/** Binnenwasserflächen je Kachel (Zoom 8), ab FLAECHEN_AB geladen; Begrenzung in Grad zum Weglassen außerhalb des Ausschnitts. */
+const FLAECHEN_AB = 10;
+interface FlaecheVor { b0: number; b1: number; l0: number; l1: number; r: number[][] }
+const flKacheln = shallowReactive(new Map<string, FlaecheVor[]>());
+const flLaufend = new Set<string>();
+function flaecheVorbereiten(f: KartenFlaeche): FlaecheVor {
+  let b0 = 90, b1 = -90, l0 = 180, l1 = -180;
+  for (const ring of f.r) for (let i = 0; i < ring.length; i += 2) {
+    b0 = Math.min(b0, ring[i]!); b1 = Math.max(b1, ring[i]!); l0 = Math.min(l0, ring[i + 1]!); l1 = Math.max(l1, ring[i + 1]!);
+  }
+  return { b0, b1, l0, l1, r: f.r };
+}
+let flTimer: ReturnType<typeof setTimeout> | undefined;
+function flaechenNachladen() {
+  clearTimeout(flTimer);
+  flTimer = setTimeout(() => {
+    const v = sicht.value;
+    const stand = gewaesser.value?.flaechenStand;
+    if (!v || !stand || v.zoom < FLAECHEN_AB) return;
+    for (const k of kachelnImAusschnitt(v.x0, v.y0, v.x1, v.y1)) {
+      const key = `${stand}/${k.x}/${k.y}`;
+      if (flKacheln.has(key) || flLaufend.has(key)) continue;
+      flLaufend.add(key);
+      api.tidenFlaechen(k.x, k.y, stand)
+        .then((l) => flKacheln.set(key, l.map(flaecheVorbereiten)))
+        .catch(() => { /* nächster Versuch beim nächsten Verschieben */ })
+        .finally(() => flLaufend.delete(key));
+    }
+  }, 150);
+}
+
+/** Sichtbare Binnenwasserflächen als ein Pfad (gerade-ungerade), jede Fläche nur einmal, auch wenn sie in mehreren Kacheln liegt. */
+function flaechenZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  const stand = gewaesser.value?.flaechenStand;
+  if (zoom < FLAECHEN_AB || !stand) return '';
+  const gesehen = new Set<FlaecheVor>();
+  let d = '';
+  for (const [key, liste] of flKacheln) {
+    if (!key.startsWith(`${stand}/`)) continue;
+    for (const f of liste) {
+      if (gesehen.has(f)) continue;
+      gesehen.add(f);
+      const lo = projizieren(f.b1, f.l0);
+      const ru = projizieren(f.b0, f.l1);
+      if (ru.x < -10 || lo.x > breite + 10 || lo.y > hoehe + 10 || ru.y < -10 || (ru.x - lo.x < 1 && ru.y - lo.y < 1)) continue;
+      for (const ring of f.r) {
+        for (let i = 0; i < ring.length; i += 2) {
+          const q = projizieren(ring[i]!, ring[i + 1]!);
+          d += `${i ? 'L' : 'M'}${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+        }
+        d += 'Z';
+      }
+    }
+  }
+  return d;
+}
+
+// Marinas
+const SPEICHER_MARINAS = 'verein.tiden.karte.marinas';
+const zeigeMarinas = ref(localStorage.getItem(SPEICHER_MARINAS) !== '0');
+function marinasUmschalten() {
+  zeigeMarinas.value = !zeigeMarinas.value;
+  localStorage.setItem(SPEICHER_MARINAS, zeigeMarinas.value ? '1' : '0');
+  if (!zeigeMarinas.value && auswahl.value?.art === 'marina') auswahl.value = null;
+}
+/** Marinas ab Zoom 9, Namen ab Zoom 11. */
+function marinaMarken(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  if (!zeigeMarinas.value || zoom < 9 || !gewaesser.value?.marinas) return [];
+  return gewaesser.value.marinas.flatMap((m) => {
+    const q = projizieren(m.breite, m.laenge);
+    return q.x < -20 || q.y < -20 || q.x > breite + 20 || q.y > hoehe + 20 ? [] : [{ m, x: q.x, y: q.y, name: zoom >= 11 && m.name !== 'Marina' }];
+  });
+}
+const marina = computed(() => (auswahl.value?.art === 'marina' ? auswahl.value.m : null));
+function marinaWaehlen(m: KartenMarina) {
+  if (karte.value?.warGezogen()) return;
+  auswahl.value = { art: 'marina', m };
+}
+function marinaAlsOrt(m: KartenMarina) {
+  if (!zeigeOrte.value) orteUmschalten();
+  auswahl.value = { art: 'neu', breite: m.breite, laenge: m.laenge, name: m.name === 'Marina' ? '' : m.name, kategorie: 'Marina' };
 }
 
 /** Flüsse als Wasserlinien: Breite in Metern, mindestens 1,4 bzw. 2,2 Bildpunkte, nur was im Ausschnitt liegt. */
@@ -360,6 +446,7 @@ function kachelnNachladen() {
 function beiAnsicht(a: { zoom: number; x0: number; y0: number; x1: number; y1: number }) {
   sicht.value = { zoom: a.zoom, x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 };
   kachelnNachladen();
+  flaechenNachladen();
 }
 
 function seezeichenModus(m: SzModus) {
@@ -443,6 +530,7 @@ onUnmounted(() => {
   clearTimeout(timer);
   clearTimeout(szTimer);
   clearTimeout(gwTimer);
+  clearTimeout(flTimer);
   clearTimeout(kachelTimer);
   clearTimeout(windTimer);
   clearTimeout(stromTimer);
@@ -705,6 +793,7 @@ function bildLaden(id: string) {
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeSchleusen" @change="schleusenUmschalten" /> Schleusen</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeMarinas" @change="marinasUmschalten" /> Marinas</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
@@ -733,12 +822,17 @@ function bildLaden(id: string) {
         <template #default="{ projizieren, zoom, breite, hoehe }">
           <template v-for="fl in [fluesseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fl'">
             <svg v-if="fl.length" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
-              <g class="fluesse">
-                <path v-for="(f, i) in fl" :key="`fr${i}`" :d="f.d" class="ufer" :stroke-width="f.w + 1.4" />
-              </g>
-              <g class="fluesse">
-                <path v-for="(f, i) in fl" :key="`fw${i}`" :d="f.d" class="wasser" :stroke-width="f.w" />
-              </g>
+              <template v-for="fd in [flaechenZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fd'">
+                <!-- Erst alle Ränder, dann alles Wasser darüber: Linien in einer Fläche verschwinden im Wasser. -->
+                <g class="fluesse">
+                  <path v-if="fd" :d="fd" class="flaeche-ufer" />
+                  <path v-for="(f, i) in fl" :key="`fr${i}`" :d="f.d" class="ufer" :stroke-width="f.w + 1.4" />
+                </g>
+                <g class="fluesse">
+                  <path v-for="(f, i) in fl" :key="`fw${i}`" :d="f.d" class="wasser" :stroke-width="f.w" />
+                  <path v-if="fd" :d="fd" class="flaeche" />
+                </g>
+              </template>
             </svg>
           </template>
           <template v-for="k in [kreiseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'k'">
@@ -823,6 +917,13 @@ function bildLaden(id: string) {
               <span v-if="m.name" class="schleuse-name">{{ m.s.name }}</span>
             </button>
 
+            <button v-for="mm in marinaMarken(projizieren, zoom, breite, hoehe)" :key="`ma${mm.m.breite},${mm.m.laenge}`" type="button" class="marina-marke"
+              :class="{ gewaehlt: marina === mm.m }" data-karte-marke :style="{ left: `${mm.x}px`, top: `${mm.y}px` }" :title="mm.m.name"
+              @click="marinaWaehlen(mm.m)">
+              <span class="anker" aria-hidden="true">⚓</span>
+              <span v-if="mm.name" class="schleuse-name">{{ mm.m.name }}</span>
+            </button>
+
             <button v-for="c in a.chat" :key="c.ids[0]" type="button" class="chat-punkt" data-karte-marke
               :style="{ left: `${c.x}px`, top: `${c.y}px`, opacity: c.deckkraft }"
               :title="c.anzahl === 1 ? `${c.neueste.autor} (${c.neueste.kanal}), ${wann(c.neueste.zeit)}` : `${c.anzahl} Chat-Nachrichten, neueste ${wann(c.neueste.zeit)}`"
@@ -873,7 +974,7 @@ function bildLaden(id: string) {
             <button v-if="kreisPunkt" type="button" class="link small kreis-knopf" title="Distanzkreise um diesen Punkt"
               @click="kreiseSetzen(kreisPunkt.breite, kreisPunkt.laenge)">◎ Distanzkreise hier</button>
             <OrtFenster :ort-id="ortAuswahl" :neu="neuAuswahl" @schliessen="auswahl = null" @geaendert="ortGeaendert"
-              @lage="(l) => { if (auswahl?.art === 'neu') auswahl = { art: 'neu', breite: l.breite, laenge: l.laenge } }" />
+              @lage="(l) => { if (auswahl?.art === 'neu') auswahl = { ...auswahl, breite: l.breite, laenge: l.laenge } }" />
           </div>
 
           <div v-else-if="schleuse" class="fenster" data-karte-marke data-karte-scroll>
@@ -916,6 +1017,21 @@ function bildLaden(id: string) {
             </form>
           </div>
 
+          <div v-else-if="marina" class="fenster" data-karte-marke data-karte-scroll>
+            <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
+            <h3>{{ marina.name }}</h3>
+            <p class="small muted kopf">Marina · {{ lageText(marina.breite, marina.laenge) }}</p>
+            <p v-if="marina.liegeplaetze" class="small zeile">Liegeplätze: {{ marina.liegeplaetze }}</p>
+            <p v-if="marina.ukw" class="small zeile">UKW-Kanal <strong>{{ marina.ukw }}</strong></p>
+            <p v-if="marina.telefon" class="small zeile">☎ <a :href="telLink(marina.telefon)">{{ marina.telefon }}</a></p>
+            <p v-if="marina.web" class="small zeile"><a :href="marina.web" target="_blank" rel="noopener">Website</a></p>
+            <p class="small muted kopf">Aus OpenStreetMap – Angaben ohne Gewähr. Bewertungen und eigene Einträge: als Ort markieren.</p>
+            <div class="row knoepfe">
+              <button type="button" class="btn small" @click="marinaAlsOrt(marina)">Als Ort markieren</button>
+              <button type="button" class="btn small secondary" @click="kreiseSetzen(marina.breite, marina.laenge)">◎ Distanzkreise</button>
+            </div>
+          </div>
+
           <div v-else-if="chatAuswahl.length" class="fenster" data-karte-marke data-karte-scroll>
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
             <h3>{{ chatAuswahl.length }} Chat-Nachrichten</h3>
@@ -941,7 +1057,7 @@ function bildLaden(id: string) {
       </div>
     </div>
     <p v-else-if="!fehler" class="muted">Lade …</p>
-    <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length || zeigeSchleusen && gewaesser?.schleusen.length" class="legende small">
+    <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length || zeigeSchleusen && gewaesser?.schleusen.length || zeigeMarinas && gewaesser?.marinas?.length" class="legende small">
       <div v-if="zeigeOrte && ortListe.length" class="eintrag-l rauten-legende">
         Orte:
         <span v-for="f in RAUTEN_FARBEN" :key="f.sterne" class="l-ort" :title="`${f.sterne} Sterne im Schnitt`">
@@ -956,6 +1072,7 @@ function bildLaden(id: string) {
         <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
         Strömung: wohin sie setzt, Länge = kn
       </div>
+      <div v-if="zeigeMarinas && gewaesser?.marinas?.length" class="eintrag-l"><span class="anker klein" aria-hidden="true">⚓</span> Marina (ab Zoom 9)</div>
       <div v-if="zeigeSchleusen && gewaesser?.schleusen.length" class="eintrag-l"><span class="tor klein" aria-hidden="true"></span> Schleuse (ab Zoom 8): antippen für Funk und Betriebszeiten</div>
       <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen<template v-if="szModus === 'punkte'"> als Farbpunkte (Farbe der Tonne bzw. des Feuers)</template>: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
       <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
@@ -1065,6 +1182,15 @@ function bildLaden(id: string) {
 .fluesse path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .fluesse .ufer { stroke: var(--karte-kueste, #6f93ab); }
 .fluesse .wasser { stroke: var(--karte-wasser, #c9dfee); }
+.fluesse .flaeche { fill: var(--karte-wasser, #c9dfee); fill-rule: evenodd; stroke: none; }
+.fluesse .flaeche-ufer { fill: none; stroke: var(--karte-kueste, #6f93ab); stroke-width: 1.2; }
+.marina-marke {
+  position: absolute; display: flex; align-items: center; gap: .3rem; transform: translate(-8px, -50%); pointer-events: auto; border: 0;
+  background: none; padding: 0; font: inherit; cursor: pointer; white-space: nowrap; z-index: 1;
+}
+.anker { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #1565c0; color: #fff; font-size: 10px;
+  line-height: 1; border: 2px solid #fff; box-shadow: 0 0 0 1px #1565c0; }
+.marina-marke.gewaehlt .anker { box-shadow: 0 0 0 2px var(--navy), 0 0 0 6px rgba(28, 54, 89, .25); }
 .schleuse-marke {
   position: absolute; display: flex; align-items: center; gap: .3rem; transform: translate(-7px, -50%); pointer-events: auto; border: 0;
   background: none; padding: 0; font: inherit; cursor: pointer; white-space: nowrap; z-index: 1;
@@ -1081,6 +1207,7 @@ function bildLaden(id: string) {
 .kreise .kreuz { stroke-dasharray: none; stroke-width: 2; }
 .kreise text { font-size: 10px; font-weight: 700; fill: #6a1b9a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .kreis-leiste { margin-top: .3rem; }
+.anker.klein { width: 12px; height: 12px; font-size: 8px; border-width: 1px; }
 .tor.klein { width: 11px; height: 11px; background-size: 6px 2px; background-position: center 1px, center 5px; }
 .kreis-leiste .einheit { display: inline-flex; gap: .2rem; }
 .kreis-knopf { display: block; margin: 0 1.6rem .2rem 0; }

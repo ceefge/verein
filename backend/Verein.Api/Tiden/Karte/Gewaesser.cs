@@ -21,8 +21,18 @@ public sealed record SchleuseVereinDto(string? Ukw, string? Telefon, string? Zei
 public sealed record SchleuseDto(string Schluessel, string Name, string Gewaesser, double Breite, double Laenge, int Kammern,
     string? Ukw, string? Zeiten, string? Telefon, string? Web, SchleuseVereinDto? Verein = null);
 
-/// <summary>Stand der Flüsse, Kanäle und Schleusen; die Linien selbst liefert <c>/karte/fluesse</c>.</summary>
-public sealed record GewaesserAntwort(bool Bereit, bool Laedt, string? Fehler, DateTimeOffset? Stand, int Fluesse, IReadOnlyList<SchleuseDto> Schleusen);
+/// <summary>Marina (Sportboothafen) aus OpenStreetMap: Liegeplätze (<c>capacity</c>), UKW, Telefon, Website, soweit eingetragen.</summary>
+public sealed record MarinaDto(string Name, double Breite, double Laenge, string? Liegeplaetze, string? Ukw, string? Telefon, string? Web);
+
+/// <summary>Binnenwasserfläche (Hafenbecken, Schleusenkammer, Flussufer …): Ringe mit Breite/Länge abwechselnd; Löcher als eigene Ringe (gerade-ungerade).</summary>
+public sealed record FlaecheDto(IReadOnlyList<double[]> R);
+
+/// <summary>
+/// Stand der Flüsse, Kanäle, Schleusen und Marinas; die Linien liefert <c>/karte/fluesse</c>, die Binnenwasserflächen je Kachel
+/// der Zoomstufe <see cref="Gewaesser.KachelZoom"/> <c>/karte/flaechen/{x}/{y}</c> (ab <c>FlaechenStand</c>).
+/// </summary>
+public sealed record GewaesserAntwort(bool Bereit, bool Laedt, string? Fehler, DateTimeOffset? Stand, int Fluesse, IReadOnlyList<SchleuseDto> Schleusen,
+    IReadOnlyList<MarinaDto>? Marinas = null, DateTimeOffset? FlaechenStand = null, int KachelZoom = Gewaesser.KachelZoom);
 
 /// <summary>
 /// Schiffbare Flüsse und Kanäle sowie Schleusen aus OpenStreetMap (Overpass). Die Wasserflächen der Seekarte enthalten nur das
@@ -42,14 +52,71 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     /// <summary>Vereinfachung der Linien (Douglas-Peucker) in Metern.</summary>
     public const double ToleranzMeter = 12;
 
+    /// <summary>Vereinfachung der Flächen in Metern und kleinste Fläche (m²), die bleibt; unbenannte Becken erst ab 2 ha.</summary>
+    public const double ToleranzFlaeche = 4;
+
+    public const double MinFlaeche = 1500;
+
+    public const double MinBecken = 20_000;
+
+    /// <summary>Kachelraster der Binnenwasserflächen (wie bei den Seezeichen: bei Zoom 8 ist eine Kachel eine Welteinheit).</summary>
+    public const int KachelZoom = 8;
+
     private readonly SemaphoreSlim sperre = new(1, 1);
     private Gespeichert? daten;
+    private Flaechen? flaechen;
+    private bool flaechenGelesen;
     private volatile bool laedt;
     private volatile string? fehler;
+    private DateTimeOffset letzterVersuch = DateTimeOffset.MinValue;
 
-    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v1.json");
+    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v2.json");
 
-    private sealed record Gespeichert(DateTimeOffset Stand, List<FlussDto> Fluesse, List<SchleuseDto> Schleusen);
+    private string FlaechenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-flaechen-v1.json");
+
+    private sealed record Gespeichert(DateTimeOffset Stand, List<FlussDto> Fluesse, List<SchleuseDto> Schleusen, List<MarinaDto>? Marinas = null);
+
+    private sealed record FlaechenGespeichert(DateTimeOffset Stand, List<FlaecheDto> Liste);
+
+    private sealed class Flaechen(DateTimeOffset stand, List<FlaecheDto> liste)
+    {
+        public DateTimeOffset Stand { get; } = stand;
+
+        public Dictionary<(int X, int Y), List<FlaecheDto>> JeKachel { get; } = Verteilen(liste);
+
+        private static Dictionary<(int X, int Y), List<FlaecheDto>> Verteilen(List<FlaecheDto> liste)
+        {
+            var t = WebMercator.KachelGroesse(KachelZoom);
+            var erg = new Dictionary<(int X, int Y), List<FlaecheDto>>();
+            foreach (var f in liste)
+            {
+                double b0 = 90, b1 = -90, l0 = 180, l1 = -180;
+                foreach (var ring in f.R)
+                {
+                    for (var i = 0; i + 1 < ring.Length; i += 2)
+                    {
+                        b0 = Math.Min(b0, ring[i]); b1 = Math.Max(b1, ring[i]);
+                        l0 = Math.Min(l0, ring[i + 1]); l1 = Math.Max(l1, ring[i + 1]);
+                    }
+                }
+
+                for (var x = (int)Math.Floor(WebMercator.X(l0) / t); x <= (int)Math.Floor(WebMercator.X(l1) / t); x++)
+                {
+                    for (var y = (int)Math.Floor(WebMercator.Y(b1) / t); y <= (int)Math.Floor(WebMercator.Y(b0) / t); y++)
+                    {
+                        if (!erg.TryGetValue((x, y), out var l))
+                        {
+                            erg[(x, y)] = l = [];
+                        }
+
+                        l.Add(f);
+                    }
+                }
+            }
+
+            return erg;
+        }
+    }
 
     public static string Abfrage(KartenGebiet g)
     {
@@ -71,8 +138,24 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
               way["lock"="yes"]({b});
               way["seamark:type"="lock_basin"]({b});
               node["seamark:type"="lock_basin"]({b});
+              nwr["leisure"="marina"]({b});
             );
             out tags center qt;
+            """;
+    }
+
+    /// <summary>Binnenwasserflächen: Hafenbecken, Becken, Schleusenkammern, Kanäle, Flussufer, Lagunen (Wege und Multipolygone mit Geometrie).</summary>
+    public static string AbfrageFlaechen(KartenGebiet g)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        var b = string.Create(CultureInfo.InvariantCulture, $"{g.Sued},{g.West},{g.Nord},{g.Ost}");
+        return $"""
+            [out:json][timeout:300];
+            (
+              way["natural"="water"]["water"~"^(harbour|basin|lock|canal|river|lagoon)$"]({b});
+              relation["natural"="water"]["water"~"^(harbour|basin|lock|canal|river|lagoon)$"]({b});
+            );
+            out geom qt;
             """;
     }
 
@@ -80,7 +163,33 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     public GewaesserAntwort Status()
     {
         var d = Aktuell();
-        return new GewaesserAntwort(d is not null, laedt, fehler, d?.Stand, d?.Fluesse.Count ?? 0, d?.Schleusen ?? []);
+        return new GewaesserAntwort(d is not null, laedt, fehler, d?.Stand, d?.Fluesse.Count ?? 0, d?.Schleusen ?? [], d?.Marinas ?? [],
+            AktuelleFlaechen()?.Stand);
+    }
+
+    /// <summary>Binnenwasserflächen einer Kachel (Zoom <see cref="KachelZoom"/>).</summary>
+    public IReadOnlyList<FlaecheDto> FlaechenKachel(int x, int y) =>
+        AktuelleFlaechen() is { } f && f.JeKachel.TryGetValue((x, y), out var l) ? l : [];
+
+    private Flaechen? AktuelleFlaechen()
+    {
+        if (!flaechenGelesen)
+        {
+            flaechenGelesen = true;
+            try
+            {
+                if (File.Exists(FlaechenDatei) && JsonSerializer.Deserialize<FlaechenGespeichert>(File.ReadAllText(FlaechenDatei)) is { } g)
+                {
+                    flaechen = new Flaechen(g.Stand, g.Liste);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or JsonException)
+            {
+                flaechen = null;
+            }
+        }
+
+        return flaechen;
     }
 
     public IReadOnlyList<FlussDto> Fluesse() => Aktuell()?.Fluesse ?? [];
@@ -90,7 +199,8 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     private Gespeichert? Aktuell()
     {
         var d = daten ??= LeseDatei();
-        if ((d is null || uhr.GetUtcNow() - d.Stand > Gueltig) && options.Value.Karte.AutoLaden && !laedt)
+        if ((d is null || uhr.GetUtcNow() - d.Stand > Gueltig || (AktuelleFlaechen() is null && uhr.GetUtcNow() - letzterVersuch > TimeSpan.FromHours(1)))
+            && options.Value.Karte.AutoLaden && !laedt)
         {
             _ = Task.Run(() => LadenAsync(CancellationToken.None));
         }
@@ -107,14 +217,26 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
 
         laedt = true;
         fehler = null;
+        letzterVersuch = uhr.GetUtcNow();
         try
         {
             using var client = http.CreateClient(HttpName);
-            var json = await Overpass.AbfragenAsync(client, Abfrage(Gebiet), ct);
-            var (fluesse, schleusen) = Lesen(json);
-            var neu = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen);
-            await File.WriteAllTextAsync(Datei, JsonSerializer.Serialize(neu), ct);
-            daten = neu;
+            if (daten is null || uhr.GetUtcNow() - daten.Stand > Gueltig)
+            {
+                var json = await Overpass.AbfragenAsync(client, Abfrage(Gebiet), ct);
+                var (fluesse, schleusen, marinas) = LesenAlles(json);
+                var neu = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen, marinas);
+                await File.WriteAllTextAsync(Datei, JsonSerializer.Serialize(neu), ct);
+                daten = neu;
+            }
+
+            // Flächen getrennt (groß): erst danach, damit Linien und Schleusen schon da sind.
+            var fj = await Overpass.AbfragenAsync(client, AbfrageFlaechen(Gebiet), ct);
+            var liste = LesenFlaechen(fj);
+            var fneu = new FlaechenGespeichert(uhr.GetUtcNow(), liste);
+            await File.WriteAllTextAsync(FlaechenDatei, JsonSerializer.Serialize(fneu), ct);
+            flaechen = new Flaechen(fneu.Stand, fneu.Liste);
+            flaechenGelesen = true;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or InvalidDataException)
         {
@@ -141,7 +263,15 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     }
 
     /// <summary>Nur für Tests: Daten setzen, als wären sie gerade geladen.</summary>
-    internal void Setzen(List<FlussDto> fluesse, List<SchleuseDto> schleusen) => daten = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen);
+    internal void Setzen(List<FlussDto> fluesse, List<SchleuseDto> schleusen, List<MarinaDto>? marinas = null, List<FlaecheDto>? flaechenListe = null)
+    {
+        daten = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen, marinas ?? []);
+        if (flaechenListe is not null)
+        {
+            flaechen = new Flaechen(uhr.GetUtcNow(), flaechenListe);
+            flaechenGelesen = true;
+        }
+    }
 
     // ---------- Auswerten ----------
 
@@ -150,12 +280,20 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     /// <summary>Overpass-Antwort auswerten: Wege mit Geometrie werden Flüsse, Schleusenkammern (mit Mittelpunkt) werden zu Schleusen gebündelt.</summary>
     internal static (List<FlussDto> Fluesse, List<SchleuseDto> Schleusen) Lesen(string json)
     {
+        var (f, s, _) = LesenAlles(json);
+        return (f, s);
+    }
+
+    /// <summary>Wie <see cref="Lesen"/>, dazu Marinas (<c>leisure=marina</c> mit Mittelpunkt bzw. Lage).</summary>
+    internal static (List<FlussDto> Fluesse, List<SchleuseDto> Schleusen, List<MarinaDto> Marinas) LesenAlles(string json)
+    {
         using var doc = JsonDocument.Parse(json);
         var fluesse = new List<FlussDto>();
         var kammern = new List<Kammer>();
+        var marinas = new List<MarinaDto>();
         if (!doc.RootElement.TryGetProperty("elements", out var elemente) || elemente.ValueKind != JsonValueKind.Array)
         {
-            return (fluesse, []);
+            return (fluesse, [], marinas);
         }
 
         foreach (var e in elemente.EnumerateArray())
@@ -175,13 +313,21 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
                 continue;
             }
 
-            if (Tag("lock") != "yes" && Tag("seamark:type") != "lock_basin")
+            var (b, l) = e.TryGetProperty("center", out var c) ? (Zahl(c, "lat"), Zahl(c, "lon")) : (Zahl(e, "lat"), Zahl(e, "lon"));
+            if (b is null || l is null)
             {
                 continue;
             }
 
-            var (b, l) = e.TryGetProperty("center", out var c) ? (Zahl(c, "lat"), Zahl(c, "lon")) : (Zahl(e, "lat"), Zahl(e, "lon"));
-            if (b is null || l is null)
+            if (Tag("leisure") == "marina")
+            {
+                marinas.Add(new MarinaDto(Tag("name") ?? Tag("seamark:name") ?? "Marina", Math.Round(b.Value, 5), Math.Round(l.Value, 5),
+                    Tag("capacity") ?? Tag("capacity:boats"), Tag("vhf") ?? Tag("seamark:communication:channel"), Tag("phone") ?? Tag("contact:phone"),
+                    Tag("website") ?? Tag("contact:website")));
+                continue;
+            }
+
+            if (Tag("lock") != "yes" && Tag("seamark:type") != "lock_basin")
             {
                 continue;
             }
@@ -191,7 +337,119 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
             kammern.Add(new Kammer(name, gewaesser, b.Value, l.Value, Tag));
         }
 
-        return (fluesse, Buendeln(kammern));
+        return (fluesse, Buendeln(kammern), marinas.OrderBy(m => m.Name, StringComparer.Ordinal).ToList());
+    }
+
+    /// <summary>
+    /// Binnenwasserflächen: geschlossene Wege und Multipolygone (äußere und innere Wege zu Ringen zusammengesetzt), vereinfacht;
+    /// zu kleine Flächen und unbenannte kleine Becken (meist Regenrückhaltebecken) fallen weg.
+    /// </summary>
+    internal static List<FlaecheDto> LesenFlaechen(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var erg = new List<FlaecheDto>();
+        if (!doc.RootElement.TryGetProperty("elements", out var elemente) || elemente.ValueKind != JsonValueKind.Array)
+        {
+            return erg;
+        }
+
+        foreach (var e in elemente.EnumerateArray())
+        {
+            var tags = Tags(e);
+            var ringe = new List<List<(double B, double L)>>();
+            if (e.TryGetProperty("geometry", out var geo) && geo.ValueKind == JsonValueKind.Array)
+            {
+                if (Linie(geo) is { Count: >= 4 } p && p[0] == p[^1])
+                {
+                    ringe.Add(p);
+                }
+            }
+            else if (e.TryGetProperty("members", out var mitglieder) && mitglieder.ValueKind == JsonValueKind.Array)
+            {
+                var stuecke = new List<List<(double B, double L)>>();
+                foreach (var m in mitglieder.EnumerateArray())
+                {
+                    if (m.TryGetProperty("geometry", out var mg) && mg.ValueKind == JsonValueKind.Array && Linie(mg) is { Count: >= 2 } p)
+                    {
+                        stuecke.Add(p);
+                    }
+                }
+
+                ringe.AddRange(Ringe(stuecke));
+            }
+
+            var flaeche = ringe.Sum(x => Math.Abs(RingFlaeche(x)));
+            var grenze = tags.GetValueOrDefault("water") == "basin" && !tags.ContainsKey("name") ? MinBecken : MinFlaeche;
+            if (ringe.Count == 0 || flaeche < grenze)
+            {
+                continue;
+            }
+
+            erg.Add(new FlaecheDto(ringe
+                .Select(x => Vereinfachen(x, ToleranzFlaeche))
+                .Where(x => x.Count >= 4)
+                .Select(x => x.SelectMany(q => new[] { Math.Round(q.B, 5), Math.Round(q.L, 5) }).ToArray())
+                .ToList()));
+        }
+
+        return erg.Where(f => f.R.Count > 0).ToList();
+    }
+
+    /// <summary>Wegstücke an gleichen Endpunkten zu geschlossenen Ringen verbinden; was sich nicht schließt, fällt weg.</summary>
+    internal static List<List<(double B, double L)>> Ringe(List<List<(double B, double L)>> stuecke)
+    {
+        var offen = new List<List<(double B, double L)>>(stuecke);
+        var ringe = new List<List<(double B, double L)>>();
+        while (offen.Count > 0)
+        {
+            var ring = new List<(double B, double L)>(offen[0]);
+            offen.RemoveAt(0);
+            while (ring[0] != ring[^1])
+            {
+                var ende = ring[^1];
+                var i = offen.FindIndex(s => s[0] == ende || s[^1] == ende);
+                if (i < 0)
+                {
+                    break;
+                }
+
+                var s = offen[i];
+                offen.RemoveAt(i);
+                if (s[0] == ende)
+                {
+                    ring.AddRange(s.Skip(1));
+                }
+                else
+                {
+                    ring.AddRange(Enumerable.Reverse(s).Skip(1));
+                }
+            }
+
+            if (ring.Count >= 4 && ring[0] == ring[^1])
+            {
+                ringe.Add(ring);
+            }
+        }
+
+        return ringe;
+    }
+
+    /// <summary>Fläche eines Rings in m² (Gaußsche Trapezformel, mit Vorzeichen).</summary>
+    internal static double RingFlaeche(List<(double B, double L)> ring)
+    {
+        if (ring.Count < 3)
+        {
+            return 0;
+        }
+
+        var kb = Math.Cos(ring[0].B * Math.PI / 180) * 111_320;
+        double summe = 0;
+        for (var i = 0; i < ring.Count - 1; i++)
+        {
+            summe += (ring[i].L * kb * ring[i + 1].B * 110_540) - (ring[i + 1].L * kb * ring[i].B * 110_540);
+        }
+
+        return summe / 2;
     }
 
     private static Dictionary<string, string> Tags(JsonElement e)

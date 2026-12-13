@@ -1993,7 +1993,16 @@ export interface KartenSchleuse {
   ukw: string | null; zeiten: string | null; telefon: string | null; web: string | null; verein: SchleuseVerein | null;
 }
 
-export interface KartenGewaesser { bereit: boolean; laedt: boolean; fehler: string | null; stand: string | null; fluesse: number; schleusen: KartenSchleuse[] }
+/** Marina aus OpenStreetMap. */
+export interface KartenMarina { name: string; breite: number; laenge: number; liegeplaetze: string | null; ukw: string | null; telefon: string | null; web: string | null }
+
+/** Binnenwasserfläche: Ringe mit Breite/Länge abwechselnd (Löcher gerade-ungerade). */
+export interface KartenFlaeche { r: number[][] }
+
+export interface KartenGewaesser {
+  bereit: boolean; laedt: boolean; fehler: string | null; stand: string | null; fluesse: number; schleusen: KartenSchleuse[];
+  marinas: KartenMarina[] | null; flaechenStand: string | null; kachelZoom: number;
+}
 
 export interface SchleuseVereinEingabe {
   schluessel: string; name: string; ukw: string | null; telefon: string | null; zeiten: string | null; hinweis: string | null;

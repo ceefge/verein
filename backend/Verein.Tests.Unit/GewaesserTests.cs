@@ -49,6 +49,44 @@ public class GewaesserTests
         Assert.Equal("Nord-Ostsee-Kanal", schleusen.Single(s => s.Name == "Schleuse Brunsbüttel").Gewaesser);
     }
 
+    [Fact]
+    public void Marinas_lesen()
+    {
+        const string json = """
+            {"elements":[
+              {"type":"way","id":20,"tags":{"leisure":"marina","name":"Marina Lesum","capacity":"120","vhf":"69","website":"https://example.org"},"center":{"lat":53.17,"lon":8.68}},
+              {"type":"node","id":21,"tags":{"leisure":"marina"},"lat":53.5,"lon":8.1}
+            ]}
+            """;
+        var (_, schleusen, marinas) = Gewaesser.LesenAlles(json);
+        Assert.Empty(schleusen);
+        Assert.Equal(["Marina", "Marina Lesum"], marinas.Select(m => m.Name));
+        var m = marinas[1];
+        Assert.Equal(("120", "69", "https://example.org"), (m.Liegeplaetze, m.Ukw, m.Web));
+    }
+
+    [Fact]
+    public void Flaechen_Ringe_aus_Wegstuecken_und_Mindestgroesse()
+    {
+        // Becken ~ 1 km × 1 km aus zwei Wegstücken (eins verkehrt herum), dazu ein kleiner Teich (fällt weg) und ein unbenanntes kleines Becken.
+        const string json = """
+            {"elements":[
+              {"type":"relation","id":30,"tags":{"natural":"water","water":"harbour"},"members":[
+                {"type":"way","role":"outer","geometry":[{"lat":53.0,"lon":8.0},{"lat":53.0,"lon":8.015},{"lat":53.009,"lon":8.015}]},
+                {"type":"way","role":"outer","geometry":[{"lat":53.0,"lon":8.0},{"lat":53.009,"lon":8.0},{"lat":53.009,"lon":8.015}]}
+              ]},
+              {"type":"way","id":31,"tags":{"natural":"water","water":"lock"},"geometry":[{"lat":53.1,"lon":8.1},{"lat":53.1,"lon":8.1001},{"lat":53.1001,"lon":8.1001},{"lat":53.1,"lon":8.1}]},
+              {"type":"way","id":32,"tags":{"natural":"water","water":"basin"},"geometry":[{"lat":53.2,"lon":8.2},{"lat":53.2,"lon":8.201},{"lat":53.201,"lon":8.201},{"lat":53.201,"lon":8.2},{"lat":53.2,"lon":8.2}]}
+            ]}
+            """;
+        var liste = Gewaesser.LesenFlaechen(json);
+        var f = Assert.Single(liste);
+        var ring = Assert.Single(f.R);
+        Assert.Equal(ring[0], ring[^2]);
+        Assert.Equal(ring[1], ring[^1]);
+        Assert.InRange(Math.Abs(Gewaesser.RingFlaeche([(53.0, 8.0), (53.0, 8.015), (53.009, 8.015), (53.009, 8.0), (53.0, 8.0)])), 990_000, 1_010_000);
+    }
+
     [Theory]
     [InlineData("VIb", 6)]
     [InlineData("Va", 5)]
@@ -91,6 +129,16 @@ public class GewaesserTests
 
         var linien = await mitglied.GetFromJsonAsync<List<FlussDto>>("/api/tiden/karte/fluesse", Json);
         Assert.Equal(2, linien!.Count);
+
+        // Binnenwasserflächen je Kachel (Zoom 8).
+        var flaeche = new FlaecheDto([[53.0, 8.0, 53.0, 8.015, 53.009, 8.015, 53.0, 8.0]]);
+        app.Services.GetRequiredService<Gewaesser>().Setzen(fluesse, schleusen, [new MarinaDto("Marina Lesum", 53.17, 8.68, null, null, null, null)], [flaeche]);
+        var (kx, ky) = Seezeichen.KachelVon(53.005, 8.007);
+        Assert.Single((await mitglied.GetFromJsonAsync<List<FlaecheDto>>($"/api/tiden/karte/flaechen/{kx}/{ky}", Json))!);
+        Assert.Empty((await mitglied.GetFromJsonAsync<List<FlaecheDto>>($"/api/tiden/karte/flaechen/{kx + 3}/{ky}", Json))!);
+        var mitMarinas = await mitglied.GetFromJsonAsync<GewaesserAntwort>("/api/tiden/karte/gewaesser", Json);
+        Assert.Equal("Marina Lesum", Assert.Single(mitMarinas!.Marinas!).Name);
+        Assert.NotNull(mitMarinas.FlaechenStand);
 
         Assert.Equal(HttpStatusCode.NoContent, (await hafen.DeleteAsync($"/api/tiden/karte/schleusen?schluessel={Uri.EscapeDataString(schluessel)}")).StatusCode);
         antwort = await mitglied.GetFromJsonAsync<GewaesserAntwort>("/api/tiden/karte/gewaesser", Json);
