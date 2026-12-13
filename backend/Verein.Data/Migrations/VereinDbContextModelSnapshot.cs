@@ -1897,6 +1897,64 @@ namespace Verein.Data.Migrations
                     b.ToTable("warteliste", "hafen");
                 });
 
+            modelBuilder.Entity("Verein.Core.Kassenbuch.KassenBeleg", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BuchungId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("buchung_id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<int>("Groesse")
+                        .HasColumnType("integer")
+                        .HasColumnName("groesse");
+
+                    b.Property<DateTimeOffset>("HochgeladenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hochgeladen_am");
+
+                    b.Property<Guid?>("HochgeladenVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hochgeladen_von");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_belege");
+
+                    b.HasIndex("BuchungId")
+                        .HasDatabaseName("ix_belege_buchung_id");
+
+                    b.HasIndex("HochgeladenVon")
+                        .HasDatabaseName("ix_belege_hochgeladen_von");
+
+                    b.ToTable("belege", "kassenbuch");
+                });
+
             modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenbuchung", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3796,6 +3854,22 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_warteliste_mitglieder_mitglied_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Kassenbuch.KassenBeleg", b =>
+                {
+                    b.HasOne("Verein.Core.Kassenbuch.Kassenbuchung", null)
+                        .WithMany()
+                        .HasForeignKey("BuchungId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_belege_buchungen_buchung_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("HochgeladenVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_belege_konten_hochgeladen_von");
                 });
 
             modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenbuchung", b =>

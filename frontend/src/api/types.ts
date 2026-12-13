@@ -1679,6 +1679,20 @@ export interface Kassenbuchung {
   storniertDurch: string | null;
   erfasstVon: string;
   erfasstAm: string;
+  /** Angehängte Beleg-Dateien (ohne Inhalt). */
+  belege: KassenBeleg[];
+}
+
+export interface KassenBeleg {
+  id: string;
+  dateiname: string;
+  mimeTyp: string;
+  /** Bytes */
+  groesse: number;
+  sha256: string;
+  hochgeladenVonId: string | null;
+  hochgeladenVon: string;
+  hochgeladenAm: string;
 }
 
 export interface Kassenzaehlung {

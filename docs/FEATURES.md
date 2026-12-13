@@ -216,7 +216,8 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | Kassenzählung (Kassensturz) mit Differenz zum Buchbestand | P2 | umgesetzt |
 | CSV-Export eines Zeitraums für den Steuerberater | P2 | umgesetzt |
 | KI-Assistent kann Kassenbuch und Saldo lesen | P3 | umgesetzt |
-| Belege als Datei anhängen, PDF-Ausdruck | P3 | offen |
+| Belege als Datei anhängen (PDF/Foto, max. 10 MB, SHA-256; auch nachträglich; entfernen nur durch Hochladende binnen 24 h; Protokoll) | P3 | umgesetzt |
+| PDF-Ausdruck eines Jahres/Monats (A4 quer, Vortrag, Saldo, Summen, Storno- und Beleg-Markierung, „Seite x von y“) | P3 | umgesetzt |
 
 ### M. Kopplung mit OnlineTraining (aktivierbar)
 

@@ -223,15 +223,24 @@ public interface IVereinModule
   Verwaltung → Module eingeschaltet; aus → Endpunkte 404, Menüpunkt weg.
 - Schema `kassenbuch`: `buchungen` (Jahr + laufende Nummer eindeutig, Datum, Art Einnahme/Ausgabe, Betrag > 0, Kategorie,
   Text, Beleg-Nr., `storno_von_id`/`storniert_durch_id`, erfasst von/am, xmin) und `zaehlungen` (Kassensturz: gezählt,
-  Buchbestand zum Tag, Bemerkung).
+  Buchbestand zum Tag, Bemerkung), `belege` (Beleg-Dateien: `buchung_id`, Dateiname, MIME-Typ, Größe, SHA-256 der gespeicherten
+  Bytes, `daten` bytea, hochgeladen von/am; Migration `KassenbuchBelege`).
 - GoBD-orientiert: kein Ändern, kein Löschen; Korrektur nur per Storno (Gegenbuchung heute, Verweis auf das Original; einmal
   je Buchung, Storno nicht stornierbar). Nummer je Jahr des Buchungsdatums = bisheriges Maximum + 1 (eindeutiger Index,
   bei Kollision neu gezogen). Saldo in Reihenfolge Datum, Nummer; der Bestand darf an keinem Tag negativ werden.
   Anfangsbestand einmalig als Buchung, spätere Jahre beginnen mit dem Vortrag.
 - Endpunkte: `GET /api/kassenbuch?jahr=&monat=`, `GET /api/kassenbuch/export.csv` (Semikolon, deutsches Zahlenformat,
-  Export wird protokolliert), `POST /buchungen`, `POST /buchungen/{id}/storno`, `POST /zaehlungen`. Alles im Änderungsprotokoll.
+  Export wird protokolliert), `GET /api/kassenbuch/export.pdf?jahr=&monat=` (`Dokumente/KassenbuchPdf`, A4 quer, protokolliert),
+  `POST /buchungen`, `POST /buchungen/{id}/storno`, `POST /zaehlungen`. Alles im Änderungsprotokoll.
+- Belege: `POST /buchungen/{id}/belege` (multipart/form-data, eine oder mehrere Dateien, alles oder nichts; `kassenbuch.bearbeiten`),
+  `GET /buchungen/{id}/belege/{belegId}` (inline, nosniff; `kassenbuch.lesen`), `DELETE …/{belegId}` (nur Hochladende innerhalb
+  von 24 h, sonst 403/409). Die Liste steckt im Buchungs-DTO (`belege`, ohne Inhalt). Format an den Bytes erkannt (PDF, JPEG,
+  PNG, WebP), Prüfung wie alle Uploads (`Plattform/Upload`: Fotos neu kodiert, PDF ohne aktive Inhalte), höchstens 10 MB je
+  Datei und 20 je Buchung; HEIC wandelt der Browser vorher in JPEG um. Speicherung wie Chat-/Boot-Anhänge in der Datenbank
+  (Volume `pgdata`), kein Dateisystem-Volume nötig; zählt nicht gegen das persönliche Speicherkontingent (Vereinsunterlagen).
 - Rechte `kassenbuch.lesen` / `kassenbuch.bearbeiten` (Admin, Geschäftsstelle, Kassenwart – die Migration `Kassenbuch` legt
-  die Gruppe „Kassenwart“ bei Bedarf an). Der KI-Assistent hat ein lesendes Werkzeug `kassenbuch`.
+  die Gruppe „Kassenwart“ bei Bedarf an). Der KI-Assistent hat ein lesendes Werkzeug `kassenbuch` (sieht je Buchung die
+  Beleg-Liste ohne Inhalt).
 
 ### 4.2 Datenbank
 

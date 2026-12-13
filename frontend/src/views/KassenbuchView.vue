@@ -2,14 +2,16 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { Kassenbuch, Kassenbuchung, KassenKategorie } from '@/api/types';
+import type { KassenBeleg, Kassenbuch, Kassenbuchung, KassenKategorie } from '@/api/types';
+import { belegVorbereiten } from '@/bild';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import { fmtEuro, fmtTag, fmtZeitstempel, heuteIso } from '@/format';
 import { useAuthStore } from '@/stores/auth';
 
 /**
  * Kassenbuch der Barkasse: Buchungen mit laufendem Saldo je Jahr/Monat, neue Buchung, Storno (Gegenbuchung),
- * Kassenzählung und CSV-Export. Gebuchtes lässt sich nicht ändern oder löschen (GoBD).
+ * Kassenzählung, CSV- und PDF-Export. Gebuchtes lässt sich nicht ändern oder löschen (GoBD). Belege (PDF, Fotos) lassen sich
+ * beim Buchen oder später anhängen; entfernen nur die Person, die hochgeladen hat, innerhalb von 24 Stunden.
  */
 const auth = useAuthStore();
 const route = useRoute();
@@ -40,6 +42,9 @@ const laedt = ref(false);
 const neu = reactive({ offen: false, datum: heute, art: 'Einnahme' as 'Einnahme' | 'Ausgabe', betrag: '', kategorie: 'Sonstiges' as KassenKategorie, text: '', belegNr: '' });
 const zaehlung = reactive({ offen: false, datum: heute, gezaehlt: '', bemerkung: '' });
 const storno = reactive({ buchung: null as Kassenbuchung | null, grund: '' });
+const neueBelege = ref<File[]>([]);
+const laedtHoch = ref<string | null>(null);
+const BELEG_TYPEN = 'application/pdf,image/*,.heic,.heif';
 
 const kategorien = computed(() => (Object.keys(KATEGORIEN) as KassenKategorie[])
   .filter((k) => k !== 'Anfangsbestand' || buch.value?.anfangsbestandFehlt || neu.kategorie === 'Anfangsbestand'));
@@ -64,6 +69,7 @@ function betragLesen(s: string): number {
 function neueBuchung() {
   Object.assign(neu, { offen: true, datum: heute, art: 'Einnahme', betrag: '', text: '', belegNr: '',
     kategorie: buch.value?.anfangsbestandFehlt ? 'Anfangsbestand' : 'Sonstiges' });
+  neueBelege.value = [];
   zaehlung.offen = false;
 }
 
@@ -75,7 +81,10 @@ async function buchen() {
   try {
     const b = await api.kassenBuchen({ datum: neu.datum, art: neu.art, betrag: betragLesen(neu.betrag), kategorie: neu.kategorie, text: neu.text, belegNr: neu.belegNr });
     neu.offen = false;
-    meldung.value = `Buchung Nr. ${b.jahr}-${String(b.nummer).padStart(4, '0')} gespeichert – Kassenbestand danach ${fmtEuro(b.saldo)}.`;
+    meldung.value = `Buchung Nr. ${nr(b)} gespeichert – Kassenbestand danach ${fmtEuro(b.saldo)}.`;
+    const dateien = neueBelege.value;
+    neueBelege.value = [];
+    if (dateien.length) await belegeHochladen(b, dateien);
     await laden();
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -121,6 +130,92 @@ async function zaehlen() {
   }
 }
 
+function neueBelegeGewaehlt(e: Event) {
+  const input = e.target as HTMLInputElement;
+  neueBelege.value = [...neueBelege.value, ...Array.from(input.files ?? [])];
+  input.value = '';
+}
+
+/** Dateien nacheinander hochladen (je Datei eine Anfrage); Fotos werden vorher als JPEG aufbereitet. */
+async function belegeHochladen(b: Kassenbuchung, dateien: File[]) {
+  laedtHoch.value = b.id;
+  let ok = 0;
+  try {
+    for (const d of dateien) {
+      await api.kassenBelegHochladen(b.id, await belegVorbereiten(d));
+      ok++;
+    }
+    meldung.value = [meldung.value, `${ok === 1 ? '1 Beleg' : `${ok} Belege`} an Nr. ${nr(b)} angehängt.`].filter(Boolean).join(' ');
+  } catch (e) {
+    fehler.value = `Beleg${dateien.length > 1 ? 'e' : ''} zu Nr. ${nr(b)}: ${(e as Error).message}`
+      + (ok ? ` (${ok} von ${dateien.length} angehängt)` : '');
+  } finally {
+    laedtHoch.value = null;
+  }
+}
+
+async function belegeGewaehlt(b: Kassenbuchung, e: Event) {
+  const input = e.target as HTMLInputElement;
+  const dateien = Array.from(input.files ?? []);
+  input.value = '';
+  if (!dateien.length) return;
+  fehler.value = '';
+  meldung.value = '';
+  await belegeHochladen(b, dateien);
+  await laden();
+}
+
+async function belegAnsehen(b: Kassenbuchung, beleg: KassenBeleg) {
+  // Fenster sofort öffnen (sonst blockt der Popup-Schutz), Inhalt nach dem Laden setzen.
+  const fenster = window.open('', '_blank');
+  fehler.value = '';
+  try {
+    const url = URL.createObjectURL(await api.kassenBeleg(b.id, beleg.id));
+    if (fenster) fenster.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    fenster?.close();
+    fehler.value = (e as Error).message;
+  }
+}
+
+/** Entfernen nur durch die Person, die hochgeladen hat, und nur innerhalb von 24 Stunden (der Server prüft das ebenso). */
+function entfernbar(beleg: KassenBeleg): boolean {
+  return darf.value && beleg.hochgeladenVonId === auth.konto?.id && Date.now() - new Date(beleg.hochgeladenAm).getTime() < 24 * 3600_000;
+}
+
+async function belegEntfernen(b: Kassenbuchung, beleg: KassenBeleg) {
+  if (!confirm(`Beleg „${beleg.dateiname}“ von Buchung Nr. ${nr(b)} entfernen?`)) return;
+  fehler.value = '';
+  meldung.value = '';
+  try {
+    await api.kassenBelegEntfernen(b.id, beleg.id);
+    meldung.value = `Beleg „${beleg.dateiname}“ entfernt.`;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
+}
+
+function groesse(bytes: number): string {
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`;
+}
+
+async function pdf() {
+  const fenster = window.open('', '_blank');
+  fehler.value = '';
+  try {
+    const url = URL.createObjectURL(await api.kassenbuchPdf(jahr.value, monat.value));
+    if (fenster) fenster.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    fenster?.close();
+    fehler.value = (e as Error).message;
+  }
+}
+
 async function csv() {
   fehler.value = '';
   try {
@@ -152,6 +247,7 @@ onMounted(laden);
         <option v-for="(m, i) in MONATE" :key="m" :value="i + 1">{{ m }}</option>
       </select>
       <button type="button" class="btn secondary small" @click="csv">CSV-Export</button>
+      <button type="button" class="btn secondary small" @click="pdf">PDF</button>
       <span class="spacer"></span>
       <template v-if="darf">
         <button v-if="!zaehlung.offen" type="button" class="btn secondary small" @click="zaehlungStarten">Kasse zählen</button>
@@ -183,6 +279,17 @@ onMounted(laden);
         <div class="field"><label for="kb-text">Verwendungszweck</label>
           <input id="kb-text" v-model="neu.text" maxlength="300" required placeholder="z. B. Getränkeverkauf Absegeln" /></div>
         <div class="field"><label for="kb-beleg">Beleg-Nr. (optional)</label><input id="kb-beleg" v-model="neu.belegNr" maxlength="50" /></div>
+        <div class="field">
+          <span class="label">Belege (optional)</span>
+          <label class="btn secondary small">📎 Datei wählen<input type="file" multiple hidden :accept="BELEG_TYPEN" @change="neueBelegeGewaehlt" /></label>
+          <ul v-if="neueBelege.length" class="neue-belege small">
+            <li v-for="(d, i) in neueBelege" :key="i">
+              {{ d.name }} <span class="muted">({{ groesse(d.size) }})</span>
+              <button type="button" class="link" :aria-label="`${d.name} nicht anhängen`" @click="neueBelege.splice(i, 1)">✕</button>
+            </li>
+          </ul>
+          <span v-else class="small muted">PDF oder Foto (auch vom Handy), höchstens 10 MB je Datei. Geht auch später.</span>
+        </div>
       </div>
       <p class="small muted">Gespeicherte Buchungen lassen sich nicht mehr ändern oder löschen – Fehler korrigierst du per Storno.</p>
       <div class="row">
@@ -248,11 +355,24 @@ onMounted(laden);
                   <span v-if="b.stornoVon" class="tag warn">Storno zu {{ b.stornoVon }}</span>
                   <span :title="fmtZeitstempel(b.erfasstAm)">erfasst {{ b.erfasstVon ? `von ${b.erfasstVon}` : '' }} am {{ fmtZeitstempel(b.erfasstAm) }}</span>
                 </div>
+                <div v-if="b.belege.length" class="belege small">
+                  <span class="tag" :title="`${b.belege.length} Beleg-Datei(en)`">📎 {{ b.belege.length }}</span>
+                  <span v-for="a in b.belege" :key="a.id" class="beleg">
+                    <button type="button" class="link" :title="`${groesse(a.groesse)} · hochgeladen von ${a.hochgeladenVon || '–'} am ${fmtZeitstempel(a.hochgeladenAm)}`"
+                      @click="belegAnsehen(b, a)">{{ a.dateiname }}</button>
+                    <button v-if="entfernbar(a)" type="button" class="link entfernen" :aria-label="`Beleg ${a.dateiname} entfernen`"
+                      title="Entfernen (nur innerhalb von 24 Stunden nach dem Hochladen)" @click="belegEntfernen(b, a)">✕</button>
+                  </span>
+                </div>
               </td>
               <td class="zahl ein">{{ b.art === 'Einnahme' ? fmtEuro(b.betrag) : '' }}</td>
               <td class="zahl aus">{{ b.art === 'Ausgabe' ? fmtEuro(b.betrag) : '' }}</td>
               <td class="zahl saldo">{{ fmtEuro(b.saldo) }}</td>
               <td v-if="darf" class="aktion">
+                <label class="btn secondary small" :class="{ disabled: laedtHoch === b.id }" title="Beleg anhängen (PDF oder Foto)">
+                  {{ laedtHoch === b.id ? 'Lädt …' : '📎 Beleg' }}
+                  <input type="file" multiple hidden :accept="BELEG_TYPEN" :disabled="laedtHoch !== null" @change="belegeGewaehlt(b, $event)" />
+                </label>
                 <button v-if="!b.storniertDurchId && !b.stornoVonId" type="button" class="btn secondary small" @click="stornoStarten(b)">Storno</button>
               </td>
             </tr>
@@ -293,6 +413,13 @@ onMounted(laden);
 .kasse tr.storniert td.text, .kasse tr.storniert td.ein, .kasse tr.storniert td.aus { color: var(--muted); text-decoration: line-through; }
 .kasse tr.storniert td.text .small { text-decoration: none; }
 .label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.kasse td.aktion { white-space: nowrap; }
+.kasse td.aktion > * + * { margin-left: .3rem; }
+.belege { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; margin-top: .2rem; }
+.beleg { overflow-wrap: anywhere; }
+.beleg .entfernen { margin-left: .25rem; color: var(--muted); text-decoration: none; }
+.kasse tr.storniert td.text .belege { text-decoration: none; }
+.neue-belege { margin: .3rem 0 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
 
 /* Handy: jede Buchung als kleine Karte statt Tabellenzeile. */
 @media (max-width: 640px) {
@@ -309,6 +436,7 @@ onMounted(laden);
   .kasse td.ein, .kasse td.aus { grid-column: 1 / 3; text-align: left; font-weight: 600; }
   .kasse td.ein { color: var(--ok); }
   .kasse td.aus { color: var(--bad); }
-  .kasse td.aktion { grid-column: 3; text-align: right; }
+  .kasse td.aktion { grid-column: 3; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+  .kasse td.aktion > * + * { margin-left: 0; }
 }
 </style>

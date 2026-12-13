@@ -94,7 +94,8 @@ public static class AssistentWerkzeuge
                 : k.User.HatRecht(Rechte.BeitraegeLesen) || await k.Db.Mitglieder.AnyAsync(m => m.Id == id && m.KontoId == k.User.KontoId(), k.Ct)
                     ? await BeitraegeAsync(k, id) : KeineBerechtigung),
         new("kassenbuch", "Kassenbuch der Barkasse: Vortrag, Buchungen mit laufendem Saldo, Einnahmen/Ausgaben, Kassenzählungen und aktueller "
-            + "Kassenbestand für ein Jahr (Standard: laufendes) oder einen Monat.", "{\"jahr\": 2026, \"monat\": 12}", Rechte.KassenbuchLesen, "kassenbuch",
+            + "Kassenbestand für ein Jahr (Standard: laufendes) oder einen Monat. Je Buchung die angehängten Beleg-Dateien (Name, Größe, "
+            + "wer/wann – ohne Inhalt; Anzahl = Länge der Liste „belege“).", "{\"jahr\": 2026, \"monat\": 12}", Rechte.KassenbuchLesen, "kassenbuch",
             async (k, a) => await KassenbuchModul.ListeAsync(Zahl(a, "jahr"), Zahl(a, "monat"), k.Db, k.Zeit, k.Ct)),
     ];
 

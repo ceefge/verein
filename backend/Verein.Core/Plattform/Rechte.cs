@@ -35,7 +35,7 @@ public static class Rechte
     /// <summary>Kassenbuch der Barkasse sehen (Buchungen, Saldo, Kassenzählungen) und als CSV exportieren.</summary>
     public const string KassenbuchLesen = "kassenbuch.lesen";
 
-    /// <summary>Im Kassenbuch buchen, stornieren und Kassenzählungen erfassen (Löschen und Ändern gibt es nicht).</summary>
+    /// <summary>Im Kassenbuch buchen, stornieren, Belege anhängen und Kassenzählungen erfassen (Löschen und Ändern gibt es nicht).</summary>
     public const string KassenbuchBearbeiten = "kassenbuch.bearbeiten";
 
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";

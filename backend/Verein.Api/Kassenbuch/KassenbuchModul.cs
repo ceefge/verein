@@ -1,8 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using Verein.Api.Auth;
+using Verein.Api.Dokumente;
 using Verein.Api.Modulsystem;
 using Verein.Api.Protokollierung;
 using Verein.Core.Kassenbuch;
@@ -15,8 +19,9 @@ namespace Verein.Api.Kassenbuch;
 /// Kassenbuch der Barkasse (GoBD-orientiert): fortlaufend nummerierte Einnahmen und Ausgaben mit laufendem Saldo. Gebuchtes
 /// bleibt unverändert – Korrekturen nur als Storno (Gegenbuchung mit Verweis auf das Original); Löschen gibt es nicht. Der
 /// Kassenbestand darf nie negativ werden. Dazu Kassenzählungen (Kassensturz) mit Differenz zum Buchbestand und ein
-/// CSV-Export für den Steuerberater. Sehen: <c>kassenbuch.lesen</c>, buchen: <c>kassenbuch.bearbeiten</c>. Das Modul
-/// ist zunächst abgeschaltet (Verwaltung → Module).
+/// CSV-Export für den Steuerberater und ein PDF-Ausdruck. Belege (PDF, Fotos) lassen sich als Dateien anhängen, auch nachträglich;
+/// entfernen kann sie nur, wer sie hochgeladen hat, innerhalb von 24 Stunden. Sehen: <c>kassenbuch.lesen</c>, buchen und Belege
+/// anhängen: <c>kassenbuch.bearbeiten</c>. Das Modul ist zunächst abgeschaltet (Verwaltung → Module).
 /// </summary>
 public sealed class KassenbuchModul : IVereinModul
 {
@@ -30,7 +35,12 @@ public sealed class KassenbuchModul : IVereinModul
 
     public sealed record BuchungDto(
         Guid Id, int Jahr, int Nummer, DateOnly Datum, KassenArt Art, decimal Betrag, KassenKategorie Kategorie, string Text, string BelegNr,
-        decimal Saldo, Guid? StornoVonId, string? StornoVon, Guid? StorniertDurchId, string? StorniertDurch, string ErfasstVon, DateTimeOffset ErfasstAm);
+        decimal Saldo, Guid? StornoVonId, string? StornoVon, Guid? StorniertDurchId, string? StorniertDurch, string ErfasstVon, DateTimeOffset ErfasstAm,
+        IReadOnlyList<BelegDto> Belege);
+
+    /// <summary>Beleg-Datei einer Buchung (ohne Inhalt; der kommt über den Download).</summary>
+    public sealed record BelegDto(Guid Id, string Dateiname, string MimeTyp, int Groesse, string Sha256, Guid? HochgeladenVonId, string HochgeladenVon,
+        DateTimeOffset HochgeladenAm);
 
     public sealed record ZaehlungDto(Guid Id, DateOnly Datum, decimal Gezaehlt, decimal Buchbestand, decimal Differenz, string Bemerkung,
         string ErfasstVon, DateTimeOffset ErfasstAm);
@@ -52,9 +62,13 @@ public sealed class KassenbuchModul : IVereinModul
         group.MapGet("/", (int? jahr, int? monat, VereinDbContext db, Vereinszeit zeit, CancellationToken ct) => ListeAsync(jahr, monat, db, zeit, ct))
             .RequireRecht(Rechte.KassenbuchLesen);
         group.MapGet("/export.csv", CsvAsync).RequireRecht(Rechte.KassenbuchLesen);
+        group.MapGet("/export.pdf", PdfAsync).RequireRecht(Rechte.KassenbuchLesen);
         group.MapPost("/buchungen", BuchenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
         group.MapPost("/buchungen/{id:guid}/storno", StornierenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
         group.MapPost("/zaehlungen", ZaehlenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapPost("/buchungen/{id:guid}/belege", BelegeHochladenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapGet("/buchungen/{id:guid}/belege/{belegId:guid}", BelegAsync).RequireRecht(Rechte.KassenbuchLesen);
+        group.MapDelete("/buchungen/{id:guid}/belege/{belegId:guid}", BelegEntfernenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
     }
 
     private static IResult Ungueltig(string feld, string text) => Results.ValidationProblem(new Dictionary<string, string[]> { [feld] = [text] });
@@ -85,6 +99,15 @@ public sealed class KassenbuchModul : IVereinModul
         var bezuege = liste.SelectMany(x => new[] { x.b.StornoVonId, x.b.StorniertDurchId }).OfType<Guid>().Distinct().ToList();
         var nummern = await db.Kassenbuchungen.AsNoTracking().Where(b => bezuege.Contains(b.Id))
             .Select(b => new { b.Id, b.Jahr, b.Nummer }).ToDictionaryAsync(b => b.Id, b => Nr(b.Jahr, b.Nummer), ct);
+        var ids = liste.Select(x => x.b.Id).ToList();
+        var belege = (await (from a in db.KassenBelege.AsNoTracking()
+                             where ids.Contains(a.BuchungId)
+                             join k in db.Konten on a.HochgeladenVon equals (Guid?)k.Id into kj
+                             from k in kj.DefaultIfEmpty()
+                             orderby a.HochgeladenAm
+                             select new { a.BuchungId, Dto = new BelegDto(a.Id, a.Dateiname, a.MimeTyp, a.Groesse, a.Sha256, a.HochgeladenVon,
+                                 k == null ? "" : k.Name, a.HochgeladenAm) }).ToListAsync(ct))
+            .ToLookup(x => x.BuchungId, x => x.Dto);
         var saldo = vortrag;
         var ergebnis = new List<BuchungDto>(liste.Count);
         foreach (var x in liste)
@@ -93,7 +116,7 @@ public sealed class KassenbuchModul : IVereinModul
             saldo += b.Wirkung;
             ergebnis.Add(new BuchungDto(b.Id, b.Jahr, b.Nummer, b.Datum, b.Art, b.Betrag, b.Kategorie, b.Text, b.BelegNr, saldo,
                 b.StornoVonId, b.StornoVonId is { } sv ? nummern.GetValueOrDefault(sv) : null,
-                b.StorniertDurchId, b.StorniertDurchId is { } sd ? nummern.GetValueOrDefault(sd) : null, x.Name, b.ErfasstAm));
+                b.StorniertDurchId, b.StorniertDurchId is { } sd ? nummern.GetValueOrDefault(sd) : null, x.Name, b.ErfasstAm, [.. belege[b.Id]]));
         }
 
         return ergebnis;
@@ -380,6 +403,163 @@ public sealed class KassenbuchModul : IVereinModul
         await Protokoll.ExportAsync(db, "Kassenbuch (CSV)", $"{liste.Count} Buchungen, Zeitraum {Tag(v)} – {Tag(b)}, Endbestand {Euro(ende)}", ct);
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
         return Results.File(bytes, "text/csv; charset=utf-8", $"Kassenbuch-{v:yyyy-MM-dd}-bis-{b:yyyy-MM-dd}.csv");
+    }
+
+    /// <summary>PDF-Ausdruck (A4 quer) eines Jahres oder Monats: Vortrag, Buchungen mit Saldo, Summen, Endbestand; im Protokoll vermerkt.</summary>
+    private static async Task<IResult> PdfAsync(int? jahr, int? monat, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> o,
+        CancellationToken ct)
+    {
+        var j = jahr is >= 2000 and <= 2100 ? jahr.Value : zeit.Heute.Year;
+        var m = monat is >= 1 and <= 12 ? monat : null;
+        var (v, b) = Zeitraum(j, m);
+        var vortrag = await BestandVorAsync(db, v, ct);
+        var liste = await BuchungenAsync(db, v, b, vortrag, ct);
+        var einnahmen = liste.Where(x => x.Art == KassenArt.Einnahme).Sum(x => x.Betrag);
+        var ausgaben = liste.Where(x => x.Art == KassenArt.Ausgabe).Sum(x => x.Betrag);
+        var ende = vortrag + einnahmen - ausgaben;
+        var ich = user.KontoId();
+        var name = await db.Konten.Where(k => k.Id == ich).Select(k => k.Name).FirstOrDefaultAsync(ct) ?? "";
+        var zeitraum = m is { } mm ? $"{De.DateTimeFormat.GetMonthName(mm)} {j}" : $"{j}";
+        var zeilen = liste.Select(x => new KassenbuchPdf.Zeile(Nr(x.Jahr, x.Nummer), x.Datum, x.BelegNr, KategorieText(x.Kategorie), x.Text,
+            x.Art == KassenArt.Einnahme ? x.Betrag : null, x.Art == KassenArt.Ausgabe ? x.Betrag : null, x.Saldo, x.StorniertDurch, x.StornoVon,
+            x.Belege.Count)).ToList();
+        var pdf = KassenbuchPdf.Erzeugen(new KassenbuchPdf.Inhalt(zeitraum, v, b, vortrag, einnahmen, ausgaben, ende, zeilen,
+            TimeZoneInfo.ConvertTime(zeit.Jetzt, zeit.Zone).DateTime, name), o.Value.Verein);
+        await Protokoll.ExportAsync(db, "Kassenbuch (PDF)", $"{liste.Count} Buchungen, Zeitraum {Tag(v)} – {Tag(b)}, Endbestand {Euro(ende)}", ct);
+        return Results.File(pdf, "application/pdf", m is null ? $"Kassenbuch-{j}.pdf" : $"Kassenbuch-{j}-{m:00}.pdf");
+    }
+
+    // ---------- Belege ----------
+
+    /// <summary>Erlaubte Beleg-Formate an den ersten Bytes erkennen: PDF oder Foto (JPEG, PNG, WebP).</summary>
+    private static string? BelegFormat(ReadOnlySpan<byte> b) =>
+        b.Length > 4 && b[..5].SequenceEqual("%PDF-"u8) ? "application/pdf" : Bild.Format(b);
+
+    /// <summary>
+    /// Eine oder mehrere Beleg-Dateien (multipart/form-data, beliebige Feldnamen) an eine Buchung hängen – auch an ältere oder
+    /// stornierte, denn Belege kommen oft später. Format wird an den Bytes erkannt und wie alle Uploads geprüft (Fotos neu kodiert,
+    /// PDF ohne aktive Inhalte). Alle oder keine: ist eine Datei ungültig, wird nichts gespeichert.
+    /// </summary>
+    private static async Task<IResult> BelegeHochladenAsync(Guid id, HttpRequest request, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
+    {
+        if (!await db.Kassenbuchungen.AnyAsync(b => b.Id == id, ct))
+        {
+            return Results.NotFound();
+        }
+
+        if (!request.HasFormContentType)
+        {
+            return Ungueltig("dateien", "Bitte die Belege als Datei-Upload (multipart/form-data) senden.");
+        }
+
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(ct);
+        }
+        catch (Exception e) when (e is InvalidDataException or BadHttpRequestException or IOException)
+        {
+            return Ungueltig("dateien", $"Die Dateien ließen sich nicht lesen (höchstens {KassenBeleg.MaxBytes / 1_000_000} MB je Datei).");
+        }
+
+        if (form.Files.Count == 0)
+        {
+            return Ungueltig("dateien", "Bitte mindestens eine Datei wählen.");
+        }
+
+        var vorhanden = await db.KassenBelege.CountAsync(a => a.BuchungId == id, ct);
+        if (vorhanden + form.Files.Count > KassenBeleg.MaxJeBuchung)
+        {
+            return Ungueltig("dateien", $"Höchstens {KassenBeleg.MaxJeBuchung} Belege je Buchung.");
+        }
+
+        var neu = new List<KassenBeleg>();
+        foreach (var f in form.Files)
+        {
+            var name = Path.GetFileName(f.FileName ?? "").Trim();
+            name = name.Length == 0 ? "Beleg" : name.Length > KassenBeleg.MaxDateiname ? name[^KassenBeleg.MaxDateiname..] : name;
+            if (f.Length > KassenBeleg.MaxBytes)
+            {
+                return Ungueltig("dateien", $"„{name}“ ist zu groß (höchstens {KassenBeleg.MaxBytes / 1_000_000} MB).");
+            }
+
+            if (f.Length == 0)
+            {
+                return Ungueltig("dateien", $"„{name}“ ist leer.");
+            }
+
+            byte[] daten;
+            using (var ms = new MemoryStream((int)f.Length))
+            {
+                await f.CopyToAsync(ms, ct);
+                daten = ms.ToArray();
+            }
+
+            if (BelegFormat(daten) is not { } mime)
+            {
+                return Ungueltig("dateien", $"„{name}“: Bitte ein PDF oder ein Foto (JPEG, PNG, WebP) hochladen. "
+                    + "HEIC-Fotos vom iPhone wandelt die App beim Hochladen selbst um.");
+            }
+
+            var geprueft = Plattform.Upload.Pruefen(daten, mime, name);
+            if (geprueft.Daten is not { } sauber)
+            {
+                return Ungueltig("dateien", geprueft.Fehler!);
+            }
+
+            neu.Add(new KassenBeleg
+            {
+                BuchungId = id, Dateiname = name, MimeTyp = mime, Groesse = sauber.Length, Sha256 = Convert.ToHexStringLower(SHA256.HashData(sauber)),
+                Daten = sauber, HochgeladenVon = user.KontoId(), HochgeladenAm = zeit.Jetzt,
+            });
+        }
+
+        db.KassenBelege.AddRange(neu);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(await EineAsync(db, id, ct));
+    }
+
+    /// <summary>Beleg-Datei ansehen bzw. herunterladen (inline, damit PDF und Fotos im Browser aufgehen).</summary>
+    private static async Task<IResult> BelegAsync(Guid id, Guid belegId, HttpContext http, VereinDbContext db, CancellationToken ct)
+    {
+        var a = await db.KassenBelege.AsNoTracking().Where(x => x.Id == belegId && x.BuchungId == id)
+            .Select(x => new { x.Daten, x.MimeTyp, x.Dateiname }).FirstOrDefaultAsync(ct);
+        if (a is null)
+        {
+            return Results.NotFound();
+        }
+
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = a.Dateiname }.ToString();
+        return Results.File(a.Daten, a.MimeTyp);
+    }
+
+    /// <summary>Beleg entfernen: nur wer ihn hochgeladen hat, und nur innerhalb von 24 Stunden – danach ist er unveränderlich.</summary>
+    private static async Task<IResult> BelegEntfernenAsync(Guid id, Guid belegId, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
+    {
+        var a = await db.KassenBelege.FirstOrDefaultAsync(x => x.Id == belegId && x.BuchungId == id, ct);
+        if (a is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (a.HochgeladenVon != user.KontoId())
+        {
+            return Results.Problem("Einen Beleg kann nur entfernen, wer ihn hochgeladen hat – und nur innerhalb von "
+                + $"{KassenBeleg.EntfernbarStunden} Stunden.", statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        if (!KassenBeleg.Entfernbar(a.HochgeladenVon, a.HochgeladenAm, user.KontoId(), zeit.Jetzt))
+        {
+            return Results.Problem($"Belege sind nach {KassenBeleg.EntfernbarStunden} Stunden unveränderlich (GoBD) und lassen sich nicht mehr entfernen.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        db.KassenBelege.Remove(a);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(await EineAsync(db, id, ct));
     }
 
     internal static string KategorieText(KassenKategorie k) => k switch

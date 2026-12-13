@@ -394,7 +394,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'kassenbuch-buchen', titel: 'Kassenbuch der Barkasse führen', stichworte: ['kasse', 'barkasse', 'kassenbuch', 'bargeld', 'einnahme', 'ausgabe', 'buchung', 'saldo', 'anfangsbestand', 'vortrag', 'beleg', 'kassenwart', 'gobd', 'getränke', 'spende'],
         text: [
-          'Das Kassenbuch ist ein Modul, das unter „Verwaltung → Module“ eingeschaltet werden muss (zunächst aus). Sehen dürfen es Berechtigungsgruppen mit dem Recht „Kassenbuch sehen und exportieren“, buchen mit „Im Kassenbuch buchen, stornieren und Kasse zählen“ – voreingestellt Admin, Geschäftsstelle und Kassenwart.',
+          'Das Kassenbuch ist ein Modul, das unter „Verwaltung → Module“ eingeschaltet werden muss (zunächst aus). Sehen dürfen es Berechtigungsgruppen mit dem Recht „Kassenbuch sehen und exportieren“, buchen mit „Im Kassenbuch buchen, stornieren, Belege anhängen und Kasse zählen“ – voreingestellt Admin, Geschäftsstelle und Kassenwart.',
           'Zum Start das vorhandene Bargeld zählen und als erste Buchung mit der Kategorie „Anfangsbestand“ erfassen. Jedes weitere Jahr beginnt automatisch mit dem Vortrag (Bestand am Ende des Vorjahres).',
           '„Neue Buchung“: Einnahme oder Ausgabe, Datum (nicht in der Zukunft), Betrag, Kategorie (Getränke, Gebühren, Material, Spenden, Bank für Einzahlung aufs Konto bzw. Abhebung, Sonstiges), Verwendungszweck und optional die Beleg-Nr. des Kassenbons oder der Quittung. Jede Buchung bekommt eine fortlaufende Nummer je Jahr (z. B. 2026-0007) und es wird festgehalten, wer sie wann erfasst hat.',
           'Die Liste zeigt je Jahr oder Monat den Vortrag, alle Buchungen in Datumsreihenfolge mit dem laufenden Saldo (Kassenbestand nach der Buchung), die Summen der Einnahmen und Ausgaben und den Bestand am Ende des Zeitraums. Eine Barkasse kann nicht ins Minus gehen: Eine Ausgabe, durch die der Bestand an irgendeinem Tag negativ würde, wird abgelehnt.',
@@ -408,10 +408,19 @@ export const hilfe: HilfeAbschnitt[] = [
         ],
       },
       {
-        id: 'kassenbuch-zaehlung', titel: 'Kasse zählen und CSV-Export für den Steuerberater', stichworte: ['kassensturz', 'zählen', 'zählung', 'kassenprüfung', 'differenz', 'csv', 'export', 'excel', 'steuerberater', 'datev'],
+        id: 'kassenbuch-belege', titel: 'Belege als Datei anhängen', stichworte: ['beleg', 'belege', 'quittung', 'kassenbon', 'rechnung', 'foto', 'scan', 'pdf', 'anhang', 'anhängen', 'büroklammer', 'hochladen', 'heic', 'iphone'],
+        text: [
+          'Zu jeder Buchung lassen sich Belege als Datei ablegen – PDF oder Foto (JPEG, PNG, auch HEIC vom iPhone, soweit der Browser es lesen kann), höchstens 10 MB je Datei. Entweder gleich in „Neue Buchung“ unter „Belege“ oder später mit „📎 Beleg“ an der Buchung – Belege kommen ja oft erst nach. Fotos werden dabei als JPEG gespeichert (ohne Metadaten wie den Aufnahmeort), PDFs mit Skripten werden aus Sicherheitsgründen abgelehnt.',
+          'Buchungen mit Belegen zeigen eine Büroklammer mit der Anzahl und die Dateinamen; ein Klick öffnet den Beleg in einem neuen Tab. Ansehen darf jeder, der das Kassenbuch sehen darf; anhängen braucht das Recht zum Buchen.',
+          'Einen versehentlich angehängten Beleg kann nur die Person entfernen, die ihn hochgeladen hat, und nur innerhalb von 24 Stunden (✕ neben dem Dateinamen). Danach bleibt er unveränderlich. Gespeichert werden Dateiname, Format, Größe, eine Prüfsumme (SHA-256) sowie wer ihn wann hochgeladen hat; Anhängen und Entfernen stehen im Änderungsprotokoll der Buchung.',
+        ],
+      },
+      {
+        id: 'kassenbuch-zaehlung', titel: 'Kasse zählen, CSV-Export und PDF-Ausdruck', stichworte: ['kassensturz', 'zählen', 'zählung', 'kassenprüfung', 'differenz', 'csv', 'export', 'excel', 'steuerberater', 'datev', 'pdf', 'drucken', 'ausdruck', 'kassenprüfer'],
         text: [
           '„Kasse zählen“ hält einen Kassensturz fest: gezähltes Bargeld und Datum eintragen; verglichen wird mit dem Buchbestand an diesem Tag, die Differenz erscheint unter „Kassenzählungen“. Bei einer Differenz die Ursache klären (fehlender Beleg?) und die fehlende Einnahme oder Ausgabe buchen.',
           '„CSV-Export“ lädt den gewählten Zeitraum (Jahr oder Monat) als CSV-Datei für Excel bzw. den Steuerberater: Vortrag, alle Buchungen mit Nummer, Datum, Kategorie, Verwendungszweck, Beleg-Nr., Einnahme, Ausgabe, Saldo und Storno-Verweisen, am Ende der Endbestand. Jeder Export wird protokolliert.',
+          '„PDF“ öffnet das Kassenbuch des gewählten Zeitraums als Ausdruck (A4 quer) – etwa für die Kassenprüfung oder die Ablage: Kopf mit Vereinsname, Zeitraum und wer wann gedruckt hat, darunter Vortrag, alle Buchungen mit Nr., Datum, Beleg-Nr., Kategorie, Text, Einnahme, Ausgabe und Saldo, am Ende die Summen und der Endbestand; Seitenzahlen „Seite x von y“. Stornierte Buchungen und Stornobuchungen sind grau und beschriftet, Buchungen mit Beleg-Dateien mit „[n Dateien]“ markiert. Auch der PDF-Ausdruck wird protokolliert.',
         ],
       },
     ],

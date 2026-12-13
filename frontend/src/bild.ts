@@ -79,3 +79,29 @@ export async function dateiAlsBase64(datei: File): Promise<{ daten: string; name
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return { daten: btoa(s), name: datei.name };
 }
+
+/**
+ * Beleg (Quittung, Rechnung) zum Hochladen vorbereiten: Fotos – auch HEIC vom iPhone, soweit der Browser sie lesen kann – werden
+ * als JPEG neu kodiert (ohne Metadaten) und nur mäßig verkleinert, damit lange Kassenbons lesbar bleiben; PDF bleibt unverändert.
+ */
+export async function belegVorbereiten(datei: File): Promise<File> {
+  const pdf = datei.type === 'application/pdf' || /\.pdf$/i.test(datei.name);
+  if (pdf) return datei;
+  if (!datei.type.startsWith('image/') && !/\.(heic|heif)$/i.test(datei.name)) {
+    throw new Error(`„${datei.name}“: Bitte ein PDF oder ein Foto wählen.`);
+  }
+  let quelle: ImageBitmap | HTMLImageElement;
+  try {
+    quelle = await laden(datei);
+  } catch {
+    throw new Error(`„${datei.name}“ kann der Browser nicht lesen. Bitte als JPEG, PNG oder PDF speichern.`);
+  }
+  let bild = zeichnen(quelle, 3000, 0.85, false);
+  for (const q of [0.75, 0.6] as const) {
+    if (bild.url.length * 0.75 < 6_000_000) break;
+    bild = zeichnen(quelle, 3000, q, false);
+  }
+  if ('close' in quelle) quelle.close();
+  const blob = await (await fetch(bild.url)).blob();
+  return new File([blob], datei.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+}

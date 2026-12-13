@@ -23,7 +23,7 @@ export const RECHT_TEXT: Record<string, string> = {
   'schluessel.lesen': 'Tore und Schlüssel sehen',
   'schluessel.bearbeiten': 'Schlüssel und Chips verwalten (ausgeben, programmieren)',
   'kassenbuch.lesen': 'Kassenbuch sehen und exportieren',
-  'kassenbuch.bearbeiten': 'Im Kassenbuch buchen, stornieren und Kasse zählen',
+  'kassenbuch.bearbeiten': 'Im Kassenbuch buchen, stornieren, Belege anhängen und Kasse zählen',
   'system.module': 'Module verwalten (auch Rechtliches)',
   'system.mail': 'Mail-Versand und Postausgang',
   'system.benutzer': 'Benutzer verwalten (auch Berechtigungsgruppen, Sicherheit, Speicherplatz)',

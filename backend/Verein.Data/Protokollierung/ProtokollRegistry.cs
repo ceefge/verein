@@ -105,6 +105,8 @@ public static class ProtokollRegistry
 
         [typeof(Kassenbuchung)] = Typ<Kassenbuchung>((k, _, _) => $"Kassenbuchung {k.Jahr}-{k.Nummer:0000} ({(k.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe")} {Z(k.Betrag)} €)"),
         [typeof(Kassenzaehlung)] = Typ<Kassenzaehlung>((k, _, _) => $"Kassenzählung {T(k.Datum)}"),
+        [typeof(KassenBeleg)] = Typ<KassenBeleg>((k, n, _) => $"Beleg „{k.Dateiname}“ zu {n(typeof(Kassenbuchung), k.BuchungId)}",
+            k => (typeof(Kassenbuchung), k.BuchungId), null, nameof(KassenBeleg.Daten)),
 
         [typeof(Termin)] = Typ<Termin>((t, _, z) => $"{t.Titel} ({T(t.Beginn, z)})"),
         [typeof(Anmeldung)] = Typ<Anmeldung>((a, n, _) => $"{n(typeof(Termin), a.TerminId)}: {n(typeof(Konto), a.KontoId)}",
@@ -154,6 +156,8 @@ public static class ProtokollRegistry
                 return typeof(Sollbuchung);
             case "ElternId":
                 return typeof(Kommentar);
+            case "BuchungId":
+                return typeof(Kassenbuchung);
         }
 
         if (feld.EndsWith("Von", StringComparison.Ordinal) && feld.Length > 3)
@@ -194,6 +198,8 @@ public static class ProtokollRegistry
         ["HinweisChat"] = "Hinweis per Chat", ["Hauptbild"] = "Hauptbild", ["PortraitZeigen"] = "Portrait in Liste und Chat zeigen", ["Unterschrift"] = "Bildunterschrift",
         ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor", ["SchliessmittelId"] = "Schlüssel/Chip", ["Nummer"] = "Nummer",
         ["Bezeichnung"] = "Bezeichnung",
+        ["BuchungId"] = "Buchung", ["Sha256"] = "SHA-256", ["Groesse"] = "Größe (Bytes)", ["HochgeladenVon"] = "Hochgeladen von",
+        ["HochgeladenAm"] = "Hochgeladen am",
         ["KennwortGeschuetzt"] = "Kennwort", ["Host"] = "SMTP-Server", ["StartTls"] = "STARTTLS", ["Von"] = "Absender",
         ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
         ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",

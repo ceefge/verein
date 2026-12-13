@@ -90,3 +90,39 @@ public sealed class Kassenzaehlung
 
     public decimal Differenz => Gezaehlt - Buchbestand;
 }
+
+/// <summary>
+/// Beleg (Quittung, Rechnung) als Datei zu einer Kassenbuchung – PDF oder Foto (JPEG, PNG, WebP). Liegt wie alle Anhänge in der
+/// Datenbank. Belege dürfen jederzeit nachgereicht werden; entfernen kann sie nur, wer sie hochgeladen hat, und nur innerhalb von
+/// <see cref="EntfernbarStunden"/> Stunden (Fehlgriff), danach sind sie unveränderlich (GoBD). Der SHA-256-Hash belegt die Unversehrtheit.
+/// </summary>
+public sealed class KassenBeleg
+{
+    public const int MaxBytes = 10_000_000;
+    public const int MaxDateiname = 200;
+    public const int MaxJeBuchung = 20;
+    public const int EntfernbarStunden = 24;
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid BuchungId { get; set; }
+
+    public string Dateiname { get; set; } = "";
+
+    public required string MimeTyp { get; set; }
+
+    public int Groesse { get; set; }
+
+    /// <summary>SHA-256 der gespeicherten Datei, hexadezimal (klein).</summary>
+    public required string Sha256 { get; set; }
+
+    public required byte[] Daten { get; set; }
+
+    public Guid? HochgeladenVon { get; set; }
+
+    public DateTimeOffset HochgeladenAm { get; set; }
+
+    /// <summary>Darf <paramref name="konto"/> den Beleg zum Zeitpunkt <paramref name="jetzt"/> noch entfernen?</summary>
+    public static bool Entfernbar(Guid? hochgeladenVon, DateTimeOffset hochgeladenAm, Guid konto, DateTimeOffset jetzt) =>
+        hochgeladenVon == konto && jetzt - hochgeladenAm < TimeSpan.FromHours(EntfernbarStunden);
+}

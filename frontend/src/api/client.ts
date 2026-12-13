@@ -128,6 +128,23 @@ async function blob(path: string, body?: unknown): Promise<Blob> {
   return res.blob();
 }
 
+/** Dateien als multipart/form-data senden (z. B. Belege); Antwort wie bei json(). */
+async function formular<T>(path: string, form: FormData, retry = true): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (session) headers.Authorization = `Bearer ${session.accessToken}`;
+  const res = await fetch(url(path), { method: 'POST', headers, body: form });
+  if (res.status === 401 && retry && session && await refresh()) return formular<T>(path, form, false);
+  if (!res.ok) {
+    let message = res.status === 413 ? 'Die Datei ist zu groß.' : res.status === 403 ? 'Dafür fehlt die Berechtigung.' : `Fehler ${res.status}`;
+    try {
+      const p = await res.json();
+      message = (p.errors ? (Object.values(p.errors)[0] as string[] | undefined)?.[0] : undefined) ?? p.detail ?? message;
+    } catch { /* kein JSON */ }
+    throw new ApiError(res.status, message);
+  }
+  return (await res.json()) as T;
+}
+
 /** Blob als Datei speichern. */
 export function herunterladen(b: Blob, dateiname: string) {
   const url = URL.createObjectURL(b);
@@ -502,4 +519,12 @@ export const api = {
   kassenZaehlen: (datum: string, gezaehlt: number, bemerkung: string) =>
     json<Kassenzaehlung>('POST', '/api/kassenbuch/zaehlungen', { datum, gezaehlt, bemerkung }),
   kassenbuchCsv: (jahr: number, monat: number | null) => blob(`/api/kassenbuch/export.csv${qs({ jahr, monat })}`),
+  kassenbuchPdf: (jahr: number, monat: number | null) => blob(`/api/kassenbuch/export.pdf${qs({ jahr, monat })}`),
+  kassenBelegHochladen: (id: string, datei: File) => {
+    const form = new FormData();
+    form.append('dateien', datei, datei.name);
+    return formular<Kassenbuchung>(`/api/kassenbuch/buchungen/${id}/belege`, form);
+  },
+  kassenBeleg: (id: string, belegId: string) => blob(`/api/kassenbuch/buchungen/${id}/belege/${belegId}`),
+  kassenBelegEntfernen: (id: string, belegId: string) => json<Kassenbuchung>('DELETE', `/api/kassenbuch/buchungen/${id}/belege/${belegId}`),
 };

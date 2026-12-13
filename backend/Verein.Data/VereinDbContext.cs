@@ -80,6 +80,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
 
     public DbSet<Kassenbuchung> Kassenbuchungen => Set<Kassenbuchung>();
     public DbSet<Kassenzaehlung> Kassenzaehlungen => Set<Kassenzaehlung>();
+    public DbSet<KassenBeleg> KassenBelege => Set<KassenBeleg>();
 
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
@@ -141,6 +142,17 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => x.Datum);
             e.Property(x => x.Bemerkung).HasMaxLength(Kassenzaehlung.MaxBemerkung);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<KassenBeleg>(e =>
+        {
+            e.ToTable("belege", "kassenbuch");
+            e.HasIndex(x => x.BuchungId);
+            e.Property(x => x.Dateiname).HasMaxLength(KassenBeleg.MaxDateiname);
+            e.Property(x => x.MimeTyp).HasMaxLength(100);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            // Buchungen werden nie gelöscht; Restrict schützt die Belege zusätzlich.
+            e.HasOne<Kassenbuchung>().WithMany().HasForeignKey(x => x.BuchungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.HochgeladenVon).OnDelete(DeleteBehavior.SetNull);
         });
     }
 
