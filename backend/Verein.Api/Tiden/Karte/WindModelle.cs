@@ -1,0 +1,348 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace Verein.Api.Tiden.Karte;
+
+/// <summary>
+/// Wind aus Wettermodellen für die Karte, als Raster über den Seegebieten: ICON-D2 und ICON-EU (DWD), ARPEGE (Météo-France),
+/// HARMONIE-AROME (KNMI, DMI), ECMWF IFS und GFS (NOAA) – alle über die Vorhersage-API von Open-Meteo in einem Abruf – und eine
+/// eigene Mischung daraus (<see cref="Mischen"/>). Abgerufen erst, wenn jemand eine Modellquelle wählt; eine Stunde vorgehalten,
+/// nach einem Fehlschlag das letzte Ergebnis bis zu sechs Stunden. Die Reichweite jedes Modells (bis wann es vorausrechnet) wird
+/// mitgemessen und in der Quellenliste angegeben.
+/// </summary>
+public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<WindModelle> log) : IDisposable
+{
+    public const string HttpName = "karte-windmodell";
+    public const string Url = "https://api.open-meteo.com/v1/forecast";
+    public const string MarineUrl = "https://marine-api.open-meteo.com/v1/marine";
+    public const string Quellenangabe = "Open-Meteo.com (Modelle von DWD, Météo-France, KNMI, DMI, ECMWF, NOAA), CC BY 4.0";
+    public const string Stationen = "dwd_mosmix";
+    public const string Mischung = "mischung";
+
+    private const int JeAbfrage = 100;
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly TimeSpan Frisch = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Ersatz = TimeSpan.FromHours(6);
+    private static readonly TimeSpan PauseNachFehler = TimeSpan.FromMinutes(10);
+
+    /// <summary>Ein Modell: Kennung bei Open-Meteo, Anzeige, Raster, Lauftakt und Gewicht in der eigenen Mischung.</summary>
+    public sealed record Modell(string Id, string Name, string Anbieter, string Raster, string Takt, double Gewicht);
+
+    /// <summary>Die Modelle, feinste zuerst. Gewichte: feine Regionalmodelle zählen mehr als die globalen.</summary>
+    public static readonly IReadOnlyList<Modell> Modelle =
+    [
+        new("icon_d2", "ICON-D2", "Deutscher Wetterdienst", "2,2 km", "alle 3 Stunden", 3),
+        new("knmi_harmonie_arome_europe", "HARMONIE-AROME (KNMI)", "Niederländischer Wetterdienst KNMI", "5,5 km", "stündlich", 2.5),
+        new("dmi_harmonie_arome_europe", "HARMONIE-AROME (DMI)", "Dänischer Wetterdienst DMI", "2 km", "alle 3 Stunden", 2.5),
+        new("icon_eu", "ICON-EU", "Deutscher Wetterdienst", "7 km", "alle 3 Stunden", 2),
+        new("meteofrance_arpege_europe", "ARPEGE Europa", "Météo-France", "11 km", "alle 6 Stunden", 2),
+        new("ecmwf_ifs025", "ECMWF IFS", "Europäisches Zentrum für mittelfristige Wettervorhersage", "25 km", "alle 6 Stunden", 1.5),
+        new("gfs_seamless", "GFS", "NOAA (USA)", "13–25 km", "alle 6 Stunden", 1),
+    ];
+
+    /// <summary>Wind eines Modells an einem Punkt: je Stunde (UTC) m/s, Richtung woher, Böen m/s.</summary>
+    public sealed record Reihe(double Breite, double Laenge, IReadOnlyList<(DateTimeOffset Zeit, double Ms, double Grad, double? BoeMs)> Werte);
+
+    /// <summary>Eine Quelle für die Auswahl: wie und wie weit sie vorhersagt.</summary>
+    public sealed record WindQuelleDto(string Id, string Name, string Anbieter, string Art, string Raster, string Takt, string Prognose,
+        DateTimeOffset? VorhersageBis, string? Hinweis);
+
+    private sealed record Stand(DateTimeOffset Zeit, Dictionary<string, List<Reihe>> JeModell, Dictionary<string, DateTimeOffset> Reichweite);
+
+    private readonly SemaphoreSlim sperre = new(1, 1);
+    private HashSet<(double, double)>? land;
+    private Stand? letzter;
+    private DateTimeOffset? fehlschlag;
+
+    public void Dispose() => sperre.Dispose();
+
+    /// <summary>Rasterpunkte über den Seegebieten der Strömung, gröber (0,5° × 0,3°).</summary>
+    public List<(double Breite, double Laenge)> Raster()
+    {
+        var s = options.Value.Karte.Stroemung;
+        return Stroemung.Raster(new StroemungOptionen { Gebiete = s.Gebiete, RasterLaenge = 0.5, RasterBreite = 0.3 });
+    }
+
+    /// <summary>Alle Quellen mit Angaben zur Vorhersage (Reichweite der Modelle aus dem letzten Abruf, sonst ohne Datum).</summary>
+    public IReadOnlyList<WindQuelleDto> Quellen()
+    {
+        var reichweite = letzter?.Reichweite ?? [];
+        var jetzt = uhr.GetUtcNow();
+        string Prognose(DateTimeOffset? bis) => bis is { } b
+            ? $"Vorhersage bis +{Math.Max(0, (int)Math.Round((b - jetzt).TotalHours))} h"
+            : "Vorhersage (Reichweite nach dem ersten Abruf)";
+        var liste = new List<WindQuelleDto>
+        {
+            new(Stationen, "DWD-Stationen (MOSMIX)", "Deutscher Wetterdienst", "stationen", "Wetterstationen an Nord- und Ostsee", "4 Läufe am Tag",
+                "Vorhersage bis +240 h – statistisch an den Stationen nachbearbeitet", null,
+                "Nur an den Stationen (meist an Land und auf Inseln), dafür an Messungen angepasst."),
+        };
+        liste.AddRange(Modelle.Select(m => new WindQuelleDto(m.Id, m.Name, m.Anbieter, "modell", $"Raster {m.Raster}", m.Takt,
+            Prognose(reichweite.TryGetValue(m.Id, out var b) ? b : null), reichweite.TryGetValue(m.Id, out var b2) ? b2 : null, null)));
+        liste.Add(new(Mischung, "Eigene Mischung", "Vereinsverwaltung aus allen Modellen", "eigene", "Raster wie die Modelle",
+            "neu berechnet bei jedem Abruf (stündlich)", "Vorhersage, solange mindestens zwei Modelle Werte haben",
+            reichweite.Count >= 2 ? reichweite.Values.OrderByDescending(x => x).Skip(1).First() : null,
+            "Gewichtetes Mittel (feine Modelle zählen mehr), dazu die Streuung zwischen den Modellen als Maß der Unsicherheit."));
+        return liste;
+    }
+
+    /// <summary>Wind einer Modellquelle (Kennung aus <see cref="Modelle"/> oder <see cref="Mischung"/>) im Format der Windpfeile.</summary>
+    public async Task<WindKarte.WindDto?> WindAsync(string quelle, CancellationToken ct)
+    {
+        if (quelle != Mischung && Modelle.All(m => m.Id != quelle))
+        {
+            return null;
+        }
+
+        var jetzt = uhr.GetUtcNow();
+        var start = Zeitschritte.Start(jetzt);
+        var stand = await StandAsync(jetzt, ct);
+        if (stand is null)
+        {
+            return new WindKarte.WindDto(start, Zeitschritte.Stunden, null, []);
+        }
+
+        var stationen = new List<WindKarte.WindStationDto>();
+        if (quelle == Mischung)
+        {
+            var punkte = stand.JeModell.Values.SelectMany(r => r).Select(r => (r.Breite, r.Laenge)).Distinct().ToList();
+            foreach (var (b, l) in punkte)
+            {
+                var werte = Zeitschritte.Stunden.Select(h => Mischen(Modelle.Select(m =>
+                    stand.JeModell.TryGetValue(m.Id, out var rs) && rs.FirstOrDefault(r => r.Breite == b && r.Laenge == l) is { } r
+                        ? (m.Gewicht, Wert(r, start.AddHours(h))) : (m.Gewicht, null)).ToList())).ToList();
+                stationen.Add(Station(b, l, werte));
+            }
+        }
+        else if (stand.JeModell.TryGetValue(quelle, out var reihen))
+        {
+            foreach (var r in reihen)
+            {
+                stationen.Add(Station(r.Breite, r.Laenge, Zeitschritte.Stunden.Select(h => Wert(r, start.AddHours(h)) is { } w ? Dto(w) : null).ToList()));
+            }
+        }
+
+        return new WindKarte.WindDto(start, Zeitschritte.Stunden, stand.Zeit, stationen.Where(s => s.Werte.Any(w => w is not null)).ToList());
+    }
+
+    private static WindKarte.WindStationDto Station(double b, double l, List<WindKarte.WindWertDto?> werte) =>
+        new(string.Create(Inv, $"r{b:0.###}_{l:0.###}"), "", b, l, true, werte);
+
+    private static WindKarte.WindWertDto Dto((double Ms, double Grad, double? BoeMs) w) =>
+        new(DwdWetter.Knoten(w.Ms), DwdWetter.Beaufort(w.Ms), (int)Math.Round(w.Grad) % 360, w.BoeMs is { } g ? DwdWetter.Knoten(g) : null);
+
+    /// <summary>Wert einer Reihe zur Stunde (nächster, höchstens 90 Minuten entfernt).</summary>
+    internal static (double Ms, double Grad, double? BoeMs)? Wert(Reihe r, DateTimeOffset ziel)
+    {
+        var i = Zeitschritte.NaechsterIndex(r.Werte.Select(w => w.Zeit).ToList(), ziel);
+        return i < 0 ? null : (r.Werte[i].Ms, r.Werte[i].Grad, r.Werte[i].BoeMs);
+    }
+
+    /// <summary>
+    /// Eigene Mischung der Modellwerte eines Punkts und einer Stunde: Geschwindigkeit und Böen als gewichtetes Mittel, Richtung als
+    /// gewichtetes Vektormittel (mit der Geschwindigkeit gewichtet), dazu die Streuung der Geschwindigkeit (gewichtete
+    /// Standardabweichung in Knoten) und der Richtung (Winkelstreuung in Grad). Mindestens zwei Modelle, sonst kein Wert.
+    /// </summary>
+    internal static WindKarte.WindWertDto? Mischen(IReadOnlyList<(double Gewicht, (double Ms, double Grad, double? BoeMs)? Wert)> werte)
+    {
+        var da = werte.Where(w => w.Wert is not null).Select(w => (w.Gewicht, W: w.Wert!.Value)).ToList();
+        if (da.Count < 2)
+        {
+            return null;
+        }
+
+        var summe = da.Sum(x => x.Gewicht);
+        var ms = da.Sum(x => x.Gewicht * x.W.Ms) / summe;
+        double u = 0, v = 0, rGewicht = 0;
+        foreach (var (g, w) in da)
+        {
+            var rad = w.Grad * Math.PI / 180;
+            u += g * w.Ms * Math.Sin(rad);
+            v += g * w.Ms * Math.Cos(rad);
+            rGewicht += g * w.Ms;
+        }
+
+        var grad = Json.Grad(Math.Atan2(u, v) * 180 / Math.PI);
+        // Länge des mittleren Einheitsvektors (1 = alle gleich, 0 = völlig uneinig) → Winkelstreuung.
+        var laenge = rGewicht > 0 ? Math.Min(1, Math.Sqrt((u * u) + (v * v)) / rGewicht) : 1;
+        var streuungGrad = (int)Math.Round(Math.Sqrt(2 * (1 - laenge)) * 180 / Math.PI);
+        var streuungMs = Math.Sqrt(da.Sum(x => x.Gewicht * (x.W.Ms - ms) * (x.W.Ms - ms)) / summe);
+        var boeen = da.Where(x => x.W.BoeMs is not null).ToList();
+        double? boe = boeen.Count > 0 ? boeen.Sum(x => x.Gewicht * x.W.BoeMs!.Value) / boeen.Sum(x => x.Gewicht) : null;
+        return new WindKarte.WindWertDto(DwdWetter.Knoten(ms), DwdWetter.Beaufort(ms), (int)Math.Round(grad) % 360,
+            boe is { } bo ? DwdWetter.Knoten(bo) : null, Math.Round(streuungMs * 3600 / 1852, 1), streuungGrad, da.Count);
+    }
+
+    private async Task<Stand?> StandAsync(DateTimeOffset jetzt, CancellationToken ct)
+    {
+        await sperre.WaitAsync(ct);
+        try
+        {
+            if (!(letzter is { } l && jetzt - l.Zeit < Frisch && jetzt >= l.Zeit) && !(fehlschlag is { } f && jetzt - f < PauseNachFehler))
+            {
+                try
+                {
+                    using var client = http.CreateClient(HttpName);
+                    land ??= await LandAsync(client, ct);
+                    var punkte = Raster().Where(p => !land.Contains(p)).ToList();
+                    var je = Modelle.ToDictionary(m => m.Id, _ => new List<Reihe>());
+                    foreach (var teil in punkte.Chunk(JeAbfrage))
+                    {
+                        var json = await client.GetStringAsync(new Uri(AbfrageUrl(teil, 52)), ct);
+                        foreach (var (id, reihen) in Lesen(json))
+                        {
+                            je[id].AddRange(reihen);
+                        }
+                    }
+
+                    // Reichweite: ein Punkt, 16 Tage – bis wann jedes Modell Werte hat.
+                    var weit = Lesen(await client.GetStringAsync(new Uri(AbfrageUrl([punkte.Count > 0 ? punkte[0] : (54.2, 7.8)], 384)), ct));
+                    var reichweite = weit.Where(x => x.Reihen.Count > 0 && x.Reihen[0].Werte.Count > 0)
+                        .ToDictionary(x => x.Id, x => x.Reihen[0].Werte[^1].Zeit);
+                    if (je.Values.All(r => r.Count == 0))
+                    {
+                        throw new InvalidDataException("Windmodelle: keine Werte geliefert.");
+                    }
+
+                    letzter = new Stand(jetzt, je, reichweite);
+                    fehlschlag = null;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException
+                                               && !ct.IsCancellationRequested)
+                {
+                    fehlschlag = jetzt;
+                    LogFehler(log, ex);
+                }
+            }
+
+            return letzter is { } d && jetzt - d.Zeit <= Ersatz ? d : null;
+        }
+        finally
+        {
+            sperre.Release();
+        }
+    }
+
+    internal static string AbfrageUrl(IReadOnlyList<(double Breite, double Laenge)> punkte, int stunden) =>
+        $"{Url}?latitude={string.Join(',', punkte.Select(p => p.Breite.ToString("0.###", Inv)))}"
+        + $"&longitude={string.Join(',', punkte.Select(p => p.Laenge.ToString("0.###", Inv)))}"
+        + "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timezone=GMT"
+        + $"&forecast_hours={stunden.ToString(Inv)}&past_hours=1&models={string.Join(',', Modelle.Select(m => m.Id))}";
+
+    /// <summary>
+    /// Punkte an Land einmal erkennen (Marine-API mit <c>cell_selection=nearest</c>: an Land keine Strömung); schlägt das fehl,
+    /// bleiben alle Punkte (Wind gibt es auch an Land).
+    /// </summary>
+    private async Task<HashSet<(double, double)>> LandAsync(HttpClient client, CancellationToken ct)
+    {
+        var erg = new HashSet<(double, double)>();
+        try
+        {
+            foreach (var teil in Raster().Chunk(JeAbfrage))
+            {
+                var url = $"{MarineUrl}?latitude={string.Join(',', teil.Select(p => p.Breite.ToString("0.###", Inv)))}"
+                          + $"&longitude={string.Join(',', teil.Select(p => p.Laenge.ToString("0.###", Inv)))}"
+                          + "&hourly=ocean_current_velocity&forecast_days=1&timezone=GMT&cell_selection=nearest";
+                // Die Antwort nennt die Lage der Modellzelle, nicht die angefragte: über die Reihenfolge zuordnen.
+                var reihen = OpenMeteoStroemungLand(await client.GetStringAsync(new Uri(url), ct));
+                if (reihen.Count == teil.Length && reihen.Any(r => r.Werte.Count > 0))
+                {
+                    for (var i = 0; i < teil.Length; i++)
+                    {
+                        if (reihen[i].Werte.Count == 0)
+                        {
+                            erg.Add(teil[i]);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException && !ct.IsCancellationRequested)
+        {
+            LogFehler(log, ex);
+        }
+
+        return erg;
+    }
+
+    private static List<StromReihe> OpenMeteoStroemungLand(string json)
+    {
+        // Gleiche Antwortform wie bei der Strömung, nur ohne Richtung: Richtung als 0 ergänzen.
+        using var doc = JsonDocument.Parse(json);
+        var orte = doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray().ToList() : [doc.RootElement];
+        var erg = new List<StromReihe>();
+        foreach (var ort in orte)
+        {
+            if (Json.Zahl(ort, "latitude") is not { } b || Json.Zahl(ort, "longitude") is not { } l)
+            {
+                continue;
+            }
+
+            var n = ort.TryGetProperty("hourly", out var h) && h.TryGetProperty("ocean_current_velocity", out var v) && v.ValueKind == JsonValueKind.Array
+                ? v.EnumerateArray().Count(x => x.ValueKind == JsonValueKind.Number) : 0;
+            erg.Add(new StromReihe(b, l, n > 0 ? [(DateTimeOffset.UnixEpoch, 0, 0)] : []));
+        }
+
+        return erg;
+    }
+
+    /// <summary>
+    /// Antwort mit mehreren Modellen auswerten (Felder <c>wind_speed_10m_{modell}</c> usw.); Punkte erhalten die angefragte Lage
+    /// (gerundet auf drei Stellen, damit sie über die Modelle zusammenpassen). Punkte ohne Werte fallen weg.
+    /// </summary>
+    internal static List<(string Id, List<Reihe> Reihen)> Lesen(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var wurzel = doc.RootElement;
+        if (wurzel.ValueKind == JsonValueKind.Object && wurzel.TryGetProperty("error", out var fehler) && fehler.ValueKind == JsonValueKind.True)
+        {
+            throw new InvalidDataException("Open-Meteo: " + (wurzel.TryGetProperty("reason", out var r) ? r.GetString() : "Fehler"));
+        }
+
+        var orte = wurzel.ValueKind == JsonValueKind.Array ? wurzel.EnumerateArray().ToList() : [wurzel];
+        var erg = Modelle.Select(m => (m.Id, Reihen: new List<Reihe>())).ToList();
+        foreach (var ort in orte)
+        {
+            if (Json.Zahl(ort, "latitude") is not { } b || Json.Zahl(ort, "longitude") is not { } l
+                || !ort.TryGetProperty("hourly", out var h) || !h.TryGetProperty("time", out var zeiten) || zeiten.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            var zeitListe = zeiten.EnumerateArray().Select(z => z.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(z.GetString(), Inv, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
+                    ? new DateTimeOffset(t, TimeSpan.Zero) : (DateTimeOffset?)null).ToList();
+            foreach (var (id, reihen) in erg)
+            {
+                if (!h.TryGetProperty($"wind_speed_10m_{id}", out var ff) || !h.TryGetProperty($"wind_direction_10m_{id}", out var dd))
+                {
+                    continue;
+                }
+
+                h.TryGetProperty($"wind_gusts_10m_{id}", out var fx);
+                var werte = new List<(DateTimeOffset, double, double, double?)>();
+                for (var i = 0; i < zeitListe.Count && i < ff.GetArrayLength() && i < dd.GetArrayLength(); i++)
+                {
+                    if (zeitListe[i] is not { } t || ff[i].ValueKind != JsonValueKind.Number || dd[i].ValueKind != JsonValueKind.Number)
+                    {
+                        continue;
+                    }
+
+                    double? boe = fx.ValueKind == JsonValueKind.Array && i < fx.GetArrayLength() && fx[i].ValueKind == JsonValueKind.Number ? fx[i].GetDouble() : null;
+                    werte.Add((t, ff[i].GetDouble(), Json.Grad(dd[i].GetDouble()), boe));
+                }
+
+                if (werte.Count > 0)
+                {
+                    reihen.Add(new Reihe(Math.Round(b, 3), Math.Round(l, 3), werte));
+                }
+            }
+        }
+
+        return erg;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Windmodelle für die Karte nicht abrufbar.")]
+    private static partial void LogFehler(ILogger logger, Exception ex);
+}

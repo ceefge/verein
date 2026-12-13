@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, shall
 import { useRouter } from 'vue-router';
 import { api, url } from '@/api/client';
 import type {
-  ChatOrt, KartenDaten, KartenFlaeche, KartenFluss, KartenGewaesser, KartenMarina, KartenSchleuse, OrtKategorie, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
+  ChatOrt, KartenDaten, KartenFlaeche, WindQuelle, WindWert, KartenFluss, KartenGewaesser, KartenMarina, KartenSchleuse, OrtKategorie, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
@@ -516,13 +516,55 @@ function seezeichenModus(m: SzModus) {
   if (!zeigeSeezeichen.value && auswahl.value?.art === 'seezeichen') auswahl.value = null;
 }
 
+// ---------- Windquellen: DWD-Stationen, Modellraster (über Open-Meteo) oder eigene Mischung ----------
+const SPEICHER_WINDQUELLE = 'verein.tiden.karte.windquelle';
+const STATIONEN = 'dwd_mosmix';
+const windQuelle = ref(localStorage.getItem(SPEICHER_WINDQUELLE) || STATIONEN);
+const windQuellen = ref<WindQuelle[]>([]);
+const windQuelleInfo = computed(() => windQuellen.value.find((q) => q.id === windQuelle.value) ?? null);
+/** Wind als Raster (Modell oder Mischung) statt an Stationen. */
+const windRaster = computed(() => windQuelle.value !== STATIONEN);
+async function windQuellenLaden() {
+  try {
+    windQuellen.value = await api.tidenWindQuellen();
+  } catch {
+    windQuellen.value = [];
+  }
+}
+/** Kurzangabe in der Auswahl: wie weit die Quelle vorhersagt. */
+function quelleKurz(q: WindQuelle) {
+  if (q.art === 'stationen') return 'Stationen, bis +240 h';
+  if (!q.vorhersageBis) return q.art === 'eigene' ? 'Mittel der Modelle' : q.raster;
+  const h = Math.max(0, Math.round((new Date(q.vorhersageBis).getTime() - Date.now()) / 3_600_000));
+  return `${q.raster.replace('Raster ', '')}, bis +${h} h`;
+}
+function windQuelleWaehlen(id: string) {
+  windQuelle.value = id;
+  localStorage.setItem(SPEICHER_WINDQUELLE, id);
+  wind.value = null;
+  void windLaden();
+}
+/** Ist die Mischung an diesem Punkt unsicher (Modelle weit auseinander)? */
+function unsicher(w: WindWert | null | undefined) {
+  return !!w && ((w.streuungKn ?? 0) >= 5 || (w.streuungGrad ?? 0) >= 35);
+}
+
 let windTimer: ReturnType<typeof setTimeout> | undefined;
 async function windLaden() {
+  if (!windQuellen.value.length) void windQuellenLaden();
   try {
-    const w = await api.tidenKarteWind();
-    wind.value = w ?? null;
-    windHinweis.value = !w ? 'Wettervorhersage ist abgeschaltet.'
-      : w.stationen.some((s) => s.verfuegbar) ? '' : 'Wind derzeit nicht verfügbar.';
+    if (windRaster.value) {
+      windHinweis.value = wind.value ? '' : 'Wind wird geladen …';
+      const w = await api.tidenWindModell(windQuelle.value);
+      wind.value = w;
+      windHinweis.value = w.stationen.length ? '' : 'Wind derzeit nicht verfügbar.';
+      void windQuellenLaden();
+    } else {
+      const w = await api.tidenKarteWind();
+      wind.value = w ?? null;
+      windHinweis.value = !w ? 'Wettervorhersage ist abgeschaltet.'
+        : w.stationen.some((s) => s.verfuegbar) ? '' : 'Wind derzeit nicht verfügbar.';
+    }
   } catch {
     windHinweis.value = 'Wind derzeit nicht verfügbar.';
   }
@@ -575,7 +617,7 @@ const quellen = computed(() => {
   const q: string[] = [];
   if (zeigeSeezeichen.value) q.push('Seezeichen: OpenSeaMap (ODbL)');
   if (zeigeOsm.value) q.push('Seekarten-Ebene: © OpenSeaMap-Mitwirkende (CC BY-SA 2.0)');
-  if (zeigeWind.value && wind.value) q.push('Wind: Deutscher Wetterdienst (DWD), MOSMIX');
+  if (zeigeWind.value && wind.value) q.push(windRaster.value ? 'Wind: Open-Meteo.com (Modelle von DWD, Météo-France, KNMI, DMI, ECMWF, NOAA), CC BY 4.0' : 'Wind: Deutscher Wetterdienst (DWD), MOSMIX');
   if (zeigeStrom.value && strom.value?.quelle) q.push(`Strömung: ${strom.value.quelle}`);
   return q;
 });
@@ -606,7 +648,7 @@ interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSy
   farbe?: string; r?: number }
 const PUNKT: SzSymbol = { teile: [], oben: 0 };
 interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
-  boe: number | null; von: number | null; lx: number; ly: number }
+  boe: number | null; von: number | null; lx: number; ly: number; rang: number; w: WindWert | null }
 interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
 interface OrtMarke { x: number; y: number; o: OrtKurz; farbe: string; name: boolean }
 
@@ -711,12 +753,14 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
 
   const windMarken: WindMarke[] = [];
   if (zeigeWind.value && wind.value) {
+    const raster = windRaster.value;
+    const kandidaten: WindMarke[] = [];
     for (const st of wind.value.stationen) {
       const q = p(st.breite, st.laenge);
       if (!imBild(q.x, q.y, 40)) continue;
       const w = wertZu(st.werte, schritt.value);
       if (!w) {
-        windMarken.push({ ...q, id: st.id, name: st.name, d: '', grad: 0, bft: null, kn: null, boe: null, von: null, lx: q.x, ly: q.y });
+        if (!raster) kandidaten.push({ ...q, id: st.id, name: st.name, d: '', grad: 0, bft: null, kn: null, boe: null, von: null, lx: q.x, ly: q.y, rang: 0, w: null });
         continue;
       }
       const g = windPfeil(w.bft);
@@ -724,9 +768,11 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
       const r = (nach * Math.PI) / 180;
       // Beaufort am Ende des Pfeils (dort, wo der Wind herkommt).
       const abst = g.laenge / 2 + 8;
-      windMarken.push({ ...q, id: st.id, name: st.name, d: pfeilPfad(g.laenge, g.breite), grad: nach, bft: w.bft, kn: w.kn, boe: w.boeKn,
-        von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst });
+      kandidaten.push({ ...q, id: st.id, name: st.name, d: pfeilPfad(g.laenge, g.breite), grad: nach, bft: w.bft, kn: w.kn, boe: w.boeKn,
+        von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst, rang: -w.kn, w });
     }
+    // Raster: so ausdünnen, dass sich die Pfeile nicht berühren (Stationen bleiben alle).
+    windMarken.push(...(raster ? entflechten(kandidaten, 58, 300) : kandidaten));
   }
 
   const stromMarken: StromMarke[] = [];
@@ -900,6 +946,11 @@ function bildLaden(id: string) {
             <option value="punkte">Farbpunkte</option>
           </select></label>
         <label class="schalter"><input type="checkbox" :checked="zeigeWind" @change="windUmschalten" /> Wind</label>
+        <select v-if="zeigeWind" class="wind-quelle" :value="windQuelle" aria-label="Windquelle" title="Woher der Wind kommt und wie weit die Quelle vorhersagt"
+          @change="windQuelleWaehlen(($event.target as HTMLSelectElement).value)">
+          <option v-if="!windQuellen.length" :value="windQuelle">{{ windQuelle === STATIONEN ? 'DWD-Stationen' : windQuelle }}</option>
+          <option v-for="q in windQuellen" :key="q.id" :value="q.id">{{ q.name }} ({{ quelleKurz(q) }})</option>
+        </select>
         <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
@@ -985,13 +1036,15 @@ function bildLaden(id: string) {
                 <text v-if="m.name && zeigeNamen" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
                 <text v-if="m.kennung && zeigeNamen" class="sz-kennung" x="8" :y="m.sym.oben / 2 + (m.name ? 11 : 1)">{{ m.z.kennung }}</text>
               </g>
-              <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null }">
+              <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null, unsicher: unsicher(m.w) }">
                 <template v-if="m.bft != null">
                   <path :d="m.d" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.grad})`" />
                   <circle :cx="m.lx.toFixed(1)" :cy="m.ly.toFixed(1)" r="7.5" class="wind-bft" />
                   <text :x="m.lx.toFixed(1)" :y="(m.ly + 3.5).toFixed(1)" class="wind-text" text-anchor="middle">{{ m.bft }}</text>
-                  <title>Wind {{ m.name }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
-                    v-if="m.boe != null">, Böen {{ m.boe }} kn</template> – {{ schrittText(startZeit, stunden[schritt] ?? 0) }}</title>
+                  <title>Wind {{ m.name || windQuelleInfo?.name || '' }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
+                    v-if="m.boe != null">, Böen {{ m.boe }} kn</template><template v-if="m.w?.modelle"> – {{ m.w.modelle }} Modelle, Streuung ±{{
+                    zahl(m.w.streuungKn ?? 0) }} kn und ±{{ m.w.streuungGrad }}°{{ unsicher(m.w) ? ' (unsicher)' : '' }}</template> – {{
+                    schrittText(startZeit, stunden[schritt] ?? 0) }}</title>
                 </template>
                 <template v-else>
                   <circle :cx="m.x.toFixed(1)" :cy="m.y.toFixed(1)" r="5" class="wind-fehlt" />
@@ -1191,7 +1244,14 @@ function bildLaden(id: string) {
       </div>
       <div v-if="zeigeWind && wind" class="eintrag-l">
         <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(22, 3)" transform="translate(13 7) rotate(90)" class="l-wind" /></svg>
-        Wind (DWD): wohin er weht, Zahl = Bft
+        Wind ({{ windQuelleInfo?.name ?? 'DWD' }}): wohin er weht, Zahl = Bft<template v-if="windQuelle === 'mischung'">; blass gestrichelt =
+          Modelle uneinig (Streuung ab 5 kn oder 35°)</template>
+      </div>
+      <div v-if="zeigeWind && windQuelleInfo" class="eintrag-l wind-info">
+        {{ windQuelleInfo.name }} · {{ windQuelleInfo.anbieter }} · {{ windQuelleInfo.raster }} · neu {{ windQuelleInfo.takt }} ·
+        {{ windQuelleInfo.prognose }}<template v-if="windQuelleInfo.vorhersageBis"> (bis {{ new Date(windQuelleInfo.vorhersageBis).toLocaleString('de-DE',
+          { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) }})</template>; angezeigt jetzt bis +48 h.<template
+          v-if="windQuelleInfo.hinweis"> {{ windQuelleInfo.hinweis }}</template>
       </div>
       <div v-if="zeigeStrom && strom?.verfuegbar" class="eintrag-l">
         <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
@@ -1209,7 +1269,7 @@ function bildLaden(id: string) {
       mit Ortsangabe aus Kanälen, die du lesen darfst – die Zahl nennt, wie viele dort zusammenliegen; je älter die neueste, desto
       blasser (heute kräftig, nach drei Wochen verschwunden).</template><template v-if="zeigeSeezeichen"> Seezeichen aus OpenSeaMap:
       zuerst Leuchttürme und Feuerschiffe, beim Hineinzoomen befeuerte Kardinal- und Ansteuerungstonnen, dann alle Tonnen und Baken.</template><template
-        v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
+        v-if="zeigeWind"> Windpfeile: je nach gewählter Quelle Vorhersage des DWD an seinen Stationen, ein Wettermodell als Raster über See oder die eigene Mischung aller Modelle; Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
         v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
         v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; kleinere ohne Angaben zur Schifffahrt ab Zoom 9.</template><template
@@ -1295,6 +1355,10 @@ function bildLaden(id: string) {
 .sz-name { fill: var(--navy); font-weight: 700; }
 .sz-kennung { fill: #a3176d; }
 .wind-pfeil { pointer-events: auto; }
+.wind-pfeil.unsicher path { fill-opacity: .45; stroke-dasharray: 3 2; }
+.wind-pfeil.unsicher .wind-bft { opacity: .6; }
+.wind-quelle { max-width: 15rem; font-size: .8rem; padding: .1rem .25rem; }
+.wind-info { flex-basis: 100%; }
 .wind-pfeil path { fill: #37474f; stroke: #fff; stroke-width: 1; stroke-linejoin: round; }
 .wind-bft { fill: #fff; stroke: #37474f; stroke-width: 1.2; }
 .wind-text { font-size: 10px; font-weight: 700; fill: #37474f; }

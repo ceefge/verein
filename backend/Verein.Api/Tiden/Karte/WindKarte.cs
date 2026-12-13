@@ -58,8 +58,11 @@ public static class Zeitschritte
 /// </summary>
 public static class WindKarte
 {
-    /// <summary>Wind einer Stunde: Knoten, Beaufort, Richtung woher in Grad, Böen in Knoten.</summary>
-    public sealed record WindWertDto(int Kn, int Bft, int Grad, int? BoeKn);
+    /// <summary>
+    /// Wind einer Stunde: Knoten, Beaufort, Richtung woher in Grad, Böen in Knoten; bei der eigenen Mischung der Windmodelle dazu
+    /// die Streuung zwischen den Modellen (Knoten, Grad) und wie viele Modelle eingingen.
+    /// </summary>
+    public sealed record WindWertDto(int Kn, int Bft, int Grad, int? BoeKn, double? StreuungKn = null, int? StreuungGrad = null, int? Modelle = null);
 
     /// <summary>Eine Station; <c>Werte</c> je Zeitschritt (<c>null</c> = kein Wert), leer, wenn die Station nicht abrufbar ist.</summary>
     public sealed record WindStationDto(string Id, string Name, double Breite, double Laenge, bool Verfuegbar, IReadOnlyList<WindWertDto?> Werte);

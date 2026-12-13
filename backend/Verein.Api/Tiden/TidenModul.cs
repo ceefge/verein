@@ -76,6 +76,11 @@ public sealed class TidenModul : IVereinModul
             c.Timeout = TimeSpan.FromMinutes(6);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
         });
+        services.AddHttpClient(Karte.WindModelle.HttpName, c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(60);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
+        });
         services.AddHttpClient(Karte.OpenSeaMapKacheln.HttpName, c =>
         {
             c.Timeout = TimeSpan.FromSeconds(20);
@@ -90,6 +95,7 @@ public sealed class TidenModul : IVereinModul
         services.AddSingleton<Karte.Seezeichen>();
         services.AddSingleton<Karte.Gewaesser>();
         services.AddSingleton<Karte.OpenSeaMapKacheln>();
+        services.AddSingleton<Karte.WindModelle>();
         services.AddSingleton<Karte.Stroemung>();
         services.AddSingleton<Karte.TidenKarte.Speicher>();
         services.AddHostedService<Karte.RevierKarteDienst>();

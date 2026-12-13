@@ -2026,6 +2026,23 @@ export interface WindWert {
   bft: number;
   grad: number;
   boeKn: number | null;
+  /** Nur bei der eigenen Mischung der Windmodelle: Streuung zwischen den Modellen und deren Anzahl. */
+  streuungKn?: number | null;
+  streuungGrad?: number | null;
+  modelle?: number | null;
+}
+
+/** Windquelle zur Auswahl: Art (Stationen, Modellraster, eigene Mischung) und wie weit sie vorhersagt. */
+export interface WindQuelle {
+  id: string;
+  name: string;
+  anbieter: string;
+  art: 'stationen' | 'modell' | 'eigene';
+  raster: string;
+  takt: string;
+  prognose: string;
+  vorhersageBis: string | null;
+  hinweis: string | null;
 }
 
 export interface WindStation {

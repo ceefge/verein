@@ -1,6 +1,6 @@
 import type {
   Aenderungshistorie,
-  ChatOrt, ChatReaktion, KartenDaten, KartenFlaeche, KartenFluss, KartenGewaesser, SchleuseVereinEingabe, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
+  ChatOrt, ChatReaktion, KartenDaten, WindQuelle, KartenFlaeche, KartenFluss, KartenGewaesser, SchleuseVereinEingabe, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -467,6 +467,8 @@ export const api = {
   tidenSeezeichenKachel: (x: number, y: number, stand: string) =>
     json<Seezeichen[]>('GET', `/api/tiden/karte/seezeichen/${x}/${y}${qs({ v: stand })}`),
   tidenKarteWind: () => json<KartenWind | undefined>('GET', '/api/tiden/karte/wind'),
+  tidenWindQuellen: () => json<WindQuelle[]>('GET', '/api/tiden/karte/wind/quellen'),
+  tidenWindModell: (quelle: string) => json<KartenWind>('GET', `/api/tiden/karte/wind/modell/${encodeURIComponent(quelle)}`),
   tidenKarteStroemung: (pruefen = false) => json<KartenStroemung>('GET', `/api/tiden/karte/stroemung${pruefen ? '?pruefen=true' : ''}`),
   chatOrte: (tage?: number) => json<ChatOrt[]>('GET', `/api/chat/orte${qs({ tage })}`),
   // Markierte Orte der Karte (privat oder für alle im Verein), mit Einträgen wie im Chat.

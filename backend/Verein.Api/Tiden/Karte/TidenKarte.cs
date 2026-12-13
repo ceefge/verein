@@ -66,6 +66,9 @@ public static class TidenKarte
             return Results.Ok(s.Kachel(x, y));
         });
         group.MapGet("/karte/wind", WindKarte.WindAsync);
+        group.MapGet("/karte/wind/quellen", (WindModelle w) => Results.Ok(w.Quellen()));
+        group.MapGet("/karte/wind/modell/{quelle}", async (string quelle, WindModelle w, CancellationToken ct) =>
+            await w.WindAsync(quelle, ct) is { } d ? Results.Ok(d) : Results.NotFound());
         Schleusen.Map(group);
         OpenSeaMapKacheln.Map(group);
         group.MapGet("/karte/stroemung", async (bool? pruefen, Stroemung s, CancellationToken ct) =>
