@@ -94,6 +94,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Ort> Orte => Set<Ort>();
     public DbSet<OrtEintrag> OrtEintraege => Set<OrtEintrag>();
     public DbSet<OrtFoto> OrtFotos => Set<OrtFoto>();
+    public DbSet<SchleuseInfo> SchleusenInfos => Set<SchleuseInfo>();
 
     public DbSet<Termin> Termine => Set<Termin>();
     public DbSet<Anmeldung> Anmeldungen => Set<Anmeldung>();
@@ -374,6 +375,19 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("astro", "tiden");
             e.HasKey(x => new { x.PegelId, x.Zeit });
             e.Property(x => x.PegelId).HasMaxLength(80);
+        });
+        b.Entity<SchleuseInfo>(e =>
+        {
+            e.ToTable("schleusen_infos", "tiden");
+            e.HasKey(x => x.Schluessel);
+            e.Property(x => x.Schluessel).HasMaxLength(SchleuseInfo.MaxSchluessel);
+            e.Property(x => x.Name).HasMaxLength(SchleuseInfo.MaxSchluessel);
+            e.Property(x => x.Ukw).HasMaxLength(SchleuseInfo.MaxKurz);
+            e.Property(x => x.Telefon).HasMaxLength(SchleuseInfo.MaxKurz);
+            e.Property(x => x.Zeiten).HasMaxLength(SchleuseInfo.MaxZeiten);
+            e.Property(x => x.Hinweis).HasMaxLength(SchleuseInfo.MaxHinweis);
+            e.Property(x => x.Quelle).HasMaxLength(SchleuseInfo.MaxQuelle);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.GeaendertVon).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<Ort>(e =>
         {

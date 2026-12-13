@@ -1978,6 +1978,28 @@ export interface Seezeichen {
 }
 
 /** Stand der Seezeichen; liste = nur die wichtigen, die übrigen je Kachel der Zoomstufe kachelZoom. */
+/** Fluss oder Kanal als Linie: p = Breite/Länge abwechselnd, meter = gezeichnete Breite. */
+export interface KartenFluss { name: string; art: 'river' | 'canal'; meter: number; p: number[] }
+
+/** Vom Verein gepflegte Angaben zu einer Schleuse. */
+export interface SchleuseVerein {
+  ukw: string | null; telefon: string | null; zeiten: string | null; hinweis: string | null; quelle: string | null;
+  geprueft: string | null; geaendert: string; von: string | null;
+}
+
+/** Schleuse aus OpenStreetMap (zeiten im Format opening_hours) mit den Angaben des Vereins. */
+export interface KartenSchleuse {
+  schluessel: string; name: string; gewaesser: string; breite: number; laenge: number; kammern: number;
+  ukw: string | null; zeiten: string | null; telefon: string | null; web: string | null; verein: SchleuseVerein | null;
+}
+
+export interface KartenGewaesser { bereit: boolean; laedt: boolean; fehler: string | null; stand: string | null; fluesse: number; schleusen: KartenSchleuse[] }
+
+export interface SchleuseVereinEingabe {
+  schluessel: string; name: string; ukw: string | null; telefon: string | null; zeiten: string | null; hinweis: string | null;
+  quelle: string | null; geprueft: string | null;
+}
+
 export interface SeezeichenAntwort {
   bereit: boolean;
   laedt: boolean;

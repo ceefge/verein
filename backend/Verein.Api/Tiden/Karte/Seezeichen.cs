@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
@@ -40,9 +39,6 @@ public sealed record SeezeichenAntwort(
 public sealed partial class Seezeichen(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<Seezeichen> log)
     : IDisposable
 {
-    /// <summary>Overpass-Server: der Hauptserver und ein öffentlicher Ausweichserver.</summary>
-    private static readonly string[] OverpassUrls = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
-
     public const string HttpName = "osm-overpass";
 
     /// <summary>Kachelraster für die Abfrage je Ausschnitt (bei Zoom 8 ist eine Kachel genau eine Welteinheit).</summary>
@@ -167,37 +163,7 @@ public sealed partial class Seezeichen(IOptions<AppOptions> options, IHttpClient
     private async Task<string> OverpassAsync(string abfrage, CancellationToken ct)
     {
         using var client = http.CreateClient(HttpName);
-        HttpRequestException? letzter = null;
-        foreach (var url in OverpassUrls)
-        {
-            using var inhalt = new FormUrlEncodedContent([new KeyValuePair<string, string>("data", abfrage)]);
-            try
-            {
-                using var res = await client.PostAsync(new Uri(url), inhalt, ct);
-                if (res.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.GatewayTimeout or HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway)
-                {
-                    letzter = new HttpRequestException($"Overpass ausgelastet ({(int)res.StatusCode}).");
-                    continue;
-                }
-
-                res.EnsureSuccessStatusCode();
-                var body = await res.Content.ReadAsStringAsync(ct);
-                // Bei Überlastung liefert Overpass manchmal eine HTML-Seite mit Status 200.
-                if (!body.AsSpan().TrimStart().StartsWith("{"))
-                {
-                    letzter = new HttpRequestException("Overpass ausgelastet.");
-                    continue;
-                }
-
-                return body;
-            }
-            catch (HttpRequestException ex)
-            {
-                letzter = ex;
-            }
-        }
-
-        throw letzter ?? new HttpRequestException("Overpass nicht erreichbar.");
+        return await Overpass.AbfragenAsync(client, abfrage, ct);
     }
 
     /// <summary>Overpass-Antwort (JSON, <c>out body</c>) auswerten; Punkte ohne verwertbares Seezeichen fallen weg.</summary>

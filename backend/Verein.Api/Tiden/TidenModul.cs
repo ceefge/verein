@@ -83,6 +83,7 @@ public sealed class TidenModul : IVereinModul
         });
         services.AddSingleton<Karte.RevierKarte>();
         services.AddSingleton<Karte.Seezeichen>();
+        services.AddSingleton<Karte.Gewaesser>();
         services.AddSingleton<Karte.Stroemung>();
         services.AddSingleton<Karte.TidenKarte.Speicher>();
         services.AddHostedService<Karte.RevierKarteDienst>();

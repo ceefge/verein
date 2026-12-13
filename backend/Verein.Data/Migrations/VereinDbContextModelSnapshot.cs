@@ -4164,6 +4164,65 @@ namespace Verein.Data.Migrations
                     b.ToTable("ort_fotos", "tiden");
                 });
 
+            modelBuilder.Entity("Verein.Core.Tiden.SchleuseInfo", b =>
+                {
+                    b.Property<string>("Schluessel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("schluessel");
+
+                    b.Property<DateTimeOffset>("Geaendert")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<DateOnly?>("Geprueft")
+                        .HasColumnType("date")
+                        .HasColumnName("geprueft");
+
+                    b.Property<string>("Hinweis")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("hinweis");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Quelle")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("quelle");
+
+                    b.Property<string>("Telefon")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("telefon");
+
+                    b.Property<string>("Ukw")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("ukw");
+
+                    b.Property<string>("Zeiten")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("zeiten");
+
+                    b.HasKey("Schluessel")
+                        .HasName("pk_schleusen_infos");
+
+                    b.HasIndex("GeaendertVon")
+                        .HasDatabaseName("ix_schleusen_infos_geaendert_von");
+
+                    b.ToTable("schleusen_infos", "tiden");
+                });
+
             modelBuilder.Entity("Verein.Core.Tiden.TideAstroWert", b =>
                 {
                     b.Property<string>("PegelId")
@@ -5016,6 +5075,15 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_ort_fotos_ort_eintraege_eintrag_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.SchleuseInfo", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("GeaendertVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_schleusen_infos_konten_geaendert_von");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Lastschrifteinzug", b =>

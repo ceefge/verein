@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type {
-  ChatOrt, KartenDaten, KartenStation, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
+  ChatOrt, KartenDaten, KartenFluss, KartenGewaesser, KartenSchleuse, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
@@ -13,7 +13,8 @@ import {
 } from '@/karte/seezeichen';
 import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
 import { kategorieText, OHNE_BEWERTUNG, RAUTEN_FARBEN, rautenFarbe, schnittText } from '@/karte/orte';
-import { type Einheit, kreis, ringe, zahl } from '@/karte/distanz';
+import { type Einheit, kreis, meterProPixel, ringe, zahl } from '@/karte/distanz';
+import { telLink, zeitenZeilen } from '@/karte/schleusen';
 import OrtFenster from '@/components/OrtFenster.vue';
 import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
@@ -76,7 +77,7 @@ const zeigeOrte = ref(localStorage.getItem(SPEICHER_ORTE) !== '0');
 const ortListe = ref<OrtKurz[]>([]);
 
 type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen }
-  | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number } | null;
+  | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number } | { art: 'schleuse'; schluessel: string } | null;
 const auswahl = ref<Auswahl>(null);
 /** Lage des gewählten bzw. neu markierten Ortes – Mitte für Distanzkreise. */
 const kreisPunkt = computed(() => {
@@ -122,6 +123,7 @@ async function laden() {
     .catch(() => { /* ohne Wetter: nur die Tiden */ });
   if (chatAn.value) api.chatOrte().then((o) => (orte.value = o)).catch(() => { /* ohne Chat-Punkte */ });
   void orteLaden();
+  void gewaesserLaden();
   if (zeigeSeezeichen.value) void seezeichenLaden();
   if (zeigeWind.value) void windLaden();
   api.tidenKarteStroemung(true)
@@ -165,6 +167,112 @@ function orteUmschalten() {
 }
 
 /** Rechtsklick bzw. langes Halten auf die Karte: dort einen Ort markieren. */
+// ---------- Flüsse, Kanäle und Schleusen ----------
+const SPEICHER_SCHLEUSEN = 'verein.tiden.karte.schleusen';
+const zeigeSchleusen = ref(localStorage.getItem(SPEICHER_SCHLEUSEN) !== '0');
+const gewaesser = ref<KartenGewaesser | null>(null);
+/** Linie mit Begrenzungsrechteck (Grad) für das Weglassen außerhalb des Ausschnitts. */
+interface FlussLinie { name: string; meter: number; minPx: number; b0: number; b1: number; l0: number; l1: number; p: number[] }
+const fluesse = shallowRef<FlussLinie[]>([]);
+let fluesseStand: string | null = null;
+let gwTimer: ReturnType<typeof setTimeout> | undefined;
+
+function linieVorbereiten(f: KartenFluss): FlussLinie {
+  let b0 = 90, b1 = -90, l0 = 180, l1 = -180;
+  for (let i = 0; i < f.p.length; i += 2) {
+    b0 = Math.min(b0, f.p[i]!); b1 = Math.max(b1, f.p[i]!);
+    l0 = Math.min(l0, f.p[i + 1]!); l1 = Math.max(l1, f.p[i + 1]!);
+  }
+  return { name: f.name, meter: f.meter, minPx: f.meter >= 50 ? 2.2 : 1.4, b0, b1, l0, l1, p: f.p };
+}
+
+async function gewaesserLaden() {
+  try {
+    const g = await api.tidenGewaesser();
+    gewaesser.value = g;
+    if (g.laedt) gwTimer = setTimeout(gewaesserLaden, 8000);
+    if (g.bereit && g.stand && g.stand !== fluesseStand) {
+      fluesseStand = g.stand;
+      fluesse.value = (await api.tidenFluesse(g.stand)).map(linieVorbereiten);
+    }
+  } catch { /* ohne Flüsse und Schleusen */ }
+}
+
+/** Flüsse als Wasserlinien: Breite in Metern, mindestens 1,4 bzw. 2,2 Bildpunkte, nur was im Ausschnitt liegt. */
+function fluesseZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  const linien: { d: string; w: number }[] = [];
+  for (const f of fluesse.value) {
+    const lo = projizieren(f.b1, f.l0);
+    const ru = projizieren(f.b0, f.l1);
+    if (ru.x < -30 || lo.x > breite + 30 || lo.y > hoehe + 30 || ru.y < -30) continue;
+    let d = '';
+    for (let i = 0; i < f.p.length; i += 2) {
+      const q = projizieren(f.p[i]!, f.p[i + 1]!);
+      d += `${i ? 'L' : 'M'}${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+    }
+    linien.push({ d, w: Math.max(f.minPx, f.meter / meterProPixel((f.b0 + f.b1) / 2, zoom)) });
+  }
+  return linien;
+}
+
+function schleusenUmschalten() {
+  zeigeSchleusen.value = !zeigeSchleusen.value;
+  localStorage.setItem(SPEICHER_SCHLEUSEN, zeigeSchleusen.value ? '1' : '0');
+  if (!zeigeSchleusen.value && auswahl.value?.art === 'schleuse') auswahl.value = null;
+}
+
+/** Schleusen ab Zoom 8, Namen ab Zoom 11. */
+function schleusenMarken(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  if (!zeigeSchleusen.value || zoom < 8 || !gewaesser.value) return [];
+  return gewaesser.value.schleusen.flatMap((s) => {
+    const q = projizieren(s.breite, s.laenge);
+    return q.x < -20 || q.y < -20 || q.x > breite + 20 || q.y > hoehe + 20 ? [] : [{ s, x: q.x, y: q.y, name: zoom >= 11 }];
+  });
+}
+
+const schleuse = computed<KartenSchleuse | null>(() => {
+  const a = auswahl.value;
+  return a?.art === 'schleuse' ? gewaesser.value?.schleusen.find((s) => s.schluessel === a.schluessel) ?? null : null;
+});
+function schleuseWaehlen(s: KartenSchleuse) {
+  if (karte.value?.warGezogen()) return;
+  pflege.value = null;
+  auswahl.value = { art: 'schleuse', schluessel: s.schluessel };
+}
+
+/** Vereinsangaben pflegen (hafen.bearbeiten). */
+const darfSchleusenPflegen = computed(() => auth.hat('hafen.bearbeiten'));
+const pflege = ref<SchleuseVereinEingabe | null>(null);
+const pflegeFehler = ref('');
+function pflegeBeginnen(s: KartenSchleuse) {
+  const v = s.verein;
+  pflegeFehler.value = '';
+  pflege.value = {
+    schluessel: s.schluessel, name: s.name, ukw: v?.ukw ?? s.ukw, telefon: v?.telefon ?? s.telefon,
+    zeiten: v?.zeiten ?? (zeitenZeilen(s.zeiten).join('\n') || null), hinweis: v?.hinweis ?? null, quelle: v?.quelle ?? null,
+    geprueft: v?.geprueft ?? new Date().toISOString().slice(0, 10),
+  };
+}
+async function pflegeSpeichern() {
+  if (!pflege.value) return;
+  try {
+    await api.schleuseSpeichern({ ...pflege.value, geprueft: pflege.value.geprueft || null });
+    pflege.value = null;
+    await gewaesserLaden();
+  } catch (e) {
+    pflegeFehler.value = (e as Error).message;
+  }
+}
+async function vereinsangabenEntfernen(s: KartenSchleuse) {
+  try {
+    await api.schleuseZuruecksetzen(s.schluessel);
+    pflege.value = null;
+    await gewaesserLaden();
+  } catch (e) {
+    pflegeFehler.value = (e as Error).message;
+  }
+}
+
 // ---------- Maßstab und Distanzkreise ----------
 const SPEICHER_MASSSTAB = 'verein.tiden.karte.massstab';
 const SPEICHER_EINHEIT = 'verein.tiden.karte.einheit';
@@ -334,6 +442,7 @@ onMounted(laden);
 onUnmounted(() => {
   clearTimeout(timer);
   clearTimeout(szTimer);
+  clearTimeout(gwTimer);
   clearTimeout(kachelTimer);
   clearTimeout(windTimer);
   clearTimeout(stromTimer);
@@ -595,6 +704,7 @@ function bildLaden(id: string) {
         <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeSchleusen" @change="schleusenUmschalten" /> Schleusen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
@@ -621,6 +731,16 @@ function bildLaden(id: string) {
     <div v-if="status" class="karte-rahmen">
       <SeeKarte ref="karte" :status="status" :quellen="quellen" :massstab="zeigeMassstab" @leerklick="auswahl = null" @ansicht="beiAnsicht" @markieren="markieren">
         <template #default="{ projizieren, zoom, breite, hoehe }">
+          <template v-for="fl in [fluesseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fl'">
+            <svg v-if="fl.length" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+              <g class="fluesse">
+                <path v-for="(f, i) in fl" :key="`fr${i}`" :d="f.d" class="ufer" :stroke-width="f.w + 1.4" />
+              </g>
+              <g class="fluesse">
+                <path v-for="(f, i) in fl" :key="`fw${i}`" :d="f.d" class="wasser" :stroke-width="f.w" />
+              </g>
+            </svg>
+          </template>
           <template v-for="k in [kreiseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'k'">
             <svg v-if="k" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
               <g class="kreise">
@@ -696,6 +816,13 @@ function bildLaden(id: string) {
               <span class="raute"></span>
             </span>
 
+            <button v-for="m in schleusenMarken(projizieren, zoom, breite, hoehe)" :key="`sl${m.s.schluessel}`" type="button" class="schleuse-marke"
+              :class="{ gewaehlt: schleuse?.schluessel === m.s.schluessel }" data-karte-marke :style="{ left: `${m.x}px`, top: `${m.y}px` }"
+              :title="`${m.s.name}${(m.s.verein?.ukw ?? m.s.ukw) ? ` – UKW ${m.s.verein?.ukw ?? m.s.ukw}` : ''}`" @click="schleuseWaehlen(m.s)">
+              <span class="tor" aria-hidden="true"></span>
+              <span v-if="m.name" class="schleuse-name">{{ m.s.name }}</span>
+            </button>
+
             <button v-for="c in a.chat" :key="c.ids[0]" type="button" class="chat-punkt" data-karte-marke
               :style="{ left: `${c.x}px`, top: `${c.y}px`, opacity: c.deckkraft }"
               :title="c.anzahl === 1 ? `${c.neueste.autor} (${c.neueste.kanal}), ${wann(c.neueste.zeit)}` : `${c.anzahl} Chat-Nachrichten, neueste ${wann(c.neueste.zeit)}`"
@@ -749,6 +876,46 @@ function bildLaden(id: string) {
               @lage="(l) => { if (auswahl?.art === 'neu') auswahl = { art: 'neu', breite: l.breite, laenge: l.laenge } }" />
           </div>
 
+          <div v-else-if="schleuse" class="fenster" data-karte-marke data-karte-scroll>
+            <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
+            <h3>{{ schleuse.name }}</h3>
+            <p class="small muted kopf">{{ schleuse.gewaesser || 'Schleuse' }}<template v-if="schleuse.kammern > 1"> · {{ schleuse.kammern }} Kammern</template></p>
+            <template v-if="!pflege">
+              <p v-if="schleuse.verein?.ukw ?? schleuse.ukw" class="small zeile">UKW-Kanal <strong>{{ schleuse.verein?.ukw ?? schleuse.ukw }}</strong></p>
+              <div v-if="schleuse.verein?.zeiten" class="small zeile">Betriebszeiten:<br /><span class="zeiten">{{ schleuse.verein.zeiten }}</span></div>
+              <div v-else-if="schleuse.zeiten" class="small zeile">Betriebszeiten:<br /><span v-for="(z, i) in zeitenZeilen(schleuse.zeiten)" :key="i">{{ z }}<br /></span></div>
+              <p v-if="schleuse.verein?.telefon ?? schleuse.telefon" class="small zeile">☎ <a :href="telLink((schleuse.verein?.telefon ?? schleuse.telefon)!)">{{ schleuse.verein?.telefon ?? schleuse.telefon }}</a></p>
+              <p v-if="schleuse.verein?.hinweis" class="small zeile zeiten">{{ schleuse.verein.hinweis }}</p>
+              <p v-if="schleuse.web" class="small zeile"><a :href="schleuse.web" target="_blank" rel="noopener">Website</a></p>
+              <p v-if="!(schleuse.verein?.ukw ?? schleuse.ukw) && !schleuse.zeiten && !schleuse.verein?.zeiten && !(schleuse.verein?.telefon ?? schleuse.telefon)" class="small zeile muted">
+                Keine Angaben zu Funk und Betriebszeiten.</p>
+              <p class="small muted kopf">
+                <template v-if="schleuse.verein">Angaben des Vereins<template v-if="schleuse.verein.geprueft">, geprüft am {{ new Date(schleuse.verein.geprueft).toLocaleDateString('de-DE') }}</template><template
+                  v-if="schleuse.verein.quelle"> ({{ schleuse.verein.quelle }})</template><template v-if="schleuse.verein.von"> – {{ schleuse.verein.von }}</template>; sonst </template>aus
+                OpenStreetMap – nicht zur Navigation. Sperrungen und aktuelle Zeiten:
+                <a href="https://www.elwis.de" target="_blank" rel="noopener">ELWIS</a>.
+              </p>
+              <div class="row knoepfe">
+                <button type="button" class="btn small secondary" @click="kreiseSetzen(schleuse.breite, schleuse.laenge)">◎ Distanzkreise</button>
+                <button v-if="darfSchleusenPflegen" type="button" class="btn small secondary" @click="pflegeBeginnen(schleuse)">Angaben pflegen</button>
+              </div>
+            </template>
+            <form v-else class="pflege small" @submit.prevent="pflegeSpeichern">
+              <label>UKW-Kanal <input v-model="pflege.ukw" maxlength="60" /></label>
+              <label>Telefon <input v-model="pflege.telefon" maxlength="60" /></label>
+              <label>Betriebszeiten <textarea v-model="pflege.zeiten" rows="3" maxlength="500"></textarea></label>
+              <label>Hinweis <textarea v-model="pflege.hinweis" rows="2" maxlength="1000"></textarea></label>
+              <label>Quelle <input v-model="pflege.quelle" maxlength="300" placeholder="z. B. Bekanntmachung WSA" /></label>
+              <label>Geprüft am <input v-model="pflege.geprueft" type="date" /></label>
+              <div v-if="pflegeFehler" class="alert error">{{ pflegeFehler }}</div>
+              <div class="row knoepfe">
+                <button type="submit" class="btn small">Speichern</button>
+                <button type="button" class="btn small secondary" @click="pflege = null">Abbrechen</button>
+                <button v-if="schleuse.verein" type="button" class="link small" @click="vereinsangabenEntfernen(schleuse)">Vereinsangaben entfernen</button>
+              </div>
+            </form>
+          </div>
+
           <div v-else-if="chatAuswahl.length" class="fenster" data-karte-marke data-karte-scroll>
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
             <h3>{{ chatAuswahl.length }} Chat-Nachrichten</h3>
@@ -774,7 +941,7 @@ function bildLaden(id: string) {
       </div>
     </div>
     <p v-else-if="!fehler" class="muted">Lade …</p>
-    <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length" class="legende small">
+    <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length || zeigeSchleusen && gewaesser?.schleusen.length" class="legende small">
       <div v-if="zeigeOrte && ortListe.length" class="eintrag-l rauten-legende">
         Orte:
         <span v-for="f in RAUTEN_FARBEN" :key="f.sterne" class="l-ort" :title="`${f.sterne} Sterne im Schnitt`">
@@ -789,6 +956,7 @@ function bildLaden(id: string) {
         <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
         Strömung: wohin sie setzt, Länge = kn
       </div>
+      <div v-if="zeigeSchleusen && gewaesser?.schleusen.length" class="eintrag-l"><span class="tor klein" aria-hidden="true"></span> Schleuse (ab Zoom 8): antippen für Funk und Betriebszeiten</div>
       <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen<template v-if="szModus === 'punkte'"> als Farbpunkte (Farbe der Tonne bzw. des Feuers)</template>: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
       <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
     </div>
@@ -802,7 +970,8 @@ function bildLaden(id: string) {
         v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
         v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
-        v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
+        v-if="fluesse.length"> Flüsse und Kanäle: schiffbare Wasserstraßen aus OpenStreetMap als Linien, Breite geschätzt.</template><template
+      v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
       Hafen, Seezeichen oder Ort antippen (bzw. Rechtsklick/langes Halten auf eine freie Stelle) und „◎ Distanzkreise“ wählen.
       <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.
     </p>
@@ -893,10 +1062,26 @@ function bildLaden(id: string) {
 .eintrag-l { display: flex; align-items: center; gap: .3rem; }
 .l-wind { fill: #37474f; }
 .l-strom { fill: #00838f; }
+.fluesse path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fluesse .ufer { stroke: var(--karte-kueste, #6f93ab); }
+.fluesse .wasser { stroke: var(--karte-wasser, #c9dfee); }
+.schleuse-marke {
+  position: absolute; display: flex; align-items: center; gap: .3rem; transform: translate(-7px, -50%); pointer-events: auto; border: 0;
+  background: none; padding: 0; font: inherit; cursor: pointer; white-space: nowrap; z-index: 1;
+}
+.tor { display: block; width: 14px; height: 14px; border-radius: 3px; background: #37474f; border: 2px solid #fff; box-shadow: 0 0 0 1px #37474f;
+  background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff); background-size: 8px 2px; background-repeat: no-repeat;
+  background-position: center 2px, center 8px; }
+.schleuse-marke.gewaehlt .tor { box-shadow: 0 0 0 2px var(--navy), 0 0 0 6px rgba(28, 54, 89, .25); }
+.schleuse-name { font-size: .72rem; font-weight: 700; color: #263238; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.zeiten { white-space: pre-wrap; }
+.pflege { display: flex; flex-direction: column; gap: .3rem; }
+.pflege label { display: flex; flex-direction: column; gap: .1rem; }
 .kreise path { fill: none; stroke: #6a1b9a; stroke-width: 1.3; stroke-dasharray: 6 4; opacity: .85; }
 .kreise .kreuz { stroke-dasharray: none; stroke-width: 2; }
 .kreise text { font-size: 10px; font-weight: 700; fill: #6a1b9a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .kreis-leiste { margin-top: .3rem; }
+.tor.klein { width: 11px; height: 11px; background-size: 6px 2px; background-position: center 1px, center 5px; }
 .kreis-leiste .einheit { display: inline-flex; gap: .2rem; }
 .kreis-knopf { display: block; margin: 0 1.6rem .2rem 0; }
 .fenster {
