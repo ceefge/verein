@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, herunterladen } from '@/api/client';
-import type { KassenBeleg, Kassenbuch, Kassenbuchung, KassenKategorie } from '@/api/types';
+import type { KassenArt, KassenBeleg, Kassenbuch, Kassenbuchung } from '@/api/types';
 import { belegVorbereiten } from '@/bild';
 import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import { fmtEuro, fmtTag, fmtZeitstempel, heuteIso } from '@/format';
@@ -11,17 +11,16 @@ import { useAuthStore } from '@/stores/auth';
 /**
  * Kassenbuch der Barkasse: Buchungen mit laufendem Saldo je Jahr/Monat, neue Buchung, Storno (Gegenbuchung),
  * Kassenzählung, CSV- und PDF-Export. Gebuchtes lässt sich nicht ändern oder löschen (GoBD). Belege (PDF, Fotos) lassen sich
- * beim Buchen oder später anhängen; entfernen nur die Person, die hochgeladen hat, innerhalb von 24 Stunden.
+ * beim Buchen oder später anhängen; entfernen nur die Person, die hochgeladen hat, innerhalb von 24 Stunden. Kategorien kommen
+ * aus der Verwaltung (je Einnahme/Ausgabe); Zeiträume lassen sich unumkehrbar festschreiben.
  */
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const darf = computed(() => auth.hat('kassenbuch.bearbeiten'));
 
-const KATEGORIEN: Record<KassenKategorie, string> = {
-  Anfangsbestand: 'Anfangsbestand', Getraenke: 'Getränke', Gebuehren: 'Gebühren', Material: 'Material', Spenden: 'Spenden',
-  Bank: 'Bank (Einzahlung/Abhebung)', Sonstiges: 'Sonstiges',
-};
+/** Feste Systemkategorie „Anfangsbestand“ (wie KassenKategorie.AnfangsbestandId im Backend). */
+const ANFANG = '0b1d6a5e-0000-4000-8000-000000000001';
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 const heute = heuteIso();
@@ -39,15 +38,25 @@ const fehler = ref('');
 const meldung = ref('');
 const laedt = ref(false);
 
-const neu = reactive({ offen: false, datum: heute, art: 'Einnahme' as 'Einnahme' | 'Ausgabe', betrag: '', kategorie: 'Sonstiges' as KassenKategorie, text: '', belegNr: '' });
+const neu = reactive({ offen: false, datum: heute, art: 'Einnahme' as KassenArt, betrag: '', kategorieId: '', text: '', belegNr: '' });
+const fest = reactive({ offen: false, bis: heute });
 const zaehlung = reactive({ offen: false, datum: heute, gezaehlt: '', bemerkung: '' });
 const storno = reactive({ buchung: null as Kassenbuchung | null, grund: '' });
 const neueBelege = ref<File[]>([]);
 const laedtHoch = ref<string | null>(null);
 const BELEG_TYPEN = 'application/pdf,image/*,.heic,.heif';
 
-const kategorien = computed(() => (Object.keys(KATEGORIEN) as KassenKategorie[])
-  .filter((k) => k !== 'Anfangsbestand' || buch.value?.anfangsbestandFehlt || neu.kategorie === 'Anfangsbestand'));
+/** Für das Formular: nur aktive Kategorien der gewählten Art; den Anfangsbestand nur, solange er fehlt. */
+const kategorien = computed(() => (buch.value?.kategorien ?? [])
+  .filter((k) => k.art === neu.art && k.aktiv && (!k.system || buch.value?.anfangsbestandFehlt || neu.kategorieId === k.id)));
+
+function ersteKategorie(art: KassenArt): string {
+  return buch.value?.kategorien.find((k) => k.art === art && k.aktiv && !k.system)?.id ?? '';
+}
+
+watch(() => neu.art, (art) => {
+  if (!kategorien.value.some((k) => k.id === neu.kategorieId)) neu.kategorieId = ersteKategorie(art);
+});
 
 async function laden() {
   laedt.value = true;
@@ -67,19 +76,28 @@ function betragLesen(s: string): number {
 }
 
 function neueBuchung() {
-  Object.assign(neu, { offen: true, datum: heute, art: 'Einnahme', betrag: '', text: '', belegNr: '',
-    kategorie: buch.value?.anfangsbestandFehlt ? 'Anfangsbestand' : 'Sonstiges' });
+  Object.assign(neu, { offen: true, datum: heute, art: 'Einnahme', betrag: '', text: '', belegNr: '', kategorieId: ersteKategorie('Einnahme') });
   neueBelege.value = [];
   zaehlung.offen = false;
+  fest.offen = false;
 }
 
-watch(() => neu.kategorie, (k) => { if (k === 'Anfangsbestand') neu.art = 'Einnahme'; });
+/** Vorschlag für den Anfangsbestand: Tag der ersten Buchung (er muss am oder davor liegen), sonst 1. Januar des gewählten Jahres. */
+const anfangVorschlag = computed(() => {
+  const d = buch.value?.ersteBuchung ?? `${jahr.value}-01-01`;
+  return d > heute ? heute : d;
+});
+
+function anfangsbestandEintragen() {
+  neueBuchung();
+  Object.assign(neu, { art: 'Einnahme', kategorieId: ANFANG, datum: anfangVorschlag.value, text: 'Anfangsbestand Barkasse' });
+}
 
 async function buchen() {
   fehler.value = '';
   meldung.value = '';
   try {
-    const b = await api.kassenBuchen({ datum: neu.datum, art: neu.art, betrag: betragLesen(neu.betrag), kategorie: neu.kategorie, text: neu.text, belegNr: neu.belegNr });
+    const b = await api.kassenBuchen({ datum: neu.datum, art: neu.art, betrag: betragLesen(neu.betrag), kategorieId: neu.kategorieId, text: neu.text, belegNr: neu.belegNr });
     neu.offen = false;
     meldung.value = `Buchung Nr. ${nr(b)} gespeichert – Kassenbestand danach ${fmtEuro(b.saldo)}.`;
     const dateien = neueBelege.value;
@@ -113,6 +131,34 @@ async function stornieren() {
 function zaehlungStarten() {
   Object.assign(zaehlung, { offen: true, datum: heute, gezaehlt: '', bemerkung: '' });
   neu.offen = false;
+  fest.offen = false;
+}
+
+/** Vorschlag: letzter Tag des Vormonats (typisch nach der Kassenzählung zum Monatsende). */
+function festschreibungStarten() {
+  const d = new Date(`${heute}T12:00:00`);
+  d.setDate(0);
+  const vormonat = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const bisher = buch.value?.festgeschriebenBis;
+  Object.assign(fest, { offen: true, bis: bisher && bisher > vormonat ? heute : vormonat });
+  neu.offen = false;
+  zaehlung.offen = false;
+}
+
+async function festschreiben() {
+  if (!confirm(`Kassenbuch bis einschließlich ${fmtTag(fest.bis)} festschreiben?\n\n`
+    + 'Das lässt sich NICHT rückgängig machen: Danach sind bis zu diesem Tag keine Buchungen, Kassenzählungen und kein Entfernen von '
+    + 'Belegen mehr möglich. Korrekturen gehen nur noch per Storno mit heutigem Datum; Belege lassen sich weiter nachreichen.')) return;
+  fehler.value = '';
+  meldung.value = '';
+  try {
+    await api.kassenFestschreiben(fest.bis);
+    fest.offen = false;
+    meldung.value = `Kassenbuch bis ${fmtTag(fest.bis)} festgeschrieben.`;
+    await laden();
+  } catch (e) {
+    fehler.value = (e as Error).message;
+  }
 }
 
 async function zaehlen() {
@@ -181,8 +227,8 @@ async function belegAnsehen(b: Kassenbuchung, beleg: KassenBeleg) {
 }
 
 /** Entfernen nur durch die Person, die hochgeladen hat, und nur innerhalb von 24 Stunden (der Server prüft das ebenso). */
-function entfernbar(beleg: KassenBeleg): boolean {
-  return darf.value && beleg.hochgeladenVonId === auth.konto?.id && Date.now() - new Date(beleg.hochgeladenAm).getTime() < 24 * 3600_000;
+function entfernbar(b: Kassenbuchung, beleg: KassenBeleg): boolean {
+  return darf.value && !b.festgeschrieben && beleg.hochgeladenVonId === auth.konto?.id && Date.now() - new Date(beleg.hochgeladenAm).getTime() < 24 * 3600_000;
 }
 
 async function belegEntfernen(b: Kassenbuchung, beleg: KassenBeleg) {
@@ -250,13 +296,25 @@ onMounted(laden);
       <button type="button" class="btn secondary small" @click="pdf">PDF</button>
       <span class="spacer"></span>
       <template v-if="darf">
+        <router-link to="/verwaltung/kassenbuch" class="btn secondary small">Kategorien</router-link>
+        <button v-if="!fest.offen" type="button" class="btn secondary small" @click="festschreibungStarten">Festschreiben</button>
         <button v-if="!zaehlung.offen" type="button" class="btn secondary small" @click="zaehlungStarten">Kasse zählen</button>
         <button v-if="!neu.offen" type="button" class="btn small" @click="neueBuchung">Neue Buchung</button>
       </template>
     </div>
 
+    <p v-if="buch?.festgeschriebenBis" class="small festschreibung">🔒 Festgeschrieben bis <strong>{{ fmtTag(buch.festgeschriebenBis) }}</strong> –
+      bis dahin keine Buchungen und Zählungen mehr, Korrekturen nur per Storno mit heutigem Datum.</p>
+
     <div v-if="buch?.anfangsbestandFehlt" class="alert warn">
-      Noch keine Buchungen. Zähle zuerst das Bargeld und buche es als <strong>Anfangsbestand</strong>. Spätere Jahre beginnen automatisch mit dem Vortrag aus dem Vorjahr.
+      <template v-if="buch.ersteBuchung">
+        Es fehlt der <strong>Anfangsbestand</strong>, obwohl schon gebucht wurde (erste Buchung am {{ fmtTag(buch.ersteBuchung) }}). Zähle das Bargeld,
+        das vor dieser Buchung in der Kasse war, und trage es als Anfangsbestand am oder vor dem Tag der ersten Buchung ein – er wird dann an den Anfang gestellt.
+      </template>
+      <template v-else>
+        Noch keine Buchungen. Zähle zuerst das Bargeld und buche es als <strong>Anfangsbestand</strong>. Spätere Jahre beginnen automatisch mit dem Vortrag aus dem Vorjahr.
+      </template>
+      <div v-if="darf" style="margin-top: .5rem"><button type="button" class="btn small" @click="anfangsbestandEintragen">Anfangsbestand eintragen</button></div>
     </div>
 
     <form v-if="neu.offen" class="card" @submit.prevent="buchen">
@@ -266,15 +324,17 @@ onMounted(laden);
           <span class="label">Art</span>
           <div class="row">
             <label class="check"><input v-model="neu.art" type="radio" value="Einnahme" /> Einnahme</label>
-            <label class="check"><input v-model="neu.art" type="radio" value="Ausgabe" :disabled="neu.kategorie === 'Anfangsbestand'" /> Ausgabe</label>
+            <label class="check"><input v-model="neu.art" type="radio" value="Ausgabe" :disabled="neu.kategorieId === ANFANG" /> Ausgabe</label>
           </div>
         </div>
-        <div class="field"><label for="kb-datum">Datum</label><input id="kb-datum" v-model="neu.datum" type="date" :max="heute" required /></div>
+        <div class="field"><label for="kb-datum">Datum</label>
+          <input id="kb-datum" v-model="neu.datum" type="date" :max="neu.kategorieId === ANFANG && buch?.ersteBuchung && buch.ersteBuchung < heute ? buch.ersteBuchung : heute" required />
+          <span v-if="neu.kategorieId === ANFANG && buch?.ersteBuchung" class="small muted">am oder vor der ersten Buchung ({{ fmtTag(buch.ersteBuchung) }})</span></div>
         <div class="field"><label for="kb-betrag">Betrag (€)</label>
           <input id="kb-betrag" v-model="neu.betrag" inputmode="decimal" required placeholder="z. B. 12,50" pattern="\s*\d+([.,]\d{1,2})?\s*" /></div>
         <div class="field"><label for="kb-kat">Kategorie</label>
-          <select id="kb-kat" v-model="neu.kategorie">
-            <option v-for="k in kategorien" :key="k" :value="k">{{ KATEGORIEN[k] }}</option>
+          <select id="kb-kat" v-model="neu.kategorieId" required>
+            <option v-for="k in kategorien" :key="k.id" :value="k.id">{{ k.name }}</option>
           </select></div>
         <div class="field"><label for="kb-text">Verwendungszweck</label>
           <input id="kb-text" v-model="neu.text" maxlength="300" required placeholder="z. B. Getränkeverkauf Absegeln" /></div>
@@ -313,6 +373,19 @@ onMounted(laden);
       </div>
     </form>
 
+    <form v-if="fest.offen" class="card" @submit.prevent="festschreiben">
+      <h2 style="margin-top: 0">Kassenbuch festschreiben</h2>
+      <p class="small">Festschreiben schließt das Kassenbuch bis zum gewählten Tag ab (GoBD) – typischerweise zum Monats- oder Jahresende nach einer
+        Kassenzählung. <strong>Das lässt sich nicht rückgängig machen.</strong> Danach gibt es bis zu diesem Tag keine neuen Buchungen, Kassenzählungen
+        und kein Entfernen von Belegen mehr; Storno bleibt möglich (die Gegenbuchung bekommt das heutige Datum), Belege lassen sich weiter nachreichen.</p>
+      <div class="field"><label for="fs-bis">Festschreiben bis einschließlich</label>
+        <input id="fs-bis" v-model="fest.bis" type="date" :min="buch?.festgeschriebenBis ?? undefined" :max="heute" required /></div>
+      <div class="row">
+        <button class="btn small" type="submit">Festschreiben …</button>
+        <button class="btn secondary small" type="button" @click="fest.offen = false">Abbrechen</button>
+      </div>
+    </form>
+
     <form v-if="storno.buchung" class="card" @submit.prevent="stornieren">
       <h2 style="margin-top: 0">Buchung Nr. {{ nr(storno.buchung) }} stornieren</h2>
       <p class="small">{{ fmtTag(storno.buchung.datum) }} · {{ storno.buchung.text }} · {{ storno.buchung.art }} {{ fmtEuro(storno.buchung.betrag) }}</p>
@@ -344,12 +417,12 @@ onMounted(laden);
               <td class="zahl saldo"><strong>{{ fmtEuro(buch.vortrag) }}</strong></td><td v-if="darf" class="aktion"></td>
             </tr>
             <tr v-for="b in buch.buchungen" :key="b.id" :class="{ storniert: b.storniertDurchId }">
-              <td class="nr">{{ nr(b) }}</td>
+              <td class="nr">{{ nr(b) }}<span v-if="b.festgeschrieben" class="schloss" title="festgeschrieben" aria-label="festgeschrieben"> 🔒</span></td>
               <td class="datum">{{ fmtTag(b.datum) }}</td>
               <td class="text">
                 {{ b.text }}
                 <div class="small muted">
-                  <span class="tag">{{ KATEGORIEN[b.kategorie] }}</span>
+                  <span class="tag">{{ b.kategorie }}</span>
                   <span v-if="b.belegNr">Beleg {{ b.belegNr }} · </span>
                   <span v-if="b.storniertDurch" class="tag bad">storniert durch {{ b.storniertDurch }}</span>
                   <span v-if="b.stornoVon" class="tag warn">Storno zu {{ b.stornoVon }}</span>
@@ -360,7 +433,7 @@ onMounted(laden);
                   <span v-for="a in b.belege" :key="a.id" class="beleg">
                     <button type="button" class="link" :title="`${groesse(a.groesse)} · hochgeladen von ${a.hochgeladenVon || '–'} am ${fmtZeitstempel(a.hochgeladenAm)}`"
                       @click="belegAnsehen(b, a)">{{ a.dateiname }}</button>
-                    <button v-if="entfernbar(a)" type="button" class="link entfernen" :aria-label="`Beleg ${a.dateiname} entfernen`"
+                    <button v-if="entfernbar(b, a)" type="button" class="link entfernen" :aria-label="`Beleg ${a.dateiname} entfernen`"
                       title="Entfernen (nur innerhalb von 24 Stunden nach dem Hochladen)" @click="belegEntfernen(b, a)">✕</button>
                   </span>
                 </div>
@@ -413,6 +486,8 @@ onMounted(laden);
 .kasse tr.storniert td.text, .kasse tr.storniert td.ein, .kasse tr.storniert td.aus { color: var(--muted); text-decoration: line-through; }
 .kasse tr.storniert td.text .small { text-decoration: none; }
 .label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.festschreibung { margin: 0 0 .75rem; }
+.schloss { font-size: .8em; }
 .kasse td.aktion { white-space: nowrap; }
 .kasse td.aktion > * + * { margin-left: .3rem; }
 .belege { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; margin-top: .2rem; }

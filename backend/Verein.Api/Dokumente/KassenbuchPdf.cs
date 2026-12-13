@@ -5,7 +5,8 @@ namespace Verein.Api.Dokumente;
 
 /// <summary>
 /// Ausdruck des Kassenbuchs (A4 quer): Vortrag, alle Buchungen eines Zeitraums mit laufendem Saldo, Summen der Einnahmen und
-/// Ausgaben, Endbestand. Stornierte Buchungen und Stornobuchungen sind grau und beschriftet, Buchungen mit Beleg-Dateien markiert.
+/// Ausgaben, Endbestand. Stornierte Buchungen und Stornobuchungen sind grau und beschriftet, Buchungen mit Beleg-Dateien markiert,
+/// festgeschriebene Buchungen tragen ein Schloss.
 /// </summary>
 public static class KassenbuchPdf
 {
@@ -14,10 +15,10 @@ public static class KassenbuchPdf
     private static readonly HashSet<int> Zahlen = [5, 6, 7];
 
     public sealed record Zeile(string Nr, DateOnly Datum, string BelegNr, string Kategorie, string Text, decimal? Einnahme, decimal? Ausgabe,
-        decimal Saldo, string? StorniertDurch, string? StornoVon, int Belege);
+        decimal Saldo, string? StorniertDurch, string? StornoVon, int Belege, bool Festgeschrieben = false);
 
     public sealed record Inhalt(string Zeitraum, DateOnly Von, DateOnly Bis, decimal Vortrag, decimal Einnahmen, decimal Ausgaben, decimal Endbestand,
-        IReadOnlyList<Zeile> Zeilen, DateTime GedrucktAm, string GedrucktVon);
+        IReadOnlyList<Zeile> Zeilen, DateTime GedrucktAm, string GedrucktVon, DateOnly? FestgeschriebenBis = null);
 
     private static string Euro(decimal d) => d.ToString("#,##0.00 €", De);
 
@@ -34,10 +35,12 @@ public static class KassenbuchPdf
         doc.Info.Author = inhalt.GedrucktVon;
         var s = Abschnitt(doc, quer: true, 14, kopfHoehe: 46);
         var gedruckt = $"gedruckt am {inhalt.GedrucktAm.ToString("dd.MM.yyyy HH:mm", De)}" + (inhalt.GedrucktVon.Length > 0 ? $" von {inhalt.GedrucktVon}" : "");
-        Kopf(s, $"Kassenbuch – {verein.Name}", $"Zeitraum {inhalt.Zeitraum} ({Tag(inhalt.Von)} – {Tag(inhalt.Bis)}) · {inhalt.Zeilen.Count} Buchungen · {gedruckt}");
+        var fest = inhalt.FestgeschriebenBis is { } f ? $" · 🔒 festgeschrieben bis {Tag(f)}" : " · nicht festgeschrieben";
+        Kopf(s, $"Kassenbuch – {verein.Name}",
+            $"Zeitraum {inhalt.Zeitraum} ({Tag(inhalt.Von)} – {Tag(inhalt.Bis)}) · {inhalt.Zeilen.Count} Buchungen{fest} · {gedruckt}");
         FussSeiten(s, $"Kassenbuch {inhalt.Zeitraum} · ");
 
-        var t = Tabelle(s, Breite(s), 52, 52, 64, 84, -1, 64, 64, 70);
+        var t = Tabelle(s, Breite(s), 64, 52, 64, 96, -1, 64, 64, 70);
         KopfZeile(t, Spalten, Navy, rechtsbuendig: Zahlen);
 
         var vortrag = Zeile(t);
@@ -52,7 +55,7 @@ public static class KassenbuchPdf
             var grau = z.StorniertDurch is not null || z.StornoVon is not null;
             var farbe = grau ? GrauDunkel : Pdf.Text;
             var r = Zeile(t);
-            Absatz(r.Cells[0], z.Nr, farbe: farbe);
+            Absatz(r.Cells[0], z.Festgeschrieben ? $"{z.Nr} 🔒" : z.Nr, farbe: farbe);
             Absatz(r.Cells[1], Tag(z.Datum), farbe: farbe);
             if (z.BelegNr.Length > 0)
             {
@@ -106,7 +109,7 @@ public static class KassenbuchPdf
         Absatz(ende.Cells[7], Euro(inhalt.Endbestand), fett: true, ausrichtung: ParagraphAlignment.Right);
 
         Absatz(s, "Stornierte Buchungen bleiben sichtbar und werden durch eine Gegenbuchung (Stornobuchung) ausgeglichen; beide sind grau gedruckt. "
-            + "„[n Dateien]“: zur Buchung sind Beleg-Dateien im Kassenbuch hinterlegt.", 7, GrauDunkel, abstandOben: 8);
+            + "„[n Dateien]“: zur Buchung sind Beleg-Dateien im Kassenbuch hinterlegt. 🔒: Buchung liegt im festgeschriebenen Zeitraum.", 7, GrauDunkel, abstandOben: 8);
         return Rendern(doc);
     }
 }

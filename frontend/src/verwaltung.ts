@@ -21,6 +21,9 @@ export function useVerwaltung() {
     if (auth.hat('beitraege.lesen') && auth.modulAktiv('beitraege')) {
       e.push({ pfad: '/verwaltung/mahnwesen', titel: 'Mahnwesen', text: 'Karenz, Abstand zwischen den Stufen, Zahlungsfrist, Mahngebühren und Anschreiben der Zahlungserinnerung und Mahnungen.' });
     }
+    if (auth.hat('kassenbuch.bearbeiten') && auth.modulAktiv('kassenbuch')) {
+      e.push({ pfad: '/verwaltung/kassenbuch', titel: 'Kassenbuch-Kategorien', text: 'Kategorien für Einnahmen und Ausgaben der Barkasse anlegen, umbenennen, sortieren und deaktivieren.' });
+    }
     if (auth.hat('system.benutzer')) {
       e.push({ pfad: '/verwaltung/benutzer', titel: 'Benutzer', text: 'Anmeldekonten anlegen, Mitglied zuordnen, Berechtigungsgruppen zuweisen, sperren, Kennwort neu vergeben.' });
       e.push({ pfad: '/verwaltung/berechtigungsgruppen', titel: 'Berechtigungsgruppen', text: 'Gruppen wie Vorstand oder Hafenwart anlegen, umbenennen und löschen; festlegen, welche Rechte jede Gruppe hat.' });

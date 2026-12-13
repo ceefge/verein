@@ -217,6 +217,9 @@ Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle
 | CSV-Export eines Zeitraums für den Steuerberater | P2 | umgesetzt |
 | KI-Assistent kann Kassenbuch und Saldo lesen | P3 | umgesetzt |
 | Belege als Datei anhängen (PDF/Foto, max. 10 MB, SHA-256; auch nachträglich; entfernen nur durch Hochladende binnen 24 h; Protokoll) | P3 | umgesetzt |
+| Kategorien je Einnahme/Ausgabe pflegbar (anlegen, umbenennen, sortieren, deaktivieren; löschen nur unbenutzt), Anfangsbestand fest | P2 | umgesetzt |
+| Festschreibung bis zu einem Datum (GoBD, unumkehrbar): danach keine Buchung/Zählung/Beleg-Entfernung bis dahin, Storno heute erlaubt | P2 | umgesetzt |
+| Anfangsbestand nachträglich (Hinweis + Knopf, Datum ≤ erste Buchung, steht am Tag zuerst) | P2 | umgesetzt |
 | PDF-Ausdruck eines Jahres/Monats (A4 quer, Vortrag, Saldo, Summen, Storno- und Beleg-Markierung, „Seite x von y“) | P3 | umgesetzt |
 
 ### M. Kopplung mit OnlineTraining (aktivierbar)

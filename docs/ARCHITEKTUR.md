@@ -221,10 +221,21 @@ public interface IVereinModule
 
 - Erstes Modul mit `StandardAktiv => false` (`IVereinModul`): ohne Eintrag in `platform.module_einstellungen` ist es aus und wird unter
   Verwaltung → Module eingeschaltet; aus → Endpunkte 404, Menüpunkt weg.
-- Schema `kassenbuch`: `buchungen` (Jahr + laufende Nummer eindeutig, Datum, Art Einnahme/Ausgabe, Betrag > 0, Kategorie,
+- Schema `kassenbuch`: `buchungen` (Jahr + laufende Nummer eindeutig, Datum, Art Einnahme/Ausgabe, Betrag > 0, `kategorie_id`,
   Text, Beleg-Nr., `storno_von_id`/`storniert_durch_id`, erfasst von/am, xmin) und `zaehlungen` (Kassensturz: gezählt,
   Buchbestand zum Tag, Bemerkung), `belege` (Beleg-Dateien: `buchung_id`, Dateiname, MIME-Typ, Größe, SHA-256 der gespeicherten
-  Bytes, `daten` bytea, hochgeladen von/am; Migration `KassenbuchBelege`).
+  Bytes, `daten` bytea, hochgeladen von/am; Migration `KassenbuchBelege`), `kategorien` (Art, Name – je Art eindeutig –,
+  Reihenfolge, aktiv, `system`; Vorgaben mit festen IDs aus `KassenKategorie.Standard()`, „Anfangsbestand“ = Systemkategorie
+  `0b1d6a5e-…-000000000001`) und `festschreibungen` (bis, erfasst von/am; maßgeblich ist das späteste `bis`). Die Migration
+  `KassenbuchKategorienFestschreibung` legt die Vorgaben an und ordnet die alte Aufzählung je Art zu; ohne Migration (Tests)
+  legt das Modul die Vorgaben beim ersten Zugriff an.
+- Kategorien: `GET/POST /api/kassenbuch/kategorien`, `PUT/DELETE /kategorien/{id}` (Art unveränderlich, System fest, Löschen nur
+  ohne Buchungen → sonst 409, deaktivieren). Buchung prüft: Kategorie passt zur Art und ist aktiv. CSV/PDF/KI nutzen den Namen.
+- Festschreibung: `POST /api/kassenbuch/festschreibung { bis }` (≤ heute, ≥ bisherige; kein Aufheben). Danach mit Datum ≤ bis:
+  keine Buchung, keine Storno-Gegenbuchung (Datum heute), keine Kassenzählung, kein Beleg entfernen; Belege anhängen bleibt.
+  DTO: `festgeschriebenBis`, je Buchung `festgeschrieben`.
+- Anfangsbestand: einmal (nicht storniert), Datum ≤ früheste Buchung; Saldo-Reihenfolge Datum, Anfangsbestand zuerst, Jahr,
+  Nummer. DTO: `anfangsbestandFehlt`, `ersteBuchung` (Vorschlag im Formular).
 - GoBD-orientiert: kein Ändern, kein Löschen; Korrektur nur per Storno (Gegenbuchung heute, Verweis auf das Original; einmal
   je Buchung, Storno nicht stornierbar). Nummer je Jahr des Buchungsdatums = bisheriges Maximum + 1 (eindeutiger Index,
   bei Kollision neu gezogen). Saldo in Reihenfolge Datum, Nummer; der Bestand darf an keinem Tag negativ werden.

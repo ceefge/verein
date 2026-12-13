@@ -105,6 +105,8 @@ public static class ProtokollRegistry
 
         [typeof(Kassenbuchung)] = Typ<Kassenbuchung>((k, _, _) => $"Kassenbuchung {k.Jahr}-{k.Nummer:0000} ({(k.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe")} {Z(k.Betrag)} €)"),
         [typeof(Kassenzaehlung)] = Typ<Kassenzaehlung>((k, _, _) => $"Kassenzählung {T(k.Datum)}"),
+        [typeof(KassenKategorie)] = Typ<KassenKategorie>((k, _, _) => $"Kassenkategorie {k.Name} ({(k.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe")})"),
+        [typeof(KassenFestschreibung)] = Typ<KassenFestschreibung>((f, _, _) => $"Kassenbuch festgeschrieben bis {T(f.Bis)}"),
         [typeof(KassenBeleg)] = Typ<KassenBeleg>((k, n, _) => $"Beleg „{k.Dateiname}“ zu {n(typeof(Kassenbuchung), k.BuchungId)}",
             k => (typeof(Kassenbuchung), k.BuchungId), null, nameof(KassenBeleg.Daten)),
 
@@ -158,6 +160,8 @@ public static class ProtokollRegistry
                 return typeof(Kommentar);
             case "BuchungId":
                 return typeof(Kassenbuchung);
+            case "KategorieId":
+                return typeof(KassenKategorie);
         }
 
         if (feld.EndsWith("Von", StringComparison.Ordinal) && feld.Length > 3)
@@ -199,7 +203,7 @@ public static class ProtokollRegistry
         ["MimeTyp"] = "Format", ["Hoehe"] = "Höhe", ["Schluessel"] = "Schlüssel/Chip", ["TorId"] = "Tor", ["SchliessmittelId"] = "Schlüssel/Chip", ["Nummer"] = "Nummer",
         ["Bezeichnung"] = "Bezeichnung",
         ["BuchungId"] = "Buchung", ["Sha256"] = "SHA-256", ["Groesse"] = "Größe (Bytes)", ["HochgeladenVon"] = "Hochgeladen von",
-        ["HochgeladenAm"] = "Hochgeladen am",
+        ["HochgeladenAm"] = "Hochgeladen am", ["KategorieId"] = "Kategorie",
         ["KennwortGeschuetzt"] = "Kennwort", ["Host"] = "SMTP-Server", ["StartTls"] = "STARTTLS", ["Von"] = "Absender",
         ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
         ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",

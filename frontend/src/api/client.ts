@@ -21,7 +21,7 @@ import type {
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
   Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
-  Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung,
+  Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung, KassenKategorie, KassenArt,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -527,4 +527,10 @@ export const api = {
   },
   kassenBeleg: (id: string, belegId: string) => blob(`/api/kassenbuch/buchungen/${id}/belege/${belegId}`),
   kassenBelegEntfernen: (id: string, belegId: string) => json<Kassenbuchung>('DELETE', `/api/kassenbuch/buchungen/${id}/belege/${belegId}`),
+  kassenKategorien: () => json<KassenKategorie[]>('GET', '/api/kassenbuch/kategorien'),
+  kassenKategorieAnlegen: (art: KassenArt, name: string) => json<KassenKategorie>('POST', '/api/kassenbuch/kategorien', { art, name }),
+  kassenKategorieAendern: (id: string, k: { name?: string; aktiv?: boolean; reihenfolge?: number }) =>
+    json<KassenKategorie>('PUT', `/api/kassenbuch/kategorien/${id}`, k),
+  kassenKategorieLoeschen: (id: string) => json<void>('DELETE', `/api/kassenbuch/kategorien/${id}`),
+  kassenFestschreiben: (bis: string) => json<{ festgeschriebenBis: string }>('POST', '/api/kassenbuch/festschreibung', { bis }),
 };

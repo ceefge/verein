@@ -81,6 +81,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Kassenbuchung> Kassenbuchungen => Set<Kassenbuchung>();
     public DbSet<Kassenzaehlung> Kassenzaehlungen => Set<Kassenzaehlung>();
     public DbSet<KassenBeleg> KassenBelege => Set<KassenBeleg>();
+    public DbSet<KassenKategorie> KassenKategorien => Set<KassenKategorie>();
+    public DbSet<KassenFestschreibung> KassenFestschreibungen => Set<KassenFestschreibung>();
 
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
@@ -128,7 +130,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasIndex(x => new { x.Jahr, x.Nummer }).IsUnique();
             e.HasIndex(x => x.Datum);
             e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
-            e.Property(x => x.Kategorie).HasConversion<string>().HasMaxLength(30);
+            e.HasIndex(x => x.KategorieId);
+            e.HasOne<KassenKategorie>().WithMany().HasForeignKey(x => x.KategorieId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Text).HasMaxLength(Kassenbuchung.MaxText);
             e.Property(x => x.BelegNr).HasMaxLength(Kassenbuchung.MaxBelegNr);
             e.Property(x => x.Version).IsRowVersion();
@@ -141,6 +144,19 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("zaehlungen", "kassenbuch");
             e.HasIndex(x => x.Datum);
             e.Property(x => x.Bemerkung).HasMaxLength(Kassenzaehlung.MaxBemerkung);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<KassenKategorie>(e =>
+        {
+            e.ToTable("kategorien", "kassenbuch");
+            e.HasIndex(x => new { x.Art, x.Name }).IsUnique();
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(KassenKategorie.MaxName);
+        });
+        b.Entity<KassenFestschreibung>(e =>
+        {
+            e.ToTable("festschreibungen", "kassenbuch");
+            e.HasIndex(x => x.Bis);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<KassenBeleg>(e =>

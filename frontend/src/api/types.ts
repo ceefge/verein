@@ -1659,7 +1659,17 @@ export interface TidenTag {
 // ---------- Kassenbuch ----------
 
 export type KassenArt = 'Einnahme' | 'Ausgabe';
-export type KassenKategorie = 'Anfangsbestand' | 'Getraenke' | 'Gebuehren' | 'Material' | 'Spenden' | 'Bank' | 'Sonstiges';
+/** Kategorie je Einnahme/Ausgabe, in der Verwaltung pflegbar; „Anfangsbestand“ ist die feste Systemkategorie. */
+export interface KassenKategorie {
+  id: string;
+  art: KassenArt;
+  name: string;
+  reihenfolge: number;
+  aktiv: boolean;
+  system: boolean;
+  /** Zahl der Buchungen mit dieser Kategorie (dann nicht löschbar). */
+  buchungen: number;
+}
 
 export interface Kassenbuchung {
   id: string;
@@ -1668,7 +1678,9 @@ export interface Kassenbuchung {
   datum: string;
   art: KassenArt;
   betrag: number;
-  kategorie: KassenKategorie;
+  kategorieId: string;
+  /** Name der Kategorie */
+  kategorie: string;
   text: string;
   belegNr: string;
   /** Kassenbestand nach dieser Buchung. */
@@ -1679,6 +1691,8 @@ export interface Kassenbuchung {
   storniertDurch: string | null;
   erfasstVon: string;
   erfasstAm: string;
+  /** Liegt im festgeschriebenen Zeitraum. */
+  festgeschrieben: boolean;
   /** Angehängte Beleg-Dateien (ohne Inhalt). */
   belege: KassenBeleg[];
 }
@@ -1721,13 +1735,18 @@ export interface Kassenbuch {
   jahre: number[];
   buchungen: Kassenbuchung[];
   zaehlungen: Kassenzaehlung[];
+  /** Festgeschrieben bis einschließlich (null = nie). */
+  festgeschriebenBis: string | null;
+  /** Datum der frühesten Buchung überhaupt (Vorschlag für einen nachträglichen Anfangsbestand). */
+  ersteBuchung: string | null;
+  kategorien: KassenKategorie[];
 }
 
 export interface KassenbuchungEingabe {
   datum: string;
   art: KassenArt;
   betrag: number;
-  kategorie: KassenKategorie;
+  kategorieId: string;
   text: string;
   belegNr: string;
 }

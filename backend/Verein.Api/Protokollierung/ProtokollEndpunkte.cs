@@ -47,7 +47,8 @@ public static class ProtokollEndpunkte
         ["Konto"] = "Benutzer/Anmeldung", ["KontoRolle"] = "Benutzerrolle", ["Rolle"] = "Berechtigungsgruppe", ["IP"] = "IP-Adresse",
         ["ModulEinstellung"] = "Modul", ["Kanal"] = "Chat-Kanal", ["Kommentar"] = "Kommentar", ["Export"] = "Export",
         ["ProtokollEinstellung"] = "Protokoll-Einstellungen", ["Rechtstext"] = "Impressum/Datenschutz", ["Protokoll"] = "Protokoll",
-        ["Kassenbuchung"] = "Kassenbuchung", ["Kassenzaehlung"] = "Kassenzählung",
+        ["Kassenbuchung"] = "Kassenbuchung", ["Kassenzaehlung"] = "Kassenzählung", ["KassenBeleg"] = "Kassenbeleg",
+        ["KassenKategorie"] = "Kassenkategorie", ["KassenFestschreibung"] = "Kassenbuch-Festschreibung",
     };
 
     /// <summary>Wer die Historie eines Objekttyps sehen darf (außer <c>system.protokoll</c>, das alles darf).</summary>
@@ -59,7 +60,7 @@ public static class ProtokollEndpunkte
         ["Stundenzettel"] = Rechte.ArbeitsstundenStundenzettel,
         ["Rechnung"] = Rechte.BeitraegeLesen, ["Mahnung"] = Rechte.BeitraegeLesen, ["Sollbuchung"] = Rechte.BeitraegeLesen,
         ["Konto"] = Rechte.SystemBenutzer, ["Rolle"] = Rechte.SystemBenutzer,
-        ["Kassenbuchung"] = Rechte.KassenbuchLesen, ["Kassenzaehlung"] = Rechte.KassenbuchLesen,
+        ["Kassenbuchung"] = Rechte.KassenbuchLesen, ["Kassenzaehlung"] = Rechte.KassenbuchLesen, ["KassenKategorie"] = Rechte.KassenbuchLesen,
     };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

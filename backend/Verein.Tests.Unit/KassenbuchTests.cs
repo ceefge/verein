@@ -25,7 +25,10 @@ public class KassenbuchTests
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).DateTime);
 
     private static KassenbuchModul.BuchungRequest Buchung(KassenArt art, decimal betrag, string text, DateOnly? datum = null,
-        KassenKategorie kategorie = KassenKategorie.Sonstiges) => new(datum, art, betrag, kategorie, text, null);
+        string kategorie = "Sonstiges") => new(datum, art, betrag, Kat(art, kategorie), text, null);
+
+    /// <summary>ID einer Vorgabe-Kategorie (feste IDs, siehe <see cref="KassenKategorie.Standard"/>).</summary>
+    private static Guid Kat(KassenArt art, string name) => KassenKategorie.Standard().Single(k => k.Name == name && (k.Art == art || k.System)).Id;
 
     /// <summary>App mit eingeschaltetem Modul und einem Client mit beiden Kassenbuch-Rechten.</summary>
     private static async Task<(TestApp App, HttpClient Kasse)> StartAsync()
@@ -81,10 +84,10 @@ public class KassenbuchTests
         var leser = app.Als(anderer, Rechte.KassenbuchLesen);
         Assert.Equal(HttpStatusCode.OK, (await leser.GetAsync(Basis)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await leser.PostAsJsonAsync($"{Basis}/buchungen",
-            Buchung(KassenArt.Einnahme, 10, "Anfang", kategorie: KassenKategorie.Anfangsbestand))).StatusCode);
+            Buchung(KassenArt.Einnahme, 10, "Anfang", kategorie: "Anfangsbestand"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await leser.PostAsJsonAsync($"{Basis}/zaehlungen", new { gezaehlt = 0m })).StatusCode);
 
-        var b = await BuchenAsync(kasse, Buchung(KassenArt.Einnahme, 10, "Anfang", kategorie: KassenKategorie.Anfangsbestand));
+        var b = await BuchenAsync(kasse, Buchung(KassenArt.Einnahme, 10, "Anfang", kategorie: "Anfangsbestand"));
         Assert.Equal(HttpStatusCode.Forbidden, (await leser.PostAsJsonAsync($"{Basis}/buchungen/{b.Id}/storno", new { grund = "x" })).StatusCode);
         Assert.Equal(1, await app.MitDbAsync(db => db.Kassenbuchungen.CountAsync()));
     }
@@ -96,13 +99,13 @@ public class KassenbuchTests
         await using var _ = app;
         var vorjahr = new DateOnly(Heute.Year - 1, 6, 1);
 
-        var anfang = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand Barkasse", vorjahr, KassenKategorie.Anfangsbestand));
+        var anfang = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand Barkasse", vorjahr, "Anfangsbestand"));
         Assert.Equal((Heute.Year - 1, 1, 100m), (anfang.Jahr, anfang.Nummer, anfang.Saldo));
-        var getraenke = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 12.50m, "Getränkekasse Absegeln", vorjahr.AddDays(1), KassenKategorie.Getraenke));
+        var getraenke = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 12.50m, "Getränkekasse Absegeln", vorjahr.AddDays(1), "Getränke"));
         Assert.Equal(2, getraenke.Nummer);
 
-        var a = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 30m, "Schäkel und Tauwerk", Heute, KassenKategorie.Material));
-        var e = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 5.25m, "Spende Kaffeekasse", Heute, KassenKategorie.Spenden));
+        var a = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 30m, "Schäkel und Tauwerk", Heute, "Material"));
+        var e = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 5.25m, "Spende Kaffeekasse", Heute, "Spenden"));
         Assert.Equal((Heute.Year, 1, 82.50m), (a.Jahr, a.Nummer, a.Saldo));
         Assert.Equal((2, 87.75m), (e.Nummer, e.Saldo));
 
@@ -122,7 +125,7 @@ public class KassenbuchTests
         Assert.Equal(112.50m, vj.Endbestand);
 
         // Nachträglich erfasste Buchung: nächste Nummer ihres Jahres, Saldo nach Datum eingereiht.
-        var nach = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 2.50m, "Briefmarken", vorjahr, KassenKategorie.Gebuehren));
+        var nach = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 2.50m, "Briefmarken", vorjahr, "Gebühren"));
         Assert.Equal(3, nach.Nummer);
         Assert.Equal(97.50m, nach.Saldo);
         vj = await ListeAsync(c, Heute.Year - 1);
@@ -145,13 +148,13 @@ public class KassenbuchTests
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen",
             Buchung(KassenArt.Einnahme, 5m, "Zukunft", Heute.AddDays(1)))).StatusCode);
 
-        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 50m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 50m, "Anfangsbestand", Heute, "Anfangsbestand"));
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen",
-            Buchung(KassenArt.Einnahme, 50m, "noch ein Anfang", Heute, KassenKategorie.Anfangsbestand))).StatusCode);
+            Buchung(KassenArt.Einnahme, 50m, "noch ein Anfang", Heute, "Anfangsbestand"))).StatusCode);
         var zuViel = await c.PostAsJsonAsync($"{Basis}/buchungen", Buchung(KassenArt.Ausgabe, 50.01m, "zu viel"));
         Assert.Equal(HttpStatusCode.BadRequest, zuViel.StatusCode);
         Assert.Contains("negativ", await zuViel.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 50m, "alles raus", kategorie: KassenKategorie.Bank));
+        await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 50m, "alles raus", kategorie: "Bank (Einzahlung)"));
         Assert.Equal(0m, (await ListeAsync(c)).Bestand);
         Assert.Equal(2, await app.MitDbAsync(db => db.Kassenbuchungen.CountAsync()));
     }
@@ -161,8 +164,8 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 200m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
-        var falsch = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 45m, "Tippfehler", Heute, KassenKategorie.Material));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 200m, "Anfangsbestand", Heute, "Anfangsbestand"));
+        var falsch = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 45m, "Tippfehler", Heute, "Material"));
         Assert.Equal(155m, falsch.Saldo);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen/{falsch.Id}/storno", new { grund = " " })).StatusCode);
@@ -201,7 +204,7 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 80m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 80m, "Anfangsbestand", Heute, "Anfangsbestand"));
 
         var antwort = await c.PostAsJsonAsync($"{Basis}/zaehlungen", new { gezaehlt = 78.5m, bemerkung = "Kassensturz Vorstandssitzung" });
         Assert.True(antwort.IsSuccessStatusCode, await antwort.Content.ReadAsStringAsync());
@@ -217,8 +220,8 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 1234.5m, "Anfangsbestand", new DateOnly(Heute.Year - 1, 3, 1), KassenKategorie.Anfangsbestand));
-        await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 10m, "Porto; Briefe \"Einladung\"", Heute, KassenKategorie.Gebuehren));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 1234.5m, "Anfangsbestand", new DateOnly(Heute.Year - 1, 3, 1), "Anfangsbestand"));
+        await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 10m, "Porto; Briefe \"Einladung\"", Heute, "Gebühren"));
 
         var antwort = await c.GetAsync($"{Basis}/export.csv?jahr={Heute.Year}");
         antwort.EnsureSuccessStatusCode();
@@ -273,7 +276,7 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, "Anfangsbestand"));
         Assert.Empty(b.Belege);
 
         var pdf = PdfDatei();
@@ -311,7 +314,7 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, "Anfangsbestand"));
         var anderer = await app.KontoAsync("m@verein.test", "Mia Mitglied");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Als(anderer, Rechte.KassenbuchLesen)
@@ -343,7 +346,7 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, "Anfangsbestand"));
         var mit = await HochladenAsync(c, b.Id, (PdfDatei(), "falsch.pdf"), (PdfDatei("/Type /Pages"), "richtig.pdf"));
         var falsch = mit.Belege.Single(x => x.Dateiname == "falsch.pdf");
         var richtig = mit.Belege.Single(x => x.Dateiname == "richtig.pdf");
@@ -375,7 +378,7 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, KassenKategorie.Anfangsbestand));
+        var b = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Anfangsbestand", Heute, "Anfangsbestand"));
         var mit = await HochladenAsync(c, b.Id, (PdfDatei(), "x.pdf"));
         var ich = await app.MitDbAsync(db => db.Konten.Where(k => k.Email == "kasse@verein.test").Select(k => k.Id).SingleAsync());
         (await app.Als(ich, Rechte.SystemModule).PutAsJsonAsync("/api/module/kassenbuch", new { aktiv = false })).EnsureSuccessStatusCode();
@@ -393,14 +396,14 @@ public class KassenbuchTests
     {
         var (app, c) = await StartAsync();
         await using var _ = app;
-        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", new DateOnly(Heute.Year - 1, 3, 1), KassenKategorie.Anfangsbestand));
-        var falsch = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 12.5m, "Porto Einladungen", Heute, KassenKategorie.Gebuehren));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", new DateOnly(Heute.Year - 1, 3, 1), "Anfangsbestand"));
+        var falsch = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 12.5m, "Porto Einladungen", Heute, "Gebühren"));
         (await c.PostAsJsonAsync($"{Basis}/buchungen/{falsch.Id}/storno", new { grund = "doppelt" })).EnsureSuccessStatusCode();
         await HochladenAsync(c, falsch.Id, (PdfDatei(), "porto.pdf"));
         for (var i = 0; i < 60; i++)
         {
             await BuchenAsync(c, Buchung(KassenArt.Einnahme, 1m, $"Getränk {i} – ein etwas längerer Verwendungszweck, der umbrechen darf", Heute,
-                KassenKategorie.Getraenke));
+                "Getränke"));
         }
 
         Assert.Equal(HttpStatusCode.Forbidden, (await app.Als(await app.KontoAsync("x@verein.test", "X"), Rechte.MitgliederLesen)
@@ -422,5 +425,138 @@ public class KassenbuchTests
         var monat = await c.GetAsync($"{Basis}/export.pdf?jahr={Heute.Year}&monat={Heute.Month}");
         Assert.Equal($"Kassenbuch-{Heute.Year}-{Heute.Month:00}.pdf", monat.Content.Headers.ContentDisposition?.FileNameStar
             ?? monat.Content.Headers.ContentDisposition?.FileName);
+    }
+
+    // ---------- Kategorien ----------
+
+    [Fact]
+    public async Task Kategorien_sind_je_Art_pflegbar_und_werden_nur_unbenutzt_geloescht()
+    {
+        var (app, c) = await StartAsync();
+        await using var _ = app;
+        var liste = (await c.GetFromJsonAsync<List<KassenbuchModul.KategorieDto>>($"{Basis}/kategorien", Json))!;
+        Assert.Contains(liste, k => k.System && k.Name == "Anfangsbestand");
+        Assert.Contains(liste, k => k.Art == KassenArt.Einnahme && k.Name == "Verkauf Stander/Abzeichen");
+        Assert.Contains(liste, k => k.Art == KassenArt.Ausgabe && k.Name == "Bank (Einzahlung)");
+        var leser = app.Als(await app.KontoAsync("l@verein.test", "Lea Leser"), Rechte.KassenbuchLesen);
+        Assert.Equal(HttpStatusCode.Forbidden, (await leser.PostAsJsonAsync($"{Basis}/kategorien", new { art = "Einnahme", name = "X" })).StatusCode);
+
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 50m, "Anfangsbestand", Heute, "Anfangsbestand"));
+        // Kategorie muss zur Art passen.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen",
+            new KassenbuchModul.BuchungRequest(Heute, KassenArt.Ausgabe, 1m, Kat(KassenArt.Einnahme, "Getränke"), "falsche Art", null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen",
+            new KassenbuchModul.BuchungRequest(Heute, KassenArt.Einnahme, 1m, null, "ohne Kategorie", null))).StatusCode);
+
+        var neu = await c.PostAsJsonAsync($"{Basis}/kategorien", new { art = "Einnahme", name = "Hafenfest" });
+        Assert.True(neu.IsSuccessStatusCode, await neu.Content.ReadAsStringAsync());
+        var fest = (await neu.Content.ReadFromJsonAsync<KassenbuchModul.KategorieDto>(Json))!;
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/kategorien", new { art = "Einnahme", name = "hafenfest" })).StatusCode);
+        await BuchenAsync(c, new KassenbuchModul.BuchungRequest(Heute, KassenArt.Einnahme, 30m, fest.Id, "Würstchen", null));
+
+        // Umbenennen wirkt auf alte Buchungen; benutzt → nicht löschbar, nur deaktivierbar.
+        (await c.PutAsJsonAsync($"{Basis}/kategorien/{fest.Id}", new { name = "Hafenfest 2026" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await c.DeleteAsync($"{Basis}/kategorien/{fest.Id}")).StatusCode);
+        (await c.PutAsJsonAsync($"{Basis}/kategorien/{fest.Id}", new { aktiv = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen",
+            new KassenbuchModul.BuchungRequest(Heute, KassenArt.Einnahme, 1m, fest.Id, "inaktiv", null))).StatusCode);
+        var buch = await ListeAsync(c);
+        Assert.Equal("Hafenfest 2026", buch.Buchungen.Single(b => b.Text == "Würstchen").Kategorie);
+        Assert.False(buch.Kategorien.Single(k => k.Id == fest.Id).Aktiv);
+        var csv = await (await c.GetAsync($"{Basis}/export.csv")).Content.ReadAsStringAsync();
+        Assert.Contains(";Einnahme;Hafenfest 2026;Würstchen;", csv, StringComparison.Ordinal);
+
+        // Unbenutzte Kategorie lässt sich löschen; die Systemkategorie gar nicht ändern.
+        var leer = (await (await c.PostAsJsonAsync($"{Basis}/kategorien", new { art = "Ausgabe", name = "Porto" }))
+            .Content.ReadFromJsonAsync<KassenbuchModul.KategorieDto>(Json))!;
+        Assert.Equal(KassenArt.Ausgabe, leer.Art);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"{Basis}/kategorien/{leer.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PutAsJsonAsync($"{Basis}/kategorien/{KassenKategorie.AnfangsbestandId}", new { name = "Start" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.DeleteAsync($"{Basis}/kategorien/{KassenKategorie.AnfangsbestandId}")).StatusCode);
+        Assert.True(await app.MitDbAsync(db => db.Protokoll.AnyAsync(p => p.ObjektTyp == "KassenKategorie" && p.Art == ProtokollArt.Geaendert)));
+    }
+
+    // ---------- Festschreibung ----------
+
+    [Fact]
+    public async Task Festschreibung_sperrt_den_Zeitraum_unumkehrbar()
+    {
+        var (app, c) = await StartAsync();
+        await using var _ = app;
+        var gestern = Heute.AddDays(-1);
+        var anfang = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", gestern.AddDays(-1), "Anfangsbestand"));
+        var alt = await BuchenAsync(c, Buchung(KassenArt.Ausgabe, 10m, "Tauwerk", gestern, "Material"));
+        var mitBeleg = await HochladenAsync(c, alt.Id, (PdfDatei(), "tauwerk.pdf"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = Heute.AddDays(1) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.Als(await app.KontoAsync("l@verein.test", "Lea"), Rechte.KassenbuchLesen)
+            .PostAsJsonAsync($"{Basis}/festschreibung", new { bis = gestern })).StatusCode);
+        (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = gestern })).EnsureSuccessStatusCode();
+
+        var buch = await ListeAsync(c, gestern.Year);
+        Assert.Equal(gestern, buch.FestgeschriebenBis);
+        Assert.True(buch.Buchungen.Single(b => b.Id == alt.Id).Festgeschrieben);
+
+        // Nichts mehr mit Datum bis zur Festschreibung.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen", Buchung(KassenArt.Einnahme, 1m, "zu spät", gestern))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/zaehlungen", new { datum = gestern, gezaehlt = 90m })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.DeleteAsync($"{Basis}/buchungen/{alt.Id}/belege/{mitBeleg.Belege[0].Id}")).StatusCode);
+        // Erlaubt: heute buchen, Belege nachreichen, Storno (Gegenbuchung heute).
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 1m, "heute", Heute));
+        await HochladenAsync(c, alt.Id, (PdfDatei("/Type /Pages"), "nachgereicht.pdf"));
+        (await c.PostAsJsonAsync($"{Basis}/buchungen/{alt.Id}/storno", new { grund = "doppelt" })).EnsureSuccessStatusCode();
+
+        // Nicht zurück, gleich ist harmlos, bis heute sperrt auch das Storno.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = gestern.AddDays(-1) })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = gestern })).StatusCode);
+        (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = Heute })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Basis}/buchungen/{anfang.Id}/storno", new { grund = "x" })).StatusCode);
+        Assert.Equal(2, await app.MitDbAsync(db => db.KassenFestschreibungen.CountAsync()));
+        Assert.Equal(2, await app.MitDbAsync(db => db.Protokoll.CountAsync(p => p.ObjektTyp == "KassenFestschreibung" && p.Art == ProtokollArt.Angelegt)));
+        // Es gibt kein Aufheben.
+        Assert.False((await c.DeleteAsync($"{Basis}/festschreibung")).IsSuccessStatusCode);
+
+        var pdf = await c.GetAsync($"{Basis}/export.pdf?jahr={gestern.Year}");
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+    }
+
+    // ---------- Anfangsbestand nachträglich ----------
+
+    [Fact]
+    public async Task Anfangsbestand_laesst_sich_nachtraeglich_vor_die_erste_Buchung_setzen()
+    {
+        var (app, c) = await StartAsync();
+        await using var _ = app;
+        var tag = Heute.AddDays(-5);
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Getränke", tag, "Getränke"));
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 5m, "Spende", tag.AddDays(2), "Spenden"));
+        var buch = await ListeAsync(c, tag.Year);
+        Assert.True(buch.AnfangsbestandFehlt);
+        Assert.Equal(tag, buch.ErsteBuchung);
+
+        var spaet = await c.PostAsJsonAsync($"{Basis}/buchungen", Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", tag.AddDays(1), "Anfangsbestand"));
+        Assert.Equal(HttpStatusCode.BadRequest, spaet.StatusCode);
+        Assert.Contains("ersten Buchung", await spaet.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var anfang = await BuchenAsync(c, Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", tag, "Anfangsbestand"));
+        Assert.Equal(100m, anfang.Saldo); // am selben Tag vor der Getränke-Buchung eingereiht
+        buch = await ListeAsync(c, tag.Year);
+        Assert.False(buch.AnfangsbestandFehlt);
+        var tagesBuchungen = buch.Buchungen.Where(b => b.Datum == tag).ToList();
+        Assert.Equal(["Anfangsbestand", "Getränke"], tagesBuchungen.Select(b => b.Kategorie));
+        Assert.Equal([100m, 120m], tagesBuchungen.Select(b => b.Saldo));
+    }
+
+    [Fact]
+    public async Task Anfangsbestand_nicht_im_festgeschriebenen_Zeitraum()
+    {
+        var (app, c) = await StartAsync();
+        await using var _ = app;
+        var tag = Heute.AddDays(-3);
+        await BuchenAsync(c, Buchung(KassenArt.Einnahme, 20m, "Getränke", tag, "Getränke"));
+        (await c.PostAsJsonAsync($"{Basis}/festschreibung", new { bis = tag })).EnsureSuccessStatusCode();
+        var antwort = await c.PostAsJsonAsync($"{Basis}/buchungen", Buchung(KassenArt.Einnahme, 100m, "Anfangsbestand", tag, "Anfangsbestand"));
+        Assert.Equal(HttpStatusCode.BadRequest, antwort.StatusCode);
+        Assert.Contains("festgeschrieben", await antwort.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 }

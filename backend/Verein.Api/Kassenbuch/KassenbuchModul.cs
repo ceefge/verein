@@ -19,7 +19,8 @@ namespace Verein.Api.Kassenbuch;
 /// Kassenbuch der Barkasse (GoBD-orientiert): fortlaufend nummerierte Einnahmen und Ausgaben mit laufendem Saldo. Gebuchtes
 /// bleibt unverändert – Korrekturen nur als Storno (Gegenbuchung mit Verweis auf das Original); Löschen gibt es nicht. Der
 /// Kassenbestand darf nie negativ werden. Dazu Kassenzählungen (Kassensturz) mit Differenz zum Buchbestand und ein
-/// CSV-Export für den Steuerberater und ein PDF-Ausdruck. Belege (PDF, Fotos) lassen sich als Dateien anhängen, auch nachträglich;
+/// CSV-Export für den Steuerberater und ein PDF-Ausdruck. Kategorien sind je Einnahme/Ausgabe pflegbar (Anfangsbestand fest),
+/// Zeiträume lassen sich unumkehrbar festschreiben. Belege (PDF, Fotos) lassen sich als Dateien anhängen, auch nachträglich;
 /// entfernen kann sie nur, wer sie hochgeladen hat, innerhalb von 24 Stunden. Sehen: <c>kassenbuch.lesen</c>, buchen und Belege
 /// anhängen: <c>kassenbuch.bearbeiten</c>. Das Modul ist zunächst abgeschaltet (Verwaltung → Module).
 /// </summary>
@@ -34,9 +35,16 @@ public sealed class KassenbuchModul : IVereinModul
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
     public sealed record BuchungDto(
-        Guid Id, int Jahr, int Nummer, DateOnly Datum, KassenArt Art, decimal Betrag, KassenKategorie Kategorie, string Text, string BelegNr,
+        Guid Id, int Jahr, int Nummer, DateOnly Datum, KassenArt Art, decimal Betrag, Guid KategorieId, string Kategorie, string Text, string BelegNr,
         decimal Saldo, Guid? StornoVonId, string? StornoVon, Guid? StorniertDurchId, string? StorniertDurch, string ErfasstVon, DateTimeOffset ErfasstAm,
-        IReadOnlyList<BelegDto> Belege);
+        bool Festgeschrieben, IReadOnlyList<BelegDto> Belege);
+
+    /// <summary>Kategorie mit Zahl der Buchungen, die sie verwenden (dann nicht löschbar).</summary>
+    public sealed record KategorieDto(Guid Id, KassenArt Art, string Name, int Reihenfolge, bool Aktiv, bool System, int Buchungen);
+
+    public sealed record KategorieRequest(KassenArt? Art, string? Name, int? Reihenfolge, bool? Aktiv);
+
+    public sealed record FestschreibungRequest(DateOnly? Bis);
 
     /// <summary>Beleg-Datei einer Buchung (ohne Inhalt; der kommt über den Download).</summary>
     public sealed record BelegDto(Guid Id, string Dateiname, string MimeTyp, int Groesse, string Sha256, Guid? HochgeladenVonId, string HochgeladenVon,
@@ -48,9 +56,10 @@ public sealed class KassenbuchModul : IVereinModul
     /// <summary>Kassenbuch eines Zeitraums: Vortrag (Bestand davor), Buchungen mit laufendem Saldo, Summen, aktueller Bestand.</summary>
     public sealed record KassenbuchDto(
         int Jahr, int? Monat, DateOnly Von, DateOnly Bis, decimal Vortrag, decimal Einnahmen, decimal Ausgaben, decimal Endbestand, decimal Bestand,
-        bool AnfangsbestandFehlt, IReadOnlyList<int> Jahre, IReadOnlyList<BuchungDto> Buchungen, IReadOnlyList<ZaehlungDto> Zaehlungen);
+        bool AnfangsbestandFehlt, IReadOnlyList<int> Jahre, IReadOnlyList<BuchungDto> Buchungen, IReadOnlyList<ZaehlungDto> Zaehlungen,
+        DateOnly? FestgeschriebenBis, DateOnly? ErsteBuchung, IReadOnlyList<KategorieDto> Kategorien);
 
-    public sealed record BuchungRequest(DateOnly? Datum, KassenArt Art, decimal Betrag, KassenKategorie Kategorie, string? Text, string? BelegNr);
+    public sealed record BuchungRequest(DateOnly? Datum, KassenArt Art, decimal Betrag, Guid? KategorieId, string? Text, string? BelegNr);
 
     public sealed record StornoRequest(string? Grund);
 
@@ -69,6 +78,12 @@ public sealed class KassenbuchModul : IVereinModul
         group.MapPost("/buchungen/{id:guid}/belege", BelegeHochladenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
         group.MapGet("/buchungen/{id:guid}/belege/{belegId:guid}", BelegAsync).RequireRecht(Rechte.KassenbuchLesen);
         group.MapDelete("/buchungen/{id:guid}/belege/{belegId:guid}", BelegEntfernenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapGet("/kategorien", async (VereinDbContext db, CancellationToken ct) => Results.Ok(await KategorienAsync(db, ct)))
+            .RequireRecht(Rechte.KassenbuchLesen);
+        group.MapPost("/kategorien", KategorieAnlegenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapPut("/kategorien/{id:guid}", KategorieAendernAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapDelete("/kategorien/{id:guid}", KategorieLoeschenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
+        group.MapPost("/festschreibung", FestschreibenAsync).RequireRecht(Rechte.KassenbuchBearbeiten);
     }
 
     private static IResult Ungueltig(string feld, string text) => Results.ValidationProblem(new Dictionary<string, string[]> { [feld] = [text] });
@@ -76,6 +91,35 @@ public sealed class KassenbuchModul : IVereinModul
     internal static string Nr(int jahr, int nummer) => $"{jahr}-{nummer:0000}";
 
     private static string Euro(decimal d) => d.ToString("#,##0.00 €", De);
+
+    private static string TagText(DateOnly d) => d.ToString("dd.MM.yyyy", De);
+
+    /// <summary>Bis wann ist das Kassenbuch festgeschrieben (späteste Festschreibung)?</summary>
+    internal static async Task<DateOnly?> FestgeschriebenBisAsync(VereinDbContext db, CancellationToken ct) =>
+        await db.KassenFestschreibungen.MaxAsync(f => (DateOnly?)f.Bis, ct);
+
+    private static IResult Festgeschrieben(string feld, DateOnly bis, string was) =>
+        Ungueltig(feld, $"Das Kassenbuch ist bis {TagText(bis)} festgeschrieben – {was} ist nur mit einem späteren Datum möglich.");
+
+    /// <summary>Vorgabe-Kategorien anlegen, falls es noch keine gibt (die Migration legt sie in der Datenbank ebenso an).</summary>
+    private static async Task KategorienSicherstellenAsync(VereinDbContext db, CancellationToken ct)
+    {
+        if (!await db.KassenKategorien.AnyAsync(ct))
+        {
+            db.KassenKategorien.AddRange(KassenKategorie.Standard());
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    internal static async Task<List<KategorieDto>> KategorienAsync(VereinDbContext db, CancellationToken ct)
+    {
+        await KategorienSicherstellenAsync(db, ct);
+        var verwendet = await db.Kassenbuchungen.GroupBy(b => b.KategorieId).Select(g => new { g.Key, Anzahl = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Anzahl, ct);
+        var liste = await db.KassenKategorien.AsNoTracking().ToListAsync(ct);
+        return [.. liste.OrderBy(k => k.Art).ThenBy(k => !k.System).ThenBy(k => k.Reihenfolge).ThenBy(k => k.Name, StringComparer.CurrentCulture)
+            .Select(k => new KategorieDto(k.Id, k.Art, k.Name, k.Reihenfolge, k.Aktiv, k.System, verwendet.GetValueOrDefault(k.Id)))];
+    }
 
     // ---------- Lesen ----------
 
@@ -90,12 +134,17 @@ public sealed class KassenbuchModul : IVereinModul
     /// <summary>Buchungen eines Zeitraums in Saldo-Reihenfolge (Datum, dann laufende Nummer) mit laufendem Saldo ab <paramref name="vortrag"/>.</summary>
     private static async Task<List<BuchungDto>> BuchungenAsync(VereinDbContext db, DateOnly von, DateOnly bis, decimal vortrag, CancellationToken ct)
     {
+        // Am selben Tag steht der Anfangsbestand vor allen anderen Buchungen (er kann nachträglich erfasst sein).
+        var anfang = KassenKategorie.AnfangsbestandId;
         var liste = await (from b in db.Kassenbuchungen.AsNoTracking()
                            where b.Datum >= von && b.Datum <= bis
                            join k in db.Konten on b.ErfasstVon equals (Guid?)k.Id into kj
                            from k in kj.DefaultIfEmpty()
-                           orderby b.Datum, b.Jahr, b.Nummer
-                           select new { b, Name = k == null ? "" : k.Name }).ToListAsync(ct);
+                           join kat in db.KassenKategorien on b.KategorieId equals kat.Id into katj
+                           from kat in katj.DefaultIfEmpty()
+                           orderby b.Datum, b.KategorieId == anfang && b.StornoVonId == null ? 0 : 1, b.Jahr, b.Nummer
+                           select new { b, Name = k == null ? "" : k.Name, Kategorie = kat == null ? "" : kat.Name }).ToListAsync(ct);
+        var fest = await FestgeschriebenBisAsync(db, ct);
         var bezuege = liste.SelectMany(x => new[] { x.b.StornoVonId, x.b.StorniertDurchId }).OfType<Guid>().Distinct().ToList();
         var nummern = await db.Kassenbuchungen.AsNoTracking().Where(b => bezuege.Contains(b.Id))
             .Select(b => new { b.Id, b.Jahr, b.Nummer }).ToDictionaryAsync(b => b.Id, b => Nr(b.Jahr, b.Nummer), ct);
@@ -114,9 +163,10 @@ public sealed class KassenbuchModul : IVereinModul
         {
             var b = x.b;
             saldo += b.Wirkung;
-            ergebnis.Add(new BuchungDto(b.Id, b.Jahr, b.Nummer, b.Datum, b.Art, b.Betrag, b.Kategorie, b.Text, b.BelegNr, saldo,
+            ergebnis.Add(new BuchungDto(b.Id, b.Jahr, b.Nummer, b.Datum, b.Art, b.Betrag, b.KategorieId, x.Kategorie, b.Text, b.BelegNr, saldo,
                 b.StornoVonId, b.StornoVonId is { } sv ? nummern.GetValueOrDefault(sv) : null,
-                b.StorniertDurchId, b.StorniertDurchId is { } sd ? nummern.GetValueOrDefault(sd) : null, x.Name, b.ErfasstAm, [.. belege[b.Id]]));
+                b.StorniertDurchId, b.StorniertDurchId is { } sd ? nummern.GetValueOrDefault(sd) : null, x.Name, b.ErfasstAm,
+                fest is { } f && b.Datum <= f, [.. belege[b.Id]]));
         }
 
         return ergebnis;
@@ -127,6 +177,7 @@ public sealed class KassenbuchModul : IVereinModul
         var j = jahr is >= 2000 and <= 2100 ? jahr.Value : zeit.Heute.Year;
         var m = monat is >= 1 and <= 12 ? monat : null;
         var (von, bis) = Zeitraum(j, m);
+        var kategorien = await KategorienAsync(db, ct);
         var vortrag = await BestandVorAsync(db, von, ct);
         var buchungen = await BuchungenAsync(db, von, bis, vortrag, ct);
         var zaehlungen = await (from z in db.Kassenzaehlungen.AsNoTracking()
@@ -139,11 +190,13 @@ public sealed class KassenbuchModul : IVereinModul
         var bestand = await db.Kassenbuchungen.SumAsync(b => b.Art == KassenArt.Einnahme ? b.Betrag : -b.Betrag, ct);
         var jahre = await db.Kassenbuchungen.Select(b => b.Jahr).Distinct().ToListAsync(ct);
         jahre = [.. jahre.Append(zeit.Heute.Year).Append(j).Distinct().OrderDescending()];
-        var anfangsbestandFehlt = !await db.Kassenbuchungen.AnyAsync(ct);
+        var anfangsbestandFehlt = !await db.Kassenbuchungen.AnyAsync(b => b.KategorieId == KassenKategorie.AnfangsbestandId
+            && b.StorniertDurchId == null && b.StornoVonId == null, ct);
+        var erste = await db.Kassenbuchungen.MinAsync(b => (DateOnly?)b.Datum, ct);
         var einnahmen = buchungen.Where(b => b.Art == KassenArt.Einnahme).Sum(b => b.Betrag);
         var ausgaben = buchungen.Where(b => b.Art == KassenArt.Ausgabe).Sum(b => b.Betrag);
         return Results.Ok(new KassenbuchDto(j, m, von, bis, vortrag, einnahmen, ausgaben, vortrag + einnahmen - ausgaben, bestand, anfangsbestandFehlt,
-            jahre, buchungen, zaehlungen));
+            jahre, buchungen, zaehlungen, await FestgeschriebenBisAsync(db, ct), erste, kategorien));
     }
 
     // ---------- Buchen ----------
@@ -216,9 +269,33 @@ public sealed class KassenbuchModul : IVereinModul
             return Ungueltig("datum", "Bitte ein gültiges Datum angeben.");
         }
 
-        if (!Enum.IsDefined(req.Art) || !Enum.IsDefined(req.Kategorie))
+        if (await FestgeschriebenBisAsync(db, ct) is { } fest && datum <= fest)
         {
-            return Ungueltig("art", "Bitte Einnahme oder Ausgabe und eine Kategorie wählen.");
+            return Festgeschrieben("datum", fest, "Buchen");
+        }
+
+        if (!Enum.IsDefined(req.Art))
+        {
+            return Ungueltig("art", "Bitte Einnahme oder Ausgabe wählen.");
+        }
+
+        await KategorienSicherstellenAsync(db, ct);
+        var kategorie = req.KategorieId is { } kid ? await db.KassenKategorien.AsNoTracking().FirstOrDefaultAsync(k => k.Id == kid, ct) : null;
+        if (kategorie is null)
+        {
+            return Ungueltig("kategorieId", "Bitte eine Kategorie wählen.");
+        }
+
+        if (kategorie.Art != req.Art)
+        {
+            return Ungueltig("kategorieId", kategorie.System
+                ? "Der Anfangsbestand ist eine Einnahme."
+                : $"Die Kategorie „{kategorie.Name}“ gehört zu den {(kategorie.Art == KassenArt.Einnahme ? "Einnahmen" : "Ausgaben")}.");
+        }
+
+        if (!kategorie.Aktiv)
+        {
+            return Ungueltig("kategorieId", $"Die Kategorie „{kategorie.Name}“ ist nicht mehr aktiv – bitte eine andere wählen.");
         }
 
         if (req.Betrag <= 0 || req.Betrag > Kassenbuchung.MaxBetrag || decimal.Round(req.Betrag, 2) != req.Betrag)
@@ -238,16 +315,17 @@ public sealed class KassenbuchModul : IVereinModul
             return Ungueltig("belegNr", $"Die Beleg-Nr. darf höchstens {Kassenbuchung.MaxBelegNr} Zeichen haben.");
         }
 
-        if (req.Kategorie == KassenKategorie.Anfangsbestand)
+        if (kategorie.Id == KassenKategorie.AnfangsbestandId)
         {
-            if (req.Art != KassenArt.Einnahme)
+            if (await db.Kassenbuchungen.AnyAsync(b => b.KategorieId == KassenKategorie.AnfangsbestandId && b.StorniertDurchId == null && b.StornoVonId == null, ct))
             {
-                return Ungueltig("kategorie", "Der Anfangsbestand ist eine Einnahme.");
+                return Ungueltig("kategorieId", "Es gibt schon einen Anfangsbestand. Spätere Jahre beginnen automatisch mit dem Vortrag aus dem Vorjahr.");
             }
 
-            if (await db.Kassenbuchungen.AnyAsync(b => b.Kategorie == KassenKategorie.Anfangsbestand && b.StorniertDurchId == null && b.StornoVonId == null, ct))
+            // Nachträglich erfasst: am oder vor dem Tag der ersten Buchung, damit der Bestand von Anfang an stimmt.
+            if (await db.Kassenbuchungen.MinAsync(b => (DateOnly?)b.Datum, ct) is { } erste && datum > erste)
             {
-                return Ungueltig("kategorie", "Es gibt schon einen Anfangsbestand. Spätere Jahre beginnen automatisch mit dem Vortrag aus dem Vorjahr.");
+                return Ungueltig("datum", $"Der Anfangsbestand muss am oder vor dem Tag der ersten Buchung liegen ({TagText(erste)}).");
             }
         }
 
@@ -260,7 +338,7 @@ public sealed class KassenbuchModul : IVereinModul
 
         var b = new Kassenbuchung
         {
-            Jahr = datum.Year, Datum = datum, Art = req.Art, Betrag = req.Betrag, Kategorie = req.Kategorie, Text = text, BelegNr = belegNr,
+            Jahr = datum.Year, Datum = datum, Art = req.Art, Betrag = req.Betrag, KategorieId = kategorie.Id, Text = text, BelegNr = belegNr,
             ErfasstVon = user.KontoId(), ErfasstAm = zeit.Jetzt,
         };
         db.Kassenbuchungen.Add(b);
@@ -303,6 +381,11 @@ public sealed class KassenbuchModul : IVereinModul
 
         var heute = zeit.Heute;
         var datum = original.Datum > heute ? original.Datum : heute;
+        if (await FestgeschriebenBisAsync(db, ct) is { } fest && datum <= fest)
+        {
+            return Festgeschrieben("grund", fest, "das Storno (die Gegenbuchung entsteht mit heutigem Datum)");
+        }
+
         var art = original.Art == KassenArt.Einnahme ? KassenArt.Ausgabe : KassenArt.Einnahme;
         var wirkung = art == KassenArt.Einnahme ? original.Betrag : -original.Betrag;
         if (await WirdNegativAsync(db, datum, wirkung, ct) is { } tag)
@@ -313,7 +396,7 @@ public sealed class KassenbuchModul : IVereinModul
         var text = $"Storno Nr. {Nr(original.Jahr, original.Nummer)}: {grund}";
         var storno = new Kassenbuchung
         {
-            Jahr = datum.Year, Datum = datum, Art = art, Betrag = original.Betrag, Kategorie = original.Kategorie,
+            Jahr = datum.Year, Datum = datum, Art = art, Betrag = original.Betrag, KategorieId = original.KategorieId,
             Text = text.Length > Kassenbuchung.MaxText ? text[..Kassenbuchung.MaxText] : text, BelegNr = original.BelegNr, StornoVonId = original.Id,
             ErfasstVon = user.KontoId(), ErfasstAm = zeit.Jetzt,
         };
@@ -339,6 +422,11 @@ public sealed class KassenbuchModul : IVereinModul
         if (datum > zeit.Heute || datum.Year < 2000)
         {
             return Ungueltig("datum", "Bitte ein Datum bis heute angeben.");
+        }
+
+        if (await FestgeschriebenBisAsync(db, ct) is { } fest && datum <= fest)
+        {
+            return Festgeschrieben("datum", fest, "eine Kassenzählung");
         }
 
         if (req.Gezaehlt < 0 || req.Gezaehlt > Kassenbuchung.MaxBetrag || decimal.Round(req.Gezaehlt, 2) != req.Gezaehlt)
@@ -391,7 +479,7 @@ public sealed class KassenbuchModul : IVereinModul
         {
             sb.AppendJoin(';', [
                 x.Jahr.ToString(CultureInfo.InvariantCulture), x.Nummer.ToString(CultureInfo.InvariantCulture), Tag(x.Datum),
-                x.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe", KategorieText(x.Kategorie), Csv(x.Text), Csv(x.BelegNr),
+                x.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe", Csv(x.Kategorie), Csv(x.Text), Csv(x.BelegNr),
                 x.Art == KassenArt.Einnahme ? Betrag(x.Betrag) : "", x.Art == KassenArt.Ausgabe ? Betrag(x.Betrag) : "", Betrag(x.Saldo),
                 x.StornoVon ?? "", x.StorniertDurch ?? "", Csv(x.ErfasstVon),
                 TimeZoneInfo.ConvertTime(x.ErfasstAm, zeit.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
@@ -420,11 +508,11 @@ public sealed class KassenbuchModul : IVereinModul
         var ich = user.KontoId();
         var name = await db.Konten.Where(k => k.Id == ich).Select(k => k.Name).FirstOrDefaultAsync(ct) ?? "";
         var zeitraum = m is { } mm ? $"{De.DateTimeFormat.GetMonthName(mm)} {j}" : $"{j}";
-        var zeilen = liste.Select(x => new KassenbuchPdf.Zeile(Nr(x.Jahr, x.Nummer), x.Datum, x.BelegNr, KategorieText(x.Kategorie), x.Text,
+        var zeilen = liste.Select(x => new KassenbuchPdf.Zeile(Nr(x.Jahr, x.Nummer), x.Datum, x.BelegNr, x.Kategorie, x.Text,
             x.Art == KassenArt.Einnahme ? x.Betrag : null, x.Art == KassenArt.Ausgabe ? x.Betrag : null, x.Saldo, x.StorniertDurch, x.StornoVon,
-            x.Belege.Count)).ToList();
+            x.Belege.Count, x.Festgeschrieben)).ToList();
         var pdf = KassenbuchPdf.Erzeugen(new KassenbuchPdf.Inhalt(zeitraum, v, b, vortrag, einnahmen, ausgaben, ende, zeilen,
-            TimeZoneInfo.ConvertTime(zeit.Jetzt, zeit.Zone).DateTime, name), o.Value.Verein);
+            TimeZoneInfo.ConvertTime(zeit.Jetzt, zeit.Zone).DateTime, name, await FestgeschriebenBisAsync(db, ct)), o.Value.Verein);
         await Protokoll.ExportAsync(db, "Kassenbuch (PDF)", $"{liste.Count} Buchungen, Zeitraum {Tag(v)} – {Tag(b)}, Endbestand {Euro(ende)}", ct);
         return Results.File(pdf, "application/pdf", m is null ? $"Kassenbuch-{j}.pdf" : $"Kassenbuch-{j}-{m:00}.pdf");
     }
@@ -557,19 +645,159 @@ public sealed class KassenbuchModul : IVereinModul
                 statusCode: StatusCodes.Status409Conflict);
         }
 
+        var buchungsdatum = await db.Kassenbuchungen.Where(b => b.Id == id).Select(b => b.Datum).FirstAsync(ct);
+        if (await FestgeschriebenBisAsync(db, ct) is { } fest && buchungsdatum <= fest)
+        {
+            return Results.Problem($"Die Buchung liegt im festgeschriebenen Zeitraum (bis {TagText(fest)}) – ihre Belege lassen sich nicht mehr entfernen.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         db.KassenBelege.Remove(a);
         await db.SaveChangesAsync(ct);
         return Results.Ok(await EineAsync(db, id, ct));
     }
 
-    internal static string KategorieText(KassenKategorie k) => k switch
+    // ---------- Kategorien ----------
+
+    private static string? NameFehler(string name) =>
+        name.Length is 0 or > KassenKategorie.MaxName ? $"Bitte einen Namen angeben (höchstens {KassenKategorie.MaxName} Zeichen)." : null;
+
+    private static async Task<bool> NameVergebenAsync(VereinDbContext db, KassenArt art, string name, Guid? ausser, CancellationToken ct) =>
+        (await db.KassenKategorien.Where(k => k.Art == art && k.Id != ausser).Select(k => k.Name).ToListAsync(ct))
+            .Contains(name, StringComparer.CurrentCultureIgnoreCase);
+
+    private static async Task<IResult> KategorieAnlegenAsync(KategorieRequest req, VereinDbContext db, CancellationToken ct)
     {
-        KassenKategorie.Anfangsbestand => "Anfangsbestand",
-        KassenKategorie.Getraenke => "Getränke",
-        KassenKategorie.Gebuehren => "Gebühren",
-        KassenKategorie.Material => "Material",
-        KassenKategorie.Spenden => "Spenden",
-        KassenKategorie.Bank => "Bank (Einzahlung/Abhebung)",
-        _ => "Sonstiges",
-    };
+        await KategorienSicherstellenAsync(db, ct);
+        if (req.Art is not { } art || !Enum.IsDefined(art))
+        {
+            return Ungueltig("art", "Bitte Einnahme oder Ausgabe wählen.");
+        }
+
+        var name = req.Name?.Trim() ?? "";
+        if (NameFehler(name) is { } f)
+        {
+            return Ungueltig("name", f);
+        }
+
+        if (await NameVergebenAsync(db, art, name, null, ct))
+        {
+            return Ungueltig("name", $"Die Kategorie „{name}“ gibt es schon.");
+        }
+
+        var reihenfolge = (await db.KassenKategorien.Where(k => k.Art == art).MaxAsync(k => (int?)k.Reihenfolge, ct) ?? 0) + 1;
+        var k = new KassenKategorie { Art = art, Name = name, Reihenfolge = reihenfolge, Aktiv = req.Aktiv ?? true };
+        db.KassenKategorien.Add(k);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok((await KategorienAsync(db, ct)).First(x => x.Id == k.Id));
+    }
+
+    /// <summary>Umbenennen, Reihenfolge, aktiv/inaktiv. Die Art bleibt (Buchungen verweisen darauf); der Anfangsbestand ist fest.</summary>
+    private static async Task<IResult> KategorieAendernAsync(Guid id, KategorieRequest req, VereinDbContext db, CancellationToken ct)
+    {
+        var k = await db.KassenKategorien.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (k is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (k.System)
+        {
+            return Results.Problem("Der Anfangsbestand ist eine feste Systemkategorie und lässt sich nicht ändern.", statusCode: StatusCodes.Status409Conflict);
+        }
+
+        if (req.Art is { } art && art != k.Art)
+        {
+            return Ungueltig("art", "Die Art (Einnahme/Ausgabe) einer Kategorie lässt sich nicht ändern – bitte eine neue Kategorie anlegen.");
+        }
+
+        if (req.Name is not null)
+        {
+            var name = req.Name.Trim();
+            if (NameFehler(name) is { } f)
+            {
+                return Ungueltig("name", f);
+            }
+
+            if (await NameVergebenAsync(db, k.Art, name, k.Id, ct))
+            {
+                return Ungueltig("name", $"Die Kategorie „{name}“ gibt es schon.");
+            }
+
+            k.Name = name;
+        }
+
+        if (req.Reihenfolge is { } r)
+        {
+            k.Reihenfolge = Math.Clamp(r, 1, 10_000);
+        }
+
+        if (req.Aktiv is { } aktiv)
+        {
+            k.Aktiv = aktiv;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.Ok((await KategorienAsync(db, ct)).First(x => x.Id == k.Id));
+    }
+
+    /// <summary>Löschen nur, solange keine Buchung die Kategorie verwendet – sonst deaktivieren.</summary>
+    private static async Task<IResult> KategorieLoeschenAsync(Guid id, VereinDbContext db, CancellationToken ct)
+    {
+        var k = await db.KassenKategorien.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (k is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (k.System)
+        {
+            return Results.Problem("Der Anfangsbestand ist eine feste Systemkategorie und lässt sich nicht löschen.", statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var anzahl = await db.Kassenbuchungen.CountAsync(b => b.KategorieId == id, ct);
+        if (anzahl > 0)
+        {
+            return Results.Problem($"„{k.Name}“ wird von {anzahl} Buchung(en) verwendet und lässt sich nicht löschen – stattdessen deaktivieren.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        db.KassenKategorien.Remove(k);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    // ---------- Festschreibung ----------
+
+    /// <summary>
+    /// Kassenbuch bis einschließlich <c>bis</c> festschreiben (GoBD) – unumkehrbar, es gibt kein Aufheben. Danach sind Buchungen,
+    /// Storno-Gegenbuchungen und Kassenzählungen nur noch mit späterem Datum möglich, Belege nur noch anhängen, nicht entfernen.
+    /// </summary>
+    private static async Task<IResult> FestschreibenAsync(FestschreibungRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
+        CancellationToken ct)
+    {
+        if (req.Bis is not { } bis || bis.Year < 2000)
+        {
+            return Ungueltig("bis", "Bitte das Datum angeben, bis zu dem festgeschrieben wird.");
+        }
+
+        if (bis > zeit.Heute)
+        {
+            return Ungueltig("bis", "Festschreiben geht höchstens bis heute.");
+        }
+
+        var bisher = await FestgeschriebenBisAsync(db, ct);
+        if (bisher is { } alt && bis < alt)
+        {
+            return Ungueltig("bis", $"Das Kassenbuch ist schon bis {TagText(alt)} festgeschrieben – eine Festschreibung lässt sich nicht zurücknehmen.");
+        }
+
+        if (bisher != bis)
+        {
+            db.KassenFestschreibungen.Add(new KassenFestschreibung { Bis = bis, ErfasstVon = user.KontoId(), ErfasstAm = zeit.Jetzt });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Results.Ok(new { FestgeschriebenBis = bis });
+    }
 }
