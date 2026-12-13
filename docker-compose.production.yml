@@ -40,6 +40,8 @@ services:
       - App__Mail__Kennwort=${SMTP_PASSWORD:-}
       - App__Mail__Von=${SMTP_FROM:-verwaltung@verein.local}
       - App__DatenVerzeichnis=/data
+      # Strömungspfeile der Karte: Open-Meteo Marine (Météo-France SMOC, CC BY 4.0) – DWD/BSH bieten keine offene Strömungsvorhersage.
+      - App__Karte__Stroemung__Quelle=${KARTE_STROEMUNG:-OpenMeteo}
     volumes:
       - dp_keys:/keys
       # Seekarte (OSM-Wasserflächen, Kacheln, Seezeichen) – lässt sich neu erzeugen, gehört nicht ins Backup.
