@@ -191,6 +191,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', fensterGeaendert));
 
 const GRIFFE = ['n', 's', 'o', 'w', 'no', 'nw', 'so', 'sw'];
 
+/** Hinweis zum Datenschutz: beim ersten Mal offen, danach eingeklappt (der Browser merkt sich die Wahl). */
+const HINWEIS = 'verein.ki.hinweis';
+const hinweisOffen = ref(localStorage.getItem(HINWEIS) !== 'zu');
+watch(hinweisOffen, (o) => localStorage.setItem(HINWEIS, o ? 'auf' : 'zu'));
+
 const rest = computed(() => status.value && status.value.tagesLimit > 0 ? Math.max(0, status.value.tagesLimit - status.value.anfragenHeute) : null);
 watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
 </script>
@@ -207,11 +212,12 @@ watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
       <button v-if="verlauf.length" type="button" class="link small" @click="neu">Neues Gespräch</button>
       <button type="button" class="ki-zu" aria-label="Schließen" title="Schließen (Esc)" @click="offen = false">✕</button>
     </header>
-    <p class="ki-hinweis small">
+    <details class="ki-hinweis small" :open="hinweisOffen" @toggle="hinweisOffen = ($event.target as HTMLDetailsElement).open">
+      <summary>Datenschutz-Hinweis: Fragen gehen an {{ status?.anbieter || 'den KI-Anbieter' }}</summary>
       Deine Fragen und die Daten, die für die Antwort nötig sind (aktuelle Seite, gelesene Datensätze), gehen an den eingestellten
       KI-Anbieter{{ status?.anbieter ? ` (${status.anbieter})` : '' }}. Der Assistent liest nur, was du ohnehin sehen darfst, und ändert nichts.
       Das Gespräch wird nicht gespeichert. Antworten können Fehler enthalten.
-    </p>
+    </details>
     <div ref="liste" class="ki-liste" @click="klick">
       <div v-if="status && !status.verfuegbar" class="alert error small">{{ status.grund }} Bitte wende dich an die Verwaltung.</div>
       <p v-else-if="!verlauf.length" class="muted small">
@@ -264,7 +270,9 @@ watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
 .ki-griff-so { bottom: 0; right: 0; cursor: nwse-resize; }
 .ki-kopf .link { color: #fff; }
 .ki-zu { border: 0; background: transparent; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 .25rem; }
-.ki-hinweis { margin: 0; padding: .45rem .75rem; background: var(--sky); color: var(--navy); }
+.ki-hinweis { margin: 0; padding: .35rem .75rem; background: var(--sky); color: var(--navy); }
+.ki-hinweis summary { cursor: pointer; font-weight: 600; }
+.ki-hinweis[open] summary { margin-bottom: .25rem; }
 .ki-liste { flex: 1; overflow-y: auto; padding: .75rem; display: flex; flex-direction: column; gap: .6rem; }
 .ki-nachricht { max-width: 92%; }
 .ki-nachricht.user { align-self: flex-end; }
