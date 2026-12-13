@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, BASIS } from '@/api/client';
 import type { AssistentAntwort, AssistentKontext, AssistentNachricht, AssistentStatus } from '@/api/types';
@@ -10,6 +10,8 @@ import { markdownZuHtml } from '@/markdown';
  * KI-Assistent: schwebender Knopf auf jeder Seite (nur mit Recht „ki.nutzen“, siehe App.vue) und ein Chatfenster, auf dem
  * Handy bildschirmfüllend. Mit jeder Frage gehen der Verlauf und die aktuelle Seite (Pfad, Titel, angezeigter Datensatz)
  * mit; gespeichert wird das Gespräch nur hier im Browserfenster, bis zum Neuladen oder „Neues Gespräch“.
+ * Auf dem Desktop lässt sich das Fenster an der Kopfzeile verschieben und an Rändern und Ecken in der Größe ändern;
+ * Lage und Größe merkt sich der Browser (Doppelklick auf die Kopfzeile stellt den Standard wieder her).
  */
 const route = useRoute();
 const router = useRouter();
@@ -101,6 +103,94 @@ function taste(e: KeyboardEvent) {
   }
 }
 
+/** Lage und Größe des Fensters (Desktop); null = Standard unten rechts. */
+type Rahmen = { x: number; y: number; b: number; h: number };
+const SPEICHER = 'verein.ki.fenster';
+const MIN_B = 300;
+const MIN_H = 320;
+const rahmen = ref<Rahmen | null>(gespeicherterRahmen());
+const fenster = ref<HTMLElement | null>(null);
+
+function gespeicherterRahmen(): Rahmen | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(SPEICHER) ?? 'null') as Rahmen | null;
+    return r && [r.x, r.y, r.b, r.h].every(Number.isFinite) ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Hält das Fenster ganz im sichtbaren Bereich und nicht kleiner als das Minimum. */
+function begrenzt(r: Rahmen): Rahmen {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const b = Math.min(Math.max(r.b, MIN_B), vw - 16);
+  const h = Math.min(Math.max(r.h, MIN_H), vh - 16);
+  return { b, h, x: Math.min(Math.max(r.x, 8), vw - b - 8), y: Math.min(Math.max(r.y, 8), vh - h - 8) };
+}
+
+const stil = computed(() => rahmen.value
+  ? { left: `${rahmen.value.x}px`, top: `${rahmen.value.y}px`, width: `${rahmen.value.b}px`, height: `${rahmen.value.h}px`, right: 'auto', bottom: 'auto' }
+  : undefined);
+
+const mobil = () => window.matchMedia('(max-width: 640px)').matches;
+
+/** Ziehen an der Kopfzeile (art = 'ziehen') oder an einem Rand/einer Ecke (n, s, o, w und Kombinationen). */
+function greifen(e: PointerEvent, art: string) {
+  if (mobil() || e.button !== 0 || !fenster.value) return;
+  if (art === 'ziehen' && (e.target as HTMLElement).closest('button, a')) return;
+  e.preventDefault();
+  const r0 = fenster.value.getBoundingClientRect();
+  const start = { x: r0.left, y: r0.top, b: r0.width, h: r0.height };
+  const px = e.clientX;
+  const py = e.clientY;
+  const ziel = e.currentTarget as HTMLElement;
+  ziel.setPointerCapture(e.pointerId);
+  const bewegen = (m: PointerEvent) => {
+    const dx = m.clientX - px;
+    const dy = m.clientY - py;
+    const r = { ...start };
+    if (art === 'ziehen') {
+      r.x += dx;
+      r.y += dy;
+    } else {
+      if (art.includes('o')) r.b = start.b + dx;
+      if (art.includes('s')) r.h = start.h + dy;
+      if (art.includes('w')) {
+        r.b = Math.max(MIN_B, start.b - dx);
+        r.x = start.x + start.b - r.b;
+      }
+      if (art.includes('n')) {
+        r.h = Math.max(MIN_H, start.h - dy);
+        r.y = start.y + start.h - r.h;
+      }
+    }
+    rahmen.value = begrenzt(r);
+  };
+  const loslassen = () => {
+    ziel.removeEventListener('pointermove', bewegen);
+    ziel.removeEventListener('pointerup', loslassen);
+    ziel.removeEventListener('pointercancel', loslassen);
+    if (rahmen.value) localStorage.setItem(SPEICHER, JSON.stringify(rahmen.value));
+  };
+  ziel.addEventListener('pointermove', bewegen);
+  ziel.addEventListener('pointerup', loslassen);
+  ziel.addEventListener('pointercancel', loslassen);
+}
+
+function standard() {
+  rahmen.value = null;
+  localStorage.removeItem(SPEICHER);
+}
+
+function fensterGeaendert() {
+  if (rahmen.value) rahmen.value = begrenzt(rahmen.value);
+}
+onMounted(() => window.addEventListener('resize', fensterGeaendert));
+onBeforeUnmount(() => window.removeEventListener('resize', fensterGeaendert));
+
+const GRIFFE = ['n', 's', 'o', 'w', 'no', 'nw', 'so', 'sw'];
+
 const rest = computed(() => status.value && status.value.tagesLimit > 0 ? Math.max(0, status.value.tagesLimit - status.value.anfragenHeute) : null);
 watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
 </script>
@@ -109,8 +199,9 @@ watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
   <button v-if="!offen" type="button" class="ki-knopf" title="KI-Assistent fragen" aria-label="KI-Assistent öffnen" @click="oeffnen">
     <span aria-hidden="true">✦</span> Fragen
   </button>
-  <section v-else class="ki-fenster" role="dialog" aria-label="KI-Assistent" @keydown.esc="offen = false">
-    <header class="ki-kopf">
+  <section v-else ref="fenster" class="ki-fenster" :style="stil" role="dialog" aria-label="KI-Assistent" @keydown.esc="offen = false">
+    <span v-for="g in GRIFFE" :key="g" class="ki-griff" :class="`ki-griff-${g}`" aria-hidden="true" @pointerdown="greifen($event, g)"></span>
+    <header class="ki-kopf" title="Verschieben: ziehen · Standardgröße: Doppelklick" @pointerdown="greifen($event, 'ziehen')" @dblclick="standard">
       <strong>KI-Assistent</strong>
       <span class="small" style="flex: 1">{{ status?.verfuegbar ? `${status.anbieter}` : '' }}</span>
       <button v-if="verlauf.length" type="button" class="link small" @click="neu">Neues Gespräch</button>
@@ -158,7 +249,19 @@ watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
   display: flex; flex-direction: column; background: var(--card, #fff); border: 1px solid var(--navy); border-radius: 10px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, .3); overflow: hidden;
 }
-.ki-kopf { display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; background: var(--navy); color: #fff; }
+.ki-kopf { display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; background: var(--navy); color: #fff; cursor: move; user-select: none; touch-action: none; }
+.ki-griff { position: absolute; z-index: 2; touch-action: none; }
+.ki-griff-n, .ki-griff-s { left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.ki-griff-o, .ki-griff-w { top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.ki-griff-n { top: 0; }
+.ki-griff-s { bottom: 0; }
+.ki-griff-o { right: 0; }
+.ki-griff-w { left: 0; }
+.ki-griff-no, .ki-griff-nw, .ki-griff-so, .ki-griff-sw { width: 12px; height: 12px; }
+.ki-griff-no { top: 0; right: 0; cursor: nesw-resize; }
+.ki-griff-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.ki-griff-nw { top: 0; left: 0; cursor: nwse-resize; }
+.ki-griff-so { bottom: 0; right: 0; cursor: nwse-resize; }
 .ki-kopf .link { color: #fff; }
 .ki-zu { border: 0; background: transparent; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 .25rem; }
 .ki-hinweis { margin: 0; padding: .45rem .75rem; background: var(--sky); color: var(--navy); }
@@ -173,7 +276,9 @@ watch(offen, (o) => document.body.classList.toggle('ki-offen', o));
 .ki-eingabe { display: flex; gap: .5rem; padding: .6rem .75rem; border-top: 1px solid var(--line, #ddd); align-items: flex-end; }
 .ki-eingabe textarea { flex: 1; resize: none; }
 @media (max-width: 640px) {
-  .ki-fenster { inset: 0; width: 100%; height: 100%; border-radius: 0; border: 0; }
+  .ki-fenster { inset: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; border: 0; }
+  .ki-griff { display: none; }
+  .ki-kopf { cursor: default; }
   .ki-knopf { right: .75rem; bottom: .75rem; }
 }
 </style>
