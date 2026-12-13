@@ -195,7 +195,7 @@ const sterneText = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 function feedOeffnen(z: KommentarFeed) {
   if (istOrt(z)) {
     // Der Ort öffnet sich in der Karte des Tidenkalenders.
-    void router.push({ path: '/tiden', query: { ansicht: 'karte', ort: z.thema.slice(4) } });
+    void router.push({ path: '/karte', query: { ort: z.thema.slice(4) } });
     return;
   }
   if (istLogbuch(z)) {

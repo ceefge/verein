@@ -8,7 +8,8 @@ namespace Verein.Api.Tiden.Karte;
 /// Fluss oder Kanal als Linie: <c>P</c> sind Breite/Länge abwechselnd (vereinfacht, 5 Nachkommastellen), <c>Meter</c> die
 /// gezeichnete Breite (aus <c>width</c> oder nach Art und CEMT-Klasse geschätzt). <c>Art</c>: <c>river</c> oder <c>canal</c>.
 /// </summary>
-public sealed record FlussDto(string Name, string Art, int Meter, double[] P);
+/// <summary>Wasserlinie; <c>K</c>: kleiner Fluss bzw. Kanal ohne Angaben zur Schifffahrt (die Karte zeigt ihn erst näher heran).</summary>
+public sealed record FlussDto(string Name, string Art, int Meter, double[] P, bool K = false);
 
 /// <summary>Angaben des Vereins zu einer Schleuse (ergänzen bzw. überschreiben OpenStreetMap).</summary>
 public sealed record SchleuseVereinDto(string? Ukw, string? Telefon, string? Zeiten, string? Hinweis, string? Quelle, DateOnly? Geprueft,
@@ -38,7 +39,7 @@ public sealed record GewaesserAntwort(bool Bereit, bool Laedt, string? Fehler, D
 /// Schiffbare Flüsse und Kanäle sowie Schleusen aus OpenStreetMap (Overpass). Die Wasserflächen der Seekarte enthalten nur das
 /// Meer; Weser, Elbe, Ems, Hunte, Lesum, Nord-Ostsee-Kanal usw. kommen als Linien dazu – Bundeswasserstraßen (CEMT-Klasse) und
 /// Gewässer mit Freigabe für Boote oder Schiffe. Eine Abfrage, erst wenn die Karte sie braucht; gespeichert als
-/// <c>{DatenVerzeichnis}/karte/gewaesser-v1.json</c>, gültig 30 Tage.
+/// <c>{DatenVerzeichnis}/karte/gewaesser-v3.json</c>, gültig 30 Tage.
 /// </summary>
 public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<Gewaesser> log) : IDisposable
 {
@@ -51,6 +52,9 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
 
     /// <summary>Vereinfachung der Linien (Douglas-Peucker) in Metern.</summary>
     public const double ToleranzMeter = 12;
+
+    /// <summary>Vereinfachung kleiner Flüsse und Kanäle (ohne Angaben zur Schifffahrt) in Metern.</summary>
+    public const double ToleranzKlein = 20;
 
     /// <summary>Vereinfachung der Flächen in Metern und kleinste Fläche (m²), die bleibt; unbenannte Becken erst ab 2 ha.</summary>
     public const double ToleranzFlaeche = 4;
@@ -70,7 +74,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     private volatile string? fehler;
     private DateTimeOffset letzterVersuch = DateTimeOffset.MinValue;
 
-    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v2.json");
+    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v3.json");
 
     private string FlaechenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-flaechen-v1.json");
 
@@ -123,7 +127,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
         ArgumentNullException.ThrowIfNull(g);
         var b = string.Create(CultureInfo.InvariantCulture, $"{g.Sued},{g.West},{g.Nord},{g.Ost}");
         return $"""
-            [out:json][timeout:300];
+            [out:json][timeout:340];
             relation["type"="waterway"]["waterway"~"^(river|canal)$"]["CEMT"]({b})->.r;
             way(r.r)["waterway"~"^(river|canal)$"]->.rw;
             (
@@ -132,8 +136,15 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
               way["waterway"~"^(river|canal)$"]["motorboat"~"^(yes|permissive)$"]({b});
               way["waterway"~"^(river|canal)$"]["ship"="yes"]({b});
             )->.w;
-            (.rw; .w;);
-            out tags geom qt;
+            (.rw; .w;)->.schiff;
+            .schiff out tags geom qt;
+            (
+              way["waterway"="river"]({b});
+              way["waterway"="canal"]["name"]({b});
+            );
+            (._; - .schiff;)->.rest;
+            .rest out count;
+            .rest out tags geom qt;
             (
               way["lock"="yes"]({b});
               way["seamark:type"="lock_basin"]({b});
@@ -230,7 +241,12 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
                 daten = neu;
             }
 
-            // Flächen getrennt (groß): erst danach, damit Linien und Schleusen schon da sind.
+            // Flächen getrennt (groß): erst danach, damit Linien und Schleusen schon da sind; nur wenn sie fehlen oder veraltet sind.
+            if (AktuelleFlaechen() is { } da && uhr.GetUtcNow() - da.Stand <= Gueltig)
+            {
+                return;
+            }
+
             var fj = await Overpass.AbfragenAsync(client, AbfrageFlaechen(Gebiet), ct);
             var liste = LesenFlaechen(fj);
             var fneu = new FlaechenGespeichert(uhr.GetUtcNow(), liste);
@@ -296,20 +312,28 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
             return (fluesse, [], marinas);
         }
 
+        // Nach dem Zähler ("out count") folgen die übrigen Flüsse und benannten Kanäle ohne Angaben zur Schifffahrt.
+        var klein = false;
         foreach (var e in elemente.EnumerateArray())
         {
+            if (e.TryGetProperty("type", out var typ) && typ.GetString() == "count")
+            {
+                klein = true;
+                continue;
+            }
+
             var tags = Tags(e);
             string? Tag(string k) => tags.TryGetValue(k, out var v) && v.Trim().Length > 0 ? v.Trim() : null;
 
             if (e.TryGetProperty("geometry", out var geo) && geo.ValueKind == JsonValueKind.Array)
             {
-                if (Tag("waterway") is not ("river" or "canal") || Linie(geo) is not { Count: >= 2 } punkte)
+                if (Tag("waterway") is not ("river" or "canal") || Linie(geo) is not { Count: >= 2 } punkte || (klein && Graben(Tag("name"))))
                 {
                     continue;
                 }
 
-                var p = Vereinfachen(punkte, ToleranzMeter).SelectMany(q => new[] { Math.Round(q.B, 5), Math.Round(q.L, 5) }).ToArray();
-                fluesse.Add(new FlussDto(Tag("name") ?? "", Tag("waterway")!, Meter(Tag), p));
+                var p = Vereinfachen(punkte, klein ? ToleranzKlein : ToleranzMeter).SelectMany(q => new[] { Math.Round(q.B, 5), Math.Round(q.L, 5) }).ToArray();
+                fluesse.Add(new FlussDto(Tag("name") ?? "", Tag("waterway")!, Meter(Tag, klein), p, klein));
                 continue;
             }
 
@@ -505,12 +529,23 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     };
 
     /// <summary>Gezeichnete Breite in Metern: <c>width</c>, sonst nach Art und CEMT-Klasse.</summary>
-    internal static int Meter(Func<string, string?> tag)
+    /// <summary>Entwässerungsgräben und Bäche, die in OSM als Fluss oder Kanal eingetragen sind (nur bei den kleinen ausgelassen).</summary>
+    internal static bool Graben(string? name) => name is not null && GrabenMuster().IsMatch(name);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"graben|bach\b|beek\b|bäke\b|becke\b|sielzug|wettern\b|^gr\.|^zug\b|^vorfluter|^entwässerung", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex GrabenMuster();
+
+    internal static int Meter(Func<string, string?> tag, bool klein = false)
     {
         if (tag("width") is { } w && double.TryParse(w.Replace("m", "", StringComparison.OrdinalIgnoreCase).Replace(',', '.').Trim(),
                 NumberStyles.Float, CultureInfo.InvariantCulture, out var m) && m is >= 3 and <= 3000)
         {
             return (int)Math.Round(m);
+        }
+
+        if (klein)
+        {
+            return tag("waterway") == "river" ? 12 : 10;
         }
 
         var rang = CemtRang(tag("CEMT"));

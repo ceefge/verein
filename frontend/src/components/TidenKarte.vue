@@ -174,7 +174,7 @@ const SPEICHER_SCHLEUSEN = 'verein.tiden.karte.schleusen';
 const zeigeSchleusen = ref(localStorage.getItem(SPEICHER_SCHLEUSEN) !== '0');
 const gewaesser = ref<KartenGewaesser | null>(null);
 /** Linie mit Begrenzungsrechteck (Grad) für das Weglassen außerhalb des Ausschnitts. */
-interface FlussLinie { name: string; meter: number; minPx: number; b0: number; b1: number; l0: number; l1: number; p: number[] }
+interface FlussLinie { name: string; meter: number; minPx: number; klein: boolean; b0: number; b1: number; l0: number; l1: number; p: number[] }
 const fluesse = shallowRef<FlussLinie[]>([]);
 let fluesseStand: string | null = null;
 let gwTimer: ReturnType<typeof setTimeout> | undefined;
@@ -185,7 +185,7 @@ function linieVorbereiten(f: KartenFluss): FlussLinie {
     b0 = Math.min(b0, f.p[i]!); b1 = Math.max(b1, f.p[i]!);
     l0 = Math.min(l0, f.p[i + 1]!); l1 = Math.max(l1, f.p[i + 1]!);
   }
-  return { name: f.name, meter: f.meter, minPx: f.meter >= 50 ? 2.2 : 1.4, b0, b1, l0, l1, p: f.p };
+  return { name: f.name, meter: f.meter, minPx: f.k ? 1 : f.meter >= 50 ? 2.2 : 1.4, klein: !!f.k, b0, b1, l0, l1, p: f.p };
 }
 
 async function gewaesserLaden() {
@@ -290,10 +290,13 @@ function marinaAlsOrt(m: KartenMarina) {
   auswahl.value = { art: 'neu', breite: m.breite, laenge: m.laenge, name: m.name === 'Marina' ? '' : m.name, kategorie: 'Marina' };
 }
 
-/** Flüsse als Wasserlinien: Breite in Metern, mindestens 1,4 bzw. 2,2 Bildpunkte, nur was im Ausschnitt liegt. */
+/** Ab diesem Zoom kommen kleine Flüsse und Kanäle ohne Angaben zur Schifffahrt dazu. */
+const KLEINE_FLUESSE_AB = 9;
+/** Flüsse als Wasserlinien: Breite in Metern, mindestens 1,4 bzw. 2,2 Bildpunkte (kleine 1), nur was im Ausschnitt liegt. */
 function fluesseZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
   const linien: { d: string; w: number }[] = [];
   for (const f of fluesse.value) {
+    if (f.klein && zoom < KLEINE_FLUESSE_AB) continue;
     const lo = projizieren(f.b1, f.l0);
     const ru = projizieren(f.b0, f.l1);
     if (ru.x < -30 || lo.x > breite + 30 || lo.y > hoehe + 30 || ru.y < -30) continue;
@@ -363,6 +366,15 @@ async function vereinsangabenEntfernen(s: KartenSchleuse) {
   } catch (e) {
     pflegeFehler.value = (e as Error).message;
   }
+}
+
+// ---------- Namen in der Karte ----------
+const SPEICHER_NAMEN = 'verein.tiden.karte.namen';
+/** Namen aller Objekte (Häfen, Orte, Seezeichen, Schleusen, Marinas) an der Marke; aus: nur beim Zeigen bzw. im Fenster. */
+const zeigeNamen = ref(localStorage.getItem(SPEICHER_NAMEN) !== '0');
+function namenUmschalten() {
+  zeigeNamen.value = !zeigeNamen.value;
+  localStorage.setItem(SPEICHER_NAMEN, zeigeNamen.value ? '1' : '0');
 }
 
 // ---------- Maßstab und Distanzkreise ----------
@@ -851,6 +863,7 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeSchleusen" @change="schleusenUmschalten" /> Schleusen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMarinas" @change="marinasUmschalten" /> Marinas</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
@@ -920,8 +933,8 @@ function bildLaden(id: string) {
                 <rect v-else x="-8" :y="m.sym.oben - 2" width="16" :height="-m.sym.oben + 5" class="treffer" />
                 <path v-for="(t, j) in m.sym.teile" :key="j" :d="t.d" :fill="t.fill" :stroke="t.stroke" :stroke-width="t.sw"
                   :opacity="t.opacity" :transform="t.drehen ? `rotate(${t.drehen})` : undefined" />
-                <text v-if="m.name" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
-                <text v-if="m.kennung" class="sz-kennung" x="8" :y="m.sym.oben / 2 + (m.name ? 11 : 1)">{{ m.z.kennung }}</text>
+                <text v-if="m.name && zeigeNamen" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
+                <text v-if="m.kennung && zeigeNamen" class="sz-kennung" x="8" :y="m.sym.oben / 2 + (m.name ? 11 : 1)">{{ m.z.kennung }}</text>
               </g>
               <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null }">
                 <template v-if="m.bft != null">
@@ -943,7 +956,7 @@ function bildLaden(id: string) {
               :style="{ left: `${m.x}px`, top: `${m.y}px` }" :title="m.oben ? `${m.s.name} (oben ausgewählt)` : m.s.name"
               :aria-current="m.oben ? 'true' : undefined" @click="stationWaehlen(m.s)">
               <span class="punkt" aria-hidden="true"></span>
-              <span v-if="m.stufe !== 'punkt'" class="name">{{ m.s.name }}</span>
+              <span v-if="m.stufe !== 'punkt' && (zeigeNamen || m.oben)" class="name">{{ m.s.name }}</span>
               <span v-if="m.stufe === 'details'" class="details">
                 <template v-if="wetter.get(m.s.id)">
                   <WetterSymbol :symbol="wetter.get(m.s.id)!.symbol" :titel="wetter.get(m.s.id)!.beschreibung" groesse="18" />
@@ -961,7 +974,7 @@ function bildLaden(id: string) {
               :title="`${m.o.name} (${kategorieText(m.o.kategorie)}) – ${schnittText(m.o.schnitt, m.o.bewertungen)}${m.o.oeffentlich ? '' : ', privat'}`"
               @click="ortWaehlen(m.o)">
               <span class="raute" :style="{ background: m.farbe }" aria-hidden="true"></span>
-              <span v-if="m.name" class="ort-name">{{ m.o.name }}</span>
+              <span v-if="m.name && zeigeNamen" class="ort-name">{{ m.o.name }}</span>
             </button>
             <span v-if="a.neu" class="ort-marke neu" :style="{ left: `${a.neu.x}px`, top: `${a.neu.y}px` }" aria-hidden="true">
               <span class="raute"></span>
@@ -971,14 +984,14 @@ function bildLaden(id: string) {
               :class="{ gewaehlt: schleuse?.schluessel === m.s.schluessel }" data-karte-marke :style="{ left: `${m.x}px`, top: `${m.y}px` }"
               :title="`${m.s.name}${(m.s.verein?.ukw ?? m.s.ukw) ? ` – UKW ${m.s.verein?.ukw ?? m.s.ukw}` : ''}`" @click="schleuseWaehlen(m.s)">
               <span class="tor" aria-hidden="true"></span>
-              <span v-if="m.name" class="schleuse-name">{{ m.s.name }}</span>
+              <span v-if="m.name && zeigeNamen" class="schleuse-name">{{ m.s.name }}</span>
             </button>
 
             <button v-for="mm in marinaMarken(projizieren, zoom, breite, hoehe)" :key="`ma${mm.m.breite},${mm.m.laenge}`" type="button" class="marina-marke"
               :class="{ gewaehlt: marina === mm.m }" data-karte-marke :style="{ left: `${mm.x}px`, top: `${mm.y}px` }" :title="mm.m.name"
               @click="marinaWaehlen(mm.m)">
               <span class="anker" aria-hidden="true">⚓</span>
-              <span v-if="mm.name" class="schleuse-name">{{ mm.m.name }}</span>
+              <span v-if="mm.name && zeigeNamen" class="schleuse-name">{{ mm.m.name }}</span>
             </button>
 
             <button v-for="c in a.chat" :key="c.ids[0]" type="button" class="chat-punkt" data-karte-marke
@@ -1150,7 +1163,7 @@ function bildLaden(id: string) {
         v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
         v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
-        v-if="fluesse.length"> Flüsse und Kanäle: schiffbare Wasserstraßen aus OpenStreetMap als Linien, Breite geschätzt.</template><template
+        v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; kleinere ohne Angaben zur Schifffahrt ab Zoom 9.</template><template
       v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
       Hafen, Seezeichen oder Ort antippen (bzw. Rechtsklick/langes Halten auf eine freie Stelle) und „◎ Distanzkreise“ wählen.
       <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.

@@ -1979,7 +1979,8 @@ export interface Seezeichen {
 
 /** Stand der Seezeichen; liste = nur die wichtigen, die übrigen je Kachel der Zoomstufe kachelZoom. */
 /** Fluss oder Kanal als Linie: p = Breite/Länge abwechselnd, meter = gezeichnete Breite. */
-export interface KartenFluss { name: string; art: 'river' | 'canal'; meter: number; p: number[] }
+/** Wasserlinie; k: kleiner Fluss bzw. Kanal ohne Angaben zur Schifffahrt (erst ab Zoom 9 gezeichnet). */
+export interface KartenFluss { name: string; art: 'river' | 'canal'; meter: number; p: number[]; k?: boolean }
 
 /** Vom Verein gepflegte Angaben zu einer Schleuse. */
 export interface SchleuseVerein {

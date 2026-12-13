@@ -36,7 +36,10 @@ export const router = createRouter({
     { path: '/boote/haftpflicht', name: 'haftpflicht', component: () => import('@/views/HaftpflichtView.vue'), meta: { seite: 'boote', modul: 'boote', recht: 'versicherung.pruefen' } },
     { path: '/boote/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'boote', modul: 'boote' }, props: true },
     // Alte Adressen (Links in Chat und E-Mails).
-    { path: '/tiden', name: 'tiden', component: () => import('@/views/TidenView.vue'), meta: { seite: 'tiden', modul: 'tiden' } },
+    // Die Karte war früher eine Ansicht im Tidenkalender (/tiden?ansicht=karte): solche Links führen auf den eigenen Menüpunkt.
+    { path: '/tiden', name: 'tiden', component: () => import('@/views/TidenView.vue'), meta: { seite: 'tiden', modul: 'tiden' },
+      beforeEnter: (to) => (to.query.ansicht === 'karte' ? { path: '/karte', query: { ...to.query, ansicht: undefined } } : true) },
+    { path: '/karte', name: 'karte', component: () => import('@/views/KarteView.vue'), meta: { seite: 'karte', modul: 'tiden' } },
     { path: '/kassenbuch', name: 'kassenbuch', component: () => import('@/views/KassenbuchView.vue'), meta: { seite: 'kassenbuch', modul: 'kassenbuch', recht: 'kassenbuch.lesen' } },
     { path: '/schluessel', name: 'schluessel', component: () => import('@/views/SchluesselView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' } },
     { path: '/schluessel/bestand/:id', name: 'schliessmittel', component: () => import('@/views/SchliessmittelView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },

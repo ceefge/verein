@@ -48,7 +48,7 @@ function link(a: SpeicherAnhang) {
   if (!a.ortId) return null;
   if (a.art === 'chat') return `/chat/${a.ortId}`;
   if (a.art === 'logbuch' || a.art === 'boot' || a.ort === 'Bootsfoto') return `/boote/${a.ortId}`;
-  if (a.art === 'ort') return { path: '/tiden', query: { ansicht: 'karte', ort: a.ortId } };
+  if (a.art === 'ort') return { path: '/karte', query: { ort: a.ortId } };
   return '/profil';
 }
 

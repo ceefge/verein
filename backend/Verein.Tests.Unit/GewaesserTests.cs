@@ -95,6 +95,39 @@ public class GewaesserTests
     [InlineData(null, -1)]
     public void Cemt(string? cemt, int rang) => Assert.Equal(rang, Gewaesser.CemtRang(cemt));
 
+    [Theory]
+    [InlineData("Graben 2.09", true)]
+    [InlineData("Gr. 6.18", true)]
+    [InlineData("Doorgraben Ost", true)]
+    [InlineData("Dünsener Bach", true)]
+    [InlineData("Heidkruger Bäke", true)]
+    [InlineData("Wümme", false)]
+    [InlineData("Hamme-Oste-Kanal", false)]
+    [InlineData("Bachmannfleet", false)]
+    [InlineData(null, false)]
+    public void Graben_erkennen(string? name, bool graben) => Assert.Equal(graben, Gewaesser.Graben(name));
+
+    [Fact]
+    public void Kleine_Fluesse_nach_dem_Zaehler()
+    {
+        const string json = """
+            {"elements":[
+              {"type":"way","id":1,"tags":{"waterway":"river","name":"Weser","CEMT":"Vb"},"geometry":[{"lat":53.0,"lon":8.6},{"lat":53.1,"lon":8.5}]},
+              {"type":"count","id":0,"tags":{"ways":"2"}},
+              {"type":"way","id":2,"tags":{"waterway":"river","name":"Wümme"},"geometry":[{"lat":53.1,"lon":8.8},{"lat":53.15,"lon":8.7}]},
+              {"type":"way","id":3,"tags":{"waterway":"canal","name":"Hamme-Oste-Kanal","width":"8"},"geometry":[{"lat":53.4,"lon":9.0},{"lat":53.45,"lon":9.1}]}
+            ]}
+            """;
+        var (fluesse, _, _) = Gewaesser.LesenAlles(json);
+        Assert.Equal(3, fluesse.Count);
+        Assert.False(fluesse[0].K);
+        Assert.Equal(150, fluesse[0].Meter);
+        Assert.True(fluesse[1].K);
+        Assert.Equal(12, fluesse[1].Meter);
+        Assert.True(fluesse[2].K);
+        Assert.Equal(8, fluesse[2].Meter);
+    }
+
     [Fact]
     public void Abfrage_enthaelt_Gebiet_und_Schleusen()
     {
@@ -102,6 +135,7 @@ public class GewaesserTests
         Assert.Contains("52.9,6.5,55.2,14.5", q, StringComparison.Ordinal);
         Assert.Contains("lock_basin", q, StringComparison.Ordinal);
         Assert.Contains("out tags geom qt;", q, StringComparison.Ordinal);
+        Assert.Contains(".rest out count;", q, StringComparison.Ordinal);
     }
 
     [Fact]
