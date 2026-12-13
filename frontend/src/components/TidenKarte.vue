@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '@/api/client';
+import { api, url } from '@/api/client';
 import type {
   ChatOrt, KartenDaten, KartenFlaeche, KartenFluss, KartenGewaesser, KartenMarina, KartenSchleuse, OrtKategorie, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
@@ -368,6 +368,46 @@ async function vereinsangabenEntfernen(s: KartenSchleuse) {
   }
 }
 
+// ---------- Tidenhäfen und OpenSeaMap ----------
+const SPEICHER_HAEFEN = 'verein.tiden.karte.haefen';
+const SPEICHER_OSM = 'verein.tiden.karte.openseamap';
+/** Punkte der Häfen mit Tidenauskunft (mit Namen und Hoch-/Niedrigwasser). */
+const zeigeHaefen = ref(localStorage.getItem(SPEICHER_HAEFEN) !== '0');
+function haefenUmschalten() {
+  zeigeHaefen.value = !zeigeHaefen.value;
+  localStorage.setItem(SPEICHER_HAEFEN, zeigeHaefen.value ? '1' : '0');
+  if (!zeigeHaefen.value && auswahl.value?.art === 'station') auswahl.value = null;
+}
+/** Komplette Seezeichen-Ebene von OpenSeaMap als Kacheln (über den eigenen Server, zwischengespeichert). */
+const zeigeOsm = ref(localStorage.getItem(SPEICHER_OSM) === '1');
+function osmUmschalten() {
+  zeigeOsm.value = !zeigeOsm.value;
+  localStorage.setItem(SPEICHER_OSM, zeigeOsm.value ? '1' : '0');
+}
+const OSM_MIN = 6;
+const OSM_MAX = 16;
+const MERCATOR_GRENZE = 85.0511287798;
+/** OpenSeaMap-Kacheln im Ausschnitt: Zoomstufe gerundet, Lage aus der Projektion (Mercator ist in Kachelkoordinaten linear). */
+function osmKacheln(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
+  if (!zeigeOsm.value || zoom < OSM_MIN - 0.5) return [];
+  const tz = Math.min(OSM_MAX, Math.max(OSM_MIN, Math.round(zoom)));
+  const n = 2 ** tz;
+  const a = projizieren(MERCATOR_GRENZE, -180);
+  const e = projizieren(-MERCATOR_GRENZE, 180);
+  const w = (e.x - a.x) / n;
+  const h = (e.y - a.y) / n;
+  const kacheln: { key: string; src: string; x: number; y: number; w: number; h: number }[] = [];
+  const x0 = Math.max(0, Math.floor(-a.x / w)), x1 = Math.min(n - 1, Math.floor((breite - a.x) / w));
+  const y0 = Math.max(0, Math.floor(-a.y / h)), y1 = Math.min(n - 1, Math.floor((hoehe - a.y) / h));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) return [];
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      kacheln.push({ key: `${tz}/${tx}/${ty}`, src: url(`/api/tiden/karte/openseamap/${tz}/${tx}/${ty}`), x: a.x + tx * w, y: a.y + ty * h, w, h });
+    }
+  }
+  return kacheln;
+}
+
 // ---------- Namen in der Karte ----------
 const SPEICHER_NAMEN = 'verein.tiden.karte.namen';
 /** Namen aller Objekte (Häfen, Orte, Seezeichen, Schleusen, Marinas) an der Marke; aus: nur beim Zeigen bzw. im Fenster. */
@@ -534,6 +574,7 @@ const ebenenAnzahl = computed(() => [zeigeSeezeichen.value, zeigeWind.value, zei
 const quellen = computed(() => {
   const q: string[] = [];
   if (zeigeSeezeichen.value) q.push('Seezeichen: OpenSeaMap (ODbL)');
+  if (zeigeOsm.value) q.push('Seekarten-Ebene: © OpenSeaMap-Mitwirkende (CC BY-SA 2.0)');
   if (zeigeWind.value && wind.value) q.push('Wind: Deutscher Wetterdienst (DWD), MOSMIX');
   if (zeigeStrom.value && strom.value?.quelle) q.push(`Strömung: ${strom.value.quelle}`);
   return q;
@@ -632,7 +673,7 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
   }
   const marken: StationMarke[] = [];
   // Alle Punkte sind gesetzt, bevor Namen und Einzelheiten Platz suchen – kein Name verdeckt einen anderen Hafen.
-  const lagen = reihe.map((s) => ({ s, ...p(s.breite, s.laenge) })).filter((q) => imBild(q.x, q.y, 120));
+  const lagen = zeigeHaefen.value ? reihe.map((s) => ({ s, ...p(s.breite, s.laenge) })).filter((q) => imBild(q.x, q.y, 120)) : [];
   const punkte = lagen.map((q) => ({ id: q.s.id, k: { x0: q.x - 6, y0: q.y - 6, x1: q.x + 6, y1: q.y + 6 } }));
   const frei = (k: Kasten, id: string) => !belegt.some((b) => ueberlappt(b, k)) && !punkte.some((q) => q.id !== id && ueberlappt(q.k, k));
   for (const { s, x, y } of lagen) {
@@ -851,6 +892,7 @@ function bildLaden(id: string) {
       <button type="button" class="btn secondary small ebenen-knopf" :aria-expanded="menuOffen" aria-controls="karte-ebenen"
         @click="menuOffen = !menuOffen">Ebenen{{ ebenenAnzahl ? ` (${ebenenAnzahl})` : '' }} ▾</button>
       <div id="karte-ebenen" class="ebenen" :class="{ offen: menuOffen }">
+        <label class="schalter"><input type="checkbox" :checked="zeigeHaefen" @change="haefenUmschalten" /> Tidenhäfen</label>
         <label class="schalter">Seezeichen
           <select :value="szModus" aria-label="Anzeige der Seezeichen" @change="seezeichenModus(($event.target as HTMLSelectElement).value as SzModus)">
             <option value="aus">aus</option>
@@ -864,6 +906,7 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeSchleusen" @change="schleusenUmschalten" /> Schleusen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMarinas" @change="marinasUmschalten" /> Marinas</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
@@ -905,6 +948,12 @@ function bildLaden(id: string) {
               </template>
             </svg>
           </template>
+          <!-- OpenSeaMap über Wasser und Flüssen, unter den eigenen Marken. -->
+          <div v-if="zeigeOsm" class="ebene osm" aria-hidden="true">
+            <img v-for="t in osmKacheln(projizieren, zoom, breite, hoehe)" :key="t.key" :src="t.src" alt="" loading="lazy" decoding="async"
+              :style="{ left: `${t.x}px`, top: `${t.y}px`, width: `${t.w + 0.5}px`, height: `${t.h + 0.5}px` }"
+              @error="($event.target as HTMLImageElement).style.visibility = 'hidden'" />
+          </div>
           <template v-for="k in [kreiseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'k'">
             <svg v-if="k" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
               <g class="kreise">
@@ -1222,6 +1271,8 @@ function bildLaden(id: string) {
   line-height: 18px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
 .ebene { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ebene.osm { width: 100%; height: 100%; overflow: hidden; }
+.ebene.osm img { position: absolute; max-width: none; image-rendering: auto; }
 .ort-marke {
   position: absolute; display: flex; align-items: center; gap: .3rem; transform: translate(-7px, -50%); pointer-events: auto; border: 0;
   background: none; padding: 0; font: inherit; cursor: pointer; white-space: nowrap; z-index: 1;
