@@ -114,6 +114,7 @@ public sealed class BeitraegeModul : IVereinModul
         Rechnungen.Map(group);
         Mahnwesen.Map(group);
         Lastschriftmandate.Map(group);
+        Bankverbindung.Map(group);
     }
 
     private static async Task<IResult> ListeAsync(VereinDbContext db, Vereinszeit zeit, int? jahr, string? status, Herkunft? herkunft, string? suche,
@@ -286,7 +287,7 @@ public sealed class BeitraegeModul : IVereinModul
             return Results.NotFound();
         }
 
-        if (s.Storniert || s.Zahlungen.Count > 0)
+        if (s.Storniert || s.Bezahlt != 0)
         {
             return Results.Problem(s.Storniert ? "Bereits storniert." : "Auf die Forderung wurde schon gezahlt – bitte zuerst die Zahlung klären.",
                 statusCode: StatusCodes.Status409Conflict);

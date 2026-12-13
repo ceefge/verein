@@ -48,6 +48,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Rechnung> Rechnungen => Set<Rechnung>();
     public DbSet<Nummernkreis> Nummernkreise => Set<Nummernkreis>();
     public DbSet<Lastschriftmandat> Lastschriftmandate => Set<Lastschriftmandat>();
+    public DbSet<BankEinstellung> BankEinstellungen => Set<BankEinstellung>();
+    public DbSet<Lastschrifteinzug> Lastschrifteinzuege => Set<Lastschrifteinzug>();
+    public DbSet<EinzugPosten> EinzugPosten => Set<EinzugPosten>();
 
     public DbSet<Arbeitseinsatz> Arbeitseinsaetze => Set<Arbeitseinsatz>();
     public DbSet<Stundenzettel> Stundenzettel => Set<Stundenzettel>();
@@ -556,6 +559,11 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.WiderrufNotiz).HasMaxLength(Lastschriftmandat.MaxNotiz);
             e.Property(x => x.ScanMimeTyp).HasMaxLength(100);
             e.Property(x => x.ScanDateiname).HasMaxLength(Lastschriftmandat.MaxDateiname);
+            e.Property(x => x.Quelle).HasConversion<string>().HasMaxLength(20).HasDefaultValue(MandatQuelle.Papier).HasSentinel((MandatQuelle)(-1));
+            e.Property(x => x.OnlineIp).HasMaxLength(64);
+            e.Property(x => x.OnlineText).HasMaxLength(Lastschriftmandat.MaxOnlineText);
+            e.Property(x => x.Ablehnungsgrund).HasMaxLength(Lastschriftmandat.MaxNotiz);
+            e.HasIndex(x => x.Status);
             e.Property(x => x.Version).IsRowVersion();
             e.Ignore(x => x.Verfall);
             e.Ignore(x => x.Verbraucht);
@@ -605,6 +613,58 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Quelle).HasConversion<string>().HasMaxLength(30);
             e.Property(x => x.Bemerkung).HasMaxLength(500);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.EinzugPostenId);
+            e.HasOne<EinzugPosten>().WithMany().HasForeignKey(x => x.EinzugPostenId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<BankEinstellung>(e =>
+        {
+            e.ToTable("bank_einstellungen", "finanzen");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Kontoinhaber).HasMaxLength(70);
+            e.Property(x => x.Iban).HasMaxLength(34);
+            e.Property(x => x.Bic).HasMaxLength(11);
+            e.Property(x => x.Bank).HasMaxLength(100);
+            e.Property(x => x.GlaeubigerId).HasMaxLength(35);
+            e.Property(x => x.RuecklastschriftGebuehr).HasPrecision(10, 2);
+        });
+        b.Entity<Lastschrifteinzug>(e =>
+        {
+            e.ToTable("lastschrifteinzuege", "finanzen");
+            e.HasIndex(x => x.MsgId).IsUnique();
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.MsgId).HasMaxLength(35);
+            e.Property(x => x.Dateiname).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.StornoGrund).HasMaxLength(Lastschrifteinzug.MaxGrund);
+            e.Property(x => x.Summe).HasPrecision(12, 2);
+            e.Property(x => x.GlaeubigerName).HasMaxLength(70);
+            e.Property(x => x.GlaeubigerIban).HasMaxLength(34);
+            e.Property(x => x.GlaeubigerBic).HasMaxLength(11);
+            e.Property(x => x.GlaeubigerId).HasMaxLength(35);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasMany(x => x.Posten).WithOne().HasForeignKey(x => x.EinzugId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErstelltVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<EinzugPosten>(e =>
+        {
+            e.ToTable("einzug_posten", "finanzen");
+            e.HasIndex(x => x.RechnungId);
+            e.HasIndex(x => x.EndToEndId);
+            e.HasIndex(x => new { x.MitgliedId, x.RueckgabeAm });
+            e.Property(x => x.Mandatsreferenz).HasMaxLength(Lastschriftmandat.MaxMandatsreferenz);
+            e.Property(x => x.Kontoinhaber).HasMaxLength(Lastschriftmandat.MaxKontoinhaber);
+            e.Property(x => x.Bic).HasMaxLength(11);
+            e.Property(x => x.Betrag).HasPrecision(12, 2);
+            e.Property(x => x.Sequenz).HasConversion<string>().HasMaxLength(4);
+            e.Property(x => x.EndToEndId).HasMaxLength(35);
+            e.Property(x => x.Verwendungszweck).HasMaxLength(140);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.RueckgabeGrund).HasMaxLength(4);
+            e.Property(x => x.RueckgabeGebuehr).HasPrecision(10, 2);
+            e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Lastschriftmandat>().WithMany().HasForeignKey(x => x.MandatId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Sollbuchung>().WithMany().HasForeignKey(x => x.GebuehrSollId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 

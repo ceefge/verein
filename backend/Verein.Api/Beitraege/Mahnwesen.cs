@@ -125,7 +125,7 @@ public static class Mahnwesen
 
     private static bool MailOk(string email) => !string.IsNullOrWhiteSpace(email) && MailAddress.TryCreate(email.Trim(), out _);
 
-    private sealed record Kandidat(Guid SollId, Guid MitgliedId, bool Gebuehr, DateOnly Faellig, decimal Offen);
+    internal sealed record Kandidat(Guid SollId, Guid MitgliedId, bool Gebuehr, DateOnly Faellig, decimal Offen);
 
     /// <summary>
     /// Mahnbare Posten: offen, nicht storniert, aus versendeter Rechnung oder ganz ohne Rechnung (z. B. Beitrag laut
@@ -133,7 +133,7 @@ public static class Mahnwesen
     /// unversendeten Mahnung. Automatisch erst nach Karenz bzw. Mindestabstand zur letzten Stufe; von Hand, sobald die
     /// Fälligkeit bzw. die letzte Mahnfrist verstrichen ist. Ergebnis je Mitglied mit der nächsten Stufe.
     /// </summary>
-    private static async Task<List<(Guid MitgliedId, int Stufe, List<Kandidat> Posten)>> KandidatenAsync(VereinDbContext db, DateOnly heute,
+    internal static async Task<List<(Guid MitgliedId, int Stufe, List<Kandidat> Posten)>> KandidatenAsync(VereinDbContext db, DateOnly heute,
         MahnOptions o, bool vonHand, Guid? nurMitglied, IReadOnlyCollection<Guid>? nurSoll, CancellationToken ct)
     {
         var grenze = vonHand ? heute : heute.AddDays(-o.KarenzTage);
@@ -373,7 +373,8 @@ public static class Mahnwesen
         }
 
         var inhalt = await InhaltAsync(db, m, zeit.Heute, await LadenAsync(db, options.Value, ct), ct);
-        return Results.File(MahnungPdf.Erzeugen(inhalt, true, options.Value.Verein), "application/pdf", "Mahnung-Vorschlag.pdf");
+        return Results.File(MahnungPdf.Erzeugen(inhalt, true, await Bankverbindung.VereinsDatenAsync(db, options.Value, ct)), "application/pdf",
+            "Mahnung-Vorschlag.pdf");
     }
 
     private static async Task<IResult> PruefenAsync(PruefRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -417,6 +418,7 @@ public static class Mahnwesen
     {
         var o = options.Value;
         var regeln = await LadenAsync(db, o, ct);
+        var verein = await Bankverbindung.VereinsDatenAsync(db, o, ct);
         var q = db.Mahnungen.Where(m => m.Status != MahnStatus.Versendet);
         q = req.Ids is { Count: > 0 } ids ? q.Where(m => ids.Contains(m.Id)) : req.AlleGeprueften ? q.Where(m => m.Status == MahnStatus.Geprueft) : q.Where(_ => false);
         var kandidaten = await q.OrderBy(m => m.Id).Select(m => m.Id).Take(Math.Clamp(req.Max ?? 500, 1, 500)).ToListAsync(ct);
@@ -465,7 +467,7 @@ public static class Mahnwesen
             }
 
             m.Inhalt = JsonSerializer.Serialize(inhalt);
-            m.Pdf = MahnungPdf.Erzeugen(inhalt, false, o.Verein);
+            m.Pdf = MahnungPdf.Erzeugen(inhalt, false, verein);
             m.Betrag = inhalt.Summe;
             m.Status = MahnStatus.Versendet;
             m.VersendetAm = zeit.Jetzt;
@@ -473,7 +475,7 @@ public static class Mahnwesen
             var datei = $"{inhalt.Titel.Replace(' ', '-').Replace(".", "", StringComparison.Ordinal)}-{heute:yyyy-MM-dd}.pdf";
             if (m.Versandweg == Versandweg.Mail)
             {
-                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"{inhalt.Titel} – {o.Verein.Name}", MailText(inhalt, o), "mahnung", zeit.Jetzt, m.Id,
+                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"{inhalt.Titel} – {o.Verein.Name}", MailText(inhalt, o, verein), "mahnung", zeit.Jetzt, m.Id,
                     new MailAnhang { Dateiname = datei, Inhalt = m.Pdf });
                 perMail++;
             }
@@ -492,7 +494,7 @@ public static class Mahnwesen
         return Results.Ok(new { PerMail = perMail, PerPost = post.Count, Entfallen = entfallen, Post = post });
     }
 
-    private static string MailText(MahnInhalt m, AppOptions o)
+    private static string MailText(MahnInhalt m, AppOptions o, VereinsDaten v)
     {
         var anrede = m.Stufe == 1
             ? "sicher ist es im Alltag untergegangen: Für die folgenden Posten haben wir noch keinen vollständigen Zahlungseingang gesehen."
@@ -509,7 +511,7 @@ public static class Mahnwesen
             {posten}{gebuehr}
 
             Bitte überweise insgesamt {m.Summe.ToString("#,##0.00 €", De)} bis zum {m.Frist.ToString("dd.MM.yyyy", De)}.
-            Bankverbindung: IBAN {o.Verein.Iban}, BIC {o.Verein.Bic} ({o.Verein.Bank})
+            Bankverbindung: IBAN {v.Iban}, BIC {v.Bic} ({v.Bank})
             Verwendungszweck: Mitglied {m.Mitgliedsnummer} / {m.Titel}
 
             Hast du inzwischen bezahlt, betrachte diese Nachricht bitte als gegenstandslos. Bei Fragen melde dich gern.
@@ -517,7 +519,7 @@ public static class Mahnwesen
             {o.BasisUrl.TrimEnd('/')}/profil?tab=beitraege
 
             Mit seglerischen Grüßen
-            Kassenwart, {o.Verein.Name}
+            Kassenwart, {v.Name}
             """;
     }
 
@@ -532,7 +534,7 @@ public static class Mahnwesen
             return Results.NotFound();
         }
 
-        var pdf = MahnungPdf.Sammeldruck(liste.Select(x => JsonSerializer.Deserialize<MahnInhalt>(x!)!), options.Value.Verein);
+        var pdf = MahnungPdf.Sammeldruck(liste.Select(x => JsonSerializer.Deserialize<MahnInhalt>(x!)!), await Bankverbindung.VereinsDatenAsync(db, options.Value, ct));
         await Protokollierung.Protokoll.ExportAsync(db, "Mahnungen Postversand (PDF)", $"{liste.Count} Mahnungen", ct);
         return Results.File(pdf, "application/pdf", $"Mahnungen-Postversand-{liste.Count}.pdf");
     }

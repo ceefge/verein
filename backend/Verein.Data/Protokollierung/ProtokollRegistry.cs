@@ -129,7 +129,13 @@ public static class ProtokollRegistry
         [typeof(MahnEinstellung)] = Typ<MahnEinstellung>((_, _, _) => "Mahnwesen"),
         // IBAN nur maskiert (IbanMaskiert) bzw. „neu gesetzt“ (IbanGeschuetzt, siehe Geheim); der Scan selbst nicht.
         [typeof(Lastschriftmandat)] = Typ<Lastschriftmandat>((l, n, _) => $"Lastschriftmandat {l.Mandatsreferenz} {n(typeof(Mitglied), l.MitgliedId)}",
-            l => (typeof(Mitglied), l.MitgliedId), null, nameof(Lastschriftmandat.ScanDaten), nameof(Lastschriftmandat.ScanMimeTyp), nameof(Lastschriftmandat.Erstellt)),
+            l => (typeof(Mitglied), l.MitgliedId), null, nameof(Lastschriftmandat.ScanDaten), nameof(Lastschriftmandat.ScanMimeTyp), nameof(Lastschriftmandat.Erstellt),
+            nameof(Lastschriftmandat.OnlineText), nameof(Lastschriftmandat.OnlineIp)),
+        [typeof(BankEinstellung)] = Typ<BankEinstellung>((_, _, _) => "Bankverbindung & SEPA"),
+        [typeof(Lastschrifteinzug)] = Typ<Lastschrifteinzug>((e, _, _) => $"Lastschriftlauf {e.MsgId} ({e.Anzahl} Lastschriften, {Z(e.Summe)} €)", null, null,
+            nameof(Lastschrifteinzug.Erstellt)),
+        [typeof(EinzugPosten)] = Typ<EinzugPosten>((p, n, _) => $"Lastschrift {p.EndToEndId} {n(typeof(Mitglied), p.MitgliedId)}",
+            p => (typeof(Mitglied), p.MitgliedId), p => (typeof(Lastschrifteinzug), p.EinzugId)),
 
         [typeof(Konto)] = Typ<Konto>((k, _, _) => k.Name == k.Email ? k.Email : $"{k.Name} <{k.Email}>", null, null,
             nameof(Konto.ZuletztAktiv), nameof(Konto.ChatMailGemeldetBis), nameof(Konto.ChatMailLetzterTag), nameof(Konto.ErstelltAm)),
@@ -167,6 +173,8 @@ public static class ProtokollRegistry
                 return typeof(KassenKategorie);
             case "MandatId":
                 return typeof(Lastschriftmandat);
+            case "EinzugId":
+                return typeof(Lastschrifteinzug);
         }
 
         if (feld.EndsWith("Von", StringComparison.Ordinal) && feld.Length > 3)
@@ -217,6 +225,12 @@ public static class ProtokollRegistry
         ["IbanMaskiert"] = "IBAN", ["IbanGeschuetzt"] = "IBAN (verschlüsselt)", ["Bic"] = "BIC", ["ErsteNutzung"] = "Erste Nutzung",
         ["LetzteNutzung"] = "Letzte Nutzung", ["WiderrufenAm"] = "Widerrufen am", ["WiderrufNotiz"] = "Notiz zum Widerruf",
         ["ScanDateiname"] = "Scan des Mandats", ["Zahlungsweise"] = "Zahlungsweise", ["Zahlweg"] = "Zahlweg", ["MandatId"] = "Mandat",
+        ["Iban"] = "IBAN", ["Bank"] = "Bank", ["GlaeubigerId"] = "Gläubiger-ID", ["VorlaufTage"] = "Vorlauf Lastschrift (Tage)",
+        ["RuecklastschriftGebuehr"] = "Rücklastschriftgebühr", ["Ablehnungsgrund"] = "Ablehnungsgrund", ["ErsterEinzug"] = "Erster Einzug",
+        ["OnlineErteiltAm"] = "Online erteilt am", ["Quelle"] = "Quelle", ["EinzugId"] = "Lastschriftlauf", ["EinzugPostenId"] = "Lastschrift",
+        ["EndToEndId"] = "End-to-End-ID", ["Einzugsdatum"] = "Einzugstag", ["Sequenz"] = "Sequenz", ["RueckgabeAm"] = "Rückgabe am",
+        ["RueckgabeGrund"] = "Rückgabegrund", ["RueckgabeGebuehr"] = "Rückgabegebühr", ["GebuchtAm"] = "Gebucht am", ["UebergebenAm"] = "Übergeben am",
+        ["StornoGrund"] = "Stornogrund", ["MandatUnterschrieben"] = "Mandat unterschrieben",
         ["BelegNr"] = "Beleg-Nr.", ["StornoVonId"] = "Storno von", ["StorniertDurchId"] = "Storniert durch", ["Gezaehlt"] = "Gezählt",
     };
 

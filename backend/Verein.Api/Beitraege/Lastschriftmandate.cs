@@ -29,10 +29,15 @@ public static class Lastschriftmandate
     public sealed record MandatDto(Guid Id, string Mandatsreferenz, DateOnly Unterschrieben, string Kontoinhaber, string IbanMaskiert, string Bic,
         MandatArt Art, MandatStatus Status, bool Abgelaufen, bool Verbraucht, bool Nutzbar, DateOnly VerfaelltAm, bool VerfallNah,
         DateOnly? ErsteNutzung, DateOnly? LetzteNutzung, DateOnly? WiderrufenAm, string? WiderrufNotiz, bool HatScan, string? ScanDateiname,
-        DateTimeOffset Erstellt, uint Version);
+        DateTimeOffset Erstellt, uint Version, MandatQuelle Quelle = MandatQuelle.Papier, DateTimeOffset? OnlineErteiltAm = null,
+        string? Ablehnungsgrund = null, DateOnly? ErsterEinzug = null);
+
+    /// <summary>Rücklastschrift eines Mitglieds (für den Hinweis bei gehäuften Rückgaben).</summary>
+    public sealed record RueckgabeKurz(DateOnly Datum, string Grund, string GrundText, string EndToEndId, decimal Betrag);
 
     public sealed record Uebersicht(Guid MitgliedId, Zahlweg Zahlungsweise, string GlaeubigerId, string? GlaeubigerIdFehler, bool DarfBearbeiten,
-        string? ReferenzVorschlag, string Kontoinhaber, IReadOnlyList<MandatDto> Mandate);
+        string? ReferenzVorschlag, string Kontoinhaber, IReadOnlyList<MandatDto> Mandate, bool TestGlaeubigerId = false,
+        IReadOnlyList<RueckgabeKurz>? Rueckgaben = null, bool RueckgabeWarnung = false, bool DarfSelbst = false, string Glaeubiger = "");
 
     public sealed record MandatRequest(string? Mandatsreferenz, DateOnly? Unterschrieben, string? Kontoinhaber, string? Iban, string? Bic,
         MandatArt Art = MandatArt.Wiederkehrend, bool LastschriftAktivieren = true, bool Ersetzen = false);
@@ -55,6 +60,8 @@ public static class Lastschriftmandate
         l.MapPost("/mandate/{id:guid}/scan", ScanHochladenAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
         l.MapGet("/mandate/{id:guid}/scan", ScanAsync).RequireRecht(Rechte.BeitraegeLesen);
         l.MapGet("/einzug.csv", EinzugCsvAsync).RequireRecht(Rechte.BeitraegeBearbeiten);
+        MandatOnline.Map(l);
+        Lastschrifteinzuege.Map(l);
     }
 
     // ---------- Hilfen (auch für Rechnungen) ----------
@@ -69,8 +76,8 @@ public static class Lastschriftmandate
             : new LastschriftAngaben(m.Mandatsreferenz, m.Unterschrieben, m.IbanMaskiert, Sepa.Normalisieren(glaeubigerId), m.Kontoinhaber);
 
     /// <summary>Zahlungsziel: bei Lastschrift mindestens <see cref="Lastschriftmandat.MindestVorlaufTage"/> Tage (Vorabankündigung).</summary>
-    public static int Ziel(Zahlweg zahlweg, int zahlungsziel) =>
-        zahlweg == Zahlweg.Lastschrift ? Math.Max(zahlungsziel, Lastschriftmandat.MindestVorlaufTage) : zahlungsziel;
+    public static int Ziel(Zahlweg zahlweg, int zahlungsziel, int vorlaufTage) =>
+        zahlweg == Zahlweg.Lastschrift ? Math.Max(vorlaufTage, Lastschriftmandat.MindestVorlaufTage) : zahlungsziel;
 
     /// <summary>
     /// Unversendete Rechnungen eines Mitglieds auf den Zahlweg stellen; geänderte müssen erneut geprüft werden. Ohne ExecuteUpdate,
@@ -93,25 +100,26 @@ public static class Lastschriftmandate
 
     /// <summary>Warum Lastschrift (noch) nicht geht; <c>null</c> = geht.</summary>
     public static string? LastschriftHindernis(Lastschriftmandat? m, DateOnly heute, string glaeubigerId) =>
-        Sepa.GlaeubigerIdFehler(glaeubigerId) is { } g ? $"{g} Bitte die Gläubiger-ID des Vereins in der Konfiguration (App:Verein:GlaeubigerId) eintragen."
+        Sepa.GlaeubigerIdFehler(glaeubigerId) is { } g ? $"{g} Bitte die Gläubiger-ID des Vereins unter Verwaltung → Bankverbindung & SEPA eintragen."
         : m is null ? "Für Lastschrift wird ein aktives SEPA-Lastschriftmandat benötigt."
         : m.Hinderungsgrund(heute);
 
-    private static MandatDto Dto(Lastschriftmandat m, DateOnly heute, bool intern) =>
+    internal static MandatDto Dto(Lastschriftmandat m, DateOnly heute, bool intern) =>
         new(m.Id, m.Mandatsreferenz, m.Unterschrieben, m.Kontoinhaber, m.IbanMaskiert, m.Bic, m.Art, m.Status, m.Abgelaufen(heute), m.Verbraucht,
             m.Nutzbar(heute), m.Verfall, m.Status == MandatStatus.Aktiv && !m.Abgelaufen(heute) && m.Verfall.AddDays(-Lastschriftmandat.WarnTage) <= heute,
             m.ErsteNutzung, m.LetzteNutzung, m.WiderrufenAm, intern ? m.WiderrufNotiz : null, intern && m.ScanDaten is not null,
-            intern ? m.ScanDateiname : null, m.Erstellt, m.Version);
+            intern ? m.ScanDateiname : null, m.Erstellt, m.Version, m.Quelle, m.OnlineErteiltAm,
+            m.Status == MandatStatus.Abgelehnt ? m.Ablehnungsgrund : null, m.ErsterEinzug);
 
-    private static IResult Ungueltig(string feld, string text) => Results.ValidationProblem(new Dictionary<string, string[]> { [feld] = [text] });
+    internal static IResult Ungueltig(string feld, string text) => Results.ValidationProblem(new Dictionary<string, string[]> { [feld] = [text] });
 
-    private static IResult Konflikt(string text) => Results.Problem(text, statusCode: StatusCodes.Status409Conflict);
+    internal static IResult Konflikt(string text) => Results.Problem(text, statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>Transaktion nur bei relationalen Providern (Tests laufen gegen EF InMemory).</summary>
-    private static async Task<IDbContextTransaction?> TransaktionAsync(VereinDbContext db, CancellationToken ct) =>
+    internal static async Task<IDbContextTransaction?> TransaktionAsync(VereinDbContext db, CancellationToken ct) =>
         db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
 
-    private static async Task<string> VorschlagAsync(VereinDbContext db, Mitglied m, CancellationToken ct)
+    internal static async Task<string> VorschlagAsync(VereinDbContext db, Mitglied m, CancellationToken ct)
     {
         var n = await db.Lastschriftmandate.CountAsync(x => x.MitgliedId == m.Id, ct) + 1;
         var vorschlag = Sepa.ReferenzVorschlag(m.Mitgliedsnummer, n);
@@ -139,16 +147,21 @@ public static class Lastschriftmandate
         return Results.Ok(await UebersichtVonAsync(db, m, user, zeit.Heute, options.Value, ct));
     }
 
-    private static async Task<Uebersicht> UebersichtVonAsync(VereinDbContext db, Mitglied m, ClaimsPrincipal user, DateOnly heute, AppOptions o,
+    internal static async Task<Uebersicht> UebersichtVonAsync(VereinDbContext db, Mitglied m, ClaimsPrincipal user, DateOnly heute, AppOptions o,
         CancellationToken ct)
     {
         var intern = user.HatRecht(Rechte.BeitraegeLesen);
         var darf = user.HatRecht(Rechte.BeitraegeBearbeiten);
-        var mandate = await db.Lastschriftmandate.AsNoTracking().Where(x => x.MitgliedId == m.Id)
-            .OrderBy(x => x.Status).ThenByDescending(x => x.Unterschrieben).ThenByDescending(x => x.Erstellt).ToListAsync(ct);
-        var gid = Sepa.Normalisieren(o.Verein.GlaeubigerId);
+        var mandate = (await db.Lastschriftmandate.AsNoTracking().Where(x => x.MitgliedId == m.Id).ToListAsync(ct))
+            .OrderBy(x => x.Status switch { MandatStatus.Aktiv => 0, MandatStatus.ZuPruefen => 1, _ => 2 })
+            .ThenByDescending(x => x.Unterschrieben).ThenByDescending(x => x.Erstellt).ToList();
+        var verein = await Bankverbindung.VereinsDatenAsync(db, o, ct);
+        var gid = Sepa.Normalisieren(verein.GlaeubigerId);
+        var rueckgaben = await Lastschrifteinzuege.RueckgabenAsync(db, m.Id, heute.AddMonths(-12), ct);
+        var selbst = m.KontoId is { } k && k == user.KontoId();
         return new Uebersicht(m.Id, m.Zahlungsweise, gid, Sepa.GlaeubigerIdFehler(gid), darf, darf ? await VorschlagAsync(db, m, ct) : null,
-            m.AnzeigeName, mandate.Select(x => Dto(x, heute, intern)).ToList());
+            m.AnzeigeName, mandate.Select(x => Dto(x, heute, intern)).ToList(), gid == Bankverbindung.TestGlaeubigerId,
+            rueckgaben, rueckgaben.Count >= Ruecklastschrift.WarnAnzahl, selbst, verein.Glaeubiger);
     }
 
     private static async Task<IResult> AnlegenAsync(Guid id, MandatRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
@@ -207,7 +220,7 @@ public static class Lastschriftmandate
             Art = req.Art, Status = MandatStatus.Aktiv, Erstellt = zeit.Jetzt, ErstelltVon = user.KontoId(),
         };
 
-        var gid = options.Value.Verein.GlaeubigerId;
+        var gid = await Bankverbindung.GlaeubigerIdAsync(db, options.Value, ct);
         if (req.LastschriftAktivieren && LastschriftHindernis(neu, heute, gid) is { } hindernis)
         {
             return Konflikt(hindernis);
@@ -267,7 +280,7 @@ public static class Lastschriftmandate
         }
 
         if (req.Zahlungsweise == Zahlweg.Lastschrift
-            && LastschriftHindernis(await AktivesMandatAsync(db, id, ct), zeit.Heute, options.Value.Verein.GlaeubigerId) is { } hindernis)
+            && LastschriftHindernis(await AktivesMandatAsync(db, id, ct), zeit.Heute, await Bankverbindung.GlaeubigerIdAsync(db, options.Value, ct)) is { } hindernis)
         {
             return Konflikt(hindernis);
         }
@@ -487,7 +500,8 @@ public static class Lastschriftmandate
     // ---------- Liste „Lastschriften zum Einzug“ ----------
 
     public sealed record EinzugZeile(string Kontoinhaber, string Iban, string Bic, decimal Betrag, string Mandatsreferenz, DateOnly Unterschrieben,
-        DateOnly Faellig, string Sequenz, string Verwendungszweck, int Mitgliedsnummer);
+        DateOnly Faellig, string Sequenz, string Verwendungszweck, int Mitgliedsnummer, Guid RechnungId = default, Guid MitgliedId = default,
+        Guid MandatId = default, string Nummer = "", string Name = "");
 
     /// <summary>
     /// Versendete Lastschrift-Rechnungen mit offenem Betrag und Fälligkeit im Zeitraum (Vorgabe: bis in 14 Tagen) als CSV für die
@@ -513,28 +527,36 @@ public static class Lastschriftmandate
         return Results.File(bytes, "text/csv; charset=utf-8", $"Lastschriften-bis-{ende:yyyy-MM-dd}.csv");
     }
 
-    public static async Task<List<EinzugZeile>> EinzugAsync(VereinDbContext db, GeheimnisSchutz schutz, DateOnly? von, DateOnly bis, CancellationToken ct)
+    /// <summary>
+    /// Fällige Lastschriften: versendete Rechnungen mit Zahlweg Lastschrift, aktivem Mandat und offenem Betrag, die in keinem (nicht
+    /// stornierten) Lastschriftlauf stecken. Sequenz: einmaliges Mandat OOFF; sonst FRST, solange auf das Mandat noch kein Einzug gebucht
+    /// wurde (auch keine von Hand erfasste Lastschrift-Zahlung), danach RCUR. Ohne <paramref name="schutz"/> bleibt die IBAN leer.
+    /// </summary>
+    public static async Task<List<EinzugZeile>> EinzugAsync(VereinDbContext db, GeheimnisSchutz? schutz, DateOnly? von, DateOnly bis, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(schutz);
         var roh = await (from r in db.Rechnungen.AsNoTracking()
                          join m in db.Lastschriftmandate.AsNoTracking() on r.MandatId equals m.Id
                          join mi in db.Mitglieder.AsNoTracking() on r.MitgliedId equals mi.Id
                          where r.Status == RechnungStatus.Versendet && r.Zahlweg == Zahlweg.Lastschrift && r.Faellig != null && r.Faellig <= bis
-                             && (von == null || r.Faellig >= von)
+                             && (von == null || r.Faellig >= von) && m.Status == MandatStatus.Aktiv
+                             && !db.EinzugPosten.Any(p => p.RechnungId == r.Id && db.Lastschrifteinzuege.Any(e => e.Id == p.EinzugId && e.Status != EinzugStatus.Storniert))
                          select new
                          {
-                             r.Nummer, Faellig = r.Faellig!.Value, m.Kontoinhaber, m.IbanGeschuetzt, m.Bic, m.Mandatsreferenz, m.Unterschrieben, m.Art,
-                             m.ErsteNutzung, mi.Mitgliedsnummer,
+                             r.Id, r.Nummer, Faellig = r.Faellig!.Value, MandatId = m.Id, m.Kontoinhaber, m.IbanGeschuetzt, m.Bic, m.Mandatsreferenz,
+                             m.Unterschrieben, m.Art, m.ErsterEinzug, MitgliedId = mi.Id, mi.Mitgliedsnummer, Name = mi.Vorname + " " + mi.Nachname,
                              Offen = db.Sollbuchungen.Where(s => s.RechnungId == r.Id && !s.Storniert).Sum(s => (decimal?)s.Betrag) ?? 0,
                              Bezahlt = db.Zahlungen.Where(z => db.Sollbuchungen.Any(s => s.Id == z.SollbuchungId && s.RechnungId == r.Id && !s.Storniert))
                                  .Sum(z => (decimal?)z.Betrag) ?? 0,
+                             VonHand = db.Zahlungen.Any(z => z.Quelle == Zahlungsquelle.Lastschrift && z.Betrag > 0 && z.EinzugPostenId == null
+                                 && db.Sollbuchungen.Any(s => s.Id == z.SollbuchungId && db.Rechnungen.Any(r2 => r2.Id == s.RechnungId && r2.MandatId == m.Id))),
                          })
-            .OrderBy(x => x.Faellig).ThenBy(x => x.Nummer).ToListAsync(ct);
+            .ToListAsync(ct);
         return roh.Where(x => x.Offen - x.Bezahlt > 0)
-            .Select(x => new EinzugZeile(x.Kontoinhaber, schutz.Lesen(GeheimnisSchutz.Iban, x.IbanGeschuetzt) ?? "(nicht lesbar)", x.Bic,
+            .OrderBy(x => x.Faellig).ThenBy(x => x.Nummer, StringComparer.Ordinal)
+            .Select(x => new EinzugZeile(x.Kontoinhaber, schutz is null ? "" : schutz.Lesen(GeheimnisSchutz.Iban, x.IbanGeschuetzt) ?? "(nicht lesbar)", x.Bic,
                 x.Offen - x.Bezahlt, x.Mandatsreferenz, x.Unterschrieben, x.Faellig,
-                x.Art == MandatArt.Einmalig ? "OOFF" : x.ErsteNutzung == x.Faellig ? "FRST" : "RCUR",
-                $"Rechnung {x.Nummer} / Mitglied {x.Mitgliedsnummer}", x.Mitgliedsnummer))
+                (x.Art == MandatArt.Einmalig ? SequenzTyp.OOFF : x.ErsterEinzug is null && !x.VonHand ? SequenzTyp.FRST : SequenzTyp.RCUR).ToString(),
+                $"Rechnung {x.Nummer} / Mitglied {x.Mitgliedsnummer}", x.Mitgliedsnummer, x.Id, x.MitgliedId, x.MandatId, x.Nummer!, x.Name))
             .ToList();
     }
 

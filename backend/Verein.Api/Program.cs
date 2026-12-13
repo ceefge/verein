@@ -72,6 +72,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(AuthEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authLimit, Window = TimeSpan.FromMinutes(1) }));
+    // Mitglieder ändern ihre Bankverbindung selbst: wenige Versuche je Konto (zusätzlich höchstens 3 Online-Mandate je Tag).
+    options.AddPolicy(Verein.Api.Beitraege.MandatOnline.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) }));
 });
 
 var trustProxy = builder.Configuration.GetValue("App:TrustForwardedHeaders", false);
@@ -115,6 +119,7 @@ if (!app.Configuration.GetValue("Database:SkipMigrate", false))
         await DemoDaten.SeedSchluesselAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedHaftpflichtAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
         await DemoDaten.SeedLastschriftAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
+        await DemoDaten.SeedLastschriftlaufAsync(app.Services, options.Zone, app.Logger, CancellationToken.None);
     }
 }
 

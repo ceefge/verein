@@ -26,6 +26,22 @@ public enum MandatStatus
 {
     Aktiv,
     Widerrufen,
+
+    /// <summary>Vom Mitglied online erteilt, vom Kassenwart noch nicht bestätigt; das bisherige Mandat bleibt bis dahin aktiv.</summary>
+    ZuPruefen,
+
+    /// <summary>Online erteilt und vom Kassenwart abgelehnt (mit Grund).</summary>
+    Abgelehnt,
+}
+
+/// <summary>Wie das Mandat zustande kam.</summary>
+public enum MandatQuelle
+{
+    /// <summary>Unterschriebenes Papier, vom Kassenwart erfasst.</summary>
+    Papier,
+
+    /// <summary>Vom Mitglied in der Vereinsverwaltung erteilt (Zeitpunkt, IP und Mandatstext gespeichert).</summary>
+    Online,
 }
 
 /// <summary>
@@ -40,6 +56,7 @@ public sealed class Lastschriftmandat
     public const int MaxNotiz = 500;
     public const int MaxDateiname = 200;
     public const int MaxScanBytes = 10_000_000;
+    public const int MaxOnlineText = 3000;
 
     /// <summary>SEPA-Regel: ein Mandat verfällt, wenn 36 Monate lang keine Lastschrift darauf eingezogen wurde.</summary>
     public const int VerfallMonate = 36;
@@ -95,6 +112,27 @@ public sealed class Lastschriftmandat
 
     public string? ScanDateiname { get; set; }
 
+    public MandatQuelle Quelle { get; set; }
+
+    /// <summary>Online erteilt: Zeitpunkt der Zustimmung.</summary>
+    public DateTimeOffset? OnlineErteiltAm { get; set; }
+
+    /// <summary>Online erteilt: IP-Adresse der Anfrage (wie im Protokoll gespeichert, Nachweis der Erteilung).</summary>
+    public string? OnlineIp { get; set; }
+
+    /// <summary>Online erteilt: der angezeigte und bestätigte Mandatstext (Nachweis).</summary>
+    public string? OnlineText { get; set; }
+
+    /// <summary>Bestätigt bzw. abgelehnt vom Kassenwart.</summary>
+    public Guid? GeprueftVon { get; set; }
+
+    public DateTimeOffset? GeprueftAm { get; set; }
+
+    public string Ablehnungsgrund { get; set; } = string.Empty;
+
+    /// <summary>Fälligkeit des ersten gebuchten Einzugs (Lastschriftlauf). Danach heißt die Sequenz RCUR statt FRST.</summary>
+    public DateOnly? ErsterEinzug { get; set; }
+
     public uint Version { get; set; }
 
     /// <summary>Ab diesem Tag ist das Mandat verfallen (36 Monate nach letzter Nutzung bzw. Unterschrift).</summary>
@@ -114,6 +152,8 @@ public sealed class Lastschriftmandat
     /// <summary>Warum nicht nutzbar (für Meldungen); <c>null</c> = nutzbar.</summary>
     public string? Hinderungsgrund(DateOnly heute) =>
         Status == MandatStatus.Widerrufen ? $"Das Mandat {Mandatsreferenz} ist widerrufen."
+        : Status == MandatStatus.ZuPruefen ? $"Das Mandat {Mandatsreferenz} ist noch nicht bestätigt."
+        : Status == MandatStatus.Abgelehnt ? $"Das Mandat {Mandatsreferenz} wurde abgelehnt."
         : Abgelaufen(heute) ? $"Das Mandat {Mandatsreferenz} ist verfallen (36 Monate ohne Lastschrift) – bitte ein neues Mandat einholen."
         : Verbraucht ? $"Das Einmal-Mandat {Mandatsreferenz} wurde bereits genutzt."
         : null;

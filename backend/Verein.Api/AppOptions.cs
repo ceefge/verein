@@ -94,7 +94,11 @@ public sealed class MailOptions
     public int JeMinute { get; set; } = 60;
 }
 
-/// <summary>Angaben des Vereins für Rechnungen (Briefkopf, Bankverbindung, Fußzeile).</summary>
+/// <summary>
+/// Angaben des Vereins für Rechnungen (Briefkopf, Bankverbindung, Fußzeile). Bankverbindung, Gläubiger-ID, Vorlauf und
+/// Rücklastschriftgebühr sind nur die Vorgabe: sind sie unter Verwaltung → Bankverbindung &amp; SEPA gespeichert, gelten diese
+/// (<see cref="Beitraege.Bankverbindung.VereinsDatenAsync"/>).
+/// </summary>
 public sealed class VereinsDaten
 {
     public string Name { get; set; } = "Segelverein »Weser« e.V.";
@@ -104,6 +108,9 @@ public sealed class VereinsDaten
     public string PlzOrt { get; set; } = "28197 Bremen";
 
     public string Email { get; set; } = "kasse@verein.local";
+
+    /// <summary>Kontoinhaber des Vereinskontos (Gläubigername in der SEPA-Datei); leer = <see cref="Name"/>.</summary>
+    public string Kontoinhaber { get; set; } = string.Empty;
 
     public string Iban { get; set; } = "DE02 1203 0000 0000 2020 51";
 
@@ -116,6 +123,18 @@ public sealed class VereinsDaten
     /// der Vorabankündigung der Rechnung; ohne gültige ID lässt sich Lastschrift nicht aktivieren. Vorgabe = Test-ID der Bundesbank (Demo).
     /// </summary>
     public string GlaeubigerId { get; set; } = "DE98ZZZ09999999999";
+
+    /// <summary>Tage zwischen Rechnungsdatum und Einzug bei Lastschrift (Vorabankündigung), mindestens 5.</summary>
+    public int LastschriftVorlaufTage { get; set; } = 14;
+
+    /// <summary>Vorschlag für die weiterberechnete Bankgebühr einer Rücklastschrift.</summary>
+    public decimal RuecklastschriftGebuehr { get; set; }
+
+    /// <summary>Gläubigername: Kontoinhaber, sonst Vereinsname.</summary>
+    public string Glaeubiger => string.IsNullOrWhiteSpace(Kontoinhaber) ? Name : Kontoinhaber.Trim();
+
+    /// <summary>Flache Kopie (für die mit der Verwaltung zusammengeführten Werte).</summary>
+    public VereinsDaten Kopie() => (VereinsDaten)MemberwiseClone();
 
     public string Register { get; set; } = "Amtsgericht Bremen VR 0000 (Demo)";
 

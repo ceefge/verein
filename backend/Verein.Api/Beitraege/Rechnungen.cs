@@ -29,7 +29,8 @@ public static class Rechnungen
 
     public sealed record DetailDto(Guid Id, string? Nummer, int Jahr, RechnungArt Art, Guid MitgliedId, RechnungStatus Status, Versandweg Versandweg,
         RechnungInhalt Inhalt, decimal Summe, decimal Bezahlt, decimal Offen, string? GeprueftVon, DateTimeOffset? GeprueftAm,
-        DateTimeOffset? VersendetAm, MailStatus? MailStatus, string? MailFehler, Zahlweg Zahlweg = Zahlweg.Ueberweisung, string? LastschriftHinweis = null);
+        DateTimeOffset? VersendetAm, MailStatus? MailStatus, string? MailFehler, Zahlweg Zahlweg = Zahlweg.Ueberweisung, string? LastschriftHinweis = null,
+        Lastschrifteinzuege.PostenKurz? Einzug = null);
 
     public sealed record ZahlwegRequest(Zahlweg Zahlweg);
 
@@ -79,13 +80,16 @@ public static class Rechnungen
     /// Inhalt einer Rechnung: eingefroren ab Versand, sonst live aus den zugeordneten Forderungen. Bei Zahlweg Lastschrift mit nutzbarem
     /// Mandat enthält er die Vorabankündigung (Mandat, maskierte IBAN, Gläubiger-ID; Einzug frühestens nach 5 Tagen), sonst gilt Überweisung.
     /// </summary>
-    public static async Task<RechnungInhalt> InhaltAsync(VereinDbContext db, Rechnung r, DateOnly heute, AppOptions o, CancellationToken ct)
+    public static async Task<RechnungInhalt> InhaltAsync(VereinDbContext db, Rechnung r, DateOnly heute, AppOptions o, CancellationToken ct,
+        VereinsDaten? verein = null)
     {
         ArgumentNullException.ThrowIfNull(o);
         if (r.Inhalt is { } json)
         {
             return JsonSerializer.Deserialize<RechnungInhalt>(json)!;
         }
+
+        verein ??= await Bankverbindung.VereinsDatenAsync(db, o, ct);
 
         var m = await db.Mitglieder.AsNoTracking().FirstAsync(x => x.Id == r.MitgliedId, ct);
         var positionen = await db.Sollbuchungen.AsNoTracking().Where(s => s.RechnungId == r.Id && !s.Storniert)
@@ -95,10 +99,10 @@ public static class Rechnungen
         var datum = r.Datum ?? heute;
         var lastschrift = r.Zahlweg == Zahlweg.Lastschrift
             ? Lastschriftmandate.Angaben(await db.Lastschriftmandate.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.MitgliedId == r.MitgliedId && x.Status == MandatStatus.Aktiv, ct), datum, o.Verein.GlaeubigerId)
+                .FirstOrDefaultAsync(x => x.MitgliedId == r.MitgliedId && x.Status == MandatStatus.Aktiv, ct), datum, verein.GlaeubigerId)
             : null;
         var zahlweg = lastschrift is null ? Zahlweg.Ueberweisung : Zahlweg.Lastschrift;
-        return new RechnungInhalt(r.Nummer, datum, r.Faellig ?? datum.AddDays(Lastschriftmandate.Ziel(zahlweg, o.ZahlungszielTage)), m.Mitgliedsnummer,
+        return new RechnungInhalt(r.Nummer, datum, r.Faellig ?? datum.AddDays(Lastschriftmandate.Ziel(zahlweg, o.ZahlungszielTage, verein.LastschriftVorlaufTage)), m.Mitgliedsnummer,
             m.AnzeigeName, m.Strasse, $"{m.Plz} {m.Ort}".Trim(), m.Email.Trim(), positionen, r.Art, zahlweg, lastschrift);
     }
 
@@ -306,7 +310,8 @@ public static class Rechnungen
             return Results.NotFound();
         }
 
-        var inhalt = await InhaltAsync(db, r, zeit.Heute, options.Value, ct);
+        var verein = await Bankverbindung.VereinsDatenAsync(db, options.Value, ct);
+        var inhalt = await InhaltAsync(db, r, zeit.Heute, options.Value, ct, verein);
         var pruefer = r.GeprueftVon is { } g ? await db.Konten.Where(k => k.Id == g).Select(k => k.Name).FirstOrDefaultAsync(ct) : null;
         var mail = await db.MailAusgang.AsNoTracking().Where(a => a.BezugId == id).OrderByDescending(a => a.Id)
             .Select(a => new { a.Status, a.Fehler }).FirstOrDefaultAsync(ct);
@@ -314,9 +319,9 @@ public static class Rechnungen
             r.Versandweg ?? (MailOk(inhalt.Email) ? Versandweg.Mail : Versandweg.Post), inhalt, inhalt.Summe, inhalt.Bezahlt, inhalt.Offen,
             pruefer, r.GeprueftAm, r.VersendetAm, mail?.Status, mail?.Fehler, r.Zahlweg,
             r.Status != RechnungStatus.Versendet && r.Zahlweg == Zahlweg.Lastschrift && inhalt.Lastschrift is null
-                ? $"{Lastschriftmandate.LastschriftHindernis(await Lastschriftmandate.AktivesMandatAsync(db, r.MitgliedId, ct), zeit.Heute, options.Value.Verein.GlaeubigerId)} "
+                ? $"{Lastschriftmandate.LastschriftHindernis(await Lastschriftmandate.AktivesMandatAsync(db, r.MitgliedId, ct), zeit.Heute, verein.GlaeubigerId)} "
                   + "Beim Versand geht die Rechnung als Überweisung hinaus."
-                : null));
+                : null, await Lastschrifteinzuege.PostenZuRechnungAsync(db, r.Id, ct)));
     }
 
     private static async Task<IResult> PdfAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, IOptions<AppOptions> options, CancellationToken ct)
@@ -334,8 +339,9 @@ public static class Rechnungen
             return Results.File(archiv, "application/pdf", $"Rechnung-{r.Nummer}.pdf");
         }
 
-        var inhalt = await InhaltAsync(db, r, zeit.Heute, options.Value, ct);
-        return Results.File(RechnungPdf.Erzeugen(inhalt, r.Jahr, options.Value.Verein), "application/pdf", "Rechnung-Entwurf.pdf");
+        var verein = await Bankverbindung.VereinsDatenAsync(db, options.Value, ct);
+        var inhalt = await InhaltAsync(db, r, zeit.Heute, options.Value, ct, verein);
+        return Results.File(RechnungPdf.Erzeugen(inhalt, r.Jahr, verein), "application/pdf", "Rechnung-Entwurf.pdf");
     }
 
     private static async Task<IResult> PruefenAsync(PruefRequest req, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
@@ -390,7 +396,7 @@ public static class Rechnungen
 
         if (req.Zahlweg == Zahlweg.Lastschrift
             && Lastschriftmandate.LastschriftHindernis(await Lastschriftmandate.AktivesMandatAsync(db, r.MitgliedId, ct), zeit.Heute,
-                options.Value.Verein.GlaeubigerId) is { } hindernis)
+                await Bankverbindung.GlaeubigerIdAsync(db, options.Value, ct)) is { } hindernis)
         {
             return Results.Problem(hindernis, statusCode: StatusCodes.Status409Conflict);
         }
@@ -415,6 +421,7 @@ public static class Rechnungen
         IOptions<AppOptions> options, CancellationToken ct)
     {
         var o = options.Value;
+        var verein = await Bankverbindung.VereinsDatenAsync(db, o, ct);
         var q = db.Rechnungen.Where(r => r.Status != RechnungStatus.Versendet);
         q = req.Ids is { Count: > 0 } ids ? q.Where(r => ids.Contains(r.Id)) : req.AlleGeprueften ? q.Where(r => r.Status == RechnungStatus.Geprueft) : q.Where(_ => false);
         var kandidaten = await q.OrderBy(r => r.Id).Select(r => r.Id).Take(Math.Clamp(req.Max ?? 500, 1, 500)).ToListAsync(ct);
@@ -431,7 +438,7 @@ public static class Rechnungen
             }
 
             var heute = zeit.Heute;
-            var vorlaeufig = await InhaltAsync(db, r, heute, o, ct);
+            var vorlaeufig = await InhaltAsync(db, r, heute, o, ct, verein);
             if (vorlaeufig.Positionen.Count == 0 || vorlaeufig.Offen <= 0)
             {
                 await db.Sollbuchungen.Where(s => s.RechnungId == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.RechnungId, (Guid?)null), ct);
@@ -454,7 +461,7 @@ public static class Rechnungen
                 ohneMandat++;
             }
 
-            r.Faellig = heute.AddDays(Lastschriftmandate.Ziel(r.Zahlweg, o.ZahlungszielTage));
+            r.Faellig = heute.AddDays(Lastschriftmandate.Ziel(r.Zahlweg, o.ZahlungszielTage, verein.LastschriftVorlaufTage));
             if (r.Zahlweg == Zahlweg.Lastschrift && await Lastschriftmandate.AktivesMandatAsync(db, r.MitgliedId, ct) is { } mandat)
             {
                 // Vorabankündigung: Einzug zur Fälligkeit; das Mandat gilt damit als genutzt (36-Monats-Frist beginnt neu).
@@ -465,14 +472,14 @@ public static class Rechnungen
 
             var inhalt = vorlaeufig with { Nummer = r.Nummer, Datum = heute, Faellig = r.Faellig.Value };
             r.Inhalt = JsonSerializer.Serialize(inhalt);
-            r.Pdf = RechnungPdf.Erzeugen(inhalt, r.Jahr, o.Verein);
+            r.Pdf = RechnungPdf.Erzeugen(inhalt, r.Jahr, verein);
             r.Betrag = inhalt.Offen;
             r.Status = RechnungStatus.Versendet;
             r.VersendetAm = zeit.Jetzt;
             r.Versandweg = MailOk(inhalt.Email) ? Versandweg.Mail : Versandweg.Post;
             if (r.Versandweg == Versandweg.Mail)
             {
-                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"{inhalt.Titel(r.Jahr)} – Nr. {r.Nummer}", MailText(inhalt, r.Jahr, o),
+                Postausgang.Einreihen(db, inhalt.Email, inhalt.Name, $"{inhalt.Titel(r.Jahr)} – Nr. {r.Nummer}", MailText(inhalt, r.Jahr, o, verein),
                     "rechnung", zeit.Jetzt, r.Id, new MailAnhang { Dateiname = $"Rechnung-{r.Nummer}.pdf", Inhalt = r.Pdf });
                 perMail++;
             }
@@ -494,20 +501,22 @@ public static class Rechnungen
     }
 
     /// <summary>Mailtext zur Rechnung; bei Lastschrift mit der Vorabankündigung statt der Bitte um Überweisung.</summary>
-    internal static string MailText(RechnungInhalt r, int jahr, AppOptions o) =>
+    internal static string MailText(RechnungInhalt r, int jahr, AppOptions o, VereinsDaten? verein = null) => MailText(r, jahr, o.BasisUrl, verein ?? o.Verein);
+
+    private static string MailText(RechnungInhalt r, int jahr, string basisUrl, VereinsDaten v) =>
         $"""
         Hallo {r.Name},
 
         anbei erhältst du die {r.Titel(jahr)} (Nr. {r.Nummer}) über {r.Offen.ToString("#,##0.00 €", De)}{(r.Lastschrift is null ? $", zahlbar bis zum {r.Faellig.ToString("dd.MM.yyyy", De)}" : "")}.
 
-        {(r.Lastschrift is null ? $"Bankverbindung: IBAN {o.Verein.Iban}, BIC {o.Verein.Bic} ({o.Verein.Bank})" : RechnungPdf.Zahlungshinweis(r))}
+        {(r.Lastschrift is null ? $"Bankverbindung: IBAN {v.Iban}, BIC {v.Bic} ({v.Bank})" : RechnungPdf.Zahlungshinweis(r))}
         Verwendungszweck: {r.Nummer} / Mitglied {r.Mitgliedsnummer}
 
         Deine Beiträge und Rechnungen findest du auch in der Vereinsverwaltung:
-        {o.BasisUrl.TrimEnd('/')}/profil?tab=beitraege
+        {basisUrl.TrimEnd('/')}/profil?tab=beitraege
 
         Mit seglerischen Grüßen
-        Kassenwart, {o.Verein.Name}
+        Kassenwart, {v.Name}
         """;
 
     /// <summary>Sammeldruck der per Post zu versendenden Rechnungen (aus dem eingefrorenen Inhalt).</summary>
@@ -522,7 +531,8 @@ public static class Rechnungen
             return Results.NotFound();
         }
 
-        var pdf = RechnungPdf.Sammeldruck(liste.Select(r => (JsonSerializer.Deserialize<RechnungInhalt>(r.Inhalt!)!, r.Jahr)), options.Value.Verein);
+        var pdf = RechnungPdf.Sammeldruck(liste.Select(r => (JsonSerializer.Deserialize<RechnungInhalt>(r.Inhalt!)!, r.Jahr)),
+            await Bankverbindung.VereinsDatenAsync(db, options.Value, ct));
         await Protokollierung.Protokoll.ExportAsync(db, "Rechnungen Postversand (PDF)", $"{liste.Count} Rechnungen", ct);
         return Results.File(pdf, "application/pdf", $"Rechnungen-Postversand-{liste.Count}.pdf");
     }

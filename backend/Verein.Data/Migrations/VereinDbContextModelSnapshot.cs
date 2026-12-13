@@ -568,12 +568,327 @@ namespace Verein.Data.Migrations
                     b.ToTable("einladungen", "events");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.BankEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bank")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank");
+
+                    b.Property<string>("Bic")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("bic");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<string>("GlaeubigerId")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("glaeubiger_id");
+
+                    b.Property<string>("Iban")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("iban");
+
+                    b.Property<string>("Kontoinhaber")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)")
+                        .HasColumnName("kontoinhaber");
+
+                    b.Property<decimal>("RuecklastschriftGebuehr")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("ruecklastschrift_gebuehr");
+
+                    b.Property<int>("VorlaufTage")
+                        .HasColumnType("integer")
+                        .HasColumnName("vorlauf_tage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_einstellungen");
+
+                    b.ToTable("bank_einstellungen", "finanzen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.EinzugPosten", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("betrag");
+
+                    b.Property<string>("Bic")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("bic");
+
+                    b.Property<Guid>("EinzugId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("einzug_id");
+
+                    b.Property<DateOnly>("Einzugsdatum")
+                        .HasColumnType("date")
+                        .HasColumnName("einzugsdatum");
+
+                    b.Property<string>("EndToEndId")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("end_to_end_id");
+
+                    b.Property<DateOnly?>("GebuchtAm")
+                        .HasColumnType("date")
+                        .HasColumnName("gebucht_am");
+
+                    b.Property<Guid?>("GebuehrSollId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gebuehr_soll_id");
+
+                    b.Property<string>("Kontoinhaber")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)")
+                        .HasColumnName("kontoinhaber");
+
+                    b.Property<Guid>("MandatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mandat_id");
+
+                    b.Property<DateOnly>("MandatUnterschrieben")
+                        .HasColumnType("date")
+                        .HasColumnName("mandat_unterschrieben");
+
+                    b.Property<string>("Mandatsreferenz")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("mandatsreferenz");
+
+                    b.Property<Guid>("MitgliedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitglied_id");
+
+                    b.Property<Guid>("RechnungId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rechnung_id");
+
+                    b.Property<DateOnly?>("RueckgabeAm")
+                        .HasColumnType("date")
+                        .HasColumnName("rueckgabe_am");
+
+                    b.Property<decimal>("RueckgabeGebuehr")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("rueckgabe_gebuehr");
+
+                    b.Property<string>("RueckgabeGrund")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("rueckgabe_grund");
+
+                    b.Property<string>("Sequenz")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("sequenz");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Verwendungszweck")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("verwendungszweck");
+
+                    b.HasKey("Id")
+                        .HasName("pk_einzug_posten");
+
+                    b.HasIndex("EinzugId")
+                        .HasDatabaseName("ix_einzug_posten_einzug_id");
+
+                    b.HasIndex("EndToEndId")
+                        .HasDatabaseName("ix_einzug_posten_end_to_end_id");
+
+                    b.HasIndex("GebuehrSollId")
+                        .HasDatabaseName("ix_einzug_posten_gebuehr_soll_id");
+
+                    b.HasIndex("MandatId")
+                        .HasDatabaseName("ix_einzug_posten_mandat_id");
+
+                    b.HasIndex("RechnungId")
+                        .HasDatabaseName("ix_einzug_posten_rechnung_id");
+
+                    b.HasIndex("MitgliedId", "RueckgabeAm")
+                        .HasDatabaseName("ix_einzug_posten_mitglied_id_rueckgabe_am");
+
+                    b.ToTable("einzug_posten", "finanzen");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Lastschrifteinzug", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Anzahl")
+                        .HasColumnType("integer")
+                        .HasColumnName("anzahl");
+
+                    b.Property<DateOnly>("Bis")
+                        .HasColumnType("date")
+                        .HasColumnName("bis");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<DateOnly>("Einzugsdatum")
+                        .HasColumnType("date")
+                        .HasColumnName("einzugsdatum");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<Guid?>("ErstelltVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erstellt_von");
+
+                    b.Property<DateOnly?>("GebuchtAm")
+                        .HasColumnType("date")
+                        .HasColumnName("gebucht_am");
+
+                    b.Property<Guid?>("GebuchtVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gebucht_von");
+
+                    b.Property<string>("GlaeubigerBic")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("glaeubiger_bic");
+
+                    b.Property<string>("GlaeubigerIban")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("glaeubiger_iban");
+
+                    b.Property<string>("GlaeubigerId")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("glaeubiger_id");
+
+                    b.Property<string>("GlaeubigerName")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)")
+                        .HasColumnName("glaeubiger_name");
+
+                    b.Property<string>("MsgId")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("msg_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StorniertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("storniert_am");
+
+                    b.Property<Guid?>("StorniertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storniert_von");
+
+                    b.Property<string>("StornoGrund")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("storno_grund");
+
+                    b.Property<decimal>("Summe")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("summe");
+
+                    b.Property<DateTimeOffset?>("UebergebenAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uebergeben_am");
+
+                    b.Property<Guid?>("UebergebenVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uebergeben_von");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lastschrifteinzuege");
+
+                    b.HasIndex("ErstelltVon")
+                        .HasDatabaseName("ix_lastschrifteinzuege_erstellt_von");
+
+                    b.HasIndex("MsgId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lastschrifteinzuege_msg_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_lastschrifteinzuege_status");
+
+                    b.ToTable("lastschrifteinzuege", "finanzen");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Lastschriftmandat", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("Ablehnungsgrund")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ablehnungsgrund");
 
                     b.Property<string>("Art")
                         .IsRequired()
@@ -598,6 +913,18 @@ namespace Verein.Data.Migrations
                     b.Property<Guid?>("ErstelltVon")
                         .HasColumnType("uuid")
                         .HasColumnName("erstellt_von");
+
+                    b.Property<DateOnly?>("ErsterEinzug")
+                        .HasColumnType("date")
+                        .HasColumnName("erster_einzug");
+
+                    b.Property<DateTimeOffset?>("GeprueftAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geprueft_am");
+
+                    b.Property<Guid?>("GeprueftVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geprueft_von");
 
                     b.Property<string>("IbanGeschuetzt")
                         .IsRequired()
@@ -630,6 +957,28 @@ namespace Verein.Data.Migrations
                     b.Property<Guid>("MitgliedId")
                         .HasColumnType("uuid")
                         .HasColumnName("mitglied_id");
+
+                    b.Property<DateTimeOffset?>("OnlineErteiltAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("online_erteilt_am");
+
+                    b.Property<string>("OnlineIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("online_ip");
+
+                    b.Property<string>("OnlineText")
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)")
+                        .HasColumnName("online_text");
+
+                    b.Property<string>("Quelle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Papier")
+                        .HasColumnName("quelle");
 
                     b.Property<string>("ScanDateiname")
                         .HasMaxLength(200)
@@ -683,6 +1032,9 @@ namespace Verein.Data.Migrations
 
                     b.HasIndex("MitgliedId")
                         .HasDatabaseName("ix_lastschriftmandate_mitglied_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_lastschriftmandate_status");
 
                     b.HasIndex(new[] { "MitgliedId" }, "ix_lastschriftmandate_mitglied_aktiv")
                         .IsUnique()
@@ -1098,6 +1450,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("datum");
 
+                    b.Property<Guid?>("EinzugPostenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("einzug_posten_id");
+
                     b.Property<Guid?>("ErfasstVon")
                         .HasColumnType("uuid")
                         .HasColumnName("erfasst_von");
@@ -1114,6 +1470,9 @@ namespace Verein.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_zahlungen");
+
+                    b.HasIndex("EinzugPostenId")
+                        .HasDatabaseName("ix_zahlungen_einzug_posten_id");
 
                     b.HasIndex("ErfasstVon")
                         .HasDatabaseName("ix_zahlungen_erfasst_von");
@@ -3869,6 +4228,52 @@ namespace Verein.Data.Migrations
                         .HasConstraintName("fk_einladungen_termine_termin_id");
                 });
 
+            modelBuilder.Entity("Verein.Core.Finanzen.EinzugPosten", b =>
+                {
+                    b.HasOne("Verein.Core.Finanzen.Lastschrifteinzug", null)
+                        .WithMany("Posten")
+                        .HasForeignKey("EinzugId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_einzug_posten_lastschrifteinzuege_einzug_id");
+
+                    b.HasOne("Verein.Core.Finanzen.Sollbuchung", null)
+                        .WithMany()
+                        .HasForeignKey("GebuehrSollId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_einzug_posten_sollbuchungen_gebuehr_soll_id");
+
+                    b.HasOne("Verein.Core.Finanzen.Lastschriftmandat", null)
+                        .WithMany()
+                        .HasForeignKey("MandatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_einzug_posten_lastschriftmandate_mandat_id");
+
+                    b.HasOne("Verein.Core.Mitglieder.Mitglied", null)
+                        .WithMany()
+                        .HasForeignKey("MitgliedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_einzug_posten_mitglieder_mitglied_id");
+
+                    b.HasOne("Verein.Core.Finanzen.Rechnung", null)
+                        .WithMany()
+                        .HasForeignKey("RechnungId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_einzug_posten_rechnungen_rechnung_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Lastschrifteinzug", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErstelltVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_lastschrifteinzuege_konten_erstellt_von");
+                });
+
             modelBuilder.Entity("Verein.Core.Finanzen.Lastschriftmandat", b =>
                 {
                     b.HasOne("Verein.Core.Plattform.Konto", null)
@@ -3952,6 +4357,12 @@ namespace Verein.Data.Migrations
 
             modelBuilder.Entity("Verein.Core.Finanzen.Zahlung", b =>
                 {
+                    b.HasOne("Verein.Core.Finanzen.EinzugPosten", null)
+                        .WithMany()
+                        .HasForeignKey("EinzugPostenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_zahlungen_einzug_posten_einzug_posten_id");
+
                     b.HasOne("Verein.Core.Plattform.Konto", null)
                         .WithMany()
                         .HasForeignKey("ErfasstVon")
@@ -4363,6 +4774,11 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ausgaben_schliessmittel_schliessmittel_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Finanzen.Lastschrifteinzug", b =>
+                {
+                    b.Navigation("Posten");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Mahnung", b =>

@@ -8,6 +8,9 @@ public enum Herkunft
     Arbeitsdienst,
     Sonstiges,
     Mahngebuehr,
+
+    /// <summary>Bankgebühr einer Rücklastschrift, die der Verein an das Mitglied weitergibt.</summary>
+    Ruecklastschrift,
 }
 
 public enum SollStatus
@@ -80,6 +83,12 @@ public sealed class Zahlung
     public string Bemerkung { get; set; } = string.Empty;
 
     public Guid? ErfasstVon { get; set; }
+
+    /// <summary>
+    /// Aus einem Lastschriftlauf gebucht bzw. (negativ) dessen Rücklastschrift. Eine Rücklastschrift storniert die Zahlung nicht, sondern
+    /// bucht den Betrag als Gegenzahlung zurück – so bleibt der Verlauf nachvollziehbar und die Forderung ist wieder offen.
+    /// </summary>
+    public Guid? EinzugPostenId { get; set; }
 }
 
 /// <summary>
