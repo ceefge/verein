@@ -59,7 +59,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'termine-anlegen', titel: 'Termine anlegen und bearbeiten', stichworte: ['neuer termin', 'serie', 'serientermin', 'löschen', 'absagen', 'umwandeln', 'wiederholung', 'ganze serie'],
         text: [
-          'Wer Termine bearbeiten darf (z. B. Vorstand, Trainingsleiter), sieht „Neuer Termin“. Titel, Beginn, Ende, Ort, Kategorie, Beschreibung und optional eine Teilnehmergrenze eintragen; ganztägige Termine sind möglich. Beim Anlegen kann ein wöchentlicher Serientermin (alle n Wochen bis zu einem Datum) erzeugt werden.',
+          'Wer Termine bearbeiten darf (z. B. Vorstand, Trainingsleiter), sieht „Neuer Termin“. Titel, Beginn, Ende, Ort, Kategorie, Beschreibung und optional eine Teilnehmergrenze eintragen; ganztägige Termine sind möglich. Liegt das Ende vor dem Beginn, setzt die Maske das Ende automatisch auf den Beginn. Beim Anlegen kann ein wöchentlicher Serientermin (alle n Wochen bis zu einem Datum) erzeugt werden.',
           '„Bearbeiten“ und „Löschen“ stehen in den Termindetails. Bei einem Serientermin wählst du beim Bearbeiten, ob die Änderung nur für diesen Termin oder für die ganze Serie gilt (dieser und alle noch anstehenden; vergangene bleiben, wie sie waren). Eine geänderte Uhrzeit oder ein anderer Tag wird dabei auf alle übertragen – z. B. „eine Stunde später“. Einzeln abgesagte Termine bleiben abgesagt. Wer die Termine per Mail bekommen hat, erhält eine Mail mit allen geänderten Terminen.',
           'Einen einzelnen Termin machst du nachträglich zur Serie: „Bearbeiten“ → „In Serientermin umwandeln“, Intervall und Enddatum wählen. Der Termin bleibt der erste der Serie, die weiteren werden mit denselben Angaben angelegt.',
         ],
@@ -277,7 +277,7 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'hafen-abrechnung', titel: 'Liegeplatz- und Winterlagerabrechnung', stichworte: ['abrechnung', 'tarif', 'liegegeld', 'rechnung', 'entwurf'],
         text: [
           'Unter „Abrechnung“ wählst du Jahr und Anlage (Hafen/Winterlager). Die Vorschau berechnet für jede Belegung den Betrag nach Tarif (Bootslänge, Zeitraum). Mit „Abrechnen“ entstehen Forderungen und Rechnungsentwürfe für alle offenen Zeilen, mit „abrechnen“ in einer Zeile nur für dieses Boot.',
-          'Die Entwürfe prüfst und versendest du anschließend unter „Beiträge → Rechnungen“.',
+          'Die Entwürfe prüfst und versendest du anschließend unter „Beiträge → Rechnungen“. Ein Klick auf den Status einer abgerechneten Zeile (z. B. „Entwurf“) öffnet die Rechnung als PDF.',
         ],
       },
     ],
@@ -604,8 +604,9 @@ export const hilfe: HilfeAbschnitt[] = [
         id: 'ki-benutzen', titel: 'Den KI-Assistenten fragen', stichworte: ['ki', 'assistent', 'chatbot', 'fragen', 'hilfe', 'künstliche intelligenz'],
         text: [
           'Mit dem Recht „KI-Assistent benutzen“ siehst du unten rechts auf jeder Seite den Knopf „✦ Fragen“. Er öffnet ein Chatfenster (auf dem Handy bildschirmfüllend), in dem du Fragen zur Vereinsverwaltung stellen kannst – z. B. „Wie melde ich einen Schaden an meinem Boot?“, „Wie viele Arbeitsstunden fehlen mir noch?“ oder „Was kann ich auf dieser Seite tun?“.',
-          'Der Assistent kennt die komplette Onlinehilfe und weiß, auf welcher Seite du gerade bist und welchen Datensatz (Mitglied, Boot, Termin, Liegeplatz) du dir ansiehst. Bei Bedarf schlägt er Daten nach – Termine, Boote, Liegeplätze, Mitglieder, deine eigenen Arbeitsstunden, Beiträge und Rechnungen –, aber nur, was du mit deinen Rechten auch selbst sehen darfst.',
+          'Der Assistent kennt die komplette Onlinehilfe und weiß, auf welcher Seite du gerade bist und welchen Datensatz (Mitglied, Boot, Termin, Liegeplatz) du dir ansiehst. Bei Bedarf schlägt er Daten nach – Termine, Boote (auch nach Eigner), Liegeplätze, Mitglieder mit ihren Booten, deine eigenen Arbeitsstunden, Beiträge und Rechnungen, das Kassenbuch –, aber nur, was du mit deinen Rechten auch selbst sehen darfst.',
           'Er liest nur und ändert nichts: Für Änderungen beschreibt er dir den Weg und verlinkt den passenden Hilfeartikel oder die Seite. Antworten können Fehler enthalten – im Zweifel gilt, was in der Vereinsverwaltung selbst steht.',
+          'Am PC kannst du das Chatfenster an der dunklen Kopfzeile verschieben und an den Rändern und Ecken größer oder kleiner ziehen; Lage und Größe merkt sich der Browser, ein Doppelklick auf die Kopfzeile stellt die Standardgröße unten rechts wieder her. Den Datenschutz-Hinweis oben im Fenster klappst du mit einem Klick ein oder aus.',
           '„Neues Gespräch“ leert den Verlauf. Das Gespräch wird nirgends gespeichert und ist nach dem Neuladen der Seite weg. Ist ein Tageslimit eingestellt, steht unten, wie viele Fragen du heute noch hast.',
         ],
       },
@@ -621,7 +622,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Unter Verwaltung → KI-Assistent (Recht „KI-Assistent einrichten“) wählst du den Anbieter (Mistral, OpenAI oder Anthropic), trägst den API-Schlüssel ein und schaltest den Assistenten ein. Das Modell kannst du leer lassen – dann gilt die Vorgabe des Anbieters. Das Tageslimit begrenzt die Fragen je Benutzer und Tag (0 = unbegrenzt) und damit die Kosten.',
           'Der API-Schlüssel wird verschlüsselt gespeichert und nie angezeigt, auch nicht im Protokoll. Leer lassen behält den bisherigen, „Schlüssel löschen“ entfernt ihn. „Verbindung testen“ schickt eine kurze Testfrage an den Anbieter (eine echte, ggf. kostenpflichtige Anfrage) und verwendet die Werte im Formular.',
-          'Wer den Assistenten benutzen darf, regelt das Recht „KI-Assistent benutzen“ in den Berechtigungsgruppen (Verwaltung → Benutzer). Bevor du ihn einschaltest, kläre mit dem Vorstand, ob und mit welchem Anbieter Vereinsdaten verarbeitet werden dürfen (Datenschutzerklärung, ggf. Vertrag zur Auftragsverarbeitung).',
+          'Wer den Assistenten benutzen darf, regelt das Recht „KI-Assistent benutzen“ in den Berechtigungsgruppen (Verwaltung → Berechtigungsgruppen). Bevor du ihn einschaltest, kläre mit dem Vorstand, ob und mit welchem Anbieter Vereinsdaten verarbeitet werden dürfen (Datenschutzerklärung, ggf. Vertrag zur Auftragsverarbeitung).',
         ],
       },
     ],
