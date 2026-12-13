@@ -10,8 +10,12 @@ import { AUSDEHNUNG, kachelGroesse, mx, my, pfad } from '@/karte/karte';
  * fehlt eine Kachel noch, steht so lange die gröbere darunter. Darüber liegt der Slot für Punkte, Beschriftungen und Fenster:
  * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom.
  */
-const props = defineProps<{ status: KartenStatus }>();
-const emit = defineEmits<{ ansicht: [{ zoom: number; breite: number; hoehe: number }]; leerklick: [] }>();
+const props = defineProps<{ status: KartenStatus; quellen?: string[] }>();
+/** ansicht: Zoom, Größe und Ausschnitt in Welteinheiten (x0/y0 links oben, x1/y1 rechts unten; bei Zoom 8 ist eine Kachel eine Einheit). */
+const emit = defineEmits<{
+  ansicht: [{ zoom: number; breite: number; hoehe: number; x0: number; y0: number; x1: number; y1: number }];
+  leerklick: [];
+}>();
 
 const SPEICHER = 'verein.tiden.karte.ansicht';
 const feld = ref<HTMLElement | null>(null);
@@ -233,7 +237,13 @@ function speichern() {
   speicherTimer = setTimeout(() => localStorage.setItem(SPEICHER, JSON.stringify({ x: ansicht.x, y: ansicht.y, z: ansicht.z })), 300);
 }
 
-watch(() => [ansicht.z, groesse.w, groesse.h], () => emit('ansicht', { zoom: ansicht.z, breite: groesse.w, hoehe: groesse.h }));
+watch(() => [ansicht.x, ansicht.y, ansicht.z, groesse.w, groesse.h], () => {
+  const s = skala.value;
+  emit('ansicht', {
+    zoom: ansicht.z, breite: groesse.w, hoehe: groesse.h,
+    x0: ansicht.x - groesse.w / 2 / s, y0: ansicht.y - groesse.h / 2 / s, x1: ansicht.x + groesse.w / 2 / s, y1: ansicht.y + groesse.h / 2 / s,
+  });
+});
 
 let beobachter: ResizeObserver | undefined;
 onMounted(() => {
@@ -287,7 +297,8 @@ onUnmounted(() => {
       <button type="button" title="Ganzes Revier" aria-label="Ganzes Revier zeigen" @click="einpassen(); speichern()">⤢</button>
     </div>
     <div class="quelle small" data-karte-bedienung>
-      Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)
+      Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL)<template
+        v-for="q in quellen ?? []" :key="q"><br />{{ q }}</template>
     </div>
   </div>
 </template>
@@ -322,7 +333,7 @@ onUnmounted(() => {
 }
 .quelle {
   position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .8); padding: 0 .4rem; font-size: .7rem;
-  border-top-left-radius: 6px; color: var(--muted);
+  border-top-left-radius: 6px; color: var(--muted); text-align: right; max-width: 70%;
 }
 .quelle a { color: inherit; }
 </style>

@@ -8,6 +8,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 import TidenKurve from '@/components/TidenKurve.vue';
 import WetterKurz from '@/components/WetterKurz.vue';
 import WetterAbschnitte from '@/components/WetterAbschnitte.vue';
+import { auswahlAusKarte, revierVonHafen } from '@/karte/auswahl';
 
 /** Die Karte erst laden, wenn sie gebraucht wird (eigenes Bundle). */
 const TidenKarte = defineAsyncComponent(() => import('@/components/TidenKarte.vue'));
@@ -127,11 +128,19 @@ const info = computed(() => (ansicht.value === 'karte' ? null : ansicht.value ==
 
 /** Aus der Karte: Hafen wählen und in Tabelle oder Tagesverlauf wechseln. */
 function ausKarte(id: string, a: 'tabelle' | 'verlauf') {
-  const r = reviere.value.find((x) => x.haefen.some((h) => h.id === id));
-  if (r) revier.value = r.name;
+  const r = revierVonHafen(reviere.value, id);
+  if (r) revier.value = r;
   hafenWaehlen(id);
   if (a === 'verlauf') tag.value = startTagHeute();
   ansichtWaehlen(a);
+}
+
+/** Klick auf einen Hafen der Karte: oben auswählen (wie in der Auswahlliste, mit Adresse und Gedächtnis), die Karte bleibt. */
+function hafenAusKarte(id: string) {
+  const neu = auswahlAusKarte(reviere.value, { revier: revier.value, hafen: hafen.value }, id);
+  if (!neu) return;
+  revier.value = neu.revier;
+  hafenWaehlen(neu.hafen);
 }
 
 /** Angezeigter Tag bzw. Monat reicht in die langfristige Vorausberechnung (ab diesem Tag, sonst null). */
@@ -392,7 +401,7 @@ onMounted(async () => {
 
     <div v-if="info?.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
 
-    <TidenKarte v-if="ansicht === 'karte' && hafen" :hafen="hafen" @waehlen="ausKarte" />
+    <TidenKarte v-if="ansicht === 'karte' && hafen" :hafen="hafen" @waehlen="ausKarte" @hafen="hafenAusKarte" />
 
     <template v-if="ansicht === 'verlauf' && tagDaten">
       <div class="card verlauf">

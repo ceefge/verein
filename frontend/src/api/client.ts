@@ -1,6 +1,6 @@
 import type {
   Aenderungshistorie,
-  ChatOrt, KartenDaten, KartenKachel, KartenStatus, KartenWetter, SeezeichenAntwort,
+  ChatOrt, KartenDaten, KartenKachel, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, SeezeichenAntwort,
   Zettel, ZettelEingabe, ZettelKurz, TerminAntwortInfo,
   AbrechnungFilter,
   BenutzerEingabe,
@@ -456,6 +456,10 @@ export const api = {
   tidenKarteKachel: (z: number, x: number, y: number, version: string) =>
     json<KartenKachel>('GET', `/api/tiden/karte/kachel/${z}/${x}/${y}${qs({ v: version })}`),
   tidenSeezeichen: () => json<SeezeichenAntwort>('GET', '/api/tiden/karte/seezeichen'),
+  tidenSeezeichenKachel: (x: number, y: number, stand: string) =>
+    json<Seezeichen[]>('GET', `/api/tiden/karte/seezeichen/${x}/${y}${qs({ v: stand })}`),
+  tidenKarteWind: () => json<KartenWind | undefined>('GET', '/api/tiden/karte/wind'),
+  tidenKarteStroemung: (pruefen = false) => json<KartenStroemung>('GET', `/api/tiden/karte/stroemung${pruefen ? '?pruefen=true' : ''}`),
   chatOrte: (tage?: number) => json<ChatOrt[]>('GET', `/api/chat/orte${qs({ tage })}`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>

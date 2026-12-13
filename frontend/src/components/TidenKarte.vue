@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
-import type { ChatOrt, KartenDaten, KartenStation, KartenStatus, KartenWetter, Seezeichen, TidenEreignis } from '@/api/types';
+import type {
+  ChatOrt, KartenDaten, KartenStation, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, TidenEreignis,
+} from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
+import {
+  beschriftung, befeuert, entflechten, farbText, KACHELN_AB, kachelnImAusschnitt, kennungWorte, massstab, rang as szRang, sichtbar, symbol,
+  type Symbol as SzSymbol, titel, tooltip, toppText,
+} from '@/karte/seezeichen';
+import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
 import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
 import WetterSymbol from '@/components/WetterSymbol.vue';
 
 /**
  * Karte im Tidenkalender: Seekarte „Revier Nordsee/Ostsee“ mit allen Häfen (Punkt und Name; wenn Platz ist, dazu Wetter jetzt,
- * Wind und der Wasserstand der nächsten 24 Stunden – für den gewählten Hafen immer) und den Chat-Nachrichten mit Ortsangabe der
- * letzten 21 Tage (schwarzer Kreis mit Anzahl, verblasst mit dem Alter der neuesten Nachricht). Seezeichen auf Wunsch.
+ * Wind und der Wasserstand der nächsten 24 Stunden – für den oben gewählten Hafen immer, hervorgehoben) und den Chat-Nachrichten
+ * mit Ortsangabe der letzten 21 Tage (schwarzer Kreis mit Anzahl, verblasst mit dem Alter der neuesten Nachricht). Auf Wunsch
+ * Seezeichen (OpenSeaMap, je nach Zoom), Windpfeile (DWD MOSMIX) und Strömungspfeile mit Zeitwahl jetzt … +48 h. Ein Klick auf
+ * einen Hafen wählt ihn auch oben aus (Ereignis hafen).
  */
 const props = defineProps<{ hafen: string }>();
-const emit = defineEmits<{ waehlen: [id: string, ansicht: 'tabelle' | 'verlauf'] }>();
+const emit = defineEmits<{ waehlen: [id: string, ansicht: 'tabelle' | 'verlauf']; hafen: [id: string] }>();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -25,20 +34,39 @@ const wetter = ref(new Map<string, KartenWetter>());
 const orte = ref<ChatOrt[]>([]);
 const seezeichen = ref<Seezeichen[]>([]);
 const seezeichenHinweis = ref('');
+const szStand = ref<string | null>(null);
+/** Seezeichen je Kachel (Zoom 8), Schlüssel „Stand/x/y“. */
+const szKacheln = shallowReactive(new Map<string, Seezeichen[]>());
+const szLaufend = new Set<string>();
+const wind = ref<KartenWind | null>(null);
+const windHinweis = ref('');
+const strom = ref<KartenStroemung | null>(null);
+const stromHinweis = ref('');
+const stromEingerichtet = ref(false);
+/** Gewählter Zeitschritt der Pfeile (Index in stunden). */
+const schritt = ref(0);
+const menuOffen = ref(false);
+/** Ausschnitt der Karte (von SeeKarte gemeldet), Welteinheiten. */
+const sicht = ref<{ zoom: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
 const fehler = ref('');
 const karte = ref<InstanceType<typeof SeeKarte> | null>(null);
 
 const SPEICHER_SZ = 'verein.tiden.karte.seezeichen';
 const SPEICHER_CHAT = 'verein.tiden.karte.chat';
+const SPEICHER_WIND = 'verein.tiden.karte.wind';
+const SPEICHER_STROM = 'verein.tiden.karte.stroemung';
 const zeigeSeezeichen = ref(localStorage.getItem(SPEICHER_SZ) === '1');
+const zeigeWind = ref(localStorage.getItem(SPEICHER_WIND) === '1');
+const zeigeStrom = ref(localStorage.getItem(SPEICHER_STROM) === '1');
 const chatAn = computed(() => auth.modulAktiv('chat'));
 const zeigeChat = ref(localStorage.getItem(SPEICHER_CHAT) !== '0');
 
-type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | null;
+type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen } | null;
 const auswahl = ref<Auswahl>(null);
 
 const stationen = computed(() => daten.value?.stationen ?? []);
 const station = computed(() => (auswahl.value?.art === 'station' ? stationen.value.find((s) => s.id === (auswahl.value as { id: string }).id) ?? null : null));
+const szAuswahl = computed(() => (auswahl.value?.art === 'seezeichen' ? auswahl.value.z : null));
 const chatAuswahl = computed(() => {
   const a = auswahl.value;
   if (a?.art !== 'chat') return [];
@@ -70,6 +98,13 @@ async function laden() {
     .catch(() => { /* ohne Wetter: nur die Tiden */ });
   if (chatAn.value) api.chatOrte().then((o) => (orte.value = o)).catch(() => { /* ohne Chat-Punkte */ });
   if (zeigeSeezeichen.value) void seezeichenLaden();
+  if (zeigeWind.value) void windLaden();
+  api.tidenKarteStroemung(true)
+    .then((s) => {
+      stromEingerichtet.value = s.aktiv;
+      if (s.aktiv && zeigeStrom.value) void stromLaden();
+    })
+    .catch(() => { /* ohne Strömung */ });
 }
 
 let szTimer: ReturnType<typeof setTimeout> | undefined;
@@ -77,18 +112,110 @@ async function seezeichenLaden() {
   try {
     const a = await api.tidenSeezeichen();
     seezeichen.value = a.liste;
+    if (a.stand !== szStand.value) szKacheln.clear();
+    szStand.value = a.stand;
     seezeichenHinweis.value = a.laedt ? 'Seezeichen werden geladen …' : a.fehler ?? (a.bereit ? '' : 'Seezeichen sind noch nicht verfügbar.');
     if (a.laedt && zeigeSeezeichen.value) szTimer = setTimeout(seezeichenLaden, 5000);
+    kachelnNachladen();
   } catch {
     seezeichenHinweis.value = 'Seezeichen sind gerade nicht verfügbar.';
   }
 }
 
+/** Tonnen und Baken der sichtbaren Kacheln holen (erst ab Zoom KACHELN_AB, jede Kachel einmal je Stand). */
+let kachelTimer: ReturnType<typeof setTimeout> | undefined;
+function kachelnNachladen() {
+  clearTimeout(kachelTimer);
+  kachelTimer = setTimeout(() => {
+    const v = sicht.value;
+    const stand = szStand.value;
+    if (!zeigeSeezeichen.value || !v || !stand || v.zoom < KACHELN_AB) return;
+    for (const k of kachelnImAusschnitt(v.x0, v.y0, v.x1, v.y1)) {
+      const key = `${stand}/${k.x}/${k.y}`;
+      if (szKacheln.has(key) || szLaufend.has(key)) continue;
+      szLaufend.add(key);
+      api.tidenSeezeichenKachel(k.x, k.y, stand)
+        .then((l) => szKacheln.set(key, l.filter((z) => !z.wichtig)))
+        .catch(() => { /* nächster Versuch beim nächsten Verschieben */ })
+        .finally(() => szLaufend.delete(key));
+    }
+  }, 150);
+}
+
+function beiAnsicht(a: { zoom: number; x0: number; y0: number; x1: number; y1: number }) {
+  sicht.value = { zoom: a.zoom, x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 };
+  kachelnNachladen();
+}
+
 function seezeichenUmschalten() {
   zeigeSeezeichen.value = !zeigeSeezeichen.value;
   localStorage.setItem(SPEICHER_SZ, zeigeSeezeichen.value ? '1' : '0');
-  if (zeigeSeezeichen.value && !seezeichen.value.length) void seezeichenLaden();
+  if (zeigeSeezeichen.value && !szStand.value) void seezeichenLaden();
+  else kachelnNachladen();
+  if (!zeigeSeezeichen.value && auswahl.value?.art === 'seezeichen') auswahl.value = null;
 }
+
+let windTimer: ReturnType<typeof setTimeout> | undefined;
+async function windLaden() {
+  try {
+    const w = await api.tidenKarteWind();
+    wind.value = w ?? null;
+    windHinweis.value = !w ? 'Wettervorhersage ist abgeschaltet.'
+      : w.stationen.some((s) => s.verfuegbar) ? '' : 'Wind derzeit nicht verfügbar.';
+  } catch {
+    windHinweis.value = 'Wind derzeit nicht verfügbar.';
+  }
+  clearTimeout(windTimer);
+  if (zeigeWind.value) windTimer = setTimeout(windLaden, 30 * 60_000);
+}
+
+let stromTimer: ReturnType<typeof setTimeout> | undefined;
+async function stromLaden() {
+  stromHinweis.value = strom.value ? '' : 'Strömung wird geladen …';
+  try {
+    const s = await api.tidenKarteStroemung();
+    strom.value = s;
+    stromHinweis.value = s.verfuegbar ? '' : s.hinweis ?? 'Strömung derzeit nicht verfügbar.';
+  } catch {
+    stromHinweis.value = 'Strömung derzeit nicht verfügbar.';
+  }
+  clearTimeout(stromTimer);
+  if (zeigeStrom.value) stromTimer = setTimeout(stromLaden, 30 * 60_000);
+}
+
+function windUmschalten() {
+  zeigeWind.value = !zeigeWind.value;
+  localStorage.setItem(SPEICHER_WIND, zeigeWind.value ? '1' : '0');
+  if (zeigeWind.value) void windLaden();
+  else clearTimeout(windTimer);
+}
+function stromUmschalten() {
+  zeigeStrom.value = !zeigeStrom.value;
+  localStorage.setItem(SPEICHER_STROM, zeigeStrom.value ? '1' : '0');
+  if (zeigeStrom.value) void stromLaden();
+  else clearTimeout(stromTimer);
+}
+
+/** Zeitschritte und Bezugszeit der Pfeile (vom Wind, sonst von der Strömung). */
+const stunden = computed(() => wind.value?.stunden ?? strom.value?.stunden ?? STUNDEN);
+const startZeit = computed(() => wind.value?.start ?? strom.value?.start ?? new Date().toISOString());
+const zeitAn = computed(() => zeigeWind.value || (zeigeStrom.value && stromEingerichtet.value));
+function schrittWechseln(d: number) {
+  schritt.value = Math.max(0, Math.min(stunden.value.length - 1, schritt.value + d));
+}
+watch(stunden, (h) => { if (schritt.value >= h.length) schritt.value = 0; });
+
+const ebenenAnzahl = computed(() => [zeigeSeezeichen.value, zeigeWind.value, zeigeStrom.value && stromEingerichtet.value, chatAn.value && zeigeChat.value]
+  .filter(Boolean).length);
+
+/** Quellenangaben unter der Karte für die eingeschalteten Ebenen. */
+const quellen = computed(() => {
+  const q: string[] = [];
+  if (zeigeSeezeichen.value) q.push('Seezeichen: OpenSeaMap (ODbL)');
+  if (zeigeWind.value && wind.value) q.push('Wind: Deutscher Wetterdienst (DWD), MOSMIX');
+  if (zeigeStrom.value && strom.value?.quelle) q.push(`Strömung: ${strom.value.quelle}`);
+  return q;
+});
 function chatUmschalten() {
   zeigeChat.value = !zeigeChat.value;
   localStorage.setItem(SPEICHER_CHAT, zeigeChat.value ? '1' : '0');
@@ -99,14 +226,37 @@ onMounted(laden);
 onUnmounted(() => {
   clearTimeout(timer);
   clearTimeout(szTimer);
+  clearTimeout(kachelTimer);
+  clearTimeout(windTimer);
+  clearTimeout(stromTimer);
   bilder.forEach((u) => u && URL.revokeObjectURL(u));
 });
 
 // ---------- Anordnung auf der Karte ----------
 type Projektion = (breite: number, laenge: number) => { x: number; y: number };
-interface StationMarke { s: KartenStation; x: number; y: number; stufe: 'details' | 'name' | 'punkt'; hervor: boolean }
+interface StationMarke { s: KartenStation; x: number; y: number; stufe: 'details' | 'name' | 'punkt'; hervor: boolean; oben: boolean }
 interface ChatMarke { x: number; y: number; ids: string[]; anzahl: number; deckkraft: number; neueste: ChatOrt }
-interface SzMarke { x: number; y: number; z: Seezeichen }
+interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSymbol; s: number; name: boolean; kennung: boolean }
+interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
+  boe: number | null; von: number | null; lx: number; ly: number }
+interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
+
+const symbole = new WeakMap<Seezeichen, SzSymbol>();
+function symbolVon(z: Seezeichen) {
+  let s = symbole.get(z);
+  if (!s) symbole.set(z, (s = symbol(z)));
+  return s;
+}
+
+/** Kandidaten der Seezeichen: die wichtigen, ab KACHELN_AB dazu die der sichtbaren Kacheln. */
+function seezeichenKandidaten(zoom: number): Seezeichen[] {
+  const v = sicht.value;
+  const stand = szStand.value;
+  if (zoom < KACHELN_AB || !v || !stand) return seezeichen.value;
+  const erg = [...seezeichen.value];
+  for (const k of kachelnImAusschnitt(v.x0, v.y0, v.x1, v.y1)) erg.push(...(szKacheln.get(`${stand}/${k.x}/${k.y}`) ?? []));
+  return erg;
+}
 
 const DETAILS = { w: 104, h: 46 };
 
@@ -143,7 +293,8 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
   const punkte = lagen.map((q) => ({ id: q.s.id, k: { x0: q.x - 6, y0: q.y - 6, x1: q.x + 6, y1: q.y + 6 } }));
   const frei = (k: Kasten, id: string) => !belegt.some((b) => ueberlappt(b, k)) && !punkte.some((q) => q.id !== id && ueberlappt(q.k, k));
   for (const { s, x, y } of lagen) {
-    const hervor = s.id === gewaehlt || s.id === props.hafen;
+    const oben = s.id === props.hafen;
+    const hervor = s.id === gewaehlt || oben;
     const details: Kasten = { x0: x + 6, y0: y - 8, x1: x + 8 + DETAILS.w, y1: y - 8 + DETAILS.h };
     const name: Kasten = { x0: x + 6, y0: y - 8, x1: x + 10 + s.name.length * 6.6, y1: y + 8 };
     let stufe: StationMarke['stufe'] = 'punkt';
@@ -154,18 +305,58 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
       stufe = 'name';
       belegt.push(name);
     }
-    marken.push({ s, x, y, stufe, hervor });
+    marken.push({ s, x, y, stufe, hervor, oben });
   }
 
   const sz: SzMarke[] = [];
   if (zeigeSeezeichen.value && zoom >= 6.5) {
-    for (const z of seezeichen.value) {
-      if (z.art === 'tonne' && zoom < 8) continue;
+    const kandidaten: SzMarke[] = [];
+    for (const z of seezeichenKandidaten(zoom)) {
+      if (!sichtbar(z, zoom)) continue;
       const q = p(z.breite, z.laenge);
-      if (imBild(q.x, q.y, 10)) sz.push({ ...q, z });
+      if (!imBild(q.x, q.y, 20)) continue;
+      const b = beschriftung(z, zoom);
+      kandidaten.push({ ...q, rang: szRang(z), z, sym: symbolVon(z), s: massstab(z, zoom), name: b.name, kennung: b.kennung });
+    }
+    sz.push(...entflechten(kandidaten, zoom >= 12 ? 9 : 7, 900));
+  }
+
+  const windMarken: WindMarke[] = [];
+  if (zeigeWind.value && wind.value) {
+    for (const st of wind.value.stationen) {
+      const q = p(st.breite, st.laenge);
+      if (!imBild(q.x, q.y, 40)) continue;
+      const w = wertZu(st.werte, schritt.value);
+      if (!w) {
+        windMarken.push({ ...q, id: st.id, name: st.name, d: '', grad: 0, bft: null, kn: null, boe: null, von: null, lx: q.x, ly: q.y });
+        continue;
+      }
+      const g = windPfeil(w.bft);
+      const nach = richtungNach(w.grad);
+      const r = (nach * Math.PI) / 180;
+      // Beaufort am Ende des Pfeils (dort, wo der Wind herkommt).
+      const abst = g.laenge / 2 + 8;
+      windMarken.push({ ...q, id: st.id, name: st.name, d: pfeilPfad(g.laenge, g.breite), grad: nach, bft: w.bft, kn: w.kn, boe: w.boeKn,
+        von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst });
     }
   }
-  return { chat, marken: marken.reverse(), sz };
+
+  const stromMarken: StromMarke[] = [];
+  if (zeigeStrom.value && strom.value?.verfuegbar) {
+    const kandidaten: StromMarke[] = [];
+    for (const pt of strom.value.punkte) {
+      const w = wertZu(pt.werte, schritt.value);
+      if (!w) continue;
+      const q = p(pt.breite, pt.laenge);
+      if (!imBild(q.x, q.y, 30)) continue;
+      const g = stromPfeil(w.kn);
+      const r = (w.grad * Math.PI) / 180;
+      kandidaten.push({ ...q, rang: -w.kn, d: pfeilPfad(g.laenge, g.breite), grad: w.grad, kn: w.kn,
+        lx: q.x + Math.cos(r) * 10, ly: q.y + Math.sin(r) * 10 + 3 });
+    }
+    stromMarken.push(...entflechten(kandidaten, 34, 400));
+  }
+  return { chat, marken: marken.reverse(), sz, wind: windMarken, strom: stromMarken, stromLabel: zoom >= 8 };
 }
 
 // ---------- Anzeige ----------
@@ -208,6 +399,29 @@ function ereignisText(e: TidenEreignis | null) {
 function stationWaehlen(s: KartenStation) {
   if (karte.value?.warGezogen()) return;
   auswahl.value = { art: 'station', id: s.id };
+  // Oben in der Auswahl übernehmen (Tabelle und Tagesverlauf zeigen dann diesen Hafen).
+  emit('hafen', s.id);
+}
+
+function szWaehlen(z: Seezeichen) {
+  if (karte.value?.warGezogen()) return;
+  auswahl.value = { art: 'seezeichen', z };
+}
+
+/** Lage in Grad und Minuten, z. B. 54° 10,9′ N · 007° 53,0′ E. */
+function lageText(breite: number, laenge: number) {
+  const f = (v: number, stellen: number, nachPos: string, nachNeg: string) => {
+    const a = Math.abs(v);
+    let g = Math.floor(a);
+    let m = Math.round((a - g) * 600) / 10;
+    if (m >= 60) { g += 1; m = 0; }
+    return `${String(g).padStart(stellen, '0')}° ${m.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}′ ${v >= 0 ? nachPos : nachNeg}`;
+  };
+  return `${f(breite, 2, 'N', 'S')} · ${f(laenge, 3, 'E', 'W')}`;
+}
+const RICHTUNG = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+function himmel(grad: number) {
+  return RICHTUNG[Math.round((((grad % 360) + 360) % 360) / 45) % 8];
 }
 
 function chatWaehlen(m: ChatMarke) {
@@ -232,29 +446,72 @@ function bildLaden(id: string) {
   api.chatAnhang(id).then((b) => bilder.set(id, URL.createObjectURL(b))).catch(() => { /* ohne Vorschau */ });
 }
 
-const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leuchtfeuer', feuerschiff: 'Feuerschiff', tonne: 'Ansteuerungstonne' };
 </script>
 
 <template>
   <div class="tiden-karte">
     <div class="leiste small">
-      <label class="schalter"><input type="checkbox" :checked="zeigeSeezeichen" @change="seezeichenUmschalten" /> Seezeichen</label>
-      <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
+      <button type="button" class="btn secondary small ebenen-knopf" :aria-expanded="menuOffen" aria-controls="karte-ebenen"
+        @click="menuOffen = !menuOffen">Ebenen{{ ebenenAnzahl ? ` (${ebenenAnzahl})` : '' }} ▾</button>
+      <div id="karte-ebenen" class="ebenen" :class="{ offen: menuOffen }">
+        <label class="schalter"><input type="checkbox" :checked="zeigeSeezeichen" @change="seezeichenUmschalten" /> Seezeichen</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeWind" @change="windUmschalten" /> Wind</label>
+        <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
+        <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
+      </div>
+      <span v-if="zeitAn" class="zeitwahl">
+        <button type="button" class="btn secondary small" :disabled="schritt <= 0" title="Früher" aria-label="Früher" @click="schrittWechseln(-1)">◀</button>
+        <select v-model.number="schritt" aria-label="Zeitpunkt für Wind und Strömung">
+          <option v-for="(h, i) in stunden" :key="h" :value="i">{{ schrittText(startZeit, h) }}</option>
+        </select>
+        <button type="button" class="btn secondary small" :disabled="schritt >= stunden.length - 1" title="Später" aria-label="Später"
+          @click="schrittWechseln(1)">▶</button>
+      </span>
       <span v-if="zeigeSeezeichen && seezeichenHinweis" class="muted">{{ seezeichenHinweis }}</span>
+      <span v-if="zeigeWind && windHinweis" class="muted">{{ windHinweis }}</span>
+      <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted">{{ stromHinweis }}</span>
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="status" class="karte-rahmen">
-      <SeeKarte ref="karte" :status="status" @leerklick="auswahl = null">
+      <SeeKarte ref="karte" :status="status" :quellen="quellen" @leerklick="auswahl = null" @ansicht="beiAnsicht">
         <template #default="{ projizieren, zoom, breite, hoehe }">
           <template v-for="a in [anordnen(projizieren, zoom, breite, hoehe)]" :key="'a'">
-            <span v-for="m in a.sz" :key="`sz${m.z.breite},${m.z.laenge}`" class="sz" :class="m.z.art" data-karte-marke
-              :style="{ left: `${m.x}px`, top: `${m.y}px` }" :title="`${SZ_TITEL[m.z.art]}${m.z.name ? ` ${m.z.name}` : ''}${m.z.kennung ? ` – ${m.z.kennung}` : ''}`">
-              <svg v-if="m.z.art === 'tonne'" viewBox="0 0 10 10" width="9" height="9"><circle cx="5" cy="5" r="4" /><path d="M5 1v8" /></svg>
-              <svg v-else viewBox="0 0 12 12" width="12" height="12"><path d="M6 .5 7.5 4.5 11.5 4.6 8.4 7.1 9.5 11.2 6 8.9 2.5 11.2 3.6 7.1.5 4.6 4.5 4.5z" /></svg>
-            </span>
+            <svg class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+              <g v-for="(m, i) in a.strom" :key="`st${i}`" class="strom" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`">
+                <path :d="m.d" :transform="`rotate(${m.grad})`" />
+                <title>Strömung {{ knText(m.kn) }} kn nach {{ himmel(m.grad) }} ({{ m.grad }}°)</title>
+              </g>
+              <template v-if="a.stromLabel">
+                <text v-for="(m, i) in a.strom" :key="`stt${i}`" class="strom-text" :x="m.lx.toFixed(1)" :y="m.ly.toFixed(1)">{{ knText(m.kn) }}</text>
+              </template>
+              <g v-for="m in a.sz" :key="`sz${m.z.breite},${m.z.laenge},${m.z.typ}`" class="sz" data-karte-marke
+                :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${m.s})`" @click="szWaehlen(m.z)">
+                <title>{{ tooltip(m.z) }}</title>
+                <rect x="-8" :y="m.sym.oben - 2" width="16" :height="-m.sym.oben + 5" class="treffer" />
+                <path v-for="(t, j) in m.sym.teile" :key="j" :d="t.d" :fill="t.fill" :stroke="t.stroke" :stroke-width="t.sw"
+                  :opacity="t.opacity" :transform="t.drehen ? `rotate(${t.drehen})` : undefined" />
+                <text v-if="m.name" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
+                <text v-if="m.kennung" class="sz-kennung" x="8" :y="m.sym.oben / 2 + (m.name ? 11 : 1)">{{ m.z.kennung }}</text>
+              </g>
+              <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null }">
+                <template v-if="m.bft != null">
+                  <path :d="m.d" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.grad})`" />
+                  <circle :cx="m.lx.toFixed(1)" :cy="m.ly.toFixed(1)" r="7.5" class="wind-bft" />
+                  <text :x="m.lx.toFixed(1)" :y="(m.ly + 3.5).toFixed(1)" class="wind-text" text-anchor="middle">{{ m.bft }}</text>
+                  <title>Wind {{ m.name }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
+                    v-if="m.boe != null">, Böen {{ m.boe }} kn</template> – {{ schrittText(startZeit, stunden[schritt] ?? 0) }}</title>
+                </template>
+                <template v-else>
+                  <circle :cx="m.x.toFixed(1)" :cy="m.y.toFixed(1)" r="5" class="wind-fehlt" />
+                  <title>Wind {{ m.name }}: nicht verfügbar</title>
+                </template>
+              </g>
+            </svg>
 
-            <button v-for="m in a.marken" :key="m.s.id" type="button" class="station" :class="[m.stufe, { hervor: m.hervor, gewaehlt: station?.id === m.s.id }]"
-              data-karte-marke :style="{ left: `${m.x}px`, top: `${m.y}px` }" :title="m.s.name" @click="stationWaehlen(m.s)">
+            <button v-for="m in a.marken" :key="m.s.id" type="button" class="station"
+              :class="[m.stufe, { hervor: m.hervor, oben: m.oben, gewaehlt: station?.id === m.s.id }]" data-karte-marke
+              :style="{ left: `${m.x}px`, top: `${m.y}px` }" :title="m.oben ? `${m.s.name} (oben ausgewählt)` : m.s.name"
+              :aria-current="m.oben ? 'true' : undefined" @click="stationWaehlen(m.s)">
               <span class="punkt" aria-hidden="true"></span>
               <span v-if="m.stufe !== 'punkt'" class="name">{{ m.s.name }}</span>
               <span v-if="m.stufe === 'details'" class="details">
@@ -274,6 +531,19 @@ const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leu
               :title="c.anzahl === 1 ? `${c.neueste.autor} (${c.neueste.kanal}), ${wann(c.neueste.zeit)}` : `${c.anzahl} Chat-Nachrichten, neueste ${wann(c.neueste.zeit)}`"
               @click="chatWaehlen(c)">{{ c.anzahl }}</button>
           </template>
+
+          <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen" class="legende small" :class="{ verdeckt: auswahl }">
+            <div v-if="zeigeWind && wind" class="eintrag-l">
+              <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(22, 3)" transform="translate(13 7) rotate(90)" class="l-wind" /></svg>
+              Wind (DWD): wohin er weht, Zahl = Bft
+            </div>
+            <div v-if="zeigeStrom && strom?.verfuegbar" class="eintrag-l">
+              <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(20, 2.4)" transform="translate(13 7) rotate(90)" class="l-strom" /></svg>
+              Strömung: wohin sie setzt, Länge = kn
+            </div>
+            <div v-if="zeigeSeezeichen" class="eintrag-l muted">Seezeichen: antippen für Kennung<template v-if="(sicht?.zoom ?? 0) < KACHELN_AB">; Tonnen ab Zoom {{ KACHELN_AB }}</template></div>
+            <div v-if="zeitAn" class="eintrag-l muted">{{ schrittText(startZeit, stunden[schritt] ?? 0) }}</div>
+          </div>
 
           <div v-if="station" class="fenster" data-karte-marke data-karte-scroll>
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
@@ -298,6 +568,19 @@ const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leu
               <button type="button" class="btn small" @click="emit('waehlen', station.id, 'tabelle')">Tabelle</button>
               <button type="button" class="btn small secondary" @click="emit('waehlen', station.id, 'verlauf')">Tagesverlauf</button>
             </div>
+          </div>
+
+          <div v-else-if="szAuswahl" class="fenster" data-karte-marke data-karte-scroll>
+            <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
+            <h3>{{ titel(szAuswahl) }}<template v-if="szAuswahl.name"> „{{ szAuswahl.name }}“</template></h3>
+            <p class="small zeile">
+              Kennung: <strong>{{ szAuswahl.kennung || (befeuert(szAuswahl) ? 'befeuert' : 'unbefeuert') }}</strong>
+              <template v-if="szAuswahl.kennung && kennungWorte(szAuswahl.kennung)"><br /><span class="muted">{{ kennungWorte(szAuswahl.kennung) }}</span></template>
+            </p>
+            <p v-if="farbText(szAuswahl)" class="small zeile">Farbe: {{ farbText(szAuswahl) }}</p>
+            <p v-if="toppText(szAuswahl)" class="small zeile">Toppzeichen: {{ toppText(szAuswahl) }}</p>
+            <p class="small zeile muted">{{ lageText(szAuswahl.breite, szAuswahl.laenge) }}</p>
+            <p class="small muted kopf">Aus OpenSeaMap (OpenStreetMap), Stand {{ szStand ? new Date(szStand).toLocaleDateString('de-DE') : '–' }} – nicht zur Navigation.</p>
           </div>
 
           <div v-else-if="chatAuswahl.length" class="fenster" data-karte-marke data-karte-scroll>
@@ -329,14 +612,32 @@ const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leu
       Punkte: Häfen mit Tidenauskunft – mit Wetter jetzt (DWD), Wind (Pfeil in Zugrichtung, Beaufort) und Wasserstand der nächsten
       24 Stunden, wenn Platz ist; ein Klick zeigt die Einzelheiten.<template v-if="chatAn && zeigeChat"> Schwarze Kreise: Chat-Nachrichten
       mit Ortsangabe aus Kanälen, die du lesen darfst – die Zahl nennt, wie viele dort zusammenliegen; je älter die neueste, desto
-      blasser (heute kräftig, nach drei Wochen verschwunden).</template>
+      blasser (heute kräftig, nach drei Wochen verschwunden).</template><template v-if="zeigeSeezeichen"> Seezeichen aus OpenSeaMap:
+      zuerst Leuchttürme und Feuerschiffe, beim Hineinzoomen befeuerte Kardinal- und Ansteuerungstonnen, dann alle Tonnen und Baken.</template><template
+        v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
+        v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template>
     </p>
   </div>
 </template>
 
 <style scoped>
-.leiste { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; margin-bottom: .4rem; }
+.leiste { position: relative; display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; margin-bottom: .4rem; }
+.ebenen { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
+.ebenen-knopf { display: none; }
 .schalter { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.zeitwahl { display: inline-flex; align-items: center; gap: .3rem; }
+.zeitwahl select { width: auto; min-width: 0; max-width: 13rem; padding: .2rem .35rem; color: var(--navy); }
+@media (max-width: 700px) {
+  .leiste { gap: .3rem .5rem; }
+  .ebenen-knopf { display: inline-flex; }
+  .ebenen { display: none; }
+  .ebenen.offen {
+    display: flex; flex-direction: column; align-items: flex-start; position: absolute; left: 0; top: calc(100% + .2rem); z-index: 5;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+    gap: .55rem;
+  }
+  .zeitwahl select { max-width: 10.5rem; }
+}
 .karte-rahmen { position: relative; }
 .vorbereitung {
   position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); background: #fff; border: 1px solid var(--line);
@@ -349,6 +650,11 @@ const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leu
 }
 .station .punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--navy); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--navy); flex: none; }
 .station.hervor .punkt { background: var(--red); box-shadow: 0 0 0 1px var(--red); }
+/* Oben ausgewählter Hafen: größer, mit Hof, Name auf hellem Grund. */
+.station.oben { transform: translate(-8px, -50%); z-index: 2; }
+.station.oben .punkt { width: 16px; height: 16px; background: var(--red); border-width: 3px; box-shadow: 0 0 0 1px var(--red), 0 0 0 6px rgba(164, 35, 39, .28); }
+.station.oben .name { color: var(--red); background: rgba(255, 255, 255, .92); border-radius: 4px; padding: 0 .25rem; text-shadow: none; box-shadow: 0 0 0 1px rgba(164, 35, 39, .35); }
+.station.oben .details { left: 18px; border-color: var(--red); box-shadow: 0 1px 4px rgba(164, 35, 39, .25); }
 .station .name { font-size: .72rem; font-weight: 700; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 .station.details .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 /* Unter dem Namen, ohne die Zeile zu verschieben: der Punkt bleibt genau auf der Lage des Hafens. */
@@ -364,10 +670,30 @@ const SZ_TITEL: Record<string, string> = { leuchtturm: 'Leuchtturm', feuer: 'Leu
   border-radius: 11px; border: 2px solid #fff; background: #000; color: #fff; font: inherit; font-size: .72rem; font-weight: 700;
   line-height: 18px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
-.sz { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; line-height: 0; }
-.sz svg path { fill: #f6b40e; stroke: #7a5a00; stroke-width: .7; }
-.sz.tonne svg circle { fill: #e53935; stroke: #fff; stroke-width: 1; }
-.sz.tonne svg path { stroke: #fff; stroke-width: 1.6; fill: none; }
+.ebene { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.sz { pointer-events: auto; cursor: pointer; }
+.sz .treffer { fill: transparent; stroke: none; }
+.sz-name, .sz-kennung { font-size: 10px; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.sz-name { fill: var(--navy); font-weight: 700; }
+.sz-kennung { fill: #a3176d; }
+.wind-pfeil { pointer-events: auto; }
+.wind-pfeil path { fill: #37474f; stroke: #fff; stroke-width: 1; stroke-linejoin: round; }
+.wind-bft { fill: #fff; stroke: #37474f; stroke-width: 1.2; }
+.wind-text { font-size: 10px; font-weight: 700; fill: #37474f; }
+.wind-fehlt { fill: #fff; stroke: #9aa3ab; stroke-width: 1.5; stroke-dasharray: 2 2; }
+.strom { pointer-events: auto; }
+.strom path { fill: #00838f; stroke: #fff; stroke-width: .8; stroke-linejoin: round; opacity: .9; }
+.strom-text { font-size: 9px; fill: #006064; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
+.legende {
+  position: absolute; left: .5rem; top: .5rem; background: rgba(255, 255, 255, .9); border: 1px solid var(--line); border-radius: 6px;
+  padding: .25rem .45rem; font-size: .72rem; line-height: 1.35; max-width: calc(100% - 4rem); pointer-events: none;
+}
+.eintrag-l { display: flex; align-items: center; gap: .3rem; }
+.l-wind { fill: #37474f; }
+.l-strom { fill: #00838f; }
+@media (max-width: 700px) {
+  .legende.verdeckt { display: none; }
+}
 .fenster {
   position: absolute; left: .5rem; bottom: 1.4rem; width: min(22rem, calc(100% - 1rem)); max-height: calc(100% - 2rem); overflow: auto;
   background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; box-shadow: 0 2px 10px rgba(0, 0, 0, .18);

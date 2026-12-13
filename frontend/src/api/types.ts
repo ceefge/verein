@@ -1946,20 +1946,85 @@ export interface KartenKachel {
   v?: number;
 }
 
+/**
+ * Seezeichen aus OpenSeaMap: art leuchtturm | feuerschiff | feuer | tonne | bake; typ = seamark:type (z. B. buoy_lateral). Farben mit „;“
+ * getrennt (oben nach unten bzw. links nach rechts), licht = Farbkürzel des Feuers (W, R, G, Y …), kennung z. B. „Fl(2) G 9s“.
+ */
 export interface Seezeichen {
   breite: number;
   laenge: number;
-  art: 'leuchtturm' | 'feuer' | 'feuerschiff' | 'tonne';
+  art: 'leuchtturm' | 'feuerschiff' | 'feuer' | 'tonne' | 'bake';
+  typ: string;
   name: string;
   kennung: string;
+  kategorie?: string;
+  form?: string;
+  farben?: string;
+  muster?: string;
+  topp?: string;
+  toppFarben?: string;
+  licht?: string;
+  wichtig: boolean;
 }
 
+/** Stand der Seezeichen; liste = nur die wichtigen, die übrigen je Kachel der Zoomstufe kachelZoom. */
 export interface SeezeichenAntwort {
   bereit: boolean;
   laedt: boolean;
   fehler: string | null;
   stand: string | null;
+  kachelZoom: number;
+  anzahl: number;
   liste: Seezeichen[];
+}
+
+/** Wind einer Stunde: Knoten, Beaufort, Richtung woher (Grad), Böen in Knoten. */
+export interface WindWert {
+  kn: number;
+  bft: number;
+  grad: number;
+  boeKn: number | null;
+}
+
+export interface WindStation {
+  id: string;
+  name: string;
+  breite: number;
+  laenge: number;
+  verfuegbar: boolean;
+  /** Je Zeitschritt (stunden) ein Wert oder null. */
+  werte: (WindWert | null)[];
+}
+
+/** Windpfeile: Zeitschritte in Stunden ab start (volle Stunde, UTC). */
+export interface KartenWind {
+  start: string;
+  stunden: number[];
+  ausgabe: string | null;
+  stationen: WindStation[];
+}
+
+/** Strömung: Knoten und Richtung, wohin sie setzt. */
+export interface StromWert {
+  kn: number;
+  grad: number;
+}
+
+export interface StromPunkt {
+  breite: number;
+  laenge: number;
+  werte: (StromWert | null)[];
+}
+
+export interface KartenStroemung {
+  aktiv: boolean;
+  verfuegbar: boolean;
+  quelle: string | null;
+  hinweis: string | null;
+  start: string;
+  stunden: number[];
+  stand: string | null;
+  punkte: StromPunkt[];
 }
 
 /** Chat-Nachricht mit Ortsangabe (nur lesbare, höchstens 21 Tage alt). */
