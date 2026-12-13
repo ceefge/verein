@@ -73,6 +73,7 @@ Modul *Boote*.
 | Chat | Mitglieder |
 | CMS | – |
 | Schlüssel & Spinde | Mitglieder |
+| Kassenbuch (Barkasse, zunächst aus) | – |
 | Kopplung OnlineTraining | Mitglieder |
 
 ### A. Mitgliederverwaltung
@@ -201,6 +202,21 @@ Modul *Boote*.
 |---|---|
 | Schlüssel/Transponder: Ausgabe, Rückgabe, Pfand, Protokoll | P2 |
 | Spinde: Belegung, Gebühr → Abrechnungslauf | P3 |
+
+### L2. Kassenbuch (Barkasse, aktivierbar)
+
+Modul `kassenbuch`, zunächst abgeschaltet; Zugriff für Admin, Geschäftsstelle und Kassenwart (`kassenbuch.lesen` /
+`kassenbuch.bearbeiten`).
+
+| Feature | Prio | Stand |
+|---|---|---|
+| Einnahmen/Ausgaben mit fortlaufender Nummer je Jahr, Datum, Betrag, Kategorie, Verwendungszweck, Beleg-Nr., erfasst von/am | P2 | umgesetzt |
+| Laufender Saldo je Zeile, Vortrag aus dem Vorjahr, Anfangsbestand als erste Buchung, Filter Jahr/Monat | P2 | umgesetzt |
+| GoBD: kein Ändern/Löschen, Korrektur per Storno (Gegenbuchung mit Verweis), Bestand nie negativ, Änderungsprotokoll | P2 | umgesetzt |
+| Kassenzählung (Kassensturz) mit Differenz zum Buchbestand | P2 | umgesetzt |
+| CSV-Export eines Zeitraums für den Steuerberater | P2 | umgesetzt |
+| KI-Assistent kann Kassenbuch und Saldo lesen | P3 | umgesetzt |
+| Belege als Datei anhängen, PDF-Ausdruck | P3 | offen |
 
 ### M. Kopplung mit OnlineTraining (aktivierbar)
 

@@ -93,8 +93,19 @@ public static partial class DemoDaten
 
         var hafenwart = new Rolle { Name = "Hafenwart", Rechte = [Rechte.MitgliederLesen, Rechte.HafenLesen, Rechte.HafenBearbeiten, Rechte.BooteLesen,
             Rechte.BooteBearbeiten, Rechte.ArbeitsstundenBestaetigen] };
-        var kassenwart = new Rolle { Name = "Kassenwart", Rechte = [Rechte.MitgliederLesen, Rechte.BeitraegeLesen, Rechte.BeitraegeBearbeiten] };
-        db.Rollen.AddRange(hafenwart, kassenwart);
+        db.Rollen.Add(hafenwart);
+        // Den Kassenwart legt die Migration „Kassenbuch“ schon an (mit den Kassenbuch-Rechten) – dann ergänzen statt doppelt anlegen.
+        string[] kassenRechte = [Rechte.MitgliederLesen, Rechte.BeitraegeLesen, Rechte.BeitraegeBearbeiten, Rechte.KassenbuchLesen, Rechte.KassenbuchBearbeiten];
+        var kassenwart = rollen.FirstOrDefault(r => r.Name == Rechte.RolleKassenwart);
+        if (kassenwart is null)
+        {
+            kassenwart = new Rolle { Name = Rechte.RolleKassenwart, Rechte = [.. kassenRechte] };
+            db.Rollen.Add(kassenwart);
+        }
+        else
+        {
+            kassenwart.Rechte = [.. kassenwart.Rechte.Union(kassenRechte)];
+        }
         var kVorstand = await db.Konten.FirstAsync(k => k.Email == "vorstand@verein.local", ct);
 
         var mitglieder = await db.Mitglieder.Include(m => m.Gruppen).ThenInclude(z => z.Gruppe).OrderBy(m => m.Mitgliedsnummer).ToListAsync(ct);

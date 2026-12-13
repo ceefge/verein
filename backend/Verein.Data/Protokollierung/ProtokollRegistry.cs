@@ -4,6 +4,7 @@ using Verein.Core.Chat;
 using Verein.Core.Events;
 using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
+using Verein.Core.Kassenbuch;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
 using Verein.Core.Schluessel;
@@ -102,6 +103,9 @@ public static class ProtokollRegistry
         [typeof(SchluesselAusgabe)] = Typ<SchluesselAusgabe>((a, n, _) => $"{n(typeof(Schliessmittel), a.SchliessmittelId)} an {n(typeof(Mitglied), a.MitgliedId)}",
             a => (typeof(Mitglied), a.MitgliedId), a => (typeof(Schliessmittel), a.SchliessmittelId)),
 
+        [typeof(Kassenbuchung)] = Typ<Kassenbuchung>((k, _, _) => $"Kassenbuchung {k.Jahr}-{k.Nummer:0000} ({(k.Art == KassenArt.Einnahme ? "Einnahme" : "Ausgabe")} {Z(k.Betrag)} €)"),
+        [typeof(Kassenzaehlung)] = Typ<Kassenzaehlung>((k, _, _) => $"Kassenzählung {T(k.Datum)}"),
+
         [typeof(Termin)] = Typ<Termin>((t, _, z) => $"{t.Titel} ({T(t.Beginn, z)})"),
         [typeof(Anmeldung)] = Typ<Anmeldung>((a, n, _) => $"{n(typeof(Termin), a.TerminId)}: {n(typeof(Konto), a.KontoId)}",
             a => (typeof(Termin), a.TerminId), a => (typeof(Konto), a.KontoId)),
@@ -194,6 +198,7 @@ public static class ProtokollRegistry
         ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
         ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",
         ["Reihenfolge"] = "Reihenfolge",
+        ["BelegNr"] = "Beleg-Nr.", ["StornoVonId"] = "Storno von", ["StorniertDurchId"] = "Storniert durch", ["Gezaehlt"] = "Gezählt",
     };
 
     /// <summary>Anzeigename eines Felds: Wörterbuch, sonst ohne „Id“-Endung.</summary>

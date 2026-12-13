@@ -21,6 +21,7 @@ import type {
   ProtokollEintrag, ProtokollSeite, ProtokollFilter, ProtokollTyp, Anmeldesperre, ProtokollEinstellungen,
   Rechtstext, RechtstextArt, RechtstextQuelle, BildObjekt, BildListe, Portrait, BootKurz, BordStand, Steigen, PolareStand, ReservierungListe, KalenderReservierung, KanalInfo, AusblendGrund, ChatVerwaltungKanal, ChatAusgeblendet, SpeicherUebersicht, SpeicherVerwaltung, BootBeschreibung, BootDatei, TidenRevier, TidenKalender, TidenTag, TidenStart,
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
+  Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -495,4 +496,10 @@ export const api = {
   schluesselMitglied: (id: string | 'ich') =>
     json<MitgliedSchluessel>('GET', id === 'ich' ? '/api/schluessel/ich' : `/api/schluessel/mitglied/${id}`),
   hafenMitglied: (id: string | 'ich') => json<MeinHafen>('GET', id === 'ich' ? '/api/hafen/ich' : `/api/hafen/mitglied/${id}`),
+  kassenbuch: (jahr: number, monat: number | null) => json<Kassenbuch>('GET', `/api/kassenbuch${qs({ jahr, monat })}`),
+  kassenBuchen: (e: KassenbuchungEingabe) => json<Kassenbuchung>('POST', '/api/kassenbuch/buchungen', e),
+  kassenStorno: (id: string, grund: string) => json<Kassenbuchung>('POST', `/api/kassenbuch/buchungen/${id}/storno`, { grund }),
+  kassenZaehlen: (datum: string, gezaehlt: number, bemerkung: string) =>
+    json<Kassenzaehlung>('POST', '/api/kassenbuch/zaehlungen', { datum, gezaehlt, bemerkung }),
+  kassenbuchCsv: (jahr: number, monat: number | null) => blob(`/api/kassenbuch/export.csv${qs({ jahr, monat })}`),
 };

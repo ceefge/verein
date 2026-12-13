@@ -34,7 +34,9 @@ public static partial class DemoDaten
             ["Admin"] = [.. Rechte.Alle],
             ["Vorstand"] = [Rechte.ArbeitsdienstEinladen, Rechte.ArbeitsstundenStundenzettel, Rechte.SystemProtokoll, Rechte.BilderVerwalten,
                 Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen, Rechte.KiNutzen],
-            [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll, Rechte.BilderVerwalten, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen],
+            [Rechte.RolleGeschaeftsstelle] = [Rechte.SystemProtokoll, Rechte.BilderVerwalten, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen,
+                Rechte.KassenbuchLesen, Rechte.KassenbuchBearbeiten],
+            [Rechte.RolleKassenwart] = [Rechte.KassenbuchLesen, Rechte.KassenbuchBearbeiten],
             ["Hafenwart"] = [Rechte.ArbeitsdienstEinladen, Rechte.SchluesselLesen, Rechte.SchluesselBearbeiten, Rechte.VersicherungPruefen],
             ["Trainingsleiter"] = [Rechte.ArbeitsdienstEinladen],
         };

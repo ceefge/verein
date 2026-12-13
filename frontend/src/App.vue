@@ -74,6 +74,7 @@ async function abmelden() {
         <RouterLink v-if="auth.modulAktiv('tiden')" to="/tiden">Tiden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('arbeitsstunden')" to="/arbeitsstunden">Arbeitsstunden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('beitraege') && auth.hat('beitraege.lesen')" to="/beitraege">Beiträge</RouterLink>
+        <RouterLink v-if="auth.modulAktiv('kassenbuch') && auth.hat('kassenbuch.lesen')" to="/kassenbuch">Kassenbuch</RouterLink>
         <div v-if="verwaltung.length" ref="menue" class="nav-menue" :class="{ aktiv: route.path.startsWith('/verwaltung') }">
           <button type="button" class="link" :aria-expanded="menueOffen" @click="menueOffen = !menueOffen">Verwaltung ▾</button>
           <div v-if="menueOffen" class="nav-dropdown">

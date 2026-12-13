@@ -388,6 +388,35 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'kassenbuch',
+    titel: 'Kassenbuch',
+    artikel: [
+      {
+        id: 'kassenbuch-buchen', titel: 'Kassenbuch der Barkasse führen', stichworte: ['kasse', 'barkasse', 'kassenbuch', 'bargeld', 'einnahme', 'ausgabe', 'buchung', 'saldo', 'anfangsbestand', 'vortrag', 'beleg', 'kassenwart', 'gobd', 'getränke', 'spende'],
+        text: [
+          'Das Kassenbuch ist ein Modul, das unter „Verwaltung → Module“ eingeschaltet werden muss (zunächst aus). Sehen dürfen es Berechtigungsgruppen mit dem Recht „Kassenbuch sehen und exportieren“, buchen mit „Im Kassenbuch buchen, stornieren und Kasse zählen“ – voreingestellt Admin, Geschäftsstelle und Kassenwart.',
+          'Zum Start das vorhandene Bargeld zählen und als erste Buchung mit der Kategorie „Anfangsbestand“ erfassen. Jedes weitere Jahr beginnt automatisch mit dem Vortrag (Bestand am Ende des Vorjahres).',
+          '„Neue Buchung“: Einnahme oder Ausgabe, Datum (nicht in der Zukunft), Betrag, Kategorie (Getränke, Gebühren, Material, Spenden, Bank für Einzahlung aufs Konto bzw. Abhebung, Sonstiges), Verwendungszweck und optional die Beleg-Nr. des Kassenbons oder der Quittung. Jede Buchung bekommt eine fortlaufende Nummer je Jahr (z. B. 2026-0007) und es wird festgehalten, wer sie wann erfasst hat.',
+          'Die Liste zeigt je Jahr oder Monat den Vortrag, alle Buchungen in Datumsreihenfolge mit dem laufenden Saldo (Kassenbestand nach der Buchung), die Summen der Einnahmen und Ausgaben und den Bestand am Ende des Zeitraums. Eine Barkasse kann nicht ins Minus gehen: Eine Ausgabe, durch die der Bestand an irgendeinem Tag negativ würde, wird abgelehnt.',
+        ],
+      },
+      {
+        id: 'kassenbuch-storno', titel: 'Fehler korrigieren: Storno', stichworte: ['storno', 'stornieren', 'korrektur', 'fehler', 'ändern', 'löschen', 'gegenbuchung', 'falsch'],
+        text: [
+          'Gespeicherte Buchungen lassen sich nicht ändern oder löschen – so verlangen es die Grundsätze ordnungsmäßiger Buchführung (GoBD). Einen Fehler korrigierst du mit „Storno“ an der Buchung: Grund angeben, dann entsteht eine Gegenbuchung mit heutigem Datum und Verweis auf das Original („Storno zu …“). Das Original bleibt durchgestrichen sichtbar („storniert durch …“). Anschließend die Buchung richtig neu erfassen.',
+          'Eine Buchung kann nur einmal storniert werden, eine Stornobuchung selbst nicht. Alle Buchungen und Stornos stehen zusätzlich im Änderungsprotokoll.',
+        ],
+      },
+      {
+        id: 'kassenbuch-zaehlung', titel: 'Kasse zählen und CSV-Export für den Steuerberater', stichworte: ['kassensturz', 'zählen', 'zählung', 'kassenprüfung', 'differenz', 'csv', 'export', 'excel', 'steuerberater', 'datev'],
+        text: [
+          '„Kasse zählen“ hält einen Kassensturz fest: gezähltes Bargeld und Datum eintragen; verglichen wird mit dem Buchbestand an diesem Tag, die Differenz erscheint unter „Kassenzählungen“. Bei einer Differenz die Ursache klären (fehlender Beleg?) und die fehlende Einnahme oder Ausgabe buchen.',
+          '„CSV-Export“ lädt den gewählten Zeitraum (Jahr oder Monat) als CSV-Datei für Excel bzw. den Steuerberater: Vortrag, alle Buchungen mit Nummer, Datum, Kategorie, Verwendungszweck, Beleg-Nr., Einnahme, Ausgabe, Saldo und Storno-Verweisen, am Ende der Endbestand. Jeder Export wird protokolliert.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'verwaltung',
     titel: 'Verwaltung',
     artikel: [
@@ -477,7 +506,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'module-schalten', titel: 'Module an- und abschalten', stichworte: ['modul', 'funktion', 'aktivieren'],
         text: [
-          'Termine, Chat, Arbeitsstunden, Beiträge und Hafen sind Module. Ein abgeschaltetes Modul verschwindet für alle aus Menü und Übersicht; die Daten bleiben erhalten und sind nach dem Einschalten wieder da.',
+          'Termine, Chat, Arbeitsstunden, Beiträge, Hafen und Kassenbuch sind Module. Ein abgeschaltetes Modul verschwindet für alle aus Menü und Übersicht; die Daten bleiben erhalten und sind nach dem Einschalten wieder da.',
         ],
       },
     ],

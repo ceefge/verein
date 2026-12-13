@@ -32,6 +32,12 @@ public static class Rechte
     /// <summary>Haftpflicht-Nachweise der Boote prüfen (verifizieren, Gültigkeit), auswerten und an fehlende erinnern.</summary>
     public const string VersicherungPruefen = "versicherung.pruefen";
 
+    /// <summary>Kassenbuch der Barkasse sehen (Buchungen, Saldo, Kassenzählungen) und als CSV exportieren.</summary>
+    public const string KassenbuchLesen = "kassenbuch.lesen";
+
+    /// <summary>Im Kassenbuch buchen, stornieren und Kassenzählungen erfassen (Löschen und Ändern gibt es nicht).</summary>
+    public const string KassenbuchBearbeiten = "kassenbuch.bearbeiten";
+
     public const string ArbeitsdienstEinladen = "arbeitsdienst.einladen";
     public const string SystemModule = "system.module";
     public const string SystemMail = "system.mail";
@@ -50,7 +56,7 @@ public static class Rechte
     public static readonly IReadOnlyList<string> Alle =
     [
         MitgliederLesen, MitgliederBearbeiten, GruppenBearbeiten, EventsBearbeiten, ChatModerieren, ChatVerwalten, BeitraegeLesen,
-        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, SystemKi, KiNutzen, BilderVerwalten,
+        BeitraegeBearbeiten, ArbeitsstundenBestaetigen, ArbeitsstundenStundenzettel, ArbeitsdienstEinladen, HafenLesen, HafenBearbeiten, BooteLesen, BooteBearbeiten, VersicherungPruefen, SchluesselLesen, SchluesselBearbeiten, KassenbuchLesen, KassenbuchBearbeiten, SystemModule, SystemMail, SystemBenutzer, SystemProtokoll, SystemKi, KiNutzen, BilderVerwalten,
     ];
 
     /// <summary>
@@ -64,4 +70,7 @@ public static class Rechte
 
     /// <summary>Berechtigungsgruppe der Geschäftsstelle (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>
     public const string RolleGeschaeftsstelle = "Geschäftsstelle";
+
+    /// <summary>Berechtigungsgruppe des Kassenwarts (per Migration angelegt, in der Benutzerverwaltung anpassbar).</summary>
+    public const string RolleKassenwart = "Kassenwart";
 }

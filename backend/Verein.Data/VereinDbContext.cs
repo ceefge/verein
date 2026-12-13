@@ -4,6 +4,7 @@ using Verein.Core.Chat;
 using Verein.Core.Events;
 using Verein.Core.Finanzen;
 using Verein.Core.Hafen;
+using Verein.Core.Kassenbuch;
 using Verein.Core.Mitglieder;
 using Verein.Core.Plattform;
 using Verein.Core.Schluessel;
@@ -13,7 +14,7 @@ namespace Verein.Data;
 
 /// <summary>
 /// Eine Datenbank, ein Schema je Modul (<c>platform</c>, <c>mitglieder</c>, <c>events</c>, <c>chat</c>, <c>finanzen</c>,
-/// <c>arbeitsdienst</c>, <c>hafen</c>, <c>tiden</c>).
+/// <c>arbeitsdienst</c>, <c>hafen</c>, <c>tiden</c>, <c>kassenbuch</c>).
 /// Tabellen und Spalten in <c>snake_case</c>.
 /// </summary>
 public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) : DbContext(options)
@@ -77,6 +78,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<SchliessmittelTor> SchliessmittelTore => Set<SchliessmittelTor>();
     public DbSet<SchluesselAusgabe> SchluesselAusgaben => Set<SchluesselAusgabe>();
 
+    public DbSet<Kassenbuchung> Kassenbuchungen => Set<Kassenbuchung>();
+    public DbSet<Kassenzaehlung> Kassenzaehlungen => Set<Kassenzaehlung>();
+
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
 
@@ -112,6 +116,32 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         ArbeitsdienstModell(modelBuilder);
         HafenModell(modelBuilder);
         SchluesselModell(modelBuilder);
+        KassenbuchModell(modelBuilder);
+    }
+
+    private static void KassenbuchModell(ModelBuilder b)
+    {
+        b.Entity<Kassenbuchung>(e =>
+        {
+            e.ToTable("buchungen", "kassenbuch");
+            e.HasIndex(x => new { x.Jahr, x.Nummer }).IsUnique();
+            e.HasIndex(x => x.Datum);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Kategorie).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Text).HasMaxLength(Kassenbuchung.MaxText);
+            e.Property(x => x.BelegNr).HasMaxLength(Kassenbuchung.MaxBelegNr);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne<Kassenbuchung>().WithMany().HasForeignKey(x => x.StornoVonId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Kassenbuchung>().WithMany().HasForeignKey(x => x.StorniertDurchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Kassenzaehlung>(e =>
+        {
+            e.ToTable("zaehlungen", "kassenbuch");
+            e.HasIndex(x => x.Datum);
+            e.Property(x => x.Bemerkung).HasMaxLength(Kassenzaehlung.MaxBemerkung);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.ErfasstVon).OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     private static void SchluesselModell(ModelBuilder b)

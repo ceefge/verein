@@ -217,6 +217,22 @@ public interface IVereinModule
   seine eigenen Schlüssel (`/api/schluessel/ich`). Oberfläche: Menü „Schlüssel“ (Reiter Bestand und Tore, Seite je Stück und
   je Tor) und Reiter „Schlüssel“ im Mitglied.
 
+### 4.1c Kassenbuch (Modul `kassenbuch`, zunächst aus)
+
+- Erstes Modul mit `StandardAktiv => false` (`IVereinModul`): ohne Eintrag in `platform.module_einstellungen` ist es aus und wird unter
+  Verwaltung → Module eingeschaltet; aus → Endpunkte 404, Menüpunkt weg.
+- Schema `kassenbuch`: `buchungen` (Jahr + laufende Nummer eindeutig, Datum, Art Einnahme/Ausgabe, Betrag > 0, Kategorie,
+  Text, Beleg-Nr., `storno_von_id`/`storniert_durch_id`, erfasst von/am, xmin) und `zaehlungen` (Kassensturz: gezählt,
+  Buchbestand zum Tag, Bemerkung).
+- GoBD-orientiert: kein Ändern, kein Löschen; Korrektur nur per Storno (Gegenbuchung heute, Verweis auf das Original; einmal
+  je Buchung, Storno nicht stornierbar). Nummer je Jahr des Buchungsdatums = bisheriges Maximum + 1 (eindeutiger Index,
+  bei Kollision neu gezogen). Saldo in Reihenfolge Datum, Nummer; der Bestand darf an keinem Tag negativ werden.
+  Anfangsbestand einmalig als Buchung, spätere Jahre beginnen mit dem Vortrag.
+- Endpunkte: `GET /api/kassenbuch?jahr=&monat=`, `GET /api/kassenbuch/export.csv` (Semikolon, deutsches Zahlenformat,
+  Export wird protokolliert), `POST /buchungen`, `POST /buchungen/{id}/storno`, `POST /zaehlungen`. Alles im Änderungsprotokoll.
+- Rechte `kassenbuch.lesen` / `kassenbuch.bearbeiten` (Admin, Geschäftsstelle, Kassenwart – die Migration `Kassenbuch` legt
+  die Gruppe „Kassenwart“ bei Bedarf an). Der KI-Assistent hat ein lesendes Werkzeug `kassenbuch`.
+
 ### 4.2 Datenbank
 
 - **Eine** PostgreSQL-Datenbank, **ein Schema je Modul** (`mitglieder`, `finanzen`, `hafen`, `events`, `chat`,
@@ -559,6 +575,7 @@ erDiagram
 | `finanzen.bankdaten` | ✓ | – | ✓ | – | – | eigene |
 | `boote.*`, `hafen.*` | ✓ | lesen | lesen | ✓ | – | eigene Boote |
 | `schluessel.lesen` / `.bearbeiten` | ✓ | ✓ | – | ✓ | – | eigene Schlüssel |
+| `kassenbuch.lesen` / `.bearbeiten` (auch Geschäftsstelle) | ✓ | – | ✓ | – | – | – |
 | `versicherung.pruefen` (auch Geschäftsstelle) | ✓ | ✓ | – | ✓ | – | eigene Police hochladen |
 | `events.bearbeiten` | ✓ | ✓ | – | Krantage | ✓ | – |
 | `cms.bearbeiten` | ✓ | ✓ | – | – | eigene Bereiche | – |

@@ -1655,3 +1655,65 @@ export interface TidenTag {
   mondTage: number | null;
   langfristAb: string | null;
 }
+
+// ---------- Kassenbuch ----------
+
+export type KassenArt = 'Einnahme' | 'Ausgabe';
+export type KassenKategorie = 'Anfangsbestand' | 'Getraenke' | 'Gebuehren' | 'Material' | 'Spenden' | 'Bank' | 'Sonstiges';
+
+export interface Kassenbuchung {
+  id: string;
+  jahr: number;
+  nummer: number;
+  datum: string;
+  art: KassenArt;
+  betrag: number;
+  kategorie: KassenKategorie;
+  text: string;
+  belegNr: string;
+  /** Kassenbestand nach dieser Buchung. */
+  saldo: number;
+  stornoVonId: string | null;
+  stornoVon: string | null;
+  storniertDurchId: string | null;
+  storniertDurch: string | null;
+  erfasstVon: string;
+  erfasstAm: string;
+}
+
+export interface Kassenzaehlung {
+  id: string;
+  datum: string;
+  gezaehlt: number;
+  buchbestand: number;
+  differenz: number;
+  bemerkung: string;
+  erfasstVon: string;
+  erfasstAm: string;
+}
+
+export interface Kassenbuch {
+  jahr: number;
+  monat: number | null;
+  von: string;
+  bis: string;
+  vortrag: number;
+  einnahmen: number;
+  ausgaben: number;
+  endbestand: number;
+  /** Aktueller Kassenbestand (alle Buchungen). */
+  bestand: number;
+  anfangsbestandFehlt: boolean;
+  jahre: number[];
+  buchungen: Kassenbuchung[];
+  zaehlungen: Kassenzaehlung[];
+}
+
+export interface KassenbuchungEingabe {
+  datum: string;
+  art: KassenArt;
+  betrag: number;
+  kategorie: KassenKategorie;
+  text: string;
+  belegNr: string;
+}

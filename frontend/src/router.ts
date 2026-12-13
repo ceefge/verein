@@ -35,6 +35,7 @@ export const router = createRouter({
     { path: '/boote/:id', name: 'boot', component: () => import('@/views/BootView.vue'), meta: { seite: 'boote', modul: 'boote' }, props: true },
     // Alte Adressen (Links in Chat und E-Mails).
     { path: '/tiden', name: 'tiden', component: () => import('@/views/TidenView.vue'), meta: { seite: 'tiden', modul: 'tiden' } },
+    { path: '/kassenbuch', name: 'kassenbuch', component: () => import('@/views/KassenbuchView.vue'), meta: { seite: 'kassenbuch', modul: 'kassenbuch', recht: 'kassenbuch.lesen' } },
     { path: '/schluessel', name: 'schluessel', component: () => import('@/views/SchluesselView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' } },
     { path: '/schluessel/bestand/:id', name: 'schliessmittel', component: () => import('@/views/SchliessmittelView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },
     { path: '/schluessel/tor/:id', name: 'tor', component: () => import('@/views/TorView.vue'), meta: { seite: 'schluessel', modul: 'schluessel', recht: 'schluessel.lesen' }, props: true },

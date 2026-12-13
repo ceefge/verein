@@ -58,7 +58,7 @@ builder.Services.AddRechte();
 
 // Module: Reihenfolge = Reihenfolge im Menü. „mitglieder“ ist immer aktiv.
 builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new ChatModul(), new Verein.Api.Boote.BooteModul(), new Verein.Api.Schluessel.SchluesselModul(), new HafenModul(), new ArbeitsstundenModul(),
-    new BeitraegeModul(), new Verein.Api.Tiden.TidenModul());
+    new BeitraegeModul(), new Verein.Api.Kassenbuch.KassenbuchModul(), new Verein.Api.Tiden.TidenModul());
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();
 builder.Services.AddHostedService<ChatMailDienst>();

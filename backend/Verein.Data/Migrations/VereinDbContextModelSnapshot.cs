@@ -1897,6 +1897,145 @@ namespace Verein.Data.Migrations
                     b.ToTable("warteliste", "hafen");
                 });
 
+            modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenbuchung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("art");
+
+                    b.Property<string>("BelegNr")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("beleg_nr");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("betrag");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<DateTimeOffset>("ErfasstAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erfasst_am");
+
+                    b.Property<Guid?>("ErfasstVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erfasst_von");
+
+                    b.Property<int>("Jahr")
+                        .HasColumnType("integer")
+                        .HasColumnName("jahr");
+
+                    b.Property<string>("Kategorie")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kategorie");
+
+                    b.Property<int>("Nummer")
+                        .HasColumnType("integer")
+                        .HasColumnName("nummer");
+
+                    b.Property<Guid?>("StorniertDurchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storniert_durch_id");
+
+                    b.Property<Guid?>("StornoVonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storno_von_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_buchungen");
+
+                    b.HasIndex("Datum")
+                        .HasDatabaseName("ix_buchungen_datum");
+
+                    b.HasIndex("ErfasstVon")
+                        .HasDatabaseName("ix_buchungen_erfasst_von");
+
+                    b.HasIndex("StorniertDurchId")
+                        .HasDatabaseName("ix_buchungen_storniert_durch_id");
+
+                    b.HasIndex("StornoVonId")
+                        .HasDatabaseName("ix_buchungen_storno_von_id");
+
+                    b.HasIndex("Jahr", "Nummer")
+                        .IsUnique()
+                        .HasDatabaseName("ix_buchungen_jahr_nummer");
+
+                    b.ToTable("buchungen", "kassenbuch");
+                });
+
+            modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenzaehlung", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bemerkung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bemerkung");
+
+                    b.Property<decimal>("Buchbestand")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("buchbestand");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date")
+                        .HasColumnName("datum");
+
+                    b.Property<DateTimeOffset>("ErfasstAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erfasst_am");
+
+                    b.Property<Guid?>("ErfasstVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erfasst_von");
+
+                    b.Property<decimal>("Gezaehlt")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("gezaehlt");
+
+                    b.HasKey("Id")
+                        .HasName("pk_zaehlungen");
+
+                    b.HasIndex("Datum")
+                        .HasDatabaseName("ix_zaehlungen_datum");
+
+                    b.HasIndex("ErfasstVon")
+                        .HasDatabaseName("ix_zaehlungen_erfasst_von");
+
+                    b.ToTable("zaehlungen", "kassenbuch");
+                });
+
             modelBuilder.Entity("Verein.Core.Mitglieder.Beitragsgruppe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3657,6 +3796,36 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_warteliste_mitglieder_mitglied_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenbuchung", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErfasstVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_buchungen_konten_erfasst_von");
+
+                    b.HasOne("Verein.Core.Kassenbuch.Kassenbuchung", null)
+                        .WithMany()
+                        .HasForeignKey("StorniertDurchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_buchungen_buchungen_storniert_durch_id");
+
+                    b.HasOne("Verein.Core.Kassenbuch.Kassenbuchung", null)
+                        .WithMany()
+                        .HasForeignKey("StornoVonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_buchungen_buchungen_storno_von_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Kassenbuch.Kassenzaehlung", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("ErfasstVon")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_zaehlungen_konten_erfasst_von");
                 });
 
             modelBuilder.Entity("Verein.Core.Mitglieder.GruppenZugehoerigkeit", b =>

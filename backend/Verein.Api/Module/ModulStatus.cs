@@ -12,7 +12,7 @@ public sealed class ModulStatus(IEnumerable<IVereinModul> module)
     public IReadOnlyList<IVereinModul> Module { get; } = module.ToList();
 
     public bool IstAktiv(string key) =>
-        Module.FirstOrDefault(m => m.Key == key) is { } m && (m.AlwaysOn || aktiv.GetValueOrDefault(key, true));
+        Module.FirstOrDefault(m => m.Key == key) is { } m && (m.AlwaysOn || (aktiv.TryGetValue(key, out var an) ? an : m.StandardAktiv));
 
     public async Task LadenAsync(VereinDbContext db, CancellationToken ct)
     {

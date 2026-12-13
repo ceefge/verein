@@ -15,6 +15,9 @@ public interface IVereinModul
     /// <summary>Nicht abschaltbar (nur „mitglieder“).</summary>
     bool AlwaysOn => false;
 
+    /// <summary>Aktiv, solange in der Verwaltung nichts anderes gespeichert ist. Neue optionale Module (z. B. „kassenbuch“) starten aus.</summary>
+    bool StandardAktiv => true;
+
     void AddServices(IServiceCollection services) { }
 
     void MapEndpoints(RouteGroupBuilder group);
