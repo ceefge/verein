@@ -246,7 +246,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                     var je = Modelle.ToDictionary(m => m.Id, _ => new List<Reihe>());
                     foreach (var teil in punkte.Chunk(JeAbfrage))
                     {
-                        var json = await client.GetStringAsync(new Uri(AbfrageUrl(teil, 52)), ct);
+                        var json = await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl(teil, 52)), OpenMeteoTakt.Gewicht(teil.Length, 3 * Modelle.Count), ct);
                         foreach (var (id, reihen) in Lesen(json, teil))
                         {
                             je[id].AddRange(reihen);
@@ -254,7 +254,8 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                     }
 
                     // Reichweite: ein Punkt, 16 Tage – bis wann jedes Modell Werte hat.
-                    var weit = Lesen(await client.GetStringAsync(new Uri(AbfrageUrl([punkte.Count > 0 ? punkte[0] : (54.2, 7.8)], 384)), ct));
+                    var weit = Lesen(await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl([punkte.Count > 0 ? punkte[0] : (54.2, 7.8)], 384)),
+                        OpenMeteoTakt.Gewicht(1, 3 * Modelle.Count) * 4, ct));
                     var reichweite = weit.Where(x => x.Reihen.Count > 0 && x.Reihen[0].Werte.Count > 0)
                         .ToDictionary(x => x.Id, x => x.Reihen[0].Werte[^1].Zeit);
                     if (je.Values.All(r => r.Count == 0))
@@ -302,7 +303,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                           + $"&longitude={string.Join(',', teil.Select(p => p.Laenge.ToString("0.###", Inv)))}"
                           + "&hourly=ocean_current_velocity&forecast_days=1&timezone=GMT&cell_selection=nearest";
                 // Die Antwort nennt die Lage der Modellzelle, nicht die angefragte: über die Reihenfolge zuordnen.
-                var reihen = OpenMeteoStroemungLand(await client.GetStringAsync(new Uri(url), ct));
+                var reihen = OpenMeteoStroemungLand(await OpenMeteoTakt.AbrufenAsync(client, new Uri(url), OpenMeteoTakt.Gewicht(teil.Length, 1), ct));
                 if (reihen.Count == teil.Length && reihen.Any(r => r.Werte.Count > 0))
                 {
                     for (var i = 0; i < teil.Length; i++)

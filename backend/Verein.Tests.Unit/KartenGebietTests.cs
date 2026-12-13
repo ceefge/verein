@@ -52,4 +52,14 @@ public class KartenGebietTests
         Assert.All(punkte, x => Assert.Equal("Weser", x.Name));
         Assert.Empty(WindModelle.FlussPunkte([new FlussDto("Hamme", "river", 20, p)]));
     }
+
+    [Fact]
+    public async Task OpenMeteo_Takt_zaehlt_Punkte_und_Groessen()
+    {
+        Assert.Equal(100, OpenMeteoTakt.Gewicht(100, 2));
+        Assert.Equal(210, OpenMeteoTakt.Gewicht(100, 21), 6);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await OpenMeteoTakt.WartenAsync(10, CancellationToken.None);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));
+    }
 }
