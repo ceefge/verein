@@ -315,7 +315,7 @@ public class KarteEbenenTests
             ]
             """;
         var urls = new List<string>();
-        using var s = Dienst(new StroemungOptionen { Quelle = "OpenMeteo", Gebiete = ["7,54,8,54.2"], RasterLaenge = 0.5 }, r =>
+        using var s = Dienst(new StroemungOptionen { Quelle = "OpenMeteo", Gebiete = ["7,54,8,54.2"], RasterLaenge = 0.5, RasterBreite = 0.2 }, r =>
         {
             urls.Add(r.RequestUri!.ToString());
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

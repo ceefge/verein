@@ -7,11 +7,11 @@ namespace Verein.Api.Tiden.Karte;
 /// <summary>
 /// Wind aus Wettermodellen für die Karte, als Raster über den Seegebieten: ICON-D2 und ICON-EU (DWD), ARPEGE (Météo-France),
 /// HARMONIE-AROME (KNMI, DMI), ECMWF IFS und GFS (NOAA) – alle über die Vorhersage-API von Open-Meteo in einem Abruf – und eine
-/// eigene Mischung daraus (<see cref="Mischen"/>). Abgerufen erst, wenn jemand eine Modellquelle wählt; eine Stunde vorgehalten,
+/// eigene Mischung daraus (<see cref="Mischen"/>). Abgerufen erst, wenn jemand eine Modellquelle wählt; drei Stunden vorgehalten (Open-Meteo zählt je Punkt und Modell; so bleibt es im freien Rahmen),
 /// nach einem Fehlschlag das letzte Ergebnis bis zu sechs Stunden. Die Reichweite jedes Modells (bis wann es vorausrechnet) wird
 /// mitgemessen und in der Quellenliste angegeben.
 /// </summary>
-public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<WindModelle> log) : IDisposable
+public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, Gewaesser gewaesser, ILogger<WindModelle> log) : IDisposable
 {
     public const string HttpName = "karte-windmodell";
     public const string Url = "https://api.open-meteo.com/v1/forecast";
@@ -22,7 +22,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
 
     private const int JeAbfrage = 100;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private static readonly TimeSpan Frisch = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Frisch = TimeSpan.FromHours(3);
     private static readonly TimeSpan Ersatz = TimeSpan.FromHours(6);
     private static readonly TimeSpan PauseNachFehler = TimeSpan.FromMinutes(10);
 
@@ -48,7 +48,51 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
     public sealed record WindQuelleDto(string Id, string Name, string Anbieter, string Art, string Raster, string Takt, string Prognose,
         DateTimeOffset? VorhersageBis, string? Hinweis);
 
-    private sealed record Stand(DateTimeOffset Zeit, Dictionary<string, List<Reihe>> JeModell, Dictionary<string, DateTimeOffset> Reichweite);
+    private sealed record Stand(DateTimeOffset Zeit, Dictionary<string, List<Reihe>> JeModell, Dictionary<string, DateTimeOffset> Reichweite,
+        Dictionary<(double, double), string> Namen);
+
+    /// <summary>Mindestbreite (geschätzt, m) der Flüsse mit eigenen Windpunkten, Abstand der Punkte (km) und Höchstzahl.</summary>
+    public const int FlussMinBreite = 50;
+    public const double FlussAbstandKm = 10;
+    public const int FlussMaxPunkte = 120;
+
+    /// <summary>
+    /// Windpunkte auf breiten schiffbaren Flüssen und Kanälen (Weser, Elbe, Ems, Nord-Ostsee-Kanal …): entlang der Linien etwa alle
+    /// <see cref="FlussAbstandKm"/>, nicht näher als 5 km zueinander, mit dem Namen des Flusses.
+    /// </summary>
+    internal static List<(double Breite, double Laenge, string Name)> FlussPunkte(IEnumerable<FlussDto> fluesse)
+    {
+        var erg = new List<(double Breite, double Laenge, string Name)>();
+        static double Km(double b1, double l1, double b2, double l2) =>
+            Math.Sqrt(Math.Pow((b2 - b1) * 111.2, 2) + Math.Pow((l2 - l1) * 111.2 * Math.Cos(b1 * Math.PI / 180), 2));
+        foreach (var f in fluesse.Where(f => !f.K && f.Meter >= FlussMinBreite && f.P.Length >= 4).OrderByDescending(f => f.Meter))
+        {
+            var seit = FlussAbstandKm / 2;
+            for (var i = 2; i < f.P.Length; i += 2)
+            {
+                seit += Km(f.P[i - 2], f.P[i - 1], f.P[i], f.P[i + 1]);
+                if (seit < FlussAbstandKm)
+                {
+                    continue;
+                }
+
+                var (b, l) = (Math.Round(f.P[i], 3), Math.Round(f.P[i + 1], 3));
+                if (erg.Any(p => Km(p.Breite, p.Laenge, b, l) < FlussAbstandKm / 2))
+                {
+                    continue;
+                }
+
+                erg.Add((b, l, f.Name));
+                seit = 0;
+                if (erg.Count >= FlussMaxPunkte)
+                {
+                    return erg;
+                }
+            }
+        }
+
+        return erg;
+    }
 
     private readonly SemaphoreSlim sperre = new(1, 1);
     private HashSet<(double, double)>? land;
@@ -57,11 +101,11 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
 
     public void Dispose() => sperre.Dispose();
 
-    /// <summary>Rasterpunkte über den Seegebieten der Strömung, gröber (0,5° × 0,3°).</summary>
+    /// <summary>Rasterpunkte über den Seegebieten der Strömung, gröber (0,8° × 0,5°: Wind ändert sich über See großräumig).</summary>
     public List<(double Breite, double Laenge)> Raster()
     {
         var s = options.Value.Karte.Stroemung;
-        return Stroemung.Raster(new StroemungOptionen { Gebiete = s.Gebiete, RasterLaenge = 0.5, RasterBreite = 0.3 });
+        return Stroemung.Raster(new StroemungOptionen { Gebiete = s.Gebiete, RasterLaenge = 0.8, RasterBreite = 0.5 });
     }
 
     /// <summary>Alle Quellen mit Angaben zur Vorhersage (Reichweite der Modelle aus dem letzten Abruf, sonst ohne Datum).</summary>
@@ -81,7 +125,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
         liste.AddRange(Modelle.Select(m => new WindQuelleDto(m.Id, m.Name, m.Anbieter, "modell", $"Raster {m.Raster}", m.Takt,
             Prognose(reichweite.TryGetValue(m.Id, out var b) ? b : null), reichweite.TryGetValue(m.Id, out var b2) ? b2 : null, null)));
         liste.Add(new(Mischung, "Eigene Mischung", "Vereinsverwaltung aus allen Modellen", "eigene", "Raster wie die Modelle",
-            "neu berechnet bei jedem Abruf (stündlich)", "Vorhersage, solange mindestens zwei Modelle Werte haben",
+            "neu berechnet bei jedem Abruf (alle 3 Stunden)", "Vorhersage, solange mindestens zwei Modelle Werte haben",
             reichweite.Count >= 2 ? reichweite.Values.OrderByDescending(x => x).Skip(1).First() : null,
             "Gewichtetes Mittel (feine Modelle zählen mehr), dazu die Streuung zwischen den Modellen als Maß der Unsicherheit."));
         return liste;
@@ -112,22 +156,23 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                 var werte = Zeitschritte.Stunden.Select(h => Mischen(Modelle.Select(m =>
                     stand.JeModell.TryGetValue(m.Id, out var rs) && rs.FirstOrDefault(r => r.Breite == b && r.Laenge == l) is { } r
                         ? (m.Gewicht, Wert(r, start.AddHours(h))) : (m.Gewicht, null)).ToList())).ToList();
-                stationen.Add(Station(b, l, werte));
+                stationen.Add(Station(b, l, werte, stand.Namen.GetValueOrDefault((b, l), "")));
             }
         }
         else if (stand.JeModell.TryGetValue(quelle, out var reihen))
         {
             foreach (var r in reihen)
             {
-                stationen.Add(Station(r.Breite, r.Laenge, Zeitschritte.Stunden.Select(h => Wert(r, start.AddHours(h)) is { } w ? Dto(w) : null).ToList()));
+                stationen.Add(Station(r.Breite, r.Laenge, Zeitschritte.Stunden.Select(h => Wert(r, start.AddHours(h)) is { } w ? Dto(w) : null).ToList(),
+                    stand.Namen.GetValueOrDefault((r.Breite, r.Laenge), "")));
             }
         }
 
         return new WindKarte.WindDto(start, Zeitschritte.Stunden, stand.Zeit, stationen.Where(s => s.Werte.Any(w => w is not null)).ToList());
     }
 
-    private static WindKarte.WindStationDto Station(double b, double l, List<WindKarte.WindWertDto?> werte) =>
-        new(string.Create(Inv, $"r{b:0.###}_{l:0.###}"), "", b, l, true, werte);
+    private static WindKarte.WindStationDto Station(double b, double l, List<WindKarte.WindWertDto?> werte, string name) =>
+        new(string.Create(Inv, $"r{b:0.###}_{l:0.###}"), name, b, l, true, werte);
 
     private static WindKarte.WindWertDto Dto((double Ms, double Grad, double? BoeMs) w) =>
         new(DwdWetter.Knoten(w.Ms), DwdWetter.Beaufort(w.Ms), (int)Math.Round(w.Grad) % 360, w.BoeMs is { } g ? DwdWetter.Knoten(g) : null);
@@ -186,11 +231,23 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                     using var client = http.CreateClient(HttpName);
                     land ??= await LandAsync(client, ct);
                     var punkte = Raster().Where(p => !land.Contains(p)).ToList();
+                    // Dazu die Flüsse (liegen „an Land“, sollen aber Wind haben); nicht doppelt neben einem Seepunkt.
+                    var namen = new Dictionary<(double, double), string>();
+                    foreach (var (fb, fl, name) in FlussPunkte(gewaesser.Fluesse()))
+                    {
+                        if (punkte.Any(p => Math.Abs(p.Breite - fb) < 0.1 && Math.Abs(p.Laenge - fl) < 0.15))
+                        {
+                            continue;
+                        }
+
+                        punkte.Add((fb, fl));
+                        namen[(fb, fl)] = name;
+                    }
                     var je = Modelle.ToDictionary(m => m.Id, _ => new List<Reihe>());
                     foreach (var teil in punkte.Chunk(JeAbfrage))
                     {
                         var json = await client.GetStringAsync(new Uri(AbfrageUrl(teil, 52)), ct);
-                        foreach (var (id, reihen) in Lesen(json))
+                        foreach (var (id, reihen) in Lesen(json, teil))
                         {
                             je[id].AddRange(reihen);
                         }
@@ -205,7 +262,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
                         throw new InvalidDataException("Windmodelle: keine Werte geliefert.");
                     }
 
-                    letzter = new Stand(jetzt, je, reichweite);
+                    letzter = new Stand(jetzt, je, reichweite, namen);
                     fehlschlag = null;
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException
@@ -288,10 +345,11 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
     }
 
     /// <summary>
-    /// Antwort mit mehreren Modellen auswerten (Felder <c>wind_speed_10m_{modell}</c> usw.); Punkte erhalten die angefragte Lage
-    /// (gerundet auf drei Stellen, damit sie über die Modelle zusammenpassen). Punkte ohne Werte fallen weg.
+    /// Antwort mit mehreren Modellen auswerten (Felder <c>wind_speed_10m_{modell}</c> usw.). Mit <paramref name="angefragt"/>
+    /// (gleiche Reihenfolge wie die Antwort) tragen die Punkte die angefragte Lage, sonst die der Modellzelle (gerundet auf drei
+    /// Stellen). Punkte ohne Werte fallen weg.
     /// </summary>
-    internal static List<(string Id, List<Reihe> Reihen)> Lesen(string json)
+    internal static List<(string Id, List<Reihe> Reihen)> Lesen(string json, IReadOnlyList<(double Breite, double Laenge)>? angefragt = null)
     {
         using var doc = JsonDocument.Parse(json);
         var wurzel = doc.RootElement;
@@ -302,9 +360,11 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
 
         var orte = wurzel.ValueKind == JsonValueKind.Array ? wurzel.EnumerateArray().ToList() : [wurzel];
         var erg = Modelle.Select(m => (m.Id, Reihen: new List<Reihe>())).ToList();
-        foreach (var ort in orte)
+        var nutzeAngefragt = angefragt is not null && angefragt.Count == orte.Count;
+        for (var o = 0; o < orte.Count; o++)
         {
-            if (Json.Zahl(ort, "latitude") is not { } b || Json.Zahl(ort, "longitude") is not { } l
+            var ort = orte[o];
+            if (Json.Zahl(ort, "latitude") is not { } b0 || Json.Zahl(ort, "longitude") is not { } l0
                 || !ort.TryGetProperty("hourly", out var h) || !h.TryGetProperty("time", out var zeiten) || zeiten.ValueKind != JsonValueKind.Array)
             {
                 continue;
@@ -313,6 +373,7 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
             var zeitListe = zeiten.EnumerateArray().Select(z => z.ValueKind == JsonValueKind.String
                 && DateTime.TryParse(z.GetString(), Inv, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
                     ? new DateTimeOffset(t, TimeSpan.Zero) : (DateTimeOffset?)null).ToList();
+            var (b, l) = nutzeAngefragt ? angefragt![o] : (b0, l0);
             foreach (var (id, reihen) in erg)
             {
                 if (!h.TryGetProperty($"wind_speed_10m_{id}", out var ff) || !h.TryGetProperty($"wind_direction_10m_{id}", out var dd))

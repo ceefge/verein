@@ -33,7 +33,7 @@ public sealed record SeezeichenAntwort(
 /// Seezeichen im Kartengebiet aus OpenStreetMap/OpenSeaMap (Overpass-API, wie in OnlineTraining): Leuchttürme, Leuchtfeuer,
 /// Feuerschiffe, alle Tonnen und Baken mit Form, Farben, Toppzeichen und Kennung. Abgefragt wird mit einer einzigen Abfrage für
 /// das ganze Revier, erst wenn jemand die Ebene „Seezeichen“ einschaltet; das Ergebnis liegt kompakt als
-/// <c>{DatenVerzeichnis}/karte/seezeichen-v2.json</c> (einige MB) und gilt 30 Tage. Der Browser holt die Tonnen und Baken nur
+/// <c>{DatenVerzeichnis}/karte/seezeichen-v3.json</c> (einige MB) und gilt 30 Tage. Der Browser holt die Tonnen und Baken nur
 /// für die sichtbaren Kacheln.
 /// </summary>
 public sealed partial class Seezeichen(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<Seezeichen> log)
@@ -51,7 +51,7 @@ public sealed partial class Seezeichen(IOptions<AppOptions> options, IHttpClient
     private volatile bool laedt;
     private volatile string? fehler;
 
-    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "seezeichen-v2.json");
+    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "seezeichen-v3.json");
 
     private sealed record Gespeichert(DateTimeOffset Stand, List<SeezeichenDto> Liste);
 
@@ -127,8 +127,19 @@ public sealed partial class Seezeichen(IOptions<AppOptions> options, IHttpClient
         fehler = null;
         try
         {
-            var json = await OverpassAsync(Abfrage(RevierKarte.Gebiet), ct);
-            var liste = Lesen(json);
+            // In Teilgebieten (das ganze Revier bis Stockholm ist für eine Overpass-Abfrage zu groß); doppelte am Rand fallen weg.
+            var liste = new List<SeezeichenDto>();
+            var gesehen = new HashSet<(double, double)>();
+            foreach (var teil in RevierKarte.Gebiet.Teile(6, 4))
+            {
+                foreach (var z in Lesen(await OverpassAsync(Abfrage(teil), ct)))
+                {
+                    if (gesehen.Add((z.Breite, z.Laenge)))
+                    {
+                        liste.Add(z);
+                    }
+                }
+            }
             var stand = uhr.GetUtcNow();
             await File.WriteAllTextAsync(Datei, JsonSerializer.Serialize(new Gespeichert(stand, liste)), ct);
             daten = new Daten(stand, liste);

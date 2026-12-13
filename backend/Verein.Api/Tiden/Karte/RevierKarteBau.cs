@@ -40,10 +40,30 @@ public static class WebMercator
 public sealed record KartenGebiet(double West, double Sued, double Ost, double Nord)
 {
     /// <summary>
-    /// „Revier Nordsee/Ostsee“: Deutsche Bucht mit Ostfriesland, Ems, Jade, Weser, Elbe, Helgoland und der Westküste
-    /// Schleswig-Holsteins bis Sylt, dazu Kieler und Mecklenburger Bucht bis Rügen – enthält alle Häfen des Tidenkatalogs.
+    /// „Revier Nordsee/Ostsee“ vom IJsselmeer bis Stockholm: niederländische und deutsche Nordseeküste, Dänemark mit Skagerrak und
+    /// Kattegat, die westliche und mittlere Ostsee mit Bornholm und den Schären vor Stockholm – enthält alle Häfen des Tidenkatalogs.
     /// </summary>
-    public static readonly KartenGebiet Revier = new(3.5, 52.9, 15.5, 56.2);
+    public static readonly KartenGebiet Revier = new(3.5, 52.2, 19.5, 60.0);
+
+    /// <summary>In Stücke von höchstens <paramref name="laenge"/> × <paramref name="breite"/> Grad (für Abfragen, die sonst zu groß werden).</summary>
+    public IEnumerable<KartenGebiet> Teile(double laenge, double breite)
+    {
+        for (var s = Sued; s < Nord - 1e-9; s += breite)
+        {
+            for (var w = West; w < Ost - 1e-9; w += laenge)
+            {
+                yield return new KartenGebiet(w, s, Math.Min(Ost, w + laenge), Math.Min(Nord, s + breite));
+            }
+        }
+    }
+
+    /// <summary>Überschneidung mit einem anderen Gebiet; <c>null</c>, wenn sie sich nicht überschneiden.</summary>
+    public KartenGebiet? Schnitt(KartenGebiet o)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        var (w, s, e, n) = (Math.Max(West, o.West), Math.Max(Sued, o.Sued), Math.Min(Ost, o.Ost), Math.Min(Nord, o.Nord));
+        return w < e && s < n ? new KartenGebiet(w, s, e, n) : null;
+    }
 
     public bool Enthaelt(double breite, double laenge) => breite >= Sued && breite <= Nord && laenge >= West && laenge <= Ost;
 

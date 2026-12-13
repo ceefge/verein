@@ -1046,7 +1046,7 @@ function bildLaden(id: string) {
                   <path :d="m.d" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.grad})`" />
                   <circle :cx="m.lx.toFixed(1)" :cy="m.ly.toFixed(1)" r="7.5" class="wind-bft" />
                   <text :x="m.lx.toFixed(1)" :y="(m.ly + 3.5).toFixed(1)" class="wind-text" text-anchor="middle">{{ m.bft }}</text>
-                  <title>Wind {{ m.name || windQuelleInfo?.name || '' }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
+                  <title>Wind {{ windRaster ? (m.name ? `${m.name} (${windQuelleInfo?.name ?? ''})` : windQuelleInfo?.name ?? '') : m.name }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
                     v-if="m.boe != null">, Böen {{ m.boe }} kn</template><template v-if="m.w?.modelle"> – {{ m.w.modelle }} Modelle, Streuung ±{{
                     zahl(m.w.streuungKn ?? 0) }} kn und ±{{ m.w.streuungGrad }}°{{ unsicher(m.w) ? ' (unsicher)' : '' }}</template> – {{
                     schrittText(startZeit, stunden[schritt] ?? 0) }}</title>

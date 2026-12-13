@@ -23,7 +23,7 @@ public sealed partial class RevierKarte(IOptions<AppOptions> options, IHttpClien
     : IDisposable
 {
     /// <summary>Formatstand der Kacheln; ändert er sich, wird aus den vorhandenen Wasserflächen neu gebaut.</summary>
-    public const int Format = 1;
+    public const int Format = 2;
 
     public const int MinZoom = 5;
 
@@ -46,7 +46,8 @@ public sealed partial class RevierKarte(IOptions<AppOptions> options, IHttpClien
 
     private sealed record Meta(string Version, int Format, int MinZoom, int MaxZoom, DateTimeOffset Erstellt, DateTimeOffset? QuelleStand, string Quelle);
 
-    private sealed record WasserMeta(DateTimeOffset Geladen, DateTimeOffset? QuelleStand, string Quelle, int Polygone, bool Voll);
+    /// <summary>Gespeicherte Wasserflächen; <c>Gebiet</c> ist das Gebiet, auf das sie beim Laden zugeschnitten wurden (älter: <c>null</c>).</summary>
+    private sealed record WasserMeta(DateTimeOffset Geladen, DateTimeOffset? QuelleStand, string Quelle, int Polygone, bool Voll, KartenGebiet? Gebiet = null);
 
     private KarteOptionen Opt => options.Value.Karte;
 
@@ -118,7 +119,7 @@ public sealed partial class RevierKarte(IOptions<AppOptions> options, IHttpClien
         fehler = null;
         try
         {
-            var vorhanden = WasserVorhanden() is { } wm && wm.Voll == Opt.Voll
+            var vorhanden = WasserVorhanden() is { } wm && wm.Voll == Opt.Voll && wm.Gebiet == Gebiet
                 && uhr.GetUtcNow() - wm.Geladen < TimeSpan.FromDays(Math.Max(1, Opt.ErneuernTage));
             var (polygone, info) = vorhanden ? LeseWasser() : await HerunterladenAsync(ct);
             await BauenAsync(polygone, info.Quelle, info.QuelleStand, ct);
@@ -213,7 +214,7 @@ public sealed partial class RevierKarte(IOptions<AppOptions> options, IHttpClien
                 polygone = await Task.Run(() => RevierKarteBau.ShapefileLesen(shp, p => RevierKarteBau.Relevant(p, Gebiet, MinZoom)).ToList(), ct);
             }
 
-            var info = new WasserMeta(uhr.GetUtcNow(), stand, url, polygone.Count, Opt.Voll);
+            var info = new WasserMeta(uhr.GetUtcNow(), stand, url, polygone.Count, Opt.Voll, Gebiet);
             SchreibeWasser(polygone, info);
             return (polygone, info);
         }

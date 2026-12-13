@@ -39,7 +39,7 @@ public sealed record GewaesserAntwort(bool Bereit, bool Laedt, string? Fehler, D
 /// Schiffbare Flüsse und Kanäle sowie Schleusen aus OpenStreetMap (Overpass). Die Wasserflächen der Seekarte enthalten nur das
 /// Meer; Weser, Elbe, Ems, Hunte, Lesum, Nord-Ostsee-Kanal usw. kommen als Linien dazu – Bundeswasserstraßen (CEMT-Klasse) und
 /// Gewässer mit Freigabe für Boote oder Schiffe. Eine Abfrage, erst wenn die Karte sie braucht; gespeichert als
-/// <c>{DatenVerzeichnis}/karte/gewaesser-v3.json</c>, gültig 30 Tage.
+/// <c>{DatenVerzeichnis}/karte/gewaesser-v4.json</c>, gültig 30 Tage.
 /// </summary>
 public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<Gewaesser> log) : IDisposable
 {
@@ -47,8 +47,19 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
 
     public static readonly TimeSpan Gueltig = TimeSpan.FromDays(30);
 
-    /// <summary>Gebiet der Abfrage: deutsche Küste mit Ems/Dollart bis Oder, Eider und Nord-Ostsee-Kanal (ohne die Niederlande westlich der Ems).</summary>
-    public static readonly KartenGebiet Gebiet = new(6.5, 52.9, 14.5, 55.2);
+    /// <summary>Gebiet der Abfrage: das ganze Revier (IJsselmeer bis Stockholm), abgefragt in Teilgebieten.</summary>
+    public static readonly KartenGebiet Gebiet = KartenGebiet.Revier;
+
+    /// <summary>
+    /// Kleine Flüsse und Kanäle ohne Angaben zur Schifffahrt nur hier: deutsche Küste mit Ems/Dollart bis Oder, Eider und
+    /// Nord-Ostsee-Kanal (sonst liefe die Karte z. B. mit dem niederländischen Grabennetz voll).
+    /// </summary>
+    public static readonly KartenGebiet KleinGebiet = new(6.5, 52.9, 14.5, 55.2);
+
+    /// <summary>Größe der Teilgebiete für Overpass (Grad Länge × Breite).</summary>
+    public const double TeilLaenge = 6;
+
+    public const double TeilBreite = 4;
 
     /// <summary>Vereinfachung der Linien (Douglas-Peucker) in Metern.</summary>
     public const double ToleranzMeter = 12;
@@ -74,9 +85,9 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     private volatile string? fehler;
     private DateTimeOffset letzterVersuch = DateTimeOffset.MinValue;
 
-    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v3.json");
+    private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v4.json");
 
-    private string FlaechenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-flaechen-v1.json");
+    private string FlaechenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-flaechen-v2.json");
 
     private sealed record Gespeichert(DateTimeOffset Stand, List<FlussDto> Fluesse, List<SchleuseDto> Schleusen, List<MarinaDto>? Marinas = null);
 
@@ -126,6 +137,12 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     {
         ArgumentNullException.ThrowIfNull(g);
         var b = string.Create(CultureInfo.InvariantCulture, $"{g.Sued},{g.West},{g.Nord},{g.Ost}");
+        // Kleine Flüsse nur im deutschen Teil; sonst bleibt der Teil nach dem Zähler leer.
+        var k = g.Schnitt(KleinGebiet) is { } kg ? string.Create(CultureInfo.InvariantCulture, $"{kg.Sued},{kg.West},{kg.Nord},{kg.Ost}") : null;
+        var klein = k is null ? "way(1,1,1,1)[\"waterway\"=\"none\"];" : $"""
+            way["waterway"="river"]({k});
+              way["waterway"="canal"]["name"]({k});
+            """;
         return $"""
             [out:json][timeout:340];
             relation["type"="waterway"]["waterway"~"^(river|canal)$"]["CEMT"]({b})->.r;
@@ -139,8 +156,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
             (.rw; .w;)->.schiff;
             .schiff out tags geom qt;
             (
-              way["waterway"="river"]({b});
-              way["waterway"="canal"]["name"]({b});
+              {klein}
             );
             (._; - .schiff;)->.rest;
             .rest out count;
@@ -234,8 +250,17 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
             using var client = http.CreateClient(HttpName);
             if (daten is null || uhr.GetUtcNow() - daten.Stand > Gueltig)
             {
-                var json = await Overpass.AbfragenAsync(client, Abfrage(Gebiet), ct);
-                var (fluesse, schleusen, marinas) = LesenAlles(json);
+                // In Teilgebieten; was über eine Grenze reicht, kommt doppelt und fällt wieder weg.
+                var (fluesse, schleusen, marinas) = (new List<FlussDto>(), new List<SchleuseDto>(), new List<MarinaDto>());
+                var (fSchl, sSchl, mSchl) = (new HashSet<string>(), new HashSet<string>(), new HashSet<string>());
+                foreach (var teil in Gebiet.Teile(TeilLaenge, TeilBreite))
+                {
+                    var (f, s, m) = LesenAlles(await Overpass.AbfragenAsync(client, Abfrage(teil), ct));
+                    fluesse.AddRange(f.Where(x => fSchl.Add(string.Create(CultureInfo.InvariantCulture, $"{x.P[0]},{x.P[1]},{x.P[^2]},{x.P[^1]}"))));
+                    schleusen.AddRange(s.Where(x => sSchl.Add(x.Schluessel)));
+                    marinas.AddRange(m.Where(x => mSchl.Add(string.Create(CultureInfo.InvariantCulture, $"{x.Breite:0.0000},{x.Laenge:0.0000}"))));
+                }
+
                 var neu = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen, marinas);
                 await File.WriteAllTextAsync(Datei, JsonSerializer.Serialize(neu), ct);
                 daten = neu;
@@ -247,8 +272,14 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
                 return;
             }
 
-            var fj = await Overpass.AbfragenAsync(client, AbfrageFlaechen(Gebiet), ct);
-            var liste = LesenFlaechen(fj);
+            var liste = new List<FlaecheDto>();
+            var flSchl = new HashSet<string>();
+            foreach (var teil in Gebiet.Teile(TeilLaenge, TeilBreite))
+            {
+                liste.AddRange(LesenFlaechen(await Overpass.AbfragenAsync(client, AbfrageFlaechen(teil), ct))
+                    .Where(x => x.R.Count > 0 && x.R[0].Length >= 2 && flSchl.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"{x.R[0][0]},{x.R[0][1]},{x.R[0].Length}"))));
+            }
             var fneu = new FlaechenGespeichert(uhr.GetUtcNow(), liste);
             await File.WriteAllTextAsync(FlaechenDatei, JsonSerializer.Serialize(fneu), ct);
             flaechen = new Flaechen(fneu.Stand, fneu.Liste);

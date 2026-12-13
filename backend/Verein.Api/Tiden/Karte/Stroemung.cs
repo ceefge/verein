@@ -20,12 +20,12 @@ public sealed class StroemungOptionen
     public string Quellenangabe { get; set; } = string.Empty;
 
     /// <summary>Rasterweite der Pfeile in Grad (Länge, Breite).</summary>
-    public double RasterLaenge { get; set; } = 0.3;
+    public double RasterLaenge { get; set; } = 0.5;
 
-    public double RasterBreite { get; set; } = 0.2;
+    public double RasterBreite { get; set; } = 0.35;
 
     /// <summary>Seegebiete für das Raster (<c>West,Süd,Ost,Nord</c> in Grad); Punkte an Land fallen nach dem ersten Abruf weg.</summary>
-    public List<string> Gebiete { get; set; } = ["4.0,53.2,9.0,55.6", "9.8,53.9,14.6,55.6"];
+    public List<string> Gebiete { get; set; } = ["3.5,52.3,9.8,58.0", "9.8,53.9,19.5,60.0"];
 
     // ----- nur OgcFeatures -----
 
@@ -284,14 +284,18 @@ internal static class Json
 
 /// <summary>
 /// Strömung für die Karte (<c>GET /api/tiden/karte/stroemung</c>): ruft die eingestellte Quelle für ein grobes Raster über den
-/// Seegebieten ab (erst wenn jemand die Ebene einschaltet), hält das Ergebnis eine Stunde und nach einem Fehlschlag das letzte bis zu
+/// Seegebieten ab (erst wenn jemand die Ebene einschaltet), hält das Ergebnis drei Stunden und nach einem Fehlschlag das letzte bis zu
 /// sechs Stunden vor (zehn Minuten Pause bis zum nächsten Versuch). Je Zeitschritt (jetzt … +48 h) Betrag in Knoten und Richtung.
 /// </summary>
 public sealed partial class Stroemung(IOptions<AppOptions> options, IHttpClientFactory http, TimeProvider uhr, ILogger<Stroemung> log) : IDisposable
 {
     public const string HttpName = "karte-stroemung";
 
-    public static readonly TimeSpan Frisch = TimeSpan.FromHours(1);
+    /// <summary>
+    /// So lange gilt ein Abruf (SMOC wird einmal am Tag gerechnet); hält zusammen mit dem Wind die Abrufe bei Open-Meteo
+    /// im freien Rahmen, auch wenn die Karte den ganzen Tag offen ist.
+    /// </summary>
+    public static readonly TimeSpan Frisch = TimeSpan.FromHours(3);
     private static readonly TimeSpan Ersatz = TimeSpan.FromHours(6);
     private static readonly TimeSpan PauseNachFehler = TimeSpan.FromMinutes(10);
 
