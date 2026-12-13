@@ -291,12 +291,17 @@ function marinaAlsOrt(m: KartenMarina) {
 }
 
 /** Ab diesem Zoom kommen kleine Flüsse und Kanäle ohne Angaben zur Schifffahrt dazu. */
-const KLEINE_FLUESSE_AB = 9;
+const KLEINE_FLUESSE_AB = 10;
+/** Beim Herauszoomen nur breite Wasserstraßen (geschätzte Breite in Metern), damit die Übersicht nicht zuläuft. */
+function mindestBreite(zoom: number) {
+  return zoom < 7 ? 120 : zoom < 8 ? 70 : zoom < 9 ? 40 : 0;
+}
 /** Flüsse als Wasserlinien: Breite in Metern, mindestens 1,4 bzw. 2,2 Bildpunkte (kleine 1), nur was im Ausschnitt liegt. */
 function fluesseZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
   const linien: { d: string; w: number }[] = [];
+  const min = mindestBreite(zoom);
   for (const f of fluesse.value) {
-    if (f.klein && zoom < KLEINE_FLUESSE_AB) continue;
+    if ((f.klein && zoom < KLEINE_FLUESSE_AB) || f.meter < min) continue;
     const lo = projizieren(f.b1, f.l0);
     const ru = projizieren(f.b0, f.l1);
     if (ru.x < -30 || lo.x > breite + 30 || lo.y > hoehe + 30 || ru.y < -30) continue;
@@ -1272,7 +1277,7 @@ function bildLaden(id: string) {
         v-if="zeigeWind"> Windpfeile: je nach gewählter Quelle Vorhersage des DWD an seinen Stationen, ein Wettermodell als Raster über See oder die eigene Mischung aller Modelle; Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
         v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
-        v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; kleinere ohne Angaben zur Schifffahrt ab Zoom 9.</template><template
+        v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; beim Herauszoomen nur die breiten, kleinere ohne Angaben zur Schifffahrt ab Zoom 10.</template><template
       v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
       Hafen, Seezeichen oder Ort antippen (bzw. Rechtsklick/langes Halten auf eine freie Stelle) und „◎ Distanzkreise“ wählen.
       <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.
