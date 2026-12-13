@@ -2002,7 +2002,7 @@ export interface KartenFlaeche { r: number[][] }
 
 export interface KartenGewaesser {
   bereit: boolean; laedt: boolean; fehler: string | null; stand: string | null; fluesse: number; schleusen: KartenSchleuse[];
-  marinas: KartenMarina[] | null; flaechenStand: string | null; kachelZoom: number;
+  marinas: KartenMarina[] | null; flaechenStand: string | null; kachelZoom: number; seenStand?: string | null;
 }
 
 export interface SchleuseVereinEingabe {

@@ -62,4 +62,23 @@ public class KartenGebietTests
         await OpenMeteoTakt.WartenAsync(10, CancellationToken.None);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));
     }
+
+    [Fact]
+    public void Seen_nach_Namen_ohne_kleine_Inseln()
+    {
+        var q = Gewaesser.AbfrageSeen(KartenGebiet.Revier);
+        Assert.Contains("IJsselmeer|", q, StringComparison.Ordinal);
+        Assert.Contains("Mälaren", q, StringComparison.Ordinal);
+        // See 0,1° × 0,1° mit einer großen und einer winzigen Insel.
+        const string json = """
+            {"elements":[{"type":"relation","tags":{"natural":"water","name":"Testsee"},"members":[
+              {"type":"way","role":"outer","geometry":[{"lat":59,"lon":17},{"lat":59,"lon":17.1},{"lat":59.1,"lon":17.1},{"lat":59.1,"lon":17},{"lat":59,"lon":17}]},
+              {"type":"way","role":"inner","geometry":[{"lat":59.02,"lon":17.02},{"lat":59.02,"lon":17.05},{"lat":59.05,"lon":17.05},{"lat":59.05,"lon":17.02},{"lat":59.02,"lon":17.02}]},
+              {"type":"way","role":"inner","geometry":[{"lat":59.08,"lon":17.08},{"lat":59.08,"lon":17.081},{"lat":59.081,"lon":17.081},{"lat":59.081,"lon":17.08},{"lat":59.08,"lon":17.08}]}
+            ]}]}
+            """;
+        var l = Gewaesser.LesenFlaechen(json, Gewaesser.ToleranzSee, Gewaesser.MinInsel);
+        Assert.Single(l);
+        Assert.Equal(2, l[0].R.Count);
+    }
 }

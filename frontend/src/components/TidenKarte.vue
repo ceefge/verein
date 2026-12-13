@@ -213,8 +213,18 @@ function flaecheVorbereiten(f: KartenFlaeche): FlaecheVor {
   }
   return { b0, b1, l0, l1, r: f.r };
 }
+/** Befahrbare Binnenseen (IJsselmeer, Mälaren …): einmal geladen, auf allen Zoomstufen Wasser. */
+const seen = shallowRef<FlaecheVor[]>([]);
+let seenGeladen = '';
+function seenLaden() {
+  const stand = gewaesser.value?.seenStand;
+  if (!stand || seenGeladen === stand) return;
+  seenGeladen = stand;
+  api.tidenSeen(stand).then((l) => { seen.value = l.map(flaecheVorbereiten); }).catch(() => { seenGeladen = ''; });
+}
 let flTimer: ReturnType<typeof setTimeout> | undefined;
 function flaechenNachladen() {
+  seenLaden();
   clearTimeout(flTimer);
   flTimer = setTimeout(() => {
     const v = sicht.value;
@@ -235,11 +245,13 @@ function flaechenNachladen() {
 /** Sichtbare Binnenwasserflächen als ein Pfad (gerade-ungerade), jede Fläche nur einmal, auch wenn sie in mehreren Kacheln liegt. */
 function flaechenZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number, breite: number, hoehe: number) {
   const stand = gewaesser.value?.flaechenStand;
-  if (zoom < FLAECHEN_AB || !stand) return '';
   const gesehen = new Set<FlaecheVor>();
   let d = '';
-  for (const [key, liste] of flKacheln) {
-    if (!key.startsWith(`${stand}/`)) continue;
+  const listen: FlaecheVor[][] = [seen.value];
+  if (zoom >= FLAECHEN_AB && stand) {
+    for (const [key, liste] of flKacheln) if (key.startsWith(`${stand}/`)) listen.push(liste);
+  }
+  for (const liste of listen) {
     for (const f of liste) {
       if (gesehen.has(f)) continue;
       gesehen.add(f);
@@ -247,9 +259,13 @@ function flaechenZeichnen(projizieren: (b: number, l: number) => { x: number; y:
       const ru = projizieren(f.b0, f.l1);
       if (ru.x < -10 || lo.x > breite + 10 || lo.y > hoehe + 10 || ru.y < -10 || (ru.x - lo.x < 1 && ru.y - lo.y < 1)) continue;
       for (const ring of f.r) {
+        // Punkte, die kaum einen Pixel weiter liegen, weglassen (große Seen beim Herauszoomen).
+        let px = NaN, py = NaN, n = 0;
         for (let i = 0; i < ring.length; i += 2) {
           const q = projizieren(ring[i]!, ring[i + 1]!);
-          d += `${i ? 'L' : 'M'}${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+          if (i && i < ring.length - 2 && Math.abs(q.x - px) < 0.8 && Math.abs(q.y - py) < 0.8) continue;
+          d += `${n++ ? 'L' : 'M'}${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+          px = q.x; py = q.y;
         }
         d += 'Z';
       }
@@ -990,7 +1006,7 @@ function bildLaden(id: string) {
       <SeeKarte ref="karte" :status="status" :quellen="quellen" :massstab="zeigeMassstab" @leerklick="leerklick" @zeiger="beiZeiger" @ansicht="beiAnsicht" @markieren="markieren">
         <template #default="{ projizieren, zoom, breite, hoehe }">
           <template v-for="fl in [fluesseZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fl'">
-            <svg v-if="fl.length" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+            <svg v-if="fl.length || seen.length" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
               <template v-for="fd in [flaechenZeichnen(projizieren, zoom, breite, hoehe)]" :key="'fd'">
                 <!-- Erst alle Ränder, dann alles Wasser darüber: Linien in einer Fläche verschwinden im Wasser. -->
                 <g class="fluesse">

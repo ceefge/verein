@@ -39,6 +39,15 @@ public static class Schleusen
 
             return Results.Ok(g.FlaechenKachel(x, y));
         });
+        group.MapGet("/karte/seen", (HttpContext http, Gewaesser g) =>
+        {
+            if (http.Request.Query.ContainsKey("v"))
+            {
+                http.Response.Headers.CacheControl = "private, max-age=86400";
+            }
+
+            return Results.Ok(g.SeenListe());
+        });
         group.MapPut("/karte/schleusen", SpeichernAsync).RequireRecht(Rechte.HafenBearbeiten);
         group.MapDelete("/karte/schleusen", async (string schluessel, VereinDbContext db, CancellationToken ct) =>
         {

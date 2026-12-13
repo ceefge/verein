@@ -30,10 +30,12 @@ public sealed record FlaecheDto(IReadOnlyList<double[]> R);
 
 /// <summary>
 /// Stand der Flüsse, Kanäle, Schleusen und Marinas; die Linien liefert <c>/karte/fluesse</c>, die Binnenwasserflächen je Kachel
-/// der Zoomstufe <see cref="Gewaesser.KachelZoom"/> <c>/karte/flaechen/{x}/{y}</c> (ab <c>FlaechenStand</c>).
+/// der Zoomstufe <see cref="Gewaesser.KachelZoom"/> <c>/karte/flaechen/{x}/{y}</c> (ab <c>FlaechenStand</c>), die befahrbaren
+/// Binnenseen (IJsselmeer, Mälaren …) auf einmal <c>/karte/seen</c> (ab <c>SeenStand</c>).
 /// </summary>
 public sealed record GewaesserAntwort(bool Bereit, bool Laedt, string? Fehler, DateTimeOffset? Stand, int Fluesse, IReadOnlyList<SchleuseDto> Schleusen,
-    IReadOnlyList<MarinaDto>? Marinas = null, DateTimeOffset? FlaechenStand = null, int KachelZoom = Gewaesser.KachelZoom);
+    IReadOnlyList<MarinaDto>? Marinas = null, DateTimeOffset? FlaechenStand = null, int KachelZoom = Gewaesser.KachelZoom,
+    DateTimeOffset? SeenStand = null);
 
 /// <summary>
 /// Schiffbare Flüsse und Kanäle sowie Schleusen aus OpenStreetMap (Overpass). Die Wasserflächen der Seekarte enthalten nur das
@@ -88,6 +90,67 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     private string Datei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-v4.json");
 
     private string FlaechenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-flaechen-v2.json");
+
+    private string SeenDatei => Path.Combine(options.Value.DatenPfad("karte"), "gewaesser-seen-v1.json");
+
+    private FlaechenGespeichert? seen;
+    private bool seenGelesen;
+
+    /// <summary>
+    /// Befahrbare Binnenseen, die in den Meeresflächen fehlen (hinter Deichen und Schleusen): IJsselmeer mit Markermeer und
+    /// Randmeren, friesische Seen, die großen Seen Norddeutschlands und Mecklenburgs, die schwedischen Seen am Göta-Kanal und
+    /// Mälaren. Auf allen Zoomstufen als Wasser gezeichnet.
+    /// </summary>
+    public static readonly string[] Seen =
+    [
+        "IJsselmeer", "Markermeer", "IJmeer", "Gooimeer", "Eemmeer", "Nijkerkernauw", "Nuldernauw", "Wolderwijd", "Veluwemeer",
+        "Drontermeer", "Vossemeer", "Ketelmeer", "Zwarte Meer", "Lauwersmeer", "Snitser Mar", "Hegemer Mar", "Fluezen",
+        "Tsjûkemar", "Slotermar", "Grutte Brekken", "Sleatter Mar", "Grevelingenmeer", "Veerse Meer",
+        "Steinhuder Meer", "Dümmer", "Zwischenahner Meer", "Großes Meer", "Großer Plöner See", "Selenter See", "Großer Ratzeburger See",
+        "Schaalsee", "Wittensee", "Westensee", "Schweriner See", "Plauer See", "Müritz", "Fleesensee", "Kölpinsee", "Kummerower See",
+        "Mälaren", "Vänern", "Vättern", "Hjälmaren", "Roxen",
+    ];
+
+    /// <summary>Linien der Seen vereinfacht (m) und kleinere Inseln weggelassen (m²).</summary>
+    public const double ToleranzSee = 60;
+
+    public const double MinInsel = 200_000;
+
+    public static string AbfrageSeen(KartenGebiet g)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        var b = string.Create(CultureInfo.InvariantCulture, $"{g.Sued},{g.West},{g.Nord},{g.Ost}");
+        var namen = string.Join('|', Seen.Select(System.Text.RegularExpressions.Regex.Escape));
+        return $"""
+            [out:json][timeout:300];
+            (
+              way["natural"="water"]["name"~"^({namen})$"]({b});
+              relation["natural"="water"]["name"~"^({namen})$"]({b});
+            );
+            out geom qt;
+            """;
+    }
+
+    /// <summary>Alle Seen (leer, solange nicht geladen).</summary>
+    public IReadOnlyList<FlaecheDto> SeenListe() => AktuelleSeen()?.Liste ?? [];
+
+    private FlaechenGespeichert? AktuelleSeen()
+    {
+        if (!seenGelesen)
+        {
+            seenGelesen = true;
+            try
+            {
+                seen = File.Exists(SeenDatei) ? JsonSerializer.Deserialize<FlaechenGespeichert>(File.ReadAllText(SeenDatei)) : null;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException)
+            {
+                seen = null;
+            }
+        }
+
+        return seen;
+    }
 
     private sealed record Gespeichert(DateTimeOffset Stand, List<FlussDto> Fluesse, List<SchleuseDto> Schleusen, List<MarinaDto>? Marinas = null);
 
@@ -191,7 +254,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     {
         var d = Aktuell();
         return new GewaesserAntwort(d is not null, laedt, fehler, d?.Stand, d?.Fluesse.Count ?? 0, d?.Schleusen ?? [], d?.Marinas ?? [],
-            AktuelleFlaechen()?.Stand);
+            AktuelleFlaechen()?.Stand, KachelZoom, AktuelleSeen()?.Stand);
     }
 
     /// <summary>Binnenwasserflächen einer Kachel (Zoom <see cref="KachelZoom"/>).</summary>
@@ -226,7 +289,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     private Gespeichert? Aktuell()
     {
         var d = daten ??= LeseDatei();
-        if ((d is null || uhr.GetUtcNow() - d.Stand > Gueltig || (AktuelleFlaechen() is null && uhr.GetUtcNow() - letzterVersuch > TimeSpan.FromHours(1)))
+        if ((d is null || uhr.GetUtcNow() - d.Stand > Gueltig || ((AktuelleFlaechen() is null || AktuelleSeen() is null) && uhr.GetUtcNow() - letzterVersuch > TimeSpan.FromHours(1)))
             && options.Value.Karte.AutoLaden && !laedt)
         {
             _ = Task.Run(() => LadenAsync(CancellationToken.None));
@@ -264,6 +327,16 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
                 var neu = new Gespeichert(uhr.GetUtcNow(), fluesse, schleusen, marinas);
                 await File.WriteAllTextAsync(Datei, JsonSerializer.Serialize(neu), ct);
                 daten = neu;
+            }
+
+            // Seen: eine Abfrage nach Namen über das ganze Revier.
+            if (AktuelleSeen() is not { } sda || uhr.GetUtcNow() - sda.Stand > Gueltig)
+            {
+                var sneu = new FlaechenGespeichert(uhr.GetUtcNow(),
+                    LesenFlaechen(await Overpass.AbfragenAsync(client, AbfrageSeen(Gebiet), ct), ToleranzSee, MinInsel));
+                await File.WriteAllTextAsync(SeenDatei, JsonSerializer.Serialize(sneu), ct);
+                seen = sneu;
+                seenGelesen = true;
             }
 
             // Flächen getrennt (groß): erst danach, damit Linien und Schleusen schon da sind; nur wenn sie fehlen oder veraltet sind.
@@ -399,7 +472,7 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
     /// Binnenwasserflächen: geschlossene Wege und Multipolygone (äußere und innere Wege zu Ringen zusammengesetzt), vereinfacht;
     /// zu kleine Flächen und unbenannte kleine Becken (meist Regenrückhaltebecken) fallen weg.
     /// </summary>
-    internal static List<FlaecheDto> LesenFlaechen(string json)
+    internal static List<FlaecheDto> LesenFlaechen(string json, double toleranz = ToleranzFlaeche, double minRing = 0)
     {
         using var doc = JsonDocument.Parse(json);
         var erg = new List<FlaecheDto>();
@@ -441,7 +514,8 @@ public sealed partial class Gewaesser(IOptions<AppOptions> options, IHttpClientF
             }
 
             erg.Add(new FlaecheDto(ringe
-                .Select(x => Vereinfachen(x, ToleranzFlaeche))
+                .Where(x => minRing <= 0 || Math.Abs(RingFlaeche(x)) >= minRing)
+                .Select(x => Vereinfachen(x, toleranz))
                 .Where(x => x.Count >= 4)
                 .Select(x => x.SelectMany(q => new[] { Math.Round(q.B, 5), Math.Round(q.L, 5) }).ToArray())
                 .ToList()));

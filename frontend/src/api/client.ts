@@ -460,6 +460,7 @@ export const api = {
     json<KartenKachel>('GET', `/api/tiden/karte/kachel/${z}/${x}/${y}${qs({ v: version })}`),
   tidenSeezeichen: () => json<SeezeichenAntwort>('GET', '/api/tiden/karte/seezeichen'),
   tidenGewaesser: () => json<KartenGewaesser>('GET', '/api/tiden/karte/gewaesser'),
+  tidenSeen: (stand: string) => json<KartenFlaeche[]>('GET', `/api/tiden/karte/seen?v=${encodeURIComponent(stand)}`),
   tidenFlaechen: (x: number, y: number, stand: string) => json<KartenFlaeche[]>('GET', `/api/tiden/karte/flaechen/${x}/${y}?v=${encodeURIComponent(stand)}`),
   tidenFluesse: (stand: string) => json<KartenFluss[]>('GET', `/api/tiden/karte/fluesse?v=${encodeURIComponent(stand)}`),
   schleuseSpeichern: (e: SchleuseVereinEingabe) => json<void>('PUT', '/api/tiden/karte/schleusen', e),
