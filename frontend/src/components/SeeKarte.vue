@@ -2,19 +2,21 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch } from 'vue';
 import { api } from '@/api/client';
 import type { KartenStatus } from '@/api/types';
-import { AUSDEHNUNG, kachelGroesse, mx, my, pfad } from '@/karte/karte';
+import { AUSDEHNUNG, breiteVon, kachelGroesse, laengeVon, mx, my, pfad } from '@/karte/karte';
 
 /**
  * Seekarte als SVG: Kacheln mit Wasser und Küste vom eigenen Server (Web-Mercator), Land ist der Hintergrund. Verschieben mit
  * Maus oder Finger, Zoomen mit Mausrad, zwei Fingern oder den Knöpfen. Je Zoomstufe lädt die Karte die passende Detailstufe;
  * fehlt eine Kachel noch, steht so lange die gröbere darunter. Darüber liegt der Slot für Punkte, Beschriftungen und Fenster:
- * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom.
+ * er bekommt eine Projektion (Grad → Bildpunkte im Kartenfeld) und den Zoom. Rechtsklick bzw. langes Halten (Finger) auf eine
+ * freie Stelle meldet deren Lage (Ereignis markieren), z. B. um dort einen Ort anzulegen.
  */
 const props = defineProps<{ status: KartenStatus; quellen?: string[] }>();
 /** ansicht: Zoom, Größe und Ausschnitt in Welteinheiten (x0/y0 links oben, x1/y1 rechts unten; bei Zoom 8 ist eine Kachel eine Einheit). */
 const emit = defineEmits<{
   ansicht: [{ zoom: number; breite: number; hoehe: number; x0: number; y0: number; x1: number; y1: number }];
   leerklick: [];
+  markieren: [{ breite: number; laenge: number; x: number; y: number }];
 }>();
 
 const SPEICHER = 'verein.tiden.karte.ansicht';
@@ -182,13 +184,57 @@ function abstand() {
   return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
 }
 
+// ---------- Markieren: Rechtsklick oder langes Halten ----------
+const HALTEN_MS = 600;
+let haltenTimer: ReturnType<typeof setTimeout> | undefined;
+/** Zeitpunkt der letzten Markierung: Android meldet langes Halten zusätzlich als Kontextmenü – nur einmal auslösen. */
+let markiertAm = 0;
+let gehalten = false;
+
+/** Bildpunkte im Kartenfeld → Grad. */
+function gradVon(px: number, py: number) {
+  const s = skala.value;
+  return { breite: breiteVon(ansicht.y + (py - groesse.h / 2) / s), laenge: laengeVon(ansicht.x + (px - groesse.w / 2) / s) };
+}
+
+function markieren(px: number, py: number) {
+  if (Date.now() - markiertAm < 1000) return;
+  markiertAm = Date.now();
+  emit('markieren', { ...gradVon(px, py), x: px, y: py });
+}
+
+function haltenAbbrechen() {
+  clearTimeout(haltenTimer);
+  haltenTimer = undefined;
+}
+
+function beimKontextmenue(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('[data-karte-bedienung], [data-karte-marke]')) return;
+  e.preventDefault();
+  haltenAbbrechen();
+  const r = feld.value!.getBoundingClientRect();
+  markieren(e.clientX - r.left, e.clientY - r.top);
+}
+
 function beimDruecken(e: PointerEvent) {
   // Marken und Knöpfe bekommen ihre Klicks selbst (keine Zeigererfassung, sonst ginge der Klick an die Karte).
   if ((e.target as HTMLElement).closest('[data-karte-bedienung], [data-karte-marke]')) return;
   zeiger.set(e.pointerId, lokal(e));
   feld.value?.setPointerCapture(e.pointerId);
   gezogen = false;
+  gehalten = false;
   start = lokal(e);
+  haltenAbbrechen();
+  // Mit dem Finger (oder Stift): langes Halten ohne Verschieben markiert; die Maus nimmt den Rechtsklick.
+  if (e.pointerType !== 'mouse' && zeiger.size === 1) {
+    const p = start;
+    haltenTimer = setTimeout(() => {
+      haltenTimer = undefined;
+      if (gezogen || zeiger.size !== 1) return;
+      gehalten = true;
+      markieren(p.x, p.y);
+    }, HALTEN_MS);
+  }
 }
 
 function beimBewegen(e: PointerEvent) {
@@ -196,6 +242,7 @@ function beimBewegen(e: PointerEvent) {
   if (!alt) return;
   const neu = lokal(e);
   if (zeiger.size >= 2) {
+    haltenAbbrechen();
     const vorher = abstand();
     const [a, b] = [...zeiger.values()];
     zeiger.set(e.pointerId, neu);
@@ -208,14 +255,18 @@ function beimBewegen(e: PointerEvent) {
   ansicht.x -= (neu.x - alt.x) / skala.value;
   ansicht.y -= (neu.y - alt.y) / skala.value;
   begrenzen();
-  if (start && Math.hypot(neu.x - start.x, neu.y - start.y) > 4) gezogen = true;
+  if (start && Math.hypot(neu.x - start.x, neu.y - start.y) > 4) {
+    gezogen = true;
+    haltenAbbrechen();
+  }
 }
 
 function beimLoslassen(e: PointerEvent) {
   if (!zeiger.has(e.pointerId)) return;
   zeiger.delete(e.pointerId);
+  haltenAbbrechen();
   if (zeiger.size === 0) {
-    if (!gezogen && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
+    if (!gezogen && !gehalten && e.type === 'pointerup' && (e.target as HTMLElement).closest('svg.karte-svg')) emit('leerklick');
     speichern();
   }
 }
@@ -272,12 +323,13 @@ onUnmounted(() => {
   beobachter?.disconnect();
   clearTimeout(ladeTimer);
   clearTimeout(speicherTimer);
+  haltenAbbrechen();
 });
 </script>
 
 <template>
   <div ref="feld" class="see-karte" @pointerdown="beimDruecken" @pointermove="beimBewegen" @pointerup="beimLoslassen"
-    @pointercancel="beimLoslassen">
+    @pointercancel="beimLoslassen" @contextmenu="beimKontextmenue">
     <svg class="karte-svg" :width="groesse.w" :height="groesse.h" aria-hidden="true">
       <rect :width="groesse.w" :height="groesse.h" class="land" />
       <g v-for="k in zeichnen" :key="`${k.z}/${k.x}/${k.y}`" :transform="transform(k.z, k.x, k.y)">
@@ -318,6 +370,9 @@ onUnmounted(() => {
   background: var(--karte-land);
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  /* Langes Halten markiert einen Ort – kein Lupen- oder Teilen-Menü des Browsers. */
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 .see-karte:active { cursor: grabbing; }

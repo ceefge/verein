@@ -124,6 +124,7 @@ public sealed class TidenModul : IVereinModul
     {
         group.MapGet("/start", StartAsync);
         Karte.TidenKarte.Map(group);
+        Orte.Map(group);
         group.MapGet("", async (VereinDbContext db, CancellationToken ct) =>
         {
             var pegel = await db.TidePegel.AsNoTracking().Where(p => p.Aktiv).OrderBy(p => p.Reihenfolge).ToListAsync(ct);

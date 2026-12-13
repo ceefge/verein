@@ -24,6 +24,7 @@ import type {
   Tor, TorEingabe, TorDetail, MitgliedSchluessel, Schliessmittel, SchliessmittelDetail, SchliessmittelEingabe, AusgabeEingabe,
   Kassenbuch, Kassenbuchung, KassenbuchungEingabe, Kassenzaehlung, KassenKategorie, KassenArt,
   LastschriftUebersicht, MandatArt, MandatEingabe, Zahlweg,
+  OrtKurz, OrtDetail, OrtEingabe, OrtEintragEingabe,
 } from './types';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
@@ -461,6 +462,16 @@ export const api = {
   tidenKarteWind: () => json<KartenWind | undefined>('GET', '/api/tiden/karte/wind'),
   tidenKarteStroemung: (pruefen = false) => json<KartenStroemung>('GET', `/api/tiden/karte/stroemung${pruefen ? '?pruefen=true' : ''}`),
   chatOrte: (tage?: number) => json<ChatOrt[]>('GET', `/api/chat/orte${qs({ tage })}`),
+  // Markierte Orte der Karte (privat oder für alle im Verein), mit Einträgen wie im Chat.
+  orte: () => json<OrtKurz[]>('GET', '/api/tiden/orte'),
+  ort: (id: string) => json<OrtDetail>('GET', `/api/tiden/orte/${id}`),
+  ortAnlegen: (o: OrtEingabe & Partial<OrtEintragEingabe>) => json<OrtDetail>('POST', '/api/tiden/orte', o),
+  ortAendern: (id: string, o: OrtEingabe) => json<OrtDetail>('PUT', `/api/tiden/orte/${id}`, o),
+  ortLoeschen: (id: string) => json<void>('DELETE', `/api/tiden/orte/${id}`),
+  ortEintrag: (id: string, e: OrtEintragEingabe) => json<OrtDetail>('POST', `/api/tiden/orte/${id}/eintraege`, e),
+  ortEintragAendern: (eid: string, text: string, sterne: number | null) => json<OrtDetail>('PUT', `/api/tiden/orte/eintraege/${eid}`, { text, sterne }),
+  ortEintragLoeschen: (eid: string) => json<OrtDetail>('DELETE', `/api/tiden/orte/eintraege/${eid}`),
+  ortFoto: (fid: string) => blob(`/api/tiden/orte/fotos/${fid}`),
   bootslistePdf: (sortierung: 'eigner' | 'boot') => blob(`/api/boote/liste.pdf${qs({ sortierung })}`),
   belegungPdf: (anlage: Anlage, stichtag: string, inhalt: 'liste' | 'beides' | 'grafik', svg: string | null) =>
     blob('/api/hafen/belegung.pdf', { anlage, stichtag, inhalt, svg }),
@@ -516,14 +527,14 @@ export const api = {
   datenschutzGelesen: () => json<void>('POST', '/api/konto/datenschutz'),
   nutzungsbedingungenAnnehmen: () => json<void>('POST', '/api/konto/nutzungsbedingungen'),
   speicher: () => json<SpeicherUebersicht>('GET', '/api/konto/speicher'),
-  speicherLoeschen: (art: 'chat' | 'logbuch', id: string) => json<void>('DELETE', `/api/konto/speicher/${art}/${id}`),
+  speicherLoeschen: (art: 'chat' | 'logbuch' | 'ort', id: string) => json<void>('DELETE', `/api/konto/speicher/${art}/${id}`),
   speicherVerwaltung: () => json<SpeicherVerwaltung>('GET', '/api/verwaltung/speicher'),
   speicherStandard: (mb: number) => json<void>('PUT', '/api/verwaltung/speicher/standard', { mb }),
   speicherKonto: (kontoId: string, mb: number | null) => json<void>('PUT', `/api/verwaltung/speicher/${kontoId}`, { mb }),
   kommentare: (thema: string) => json<KommentarThema>('GET', `/api/kommentare${qs({ thema })}`),
   kommentarAnzahl: (themen: string[]) =>
     json<Record<string, number>>('GET', `/api/kommentare/anzahl?${themen.map((t) => `themen=${encodeURIComponent(t)}`).join('&')}`),
-  kommentareAlle: (anzahl?: number, quelle?: 'kommentare' | 'logbuch') => json<KommentarFeed[]>('GET', `/api/kommentare/alle${qs({ anzahl, quelle })}`),
+  kommentareAlle: (anzahl?: number, quelle?: 'kommentare' | 'logbuch' | 'orte') => json<KommentarFeed[]>('GET', `/api/kommentare/alle${qs({ anzahl, quelle })}`),
   kommentarSchreiben: (thema: string, text: string, elternId?: string) => json<KommentarThema>('POST', '/api/kommentare', { thema, text, elternId: elternId ?? null }),
   kommentarAendern: (id: string, text: string) => json<KommentarThema>('PUT', `/api/kommentare/${id}`, { text }),
   kommentarLoeschen: (id: string) => json<KommentarThema>('DELETE', `/api/kommentare/${id}`),

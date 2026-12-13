@@ -22,10 +22,14 @@ public static partial class Kommentare
 
     public sealed record ThemaDto(string Thema, IReadOnlyList<KommentarDto> Gespraeche, int Anzahl);
 
-    /// <summary>Zeile im Kommentar-Feed; öffentliche Logbucheinträge stehen mit Thema „logbuch:{BootId}“, Bootsname und ggf. Anhang darin.</summary>
+    /// <summary>
+    /// Zeile im Kommentar-Feed; öffentliche Logbucheinträge stehen mit Thema „logbuch:{BootId}“, Bootsname und ggf. Anhang darin,
+    /// Einträge zu markierten Orten mit Thema „ort:{OrtId}“, Name und Kategorie des Ortes, Sternen, erstem Foto und Anzahl der Fotos.
+    /// </summary>
     public sealed record FeedZeile(Guid Id, string Thema, string Autor, bool Eigener, bool Antwort, string Text, DateTimeOffset ErstelltAm,
         DateTimeOffset? BearbeitetAm, Guid KontoId, string? Boot = null, string? Anhang = null, DateTimeOffset? AufnahmeZeit = null,
-        double? Breite = null, double? Laenge = null);
+        double? Breite = null, double? Laenge = null, string? Ort = null, string? Kategorie = null, int? Sterne = null, Guid? Foto = null,
+        int Fotos = 0);
 
     [GeneratedRegex(@"^[a-z0-9-]{1,30}:[A-Za-z0-9._~-]{1,120}$")]
     private static partial Regex ThemaMuster();
@@ -52,11 +56,17 @@ public static partial class Kommentare
         });
 
         // Alle Kommentare, neueste zuerst (Übersicht „Kommentare“).
-        // quelle: „kommentare“ (nur [K]), „logbuch“ (nur öffentliche Logbucheinträge) oder leer (beides).
+        // quelle: „kommentare“ (nur [K]), „logbuch“ (nur öffentliche Logbucheinträge), „orte“ (nur Einträge zu Orten, die ich sehen
+        // darf) oder leer ([K] und Logbuch).
         g.MapGet("/alle", async (int? anzahl, string? quelle, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
             var ich = user.KontoId();
             var n = Math.Clamp(anzahl ?? 200, 1, 500);
+            if (quelle == "orte")
+            {
+                return Results.Ok(await Tiden.Orte.FeedAsync(db, ich, n, ct));
+            }
+
             var nurLogbuch = quelle == "logbuch";
             var nurKommentare = quelle == "kommentare";
             var zeilen = await db.Kommentare.AsNoTracking().Where(k => !nurLogbuch).OrderByDescending(k => k.ErstelltAm).Take(n)

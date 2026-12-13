@@ -61,7 +61,7 @@ public sealed class ChatModul : IVereinModul
             Results.Ok(await db.Konten.Where(k => k.Id == user.KontoId()).Select(k => k.ChatAusgeblendet).FirstAsync(ct)));
         group.MapPut("/ausgeblendet", async (AusgeblendetRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
-            var liste = (req.Eintraege ?? []).Where(e => e is "kommentare" or "logbuch" || Guid.TryParse(e, out _))
+            var liste = (req.Eintraege ?? []).Where(e => e is "kommentare" or "logbuch" or "orte" || Guid.TryParse(e, out _))
                 .Distinct().Take(500).ToList();
             var k = await db.Konten.FirstAsync(x => x.Id == user.KontoId(), ct);
             k.ChatAusgeblendet = liste;

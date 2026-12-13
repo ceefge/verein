@@ -3982,6 +3982,160 @@ namespace Verein.Data.Migrations
                     b.ToTable("tore", "schluessel");
                 });
 
+            modelBuilder.Entity("Verein.Core.Tiden.Ort", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<double>("Breite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("breite");
+
+                    b.Property<DateTimeOffset>("Erstellt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erstellt");
+
+                    b.Property<DateTimeOffset?>("Geaendert")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert");
+
+                    b.Property<string>("Kategorie")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kategorie");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<double>("Laenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("laenge");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("Oeffentlich")
+                        .HasColumnType("boolean")
+                        .HasColumnName("oeffentlich");
+
+                    b.HasKey("Id")
+                        .HasName("pk_orte");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_orte_konto_id");
+
+                    b.HasIndex("Oeffentlich", "KontoId")
+                        .HasDatabaseName("ix_orte_oeffentlich_konto_id");
+
+                    b.ToTable("orte", "tiden");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.OrtEintrag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("Bearbeitet")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bearbeitet");
+
+                    b.Property<Guid?>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<string>("BootName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("boot_name");
+
+                    b.Property<Guid>("KontoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("konto_id");
+
+                    b.Property<Guid>("OrtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ort_id");
+
+                    b.Property<int?>("Sterne")
+                        .HasColumnType("integer")
+                        .HasColumnName("sterne");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ort_eintraege");
+
+                    b.HasIndex("BootId")
+                        .HasDatabaseName("ix_ort_eintraege_boot_id");
+
+                    b.HasIndex("KontoId")
+                        .HasDatabaseName("ix_ort_eintraege_konto_id");
+
+                    b.HasIndex("OrtId", "Zeit")
+                        .HasDatabaseName("ix_ort_eintraege_ort_id_zeit");
+
+                    b.ToTable("ort_eintraege", "tiden");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.OrtFoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dateiname");
+
+                    b.Property<byte[]>("Daten")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("daten");
+
+                    b.Property<Guid>("EintragId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eintrag_id");
+
+                    b.Property<string>("MimeTyp")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("mime_typ");
+
+                    b.Property<int>("Nr")
+                        .HasColumnType("integer")
+                        .HasColumnName("nr");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ort_fotos");
+
+                    b.HasIndex("EintragId", "Nr")
+                        .HasDatabaseName("ix_ort_fotos_eintrag_id_nr");
+
+                    b.ToTable("ort_fotos", "tiden");
+                });
+
             modelBuilder.Entity("Verein.Core.Tiden.TideAstroWert", b =>
                 {
                     b.Property<string>("PegelId")
@@ -4774,6 +4928,49 @@ namespace Verein.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ausgaben_schliessmittel_schliessmittel_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.Ort", b =>
+                {
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_orte_konten_konto_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.OrtEintrag", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_ort_eintraege_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Plattform.Konto", null)
+                        .WithMany()
+                        .HasForeignKey("KontoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ort_eintraege_konten_konto_id");
+
+                    b.HasOne("Verein.Core.Tiden.Ort", null)
+                        .WithMany()
+                        .HasForeignKey("OrtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ort_eintraege_orte_ort_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Tiden.OrtFoto", b =>
+                {
+                    b.HasOne("Verein.Core.Tiden.OrtEintrag", null)
+                        .WithMany()
+                        .HasForeignKey("EintragId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ort_fotos_ort_eintraege_eintrag_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Finanzen.Lastschrifteinzug", b =>

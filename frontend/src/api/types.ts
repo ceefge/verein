@@ -1442,6 +1442,12 @@ export interface KommentarFeed {
   aufnahmeZeit: string | null;
   breite: number | null;
   laenge: number | null;
+  /** Eintrag zu einem markierten Ort (thema „ort:{ortId}“): Name und Kategorie des Ortes, Sterne, erstes Foto, Anzahl Fotos. */
+  ort?: string | null;
+  kategorie?: string | null;
+  sterne?: number | null;
+  foto?: string | null;
+  fotos?: number;
 }
 
 /** Änderungshistorie aus git (Hilfe → Änderungshistorie). */
@@ -1564,7 +1570,7 @@ export interface RechtstextQuelle extends Rechtstext {
 
 // ---- Speicherplatz ----
 
-export type SpeicherArt = 'chat' | 'logbuch' | 'bild' | 'boot';
+export type SpeicherArt = 'chat' | 'logbuch' | 'bild' | 'boot' | 'ort';
 
 export interface SpeicherAnhang { art: SpeicherArt; id: string; dateiname: string; mimeTyp: string; groesse: number; datum: string; ort: string; ortId: string | null }
 
@@ -2041,3 +2047,50 @@ export interface ChatOrt {
   bild: string | null;
   bootName: string;
 }
+
+// ---------- Markierte Orte (Karte im Tidenkalender) ----------
+
+export type OrtKategorie = 'Hafen' | 'Marina' | 'Ankerplatz' | 'StrandBucht' | 'Gaststaette';
+
+export interface OrtKurz {
+  id: string;
+  name: string;
+  kategorie: OrtKategorie;
+  breite: number;
+  laenge: number;
+  oeffentlich: boolean;
+  eigener: boolean;
+  autor: string;
+  /** Mittel der neuesten Bewertung je Konto (0–5), null = noch keine. */
+  schnitt: number | null;
+  bewertungen: number;
+  eintraege: number;
+  erstellt: string;
+  zuletzt: string;
+}
+
+export interface OrtEintrag {
+  id: string;
+  autor: string;
+  eigener: boolean;
+  darfLoeschen: boolean;
+  text: string;
+  sterne: number | null;
+  boot: string | null;
+  zeit: string;
+  bearbeitet: string | null;
+  fotos: string[];
+}
+
+export interface OrtDetail {
+  ort: OrtKurz;
+  eintraege: OrtEintrag[];
+  darfAendern: boolean;
+  darfLoeschen: boolean;
+}
+
+export interface OrtFotoEingabe { daten: string; dateiname: string }
+
+export interface OrtEintragEingabe { text: string; sterne: number | null; bootId: string | null; fotos: OrtFotoEingabe[] }
+
+export interface OrtEingabe { name: string; kategorie: OrtKategorie; breite: number; laenge: number; oeffentlich: boolean }

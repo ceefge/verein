@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, watch
 import { useRouter } from 'vue-router';
 import { api } from '@/api/client';
 import type {
-  ChatOrt, KartenDaten, KartenStation, KartenStatus, KartenStroemung, KartenWetter, KartenWind, Seezeichen, TidenEreignis,
+  ChatOrt, KartenDaten, KartenStation, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { alterTage, buendeln, deckkraft, type Kasten, ueberlappt } from '@/karte/karte';
@@ -12,6 +12,8 @@ import {
   type Symbol as SzSymbol, titel, tooltip, toppText,
 } from '@/karte/seezeichen';
 import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
+import { kategorieText, OHNE_BEWERTUNG, RAUTEN_FARBEN, rautenFarbe, schnittText } from '@/karte/orte';
+import OrtFenster from '@/components/OrtFenster.vue';
 import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
 import WetterSymbol from '@/components/WetterSymbol.vue';
@@ -21,11 +23,15 @@ import WetterSymbol from '@/components/WetterSymbol.vue';
  * Wind und der Wasserstand der nächsten 24 Stunden – für den oben gewählten Hafen immer, hervorgehoben) und den Chat-Nachrichten
  * mit Ortsangabe der letzten 21 Tage (schwarzer Kreis mit Anzahl, verblasst mit dem Alter der neuesten Nachricht). Auf Wunsch
  * Seezeichen (OpenSeaMap, je nach Zoom), Windpfeile (DWD MOSMIX) und Strömungspfeile mit Zeitwahl jetzt … +48 h. Ein Klick auf
- * einen Hafen wählt ihn auch oben aus (Ereignis hafen).
+ * einen Hafen wählt ihn auch oben aus (Ereignis hafen). Markierte Orte (privat oder für alle im Verein) stehen als Raute in der
+ * Farbe ihrer Bewertung; Rechtsklick bzw. langes Halten auf die Karte legt einen neuen Ort an.
  */
-const props = defineProps<{ hafen: string }>();
+/** ort: markierten Ort beim Öffnen zeigen (Id). */
+const props = defineProps<{ hafen: string; ort?: string | null }>();
 const emit = defineEmits<{ waehlen: [id: string, ansicht: 'tabelle' | 'verlauf']; hafen: [id: string] }>();
 const router = useRouter();
+/** Ort, der beim Öffnen gezeigt werden soll (aus dem Chat [O] oder „Meine Daten“: ?ort=…, von TidenView durchgereicht). */
+let zielOrt = props.ort ?? null;
 const auth = useAuthStore();
 
 const status = ref<KartenStatus | null>(null);
@@ -60,8 +66,12 @@ const zeigeWind = ref(localStorage.getItem(SPEICHER_WIND) === '1');
 const zeigeStrom = ref(localStorage.getItem(SPEICHER_STROM) === '1');
 const chatAn = computed(() => auth.modulAktiv('chat'));
 const zeigeChat = ref(localStorage.getItem(SPEICHER_CHAT) !== '0');
+const SPEICHER_ORTE = 'verein.tiden.karte.orte';
+const zeigeOrte = ref(localStorage.getItem(SPEICHER_ORTE) !== '0');
+const ortListe = ref<OrtKurz[]>([]);
 
-type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen } | null;
+type Auswahl = { art: 'station'; id: string } | { art: 'chat'; ids: string[] } | { art: 'seezeichen'; z: Seezeichen }
+  | { art: 'ort'; id: string } | { art: 'neu'; breite: number; laenge: number } | null;
 const auswahl = ref<Auswahl>(null);
 
 const stationen = computed(() => daten.value?.stationen ?? []);
@@ -72,6 +82,8 @@ const chatAuswahl = computed(() => {
   if (a?.art !== 'chat') return [];
   return orte.value.filter((o) => a.ids.includes(o.id));
 });
+const ortAuswahl = computed(() => (auswahl.value?.art === 'ort' ? auswahl.value.id : null));
+const neuAuswahl = computed(() => (auswahl.value?.art === 'neu' ? { breite: auswahl.value.breite, laenge: auswahl.value.laenge } : null));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 async function statusAbwarten() {
@@ -97,6 +109,7 @@ async function laden() {
     .then((w) => (wetter.value = new Map((w ?? []).map((x) => [x.id, x]))))
     .catch(() => { /* ohne Wetter: nur die Tiden */ });
   if (chatAn.value) api.chatOrte().then((o) => (orte.value = o)).catch(() => { /* ohne Chat-Punkte */ });
+  void orteLaden();
   if (zeigeSeezeichen.value) void seezeichenLaden();
   if (zeigeWind.value) void windLaden();
   api.tidenKarteStroemung(true)
@@ -105,6 +118,54 @@ async function laden() {
       if (s.aktiv && zeigeStrom.value) void stromLaden();
     })
     .catch(() => { /* ohne Strömung */ });
+}
+
+async function orteLaden() {
+  try {
+    ortListe.value = await api.orte();
+  } catch {
+    return; /* ohne markierte Orte */
+  }
+  if (zielOrt) {
+    const o = ortListe.value.find((x) => x.id === zielOrt);
+    zielOrt = null;
+    if (o) {
+      if (!zeigeOrte.value) orteUmschalten();
+      auswahl.value = { art: 'ort', id: o.id };
+      if (karte.value) karte.value.zentrieren(o.breite, o.laenge, 10);
+      else zentrierenSpaeter = o;
+    }
+  }
+}
+/** Ort zum Zentrieren, falls die Karte beim Laden der Orte noch nicht stand. */
+let zentrierenSpaeter: OrtKurz | null = null;
+watch(karte, (k) => {
+  if (k && zentrierenSpaeter) {
+    k.zentrieren(zentrierenSpaeter.breite, zentrierenSpaeter.laenge, 10);
+    zentrierenSpaeter = null;
+  }
+});
+
+function orteUmschalten() {
+  zeigeOrte.value = !zeigeOrte.value;
+  localStorage.setItem(SPEICHER_ORTE, zeigeOrte.value ? '1' : '0');
+  if (!zeigeOrte.value && (auswahl.value?.art === 'ort' || auswahl.value?.art === 'neu')) auswahl.value = null;
+}
+
+/** Rechtsklick bzw. langes Halten auf die Karte: dort einen Ort markieren. */
+function markieren(p: { breite: number; laenge: number }) {
+  if (!zeigeOrte.value) orteUmschalten();
+  auswahl.value = { art: 'neu', breite: p.breite, laenge: p.laenge };
+}
+
+function ortWaehlen(o: OrtKurz) {
+  if (karte.value?.warGezogen()) return;
+  auswahl.value = { art: 'ort', id: o.id };
+}
+
+async function ortGeaendert(id: string | null) {
+  await orteLaden();
+  if (id) auswahl.value = { art: 'ort', id };
 }
 
 let szTimer: ReturnType<typeof setTimeout> | undefined;
@@ -205,7 +266,8 @@ function schrittWechseln(d: number) {
 }
 watch(stunden, (h) => { if (schritt.value >= h.length) schritt.value = 0; });
 
-const ebenenAnzahl = computed(() => [zeigeSeezeichen.value, zeigeWind.value, zeigeStrom.value && stromEingerichtet.value, chatAn.value && zeigeChat.value]
+const ebenenAnzahl = computed(() => [zeigeSeezeichen.value, zeigeWind.value, zeigeStrom.value && stromEingerichtet.value, chatAn.value && zeigeChat.value,
+  zeigeOrte.value]
   .filter(Boolean).length);
 
 /** Quellenangaben unter der Karte für die eingeschalteten Ebenen. */
@@ -240,6 +302,7 @@ interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSy
 interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
   boe: number | null; von: number | null; lx: number; ly: number }
 interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
+interface OrtMarke { x: number; y: number; o: OrtKurz; farbe: string; name: boolean }
 
 const symbole = new WeakMap<Seezeichen, SzSymbol>();
 function symbolVon(z: Seezeichen) {
@@ -267,6 +330,21 @@ const DETAILS = { w: 104, h: 46 };
 function anordnen(p: Projektion, zoom: number, w: number, h: number) {
   const belegt: Kasten[] = [];
   const imBild = (x: number, y: number, r = 40) => x > -r && y > -r && x < w + r && y < h + r;
+
+  // Markierte Orte: Rauten in der Farbe der Bewertung, Namen ab Zoom 9, wenn Platz ist.
+  const ortMarken: OrtMarke[] = [];
+  if (zeigeOrte.value) {
+    for (const o of ortListe.value) {
+      const q = p(o.breite, o.laenge);
+      if (!imBild(q.x, q.y, 20)) continue;
+      const k: Kasten = { x0: q.x + 9, y0: q.y - 8, x1: q.x + 14 + o.name.length * 6.2, y1: q.y + 8 };
+      const name = zoom >= 9 && !belegt.some((b) => ueberlappt(b, k));
+      belegt.push({ x0: q.x - 9, y0: q.y - 9, x1: q.x + 9, y1: q.y + 9 });
+      if (name) belegt.push(k);
+      ortMarken.push({ ...q, o, farbe: rautenFarbe(o.schnitt), name });
+    }
+  }
+  const neuMarke = auswahl.value?.art === 'neu' ? p(auswahl.value.breite, auswahl.value.laenge) : null;
 
   const chat: ChatMarke[] = [];
   if (chatAn.value && zeigeChat.value) {
@@ -356,7 +434,7 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
     }
     stromMarken.push(...entflechten(kandidaten, 34, 400));
   }
-  return { chat, marken: marken.reverse(), sz, wind: windMarken, strom: stromMarken, stromLabel: zoom >= 8 };
+  return { chat, marken: marken.reverse(), sz, wind: windMarken, strom: stromMarken, stromLabel: zoom >= 8, orte: ortMarken, neu: neuMarke };
 }
 
 // ---------- Anzeige ----------
@@ -458,6 +536,7 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeWind" @change="windUmschalten" /> Wind</label>
         <label v-if="stromEingerichtet" class="schalter"><input type="checkbox" :checked="zeigeStrom" @change="stromUmschalten" /> Strömung</label>
         <label v-if="chatAn" class="schalter"><input type="checkbox" :checked="zeigeChat" @change="chatUmschalten" /> Chat-Nachrichten mit Ort</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
         <button type="button" class="btn secondary small" :disabled="schritt <= 0" title="Früher" aria-label="Früher" @click="schrittWechseln(-1)">◀</button>
@@ -473,7 +552,7 @@ function bildLaden(id: string) {
     </div>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="status" class="karte-rahmen">
-      <SeeKarte ref="karte" :status="status" :quellen="quellen" @leerklick="auswahl = null" @ansicht="beiAnsicht">
+      <SeeKarte ref="karte" :status="status" :quellen="quellen" @leerklick="auswahl = null" @ansicht="beiAnsicht" @markieren="markieren">
         <template #default="{ projizieren, zoom, breite, hoehe }">
           <template v-for="a in [anordnen(projizieren, zoom, breite, hoehe)]" :key="'a'">
             <svg class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
@@ -526,13 +605,30 @@ function bildLaden(id: string) {
               </span>
             </button>
 
+            <button v-for="m in a.orte" :key="`o${m.o.id}`" type="button" class="ort-marke" data-karte-marke
+              :class="{ gewaehlt: ortAuswahl === m.o.id, privat: !m.o.oeffentlich }" :style="{ left: `${m.x}px`, top: `${m.y}px` }"
+              :title="`${m.o.name} (${kategorieText(m.o.kategorie)}) – ${schnittText(m.o.schnitt, m.o.bewertungen)}${m.o.oeffentlich ? '' : ', privat'}`"
+              @click="ortWaehlen(m.o)">
+              <span class="raute" :style="{ background: m.farbe }" aria-hidden="true"></span>
+              <span v-if="m.name" class="ort-name">{{ m.o.name }}</span>
+            </button>
+            <span v-if="a.neu" class="ort-marke neu" :style="{ left: `${a.neu.x}px`, top: `${a.neu.y}px` }" aria-hidden="true">
+              <span class="raute"></span>
+            </span>
+
             <button v-for="c in a.chat" :key="c.ids[0]" type="button" class="chat-punkt" data-karte-marke
               :style="{ left: `${c.x}px`, top: `${c.y}px`, opacity: c.deckkraft }"
               :title="c.anzahl === 1 ? `${c.neueste.autor} (${c.neueste.kanal}), ${wann(c.neueste.zeit)}` : `${c.anzahl} Chat-Nachrichten, neueste ${wann(c.neueste.zeit)}`"
               @click="chatWaehlen(c)">{{ c.anzahl }}</button>
           </template>
 
-          <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen" class="legende small" :class="{ verdeckt: auswahl }">
+          <div v-if="zeigeWind && wind || zeigeStrom && strom?.verfuegbar || zeigeSeezeichen || zeigeOrte && ortListe.length" class="legende small" :class="{ verdeckt: auswahl }">
+            <div v-if="zeigeOrte && ortListe.length" class="eintrag-l rauten-legende">
+              Orte:
+              <span v-for="f in RAUTEN_FARBEN" :key="f.sterne" class="l-ort" :title="`${f.sterne} Sterne im Schnitt`">
+                <span class="raute klein" :style="{ background: f.farbe }"></span>{{ f.sterne }}</span>
+              <span class="l-ort" title="noch keine Bewertung"><span class="raute klein" :style="{ background: OHNE_BEWERTUNG }"></span>–</span>
+            </div>
             <div v-if="zeigeWind && wind" class="eintrag-l">
               <svg width="26" height="14" aria-hidden="true"><path :d="pfeilPfad(22, 3)" transform="translate(13 7) rotate(90)" class="l-wind" /></svg>
               Wind (DWD): wohin er weht, Zahl = Bft
@@ -583,6 +679,11 @@ function bildLaden(id: string) {
             <p class="small muted kopf">Aus OpenSeaMap (OpenStreetMap), Stand {{ szStand ? new Date(szStand).toLocaleDateString('de-DE') : '–' }} – nicht zur Navigation.</p>
           </div>
 
+          <div v-else-if="ortAuswahl || neuAuswahl" class="fenster ort" data-karte-marke data-karte-scroll>
+            <OrtFenster :ort-id="ortAuswahl" :neu="neuAuswahl" @schliessen="auswahl = null" @geaendert="ortGeaendert"
+              @lage="(l) => { if (auswahl?.art === 'neu') auswahl = { art: 'neu', breite: l.breite, laenge: l.laenge } }" />
+          </div>
+
           <div v-else-if="chatAuswahl.length" class="fenster" data-karte-marke data-karte-scroll>
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
             <h3>{{ chatAuswahl.length }} Chat-Nachrichten</h3>
@@ -615,7 +716,9 @@ function bildLaden(id: string) {
       blasser (heute kräftig, nach drei Wochen verschwunden).</template><template v-if="zeigeSeezeichen"> Seezeichen aus OpenSeaMap:
       zuerst Leuchttürme und Feuerschiffe, beim Hineinzoomen befeuerte Kardinal- und Ansteuerungstonnen, dann alle Tonnen und Baken.</template><template
         v-if="zeigeWind"> Windpfeile: Vorhersage des DWD an seinen Stationen, Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
-        v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template>
+        v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
+        v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template>
+      <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.
     </p>
   </div>
 </template>
@@ -671,6 +774,21 @@ function bildLaden(id: string) {
   line-height: 18px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
 .ebene { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ort-marke {
+  position: absolute; display: flex; align-items: center; gap: .3rem; transform: translate(-7px, -50%); pointer-events: auto; border: 0;
+  background: none; padding: 0; font: inherit; cursor: pointer; white-space: nowrap; z-index: 1;
+}
+.raute { display: block; width: 12px; height: 12px; transform: rotate(45deg); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .3); flex: none; }
+.ort-marke.privat .raute { border-style: dashed; border-color: #fff; }
+.ort-marke.gewaehlt .raute { width: 16px; height: 16px; box-shadow: 0 0 0 2px var(--navy), 0 0 0 6px rgba(28, 54, 89, .25); }
+.ort-marke.gewaehlt { transform: translate(-9px, -50%); z-index: 3; }
+.ort-marke.neu { pointer-events: none; z-index: 3; }
+.ort-marke.neu .raute { background: rgba(255, 255, 255, .7); border: 2px dashed var(--navy); box-shadow: none; animation: puls 1.2s ease-in-out infinite; }
+@keyframes puls { 50% { transform: rotate(45deg) scale(1.35); } }
+.ort-name { font-size: .72rem; font-weight: 700; color: #3a2a00; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.rauten-legende { flex-wrap: wrap; gap: .15rem .4rem; }
+.l-ort { display: inline-flex; align-items: center; gap: .2rem; }
+.raute.klein { width: 8px; height: 8px; border-width: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .sz { pointer-events: auto; cursor: pointer; }
 .sz .treffer { fill: transparent; stroke: none; }
 .sz-name, .sz-kennung { font-size: 10px; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }

@@ -15,7 +15,7 @@ const filter = ref<SpeicherArt | ''>('');
 const sortierung = ref<'groesse' | 'datum'>('groesse');
 const gewaehlt = ref(new Set<string>());
 
-const ARTEN: Record<SpeicherArt, string> = { chat: 'Chat', logbuch: 'Logbuch', bild: 'Foto', boot: 'Boot' };
+const ARTEN: Record<SpeicherArt, string> = { chat: 'Chat', logbuch: 'Logbuch', bild: 'Foto', boot: 'Boot', ort: 'Ort' };
 const schluessel = (a: SpeicherAnhang) => `${a.art}:${a.id}`;
 
 async function laden() {
@@ -48,6 +48,7 @@ function link(a: SpeicherAnhang) {
   if (!a.ortId) return null;
   if (a.art === 'chat') return `/chat/${a.ortId}`;
   if (a.art === 'logbuch' || a.art === 'boot' || a.ort === 'Bootsfoto') return `/boote/${a.ortId}`;
+  if (a.art === 'ort') return { path: '/tiden', query: { ansicht: 'karte', ort: a.ortId } };
   return '/profil';
 }
 

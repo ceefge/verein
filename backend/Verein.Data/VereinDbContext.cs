@@ -91,6 +91,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
 
     public DbSet<TidePegel> TidePegel => Set<TidePegel>();
     public DbSet<TideAstroWert> TideAstro => Set<TideAstroWert>();
+    public DbSet<Ort> Orte => Set<Ort>();
+    public DbSet<OrtEintrag> OrtEintraege => Set<OrtEintrag>();
+    public DbSet<OrtFoto> OrtFotos => Set<OrtFoto>();
 
     public DbSet<Termin> Termine => Set<Termin>();
     public DbSet<Anmeldung> Anmeldungen => Set<Anmeldung>();
@@ -370,6 +373,32 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.ToTable("astro", "tiden");
             e.HasKey(x => new { x.PegelId, x.Zeit });
             e.Property(x => x.PegelId).HasMaxLength(80);
+        });
+        b.Entity<Ort>(e =>
+        {
+            e.ToTable("orte", "tiden");
+            e.HasIndex(x => new { x.Oeffentlich, x.KontoId });
+            e.Property(x => x.Name).HasMaxLength(Ort.MaxName);
+            e.Property(x => x.Kategorie).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<OrtEintrag>(e =>
+        {
+            e.ToTable("ort_eintraege", "tiden");
+            e.HasIndex(x => new { x.OrtId, x.Zeit });
+            e.Property(x => x.Text).HasMaxLength(OrtEintrag.MaxText);
+            e.Property(x => x.BootName).HasMaxLength(Nachricht.MaxBootName);
+            e.HasOne<Ort>().WithMany().HasForeignKey(x => x.OrtId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<OrtFoto>(e =>
+        {
+            e.ToTable("ort_fotos", "tiden");
+            e.HasIndex(x => new { x.EintragId, x.Nr });
+            e.Property(x => x.MimeTyp).HasMaxLength(40);
+            e.Property(x => x.Dateiname).HasMaxLength(200);
+            e.HasOne<OrtEintrag>().WithMany().HasForeignKey(x => x.EintragId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Bild>(e =>
         {

@@ -16,7 +16,8 @@ import { hilfeAbschnitt } from '@/hilfe/inhalt';
 import { fotoDatenLesen, kartenLink, positionText, standortBestimmen, type FotoDaten, type Standort } from '@/exif';
 
 /**
- * Chat: Kanalliste mit den Pseudo-Kanälen [K] (Kommentare zu Menüpunkten) und [L] (öffentliche Logbucheinträge der Boote),
+ * Chat: Kanalliste mit den Pseudo-Kanälen [K] (Kommentare zu Menüpunkten), [L] (öffentliche Logbucheinträge der Boote) und
+ * [O] (Einträge zu markierten Orten der Karte),
  * eingereiht nach letzter Aktivität. Jeder blendet Einträge über „Kanäle wählen“ ein oder aus (am Konto gespeichert);
  * „Alle gewählten“ zeigt alle eingeblendeten Kanäle zusammen in zeitlicher Folge.
  */
@@ -107,28 +108,33 @@ async function neuLaden() {
   if (el) el.scrollTop = oben;
 }
 
-// ---------- Pseudo-Kanäle [K] und [L] ----------
+// ---------- Pseudo-Kanäle [K], [L] und [O] ----------
 const KOMMENTARE = 'kommentare';
 const LOGBUCH = 'logbuch';
+const ORTE = 'orte';
 const ALLE = 'alle';
-type Pseudo = typeof KOMMENTARE | typeof LOGBUCH;
+type Pseudo = typeof KOMMENTARE | typeof LOGBUCH | typeof ORTE;
+/** [O] nur, wenn der Tidenkalender (mit der Karte) eingeschaltet ist. */
+const PSEUDOS: Pseudo[] = auth.modulAktiv('tiden') ? [KOMMENTARE, LOGBUCH, ORTE] : [KOMMENTARE, LOGBUCH];
 const PSEUDO: Record<Pseudo, { name: string; kurz: string; leer: string }> = {
   kommentare: { name: 'Kommentare', kurz: '[K]', leer: 'Kommentare zu den Menüpunkten' },
   logbuch: { name: 'Logbuch', kurz: '[L]', leer: 'Öffentliche Logbucheinträge der Boote' },
+  orte: { name: 'Orte', kurz: '[O]', leer: 'Einträge zu markierten Orten der Karte' },
 };
-const istPseudo = (id: string | undefined): id is Pseudo => id === KOMMENTARE || id === LOGBUCH;
+const istPseudo = (id: string | undefined): id is Pseudo => PSEUDOS.includes(id as Pseudo);
 const sichtbar = (id: string) => !chat.ausgeblendet.includes(id);
 
 /** Neueste Einträge je Pseudo-Kanal (für Vorschau, Einreihung und Ungelesen-Zähler), neueste zuerst. */
-const neueste = ref<Record<Pseudo, KommentarFeed[]>>({ kommentare: [], logbuch: [] });
+const neueste = ref<Record<Pseudo, KommentarFeed[]>>({ kommentare: [], logbuch: [], orte: [] });
 const gesehenSeit = ref<Record<Pseudo, string>>({
   kommentare: localStorage.getItem('verein.chat.kommentare.gesehen') ?? '',
   logbuch: localStorage.getItem('verein.chat.logbuch.gesehen') ?? '',
+  orte: localStorage.getItem('verein.chat.orte.gesehen') ?? '',
 });
 const pseudoUngelesen = (p: Pseudo) => neueste.value[p].filter((z) => !z.eigener && z.erstelltAm > gesehenSeit.value[p]).length;
 
 async function vorschauLaden() {
-  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) {
+  for (const p of PSEUDOS) {
     if (!sichtbar(p)) continue;
     neueste.value[p] = await api.kommentareAlle(50, p).catch(() => []);
     // Beim ersten Mal nicht alle alten als neu zählen.
@@ -150,7 +156,7 @@ type ListenEintrag = { art: 'kanal'; id: string; kanal: Kanal } | { art: 'pseudo
 /** Vereinskanal bleibt oben, danach nach letzter Aktivität; [K]/[L] nach ihrem neuesten Eintrag eingereiht. */
 const kanalListe = computed<ListenEintrag[]>(() => {
   const liste: ListenEintrag[] = chat.kanaele.map((k) => ({ art: 'kanal', id: k.id, kanal: k }));
-  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) {
+  for (const p of PSEUDOS) {
     const zeit = neueste.value[p][0]?.erstelltAm ?? '';
     let i = liste.findIndex((e) => e.art === 'kanal' && e.kanal.art !== 'Verein' && (e.kanal.letzteZeit ?? '') < zeit);
     if (i < 0) i = liste.length;
@@ -162,7 +168,7 @@ const anzahlAusgeblendet = computed(() =>
   chat.ausgeblendet.filter((id) => istPseudo(id) || chat.kanaele.some((k) => k.id === id)).length);
 const sichtbareKanaele = computed(() => chat.kanaele.filter((k) => sichtbar(k.id)));
 const alleUngelesen = computed(() => sichtbareKanaele.value.reduce((s, k) => s + k.ungelesen, 0)
-  + (sichtbar(KOMMENTARE) ? pseudoUngelesen(KOMMENTARE) : 0) + (sichtbar(LOGBUCH) ? pseudoUngelesen(LOGBUCH) : 0));
+  + PSEUDOS.reduce((s, p) => s + (sichtbar(p) ? pseudoUngelesen(p) : 0), 0));
 
 async function umschalten(id: string, an: boolean) {
   try {
@@ -175,14 +181,22 @@ async function umschalten(id: string, an: boolean) {
   }
 }
 
-// ---------- Feed-Ansicht [K] bzw. [L] ----------
+// ---------- Feed-Ansicht [K], [L] bzw. [O] ----------
 const pseudoAnsicht = computed<Pseudo | null>(() => (istPseudo(props.kanalId) ? props.kanalId : null));
 const feed = ref<KommentarFeed[]>([]);
 const kommentarOffen = ref<{ thema: string; titel: string } | null>(null);
 const kommentarTitel = (thema: string) => (thema.startsWith('seite:') ? hilfeAbschnitt(thema.slice(6))?.titel ?? thema : thema);
 const istLogbuch = (z: KommentarFeed) => z.thema.startsWith('logbuch:');
+const istOrt = (z: KommentarFeed) => z.thema.startsWith('ort:');
+const herkunft = (z: KommentarFeed) => (istOrt(z) ? '[O]' : istLogbuch(z) ? '[L]' : '[K]');
+const sterneText = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 function feedOeffnen(z: KommentarFeed) {
+  if (istOrt(z)) {
+    // Der Ort öffnet sich in der Karte des Tidenkalenders.
+    void router.push({ path: '/tiden', query: { ansicht: 'karte', ort: z.thema.slice(4) } });
+    return;
+  }
   if (istLogbuch(z)) {
     if (auth.hat('boote.lesen') || z.eigener) void router.push(`/boote/${z.thema.slice(8)}`);
     return;
@@ -190,10 +204,15 @@ function feedOeffnen(z: KommentarFeed) {
   kommentarOffen.value = { thema: z.thema, titel: kommentarTitel(z.thema) };
 }
 
-/** Fotos öffentlicher Logbucheinträge (Objekt-URLs, einmal je Eintrag geladen). */
+/** Fotos öffentlicher Logbucheinträge und erstes Foto eines Ort-Eintrags (Objekt-URLs, einmal je Eintrag geladen). */
 const logbuchFotos = ref(new Map<string, string>());
 function logbuchFotosLaden(zeilen: KommentarFeed[]) {
   for (const z of zeilen) {
+    if (istOrt(z) && z.foto && !logbuchFotos.value.has(z.id)) {
+      logbuchFotos.value.set(z.id, '');
+      api.ortFoto(z.foto).then((b) => logbuchFotos.value.set(z.id, URL.createObjectURL(b))).catch(() => { /* ohne Foto */ });
+      continue;
+    }
     if (istLogbuch(z) && z.anhang?.startsWith('image/') && !logbuchFotos.value.has(z.id)) {
       logbuchFotos.value.set(z.id, '');
       api.bootLogbuchAnhang(z.id).then((b) => logbuchFotos.value.set(z.id, URL.createObjectURL(b))).catch(() => { /* ohne Foto */ });
@@ -246,22 +265,24 @@ function mischSortieren(liste: MischEintrag[]) {
 async function mischungLaden() {
   try {
     const ids = sichtbareKanaele.value.map((k) => k.id);
-    const [ns, ks, ls] = await Promise.all([
+    const [ns, ks, ls, os] = await Promise.all([
       ids.length ? api.chatMischung(ids) : Promise.resolve([] as Nachricht[]),
       sichtbar(KOMMENTARE) ? api.kommentareAlle(100, KOMMENTARE) : Promise.resolve([] as KommentarFeed[]),
       sichtbar(LOGBUCH) ? api.kommentareAlle(100, LOGBUCH) : Promise.resolve([] as KommentarFeed[]),
+      sichtbar(ORTE) ? api.kommentareAlle(100, ORTE).catch(() => [] as KommentarFeed[]) : Promise.resolve([] as KommentarFeed[]),
     ]);
     mischAeltere.value = ns.length >= 100;
     // Kommentare/Logbuch nur so weit zurück wie die geladenen Nachrichten (ältere kommen beim Hochscrollen nicht nach).
     const grenze = mischAeltere.value ? ns[0]?.erstellt ?? '' : '';
-    const feeds = [...ks, ...ls].filter((f) => f.erstelltAm >= grenze);
+    const feeds = [...ks, ...ls, ...os].filter((f) => f.erstelltAm >= grenze);
     misch.value = mischSortieren([
       ...ns.map((n): MischEintrag => ({ art: 'n', id: n.id, zeit: n.erstellt, n })),
       ...feeds.map((f): MischEintrag => ({ art: 'f', id: f.id, zeit: f.erstelltAm, f })),
     ]);
     if (ks.length) neueste.value.kommentare = ks.slice(0, 50);
     if (ls.length) neueste.value.logbuch = ls.slice(0, 50);
-    logbuchFotosLaden(ls);
+    if (os.length) neueste.value.orte = os.slice(0, 50);
+    logbuchFotosLaden([...ls, ...os]);
     await nachUnten();
     mischGelesen();
   } catch (e) {
@@ -286,14 +307,14 @@ async function mischAeltereLaden() {
   }
 }
 
-/** Was die Mischsicht zeigt, gilt als gelesen: je Kanal bis zur letzten Nachricht, [K]/[L] bis zum neuesten Eintrag. */
+/** Was die Mischsicht zeigt, gilt als gelesen: je Kanal bis zur letzten Nachricht, [K]/[L]/[O] bis zum neuesten Eintrag. */
 function mischGelesen() {
   const letzte = new Map<string, string>();
   for (const e of misch.value) if (e.art === 'n') letzte.set(e.n.kanalId, e.n.id);
   for (const [kid, nid] of letzte) {
     if (chat.kanaele.find((k) => k.id === kid)?.ungelesen) chat.alsGelesen(kid, nid);
   }
-  for (const p of [KOMMENTARE, LOGBUCH] as Pseudo[]) if (sichtbar(p)) gesehenMarkieren(p);
+  for (const p of PSEUDOS) if (sichtbar(p)) gesehenMarkieren(p);
 }
 
 function mischOeffnen(e: MischEintrag) {
@@ -710,15 +731,18 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <div class="kopf small">
                 <PortraitKreis :name="z.autor" :konto-id="z.kontoId" :groesse="22" /> <strong>{{ z.autor }}</strong> <span class="muted">{{ fmtZeit(z.erstelltAm) }}</span>
               </div>
-              <div v-if="istLogbuch(z)" class="small muted">im Logbuch „{{ z.boot }}“</div>
+              <div v-if="istOrt(z)" class="small muted">zu „{{ z.ort }}“ ({{ z.kategorie }})<template v-if="z.boot"> · ⛵ {{ z.boot }}</template></div>
+              <div v-else-if="istLogbuch(z)" class="small muted">im Logbuch „{{ z.boot }}“</div>
               <div v-else class="small muted">{{ z.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(z.thema) }}“</div>
+              <div v-if="z.sterne !== null && z.sterne !== undefined" class="sterne" :title="`${z.sterne} von 5 Sternen`">{{ sterneText(z.sterne) }}</div>
               <div v-if="z.text" class="text">{{ z.text }}</div>
               <div v-if="z.aufnahmeZeit || z.breite !== null" class="small muted">
                 <template v-if="z.aufnahmeZeit">📷 {{ fmtDatum(z.aufnahmeZeit) }} {{ fmtZeit(z.aufnahmeZeit) }} </template>
                 <a v-if="z.breite !== null && z.laenge !== null" :href="kartenLink(z.breite, z.laenge)" target="_blank" rel="noopener"
                   @click.stop>📍 {{ positionText(z.breite, z.laenge) }}</a>
               </div>
-              <img v-if="logbuchFotos.get(z.id)" :src="logbuchFotos.get(z.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
+              <img v-if="logbuchFotos.get(z.id)" :src="logbuchFotos.get(z.id)" class="logbuch-foto" :alt="istOrt(z) ? 'Foto zum Ort' : 'Foto zum Logbucheintrag'" />
+              <div v-if="istOrt(z) && (z.fotos ?? 0) > 1" class="small muted">+ {{ (z.fotos ?? 0) - 1 }} weitere Fotos</div>
               <button v-else-if="z.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(z)">📎 PDF ansehen</button>
             </div>
           </template>
@@ -727,6 +751,8 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
         <p class="small muted eingabe">
           <template v-if="pseudoAnsicht === 'kommentare'">Ein Klick auf einen Kommentar öffnet das Gespräch zum Beantworten.</template>
+          <template v-else-if="pseudoAnsicht === 'orte'">Einträge zu markierten Orten (öffentliche und deine privaten). Ein Klick öffnet den Ort in
+            der Karte des Tidenkalenders – dort schreibst du weitere Einträge.</template>
           <template v-else>Öffentliche Logbucheinträge der Boote. Ein Klick führt zum Boot, wenn du es sehen darfst.</template>
         </p>
       </template>
@@ -763,17 +789,19 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
               <div class="kopf small">
                 <PortraitKreis :name="e.f.autor" :konto-id="e.f.kontoId" :groesse="22" /> <strong>{{ e.f.autor }}</strong>
                 <span class="muted">{{ fmtZeit(e.f.erstelltAm) }}</span>
-                <span class="tag herkunft">{{ istLogbuch(e.f) ? '[L]' : '[K]' }}</span>
+                <span class="tag herkunft">{{ herkunft(e.f) }}</span>
               </div>
-              <div v-if="istLogbuch(e.f)" class="small muted">im Logbuch „{{ e.f.boot }}“</div>
+              <div v-if="istOrt(e.f)" class="small muted">zu „{{ e.f.ort }}“ ({{ e.f.kategorie }})<template v-if="e.f.boot"> · ⛵ {{ e.f.boot }}</template></div>
+              <div v-else-if="istLogbuch(e.f)" class="small muted">im Logbuch „{{ e.f.boot }}“</div>
               <div v-else class="small muted">{{ e.f.antwort ? 'Antwort zu' : 'zu' }} „{{ kommentarTitel(e.f.thema) }}“</div>
+              <div v-if="e.f.sterne !== null && e.f.sterne !== undefined" class="sterne" :title="`${e.f.sterne} von 5 Sternen`">{{ sterneText(e.f.sterne) }}</div>
               <div v-if="e.f.text" class="text">{{ e.f.text }}</div>
               <div v-if="e.f.aufnahmeZeit || e.f.breite !== null" class="small muted">
                 <template v-if="e.f.aufnahmeZeit">📷 {{ fmtDatum(e.f.aufnahmeZeit) }} {{ fmtZeit(e.f.aufnahmeZeit) }} </template>
                 <a v-if="e.f.breite !== null && e.f.laenge !== null" :href="kartenLink(e.f.breite, e.f.laenge)" target="_blank" rel="noopener"
                   @click.stop>📍 {{ positionText(e.f.breite, e.f.laenge) }}</a>
               </div>
-              <img v-if="logbuchFotos.get(e.f.id)" :src="logbuchFotos.get(e.f.id)" class="logbuch-foto" alt="Foto zum Logbucheintrag" />
+              <img v-if="logbuchFotos.get(e.f.id)" :src="logbuchFotos.get(e.f.id)" class="logbuch-foto" :alt="istOrt(e.f) ? 'Foto zum Ort' : 'Foto zum Logbucheintrag'" />
               <button v-else-if="e.f.anhang === 'application/pdf'" type="button" class="link small" @click.stop="logbuchPdf(e.f)">📎 PDF ansehen</button>
             </div>
           </template>
@@ -912,6 +940,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
 .bedingungen { margin: .4rem 0; }
 .neuer-kanal { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .6rem; }
 .grund { width: auto; font-size: .8rem; padding: .1rem .2rem; }
+.sterne { color: #e0a800; letter-spacing: .05em; }
 .logbuch-foto { display: block; max-width: min(100%, 280px); max-height: 220px; border-radius: 6px; margin-top: .3rem; }
 .herkunft { margin: 0 0 0 auto; font-size: .72rem; }
 .verlauf-box { display: flex; flex-direction: column; min-height: 0; margin-top: 0 !important; }

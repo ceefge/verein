@@ -36,6 +36,8 @@ const kalender = ref<TidenKalender | null>(null);
 type Ansicht = 'tabelle' | 'verlauf' | 'karte';
 const ANSICHTEN: Ansicht[] = ['tabelle', 'verlauf', 'karte'];
 const ansichtWunsch = (route.query.ansicht as string) || localStorage.getItem(SPEICHER_ANSICHT) || '';
+/** Markierter Ort, den die Karte beim Öffnen zeigt (aus Chat [O] bzw. „Meine Daten“); die Adresse wird gleich neu gesetzt. */
+const zielOrt = typeof route.query.ort === 'string' ? route.query.ort : null;
 const ansicht = ref<Ansicht>(ANSICHTEN.includes(ansichtWunsch as Ansicht) ? (ansichtWunsch as Ansicht) : 'tabelle');
 const tag = ref(startTag());
 const tagDaten = ref<TidenTag | null>(null);
@@ -401,7 +403,7 @@ onMounted(async () => {
 
     <div v-if="info?.bshText" class="alert info small"><strong>Wasserstandsvorhersage des BSH:</strong> {{ info.bshText }}</div>
 
-    <TidenKarte v-if="ansicht === 'karte' && hafen" :hafen="hafen" @waehlen="ausKarte" @hafen="hafenAusKarte" />
+    <TidenKarte v-if="ansicht === 'karte' && hafen" :hafen="hafen" :ort="zielOrt" @waehlen="ausKarte" @hafen="hafenAusKarte" />
 
     <template v-if="ansicht === 'verlauf' && tagDaten">
       <div class="card verlauf">

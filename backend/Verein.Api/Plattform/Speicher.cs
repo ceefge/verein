@@ -9,7 +9,7 @@ using Verein.Data;
 namespace Verein.Api.Plattform;
 
 /// <summary>
-/// Speicherplatz je Benutzer: was jemand selbst hochlädt – Chat-Anhänge, Logbuch-Anhänge, Fotos (Portrait, Boot) – zählt gegen
+/// Speicherplatz je Benutzer: was jemand selbst hochlädt – Chat-Anhänge, Logbuch-Anhänge, Fotos (Portrait, Boot, markierte Orte) – zählt gegen
 /// sein Kontingent (Standard aus den Einstellungen, je Konto überschreibbar). Haftpflicht-Nachweise zählen nicht: sie sind Pflicht.
 /// Unter „Meine Daten“ sieht jeder den Verbrauch und löscht eigene Anhänge gezielt.
 /// </summary>
@@ -52,6 +52,12 @@ public static class Speicher
         var boot = await db.BootDateien.Where(d => d.KontoId != null && (konto == null || d.KontoId == konto))
             .GroupBy(d => d.KontoId!.Value)
             .Select(g => new { g.Key, Summe = g.Sum(x => (long)x.Groesse) }).ToListAsync(ct);
+        // Fotos zu markierten Orten zählen zu den Fotos.
+        var orte = await (from f in db.OrtFotos
+                          join e in db.OrtEintraege on f.EintragId equals e.Id
+                          where konto == null || e.KontoId == konto
+                          group f by e.KontoId into g
+                          select new { g.Key, Summe = g.Sum(x => (long)x.Daten.Length) }).ToListAsync(ct);
         var erg = new Dictionary<Guid, (long Chat, long Logbuch, long Bilder, long Boot)>();
         foreach (var x in chat)
         {
@@ -74,6 +80,12 @@ public static class Speicher
         {
             var v = erg.GetValueOrDefault(x.Key);
             erg[x.Key] = (v.Chat, v.Logbuch, v.Bilder, x.Summe);
+        }
+
+        foreach (var x in orte)
+        {
+            var v = erg.GetValueOrDefault(x.Key);
+            erg[x.Key] = (v.Chat, v.Logbuch, v.Bilder + x.Summe, v.Boot);
         }
 
         return erg;
@@ -118,6 +130,7 @@ public static class Speicher
         konto.MapGet("/", UebersichtAsync);
         konto.MapDelete("/chat/{id:guid}", ChatLoeschenAsync);
         konto.MapDelete("/logbuch/{id:guid}", LogbuchLoeschenAsync);
+        konto.MapDelete("/ort/{id:guid}", OrtFotoLoeschenAsync);
 
         var v = app.MapGroup("/api/verwaltung/speicher").RequireRecht(Rechte.SystemBenutzer);
         v.MapGet("/", VerwaltungAsync);
@@ -183,9 +196,15 @@ public static class Speicher
                           where d.KontoId == ich
                           select new AnhangZeile("boot", d.Id, d.Dateiname, d.MimeTyp, d.Groesse, d.Hochgeladen,
                               (d.Art == BootDateiArt.Bild ? "Beschreibung " : "Anhang ") + b.Name, b.Id)).ToListAsync(ct);
-        var alle = chat.Concat(logbuch).Concat(bilder).Concat(boot).OrderByDescending(x => x.Groesse).ToList();
+        var orte = await (from f in db.OrtFotos.AsNoTracking()
+                          join e in db.OrtEintraege on f.EintragId equals e.Id
+                          join o in db.Orte on e.OrtId equals o.Id
+                          where e.KontoId == ich
+                          select new AnhangZeile("ort", f.Id, f.Dateiname == "" ? "Foto" : f.Dateiname, f.MimeTyp, f.Daten.Length, e.Zeit,
+                              "Ort " + o.Name, o.Id)).ToListAsync(ct);
+        var alle = chat.Concat(logbuch).Concat(bilder).Concat(boot).Concat(orte).OrderByDescending(x => x.Groesse).ToList();
         return Results.Ok(new UebersichtDto(alle.Sum(x => x.Groesse), await MaxAsync(db, ich, ct), chat.Sum(x => x.Groesse),
-            logbuch.Sum(x => x.Groesse), bilder.Sum(x => x.Groesse), alle, boot.Sum(x => x.Groesse)));
+            logbuch.Sum(x => x.Groesse), bilder.Sum(x => x.Groesse) + orte.Sum(x => x.Groesse), alle, boot.Sum(x => x.Groesse)));
     }
 
     /// <summary>Eigenen Chat-Anhang löschen; die Nachricht bleibt, im Kanal fehlt nur der Anhang.</summary>
@@ -221,6 +240,24 @@ public static class Speicher
         }
 
         db.BootAnhaenge.Remove(a);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Foto eines eigenen Eintrags zu einem Ort löschen; der Eintrag bleibt.</summary>
+    private static async Task<IResult> OrtFotoLoeschenAsync(Guid id, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct)
+    {
+        var ich = user.KontoId();
+        var f = await (from x in db.OrtFotos
+                       join e in db.OrtEintraege on x.EintragId equals e.Id
+                       where x.Id == id && e.KontoId == ich
+                       select x).FirstOrDefaultAsync(ct);
+        if (f is null)
+        {
+            return Results.NotFound();
+        }
+
+        db.OrtFotos.Remove(f);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }

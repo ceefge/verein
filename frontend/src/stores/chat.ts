@@ -12,7 +12,7 @@ export const useChatStore = defineStore('chat', () => {
   const kanaele = ref<Kanal[]>([]);
   const aktiverKanal = ref<string | null>(null);
   const verbunden = ref(false);
-  /** Ausgeblendete Einträge (Kanal-Ids, „kommentare“, „logbuch“) – am Konto gespeichert, zählen nicht zum Ungelesen-Zähler. */
+  /** Ausgeblendete Einträge (Kanal-Ids, „kommentare“, „logbuch“, „orte“) – am Konto gespeichert, zählen nicht zum Ungelesen-Zähler. */
   const ausgeblendet = ref<string[]>([]);
   const ungelesen = computed(() => kanaele.value.reduce((s, k) => s + (ausgeblendet.value.includes(k.id) ? 0 : k.ungelesen), 0));
 
