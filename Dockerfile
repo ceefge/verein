@@ -26,7 +26,10 @@ WORKDIR /app
 COPY --chown=1000:1000 --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 ENV DataProtection__KeysPath=/keys
-RUN mkdir -p /keys && chown 1000:1000 /keys
+# Neu erzeugbare Daten (Seekarte aus OpenStreetMap): Volume verein_data. Das Verzeichnis gehört schon im Image dem App-Benutzer,
+# damit ein neues benanntes Volume diese Rechte übernimmt.
+ENV App__DatenVerzeichnis=/data
+RUN mkdir -p /keys /data && chown 1000:1000 /keys /data
 EXPOSE 8080
 USER 1000:1000
 ENTRYPOINT ["dotnet", "Verein.Api.dll"]

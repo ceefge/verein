@@ -39,8 +39,11 @@ services:
       - App__Mail__Benutzer=${SMTP_USER:-}
       - App__Mail__Kennwort=${SMTP_PASSWORD:-}
       - App__Mail__Von=${SMTP_FROM:-verwaltung@verein.local}
+      - App__DatenVerzeichnis=/data
     volumes:
       - dp_keys:/keys
+      # Seekarte (OSM-Wasserflächen, Kacheln, Seezeichen) – lässt sich neu erzeugen, gehört nicht ins Backup.
+      - verein_data:/data
     depends_on:
       db:
         condition: service_healthy
@@ -49,6 +52,7 @@ services:
 volumes:
   pgdata:
   dp_keys:
+  verein_data:
 
 networks:
   intern:

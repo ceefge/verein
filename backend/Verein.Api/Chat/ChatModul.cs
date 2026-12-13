@@ -53,6 +53,8 @@ public sealed class ChatModul : IVereinModul
         group.MapGet("/kanaele", KanaeleAsync);
         group.MapGet("/kanaele/{id:guid}/nachrichten", NachrichtenAsync);
         group.MapGet("/mischung", MischungAsync);
+        // Nachrichten mit Ortsangabe für die Karte im Tidenkalender (nur lesbare, höchstens 21 Tage).
+        group.MapGet("/orte", ChatOrte.OrteAsync);
 
         // Ein-/Ausblenden je Konto (gilt auf allen Geräten).
         group.MapGet("/ausgeblendet", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>

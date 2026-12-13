@@ -19,6 +19,8 @@ backend/Verein.Api/wwwroot/
 # Lokales Startskript für Claude
 startclaude_vereinApp.bat
 backend/Verein.Api/mail-ablage/
+# Datenverzeichnis (Seekarte aus OpenStreetMap, lokal unter dem Arbeitsverzeichnis)
+backend/Verein.Api/data/
 
 # Änderungshistorie, vor dem Ausliefern aus git erzeugt (tools/changelog.sh)
 backend/Verein.Api/changelog.txt

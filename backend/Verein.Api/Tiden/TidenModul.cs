@@ -19,7 +19,7 @@ public sealed class TidenModul : IVereinModul
 {
     public string Key => TidenDienst.ModulKey;
 
-    public string Name => "Tidenkalender";
+    public string Name => "Tidenkalender & Wetter";
 
     /// <summary>So weit zurück lässt sich der Kalender abrufen; voraus bis Ende des nächsten Jahres (<see cref="LetzterTag"/>).</summary>
     public const int TageZurueck = 31;
@@ -65,6 +65,21 @@ public sealed class TidenModul : IVereinModul
             .AddHttpMessageHandler<DwdHttp.TlsWiederholung>();
         services.AddOptions<WetterOptionen>().BindConfiguration(WetterOptionen.Section);
         services.AddHostedService<TidenDienst>();
+        // Seekarte: Wasserflächen (einmalig, groß) und Seezeichen aus OpenStreetMap, gebaut und gespeichert vom Server.
+        services.AddHttpClient(Karte.RevierKarte.HttpName, c =>
+        {
+            c.Timeout = TimeSpan.FromMinutes(30);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
+        });
+        services.AddHttpClient(Karte.Seezeichen.HttpName, c =>
+        {
+            c.Timeout = TimeSpan.FromMinutes(4);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
+        });
+        services.AddSingleton<Karte.RevierKarte>();
+        services.AddSingleton<Karte.Seezeichen>();
+        services.AddSingleton<Karte.TidenKarte.Speicher>();
+        services.AddHostedService<Karte.RevierKarteDienst>();
         services.AddHostedService<DwdWarnungenDienst>();
     }
 
@@ -102,6 +117,7 @@ public sealed class TidenModul : IVereinModul
     public void MapEndpoints(RouteGroupBuilder group)
     {
         group.MapGet("/start", StartAsync);
+        Karte.TidenKarte.Map(group);
         group.MapGet("", async (VereinDbContext db, CancellationToken ct) =>
         {
             var pegel = await db.TidePegel.AsNoTracking().Where(p => p.Aktiv).OrderBy(p => p.Reihenfolge).ToListAsync(ct);

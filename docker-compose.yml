@@ -29,6 +29,7 @@ services:
       - App__DemoDaten=${DEMO_DATEN:-true}
     volumes:
       - dp_keys:/keys
+      - verein_data:/data
     depends_on:
       db:
         condition: service_healthy
@@ -36,3 +37,4 @@ services:
 volumes:
   pgdata:
   dp_keys:
+  verein_data:

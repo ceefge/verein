@@ -28,6 +28,23 @@ public sealed class AppOptions
     /// <summary>„Sofort“-Benachrichtigung im Chat so lange verzögern und bündeln.</summary>
     public int ChatMailVerzoegerungMinuten { get; set; } = 5;
 
+    /// <summary>
+    /// Verzeichnis für Daten, die sich jederzeit neu erzeugen lassen und nicht in die Datenbank gehören (Seekarte „Revier
+    /// Nordsee/Ostsee“ aus OpenStreetMap, Seezeichen). Relativ = unter dem Arbeitsverzeichnis; im Container <c>/data</c>
+    /// (Volume <c>verein_data</c>). Fehlt es, wird es angelegt.
+    /// </summary>
+    public string DatenVerzeichnis { get; set; } = "data";
+
+    /// <summary>Absoluter Pfad eines Unterverzeichnisses von <see cref="DatenVerzeichnis"/> (wird angelegt).</summary>
+    public string DatenPfad(string unter)
+    {
+        var pfad = Path.GetFullPath(Path.Combine(DatenVerzeichnis, unter));
+        Directory.CreateDirectory(pfad);
+        return pfad;
+    }
+
+    public KarteOptionen Karte { get; set; } = new();
+
     public MailOptions Mail { get; set; } = new();
 
     public MahnOptions Mahnwesen { get; set; } = new();
@@ -35,6 +52,29 @@ public sealed class AppOptions
     public VereinsDaten Verein { get; set; } = new();
 
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Zeitzone);
+}
+
+/// <summary>Seekarte im Tidenkalender (Abschnitt <c>App:Karte</c>).</summary>
+public sealed class KarteOptionen
+{
+    /// <summary>
+    /// Wasserflächen beim Start selbst laden und die Karte bauen (danach alle <see cref="ErneuernTage"/> Tage). Aus: Die Karte
+    /// bleibt beim letzten Stand bzw. zeigt „wird vorbereitet“; Seezeichen werden nicht abgefragt.
+    /// </summary>
+    public bool AutoLaden { get; set; } = true;
+
+    /// <summary>
+    /// <c>vereinfacht</c> (Vorgabe): „simplified-water-polygons-split-3857“ (rund 25–30 MB, Zoom 5–10);
+    /// <c>voll</c>: „water-polygons-split-4326“ (rund 900 MB, bis Zoom 12, Aufbereitung dauert länger).
+    /// </summary>
+    public string Detail { get; set; } = "vereinfacht";
+
+    /// <summary>Eigene Adresse der ZIP-Datei (leer = osmdata.openstreetmap.de passend zu <see cref="Detail"/>).</summary>
+    public string Quelle { get; set; } = string.Empty;
+
+    public int ErneuernTage { get; set; } = 90;
+
+    public bool Voll => string.Equals(Detail, "voll", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Regeln für den Mahnlauf.</summary>
