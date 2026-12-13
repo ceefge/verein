@@ -74,6 +74,9 @@ public sealed class KarteOptionen
 
     public int ErneuernTage { get; set; } = 90;
 
+    /// <summary>Strömungspfeile der Karte (Abschnitt <c>App:Karte:Stroemung</c>).</summary>
+    public Tiden.Karte.StroemungOptionen Stroemung { get; set; } = new();
+
     public bool Voll => string.Equals(Detail, "voll", StringComparison.OrdinalIgnoreCase);
 }
 

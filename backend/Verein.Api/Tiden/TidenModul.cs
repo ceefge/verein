@@ -73,11 +73,17 @@ public sealed class TidenModul : IVereinModul
         });
         services.AddHttpClient(Karte.Seezeichen.HttpName, c =>
         {
-            c.Timeout = TimeSpan.FromMinutes(4);
+            c.Timeout = TimeSpan.FromMinutes(6);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
+        });
+        services.AddHttpClient(Karte.Stroemung.HttpName, c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(60);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Vereinsverwaltung-Seekarte/1.0");
         });
         services.AddSingleton<Karte.RevierKarte>();
         services.AddSingleton<Karte.Seezeichen>();
+        services.AddSingleton<Karte.Stroemung>();
         services.AddSingleton<Karte.TidenKarte.Speicher>();
         services.AddHostedService<Karte.RevierKarteDienst>();
         services.AddHostedService<DwdWarnungenDienst>();

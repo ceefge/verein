@@ -37,6 +37,8 @@ public static class TidenKarte
 
         public (DateTimeOffset Zeit, IReadOnlyList<WetterJetztDto> Liste)? Wetter { get; set; }
 
+        public (DateTimeOffset Zeit, WindKarte.WindDto Wert)? Wind { get; set; }
+
         public void Dispose() => Sperre.Dispose();
     }
 
@@ -53,6 +55,19 @@ public static class TidenKarte
             KachelAntwort.Senden(http, karte, z, x, y));
         group.MapGet("/karte/wetter", WetterAsync);
         group.MapGet("/karte/seezeichen", (Seezeichen s) => Results.Ok(s.Liste()));
+        group.MapGet("/karte/seezeichen/{x:int}/{y:int}", (int x, int y, HttpContext http, Seezeichen s) =>
+        {
+            // Die Adresse trägt den Stand (?v=…): solange er gilt, darf der Browser die Kachel behalten.
+            if (http.Request.Query.ContainsKey("v") && s.Stand is not null)
+            {
+                http.Response.Headers.CacheControl = "private, max-age=86400";
+            }
+
+            return Results.Ok(s.Kachel(x, y));
+        });
+        group.MapGet("/karte/wind", WindKarte.WindAsync);
+        group.MapGet("/karte/stroemung", async (bool? pruefen, Stroemung s, CancellationToken ct) =>
+            Results.Ok(pruefen == true ? s.Status() : await s.AbrufenAsync(ct)));
     }
 
     private static async Task<IResult> KarteAsync(VereinDbContext db, Vereinszeit zeit, RevierKarte karte, Speicher speicher, CancellationToken ct)

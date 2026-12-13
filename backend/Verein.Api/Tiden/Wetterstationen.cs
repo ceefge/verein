@@ -13,6 +13,27 @@ public sealed class WetterOptionen
 
     /// <summary>Feste Zuordnung Hafen-ID → MOSMIX-Stationskennung; überschreibt die nächstgelegene Station.</summary>
     public Dictionary<string, string> Stationen { get; set; } = [];
+
+    /// <summary>
+    /// Zusätzliche MOSMIX-Stationen für die Windpfeile der Karte (Kennung, Name, Lage). Unbekannte Kennungen schaden nicht: die
+    /// Karte zeigt dort „nicht verfügbar“.
+    /// </summary>
+    public List<KartenWindStation> KartenStationen { get; set; } = [];
+
+    /// <summary>Stationen der eingebauten Liste, die die Karte nicht zeigen soll (Kennungen).</summary>
+    public List<string> KartenOhne { get; set; } = [];
+}
+
+/// <summary>Eine zusätzliche MOSMIX-Station für die Windpfeile (Abschnitt <c>TidenWetter:KartenStationen</c>).</summary>
+public sealed class KartenWindStation
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public double Breite { get; set; }
+
+    public double Laenge { get; set; }
 }
 
 /// <summary>
@@ -36,6 +57,29 @@ public static class Wetterstationen
         new("10224", "Bremen", 53.045, 8.798),
     ];
 
+    /// <summary>
+    /// Weitere MOSMIX-Stationen an der Ostseeküste – nur für die Windpfeile der Karte, nicht für die Zuordnung der Häfen (WMO-Kennungen,
+    /// Lage auf etwa 0,01° genau).
+    /// </summary>
+    public static readonly IReadOnlyList<Station> Ostsee =
+    [
+        new("10035", "Schleswig", 54.528, 9.549),
+        new("10044", "Kiel-Leuchtturm", 54.500, 10.273),
+        new("10046", "Kiel-Holtenau", 54.378, 10.144),
+        new("10170", "Rostock-Warnemünde", 54.180, 12.081),
+        new("10091", "Arkona", 54.680, 13.434),
+    ];
+
+    /// <summary>Stationen für die Windpfeile der Karte: Nordsee, Ostsee und die konfigurierten, ohne die abgewählten, je Kennung einmal.</summary>
+    public static IReadOnlyList<Station> Karte(WetterOptionen o)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        return Liste.Concat(Ostsee)
+            .Concat(o.KartenStationen.Where(s => !string.IsNullOrWhiteSpace(s.Id)).Select(s => new Station(s.Id.Trim(), s.Name, s.Breite, s.Laenge)))
+            .Where(s => !o.KartenOhne.Contains(s.Id))
+            .GroupBy(s => s.Id).Select(g => g.Last()).ToList();
+    }
+
     /// <summary>Nächstgelegene Station (Entfernung auf der Kugel); <c>null</c> ohne Lage.</summary>
     public static Station? Naechste(double? breite, double? laenge) =>
         breite is { } b && laenge is { } l ? Liste.MinBy(s => Entfernung(b, l, s.Breite, s.Laenge)) : null;
@@ -48,7 +92,7 @@ public static class Wetterstationen
             : Naechste(breite, laenge)?.Id ?? o.Standard;
     }
 
-    public static string? Name(string id) => Liste.FirstOrDefault(s => s.Id == id)?.Name;
+    public static string? Name(string id) => Liste.Concat(Ostsee).FirstOrDefault(s => s.Id == id)?.Name;
 
     /// <summary>Großkreisentfernung in km.</summary>
     internal static double Entfernung(double b1, double l1, double b2, double l2)
