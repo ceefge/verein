@@ -18,6 +18,7 @@ import { telLink, zeitenZeilen } from '@/karte/schleusen';
 import OrtFenster from '@/components/OrtFenster.vue';
 import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
+import AnalogUhr from '@/components/AnalogUhr.vue';
 import WetterSymbol from '@/components/WetterSymbol.vue';
 
 /**
@@ -446,6 +447,54 @@ function namenUmschalten() {
 }
 
 // ---------- Maßstab und Distanzkreise ----------
+/** Winddrehung bis zum gewählten Zeitpunkt als schattierte Kreissektoren am Windpfeil (hell = bald, schwarz = später). */
+const SPEICHER_DREHUNG = 'verein.tiden.karte.winddrehung';
+const zeigeDrehung = ref(localStorage.getItem(SPEICHER_DREHUNG) === '1');
+function drehungUmschalten() {
+  zeigeDrehung.value = !zeigeDrehung.value;
+  localStorage.setItem(SPEICHER_DREHUNG, zeigeDrehung.value ? '1' : '0');
+}
+/** Analoge Uhr oben rechts: dargestellter Zeitpunkt. */
+const SPEICHER_UHR = 'verein.tiden.karte.uhr';
+const zeigeUhr = ref(localStorage.getItem(SPEICHER_UHR) === '1');
+function uhrUmschalten() {
+  zeigeUhr.value = !zeigeUhr.value;
+  localStorage.setItem(SPEICHER_UHR, zeigeUhr.value ? '1' : '0');
+}
+const uhrZeit = computed(() => {
+  const h = stunden.value[schritt.value] ?? 0;
+  return h > 0 ? Date.parse(startZeit.value) + h * 3_600_000 : Date.now();
+});
+
+/**
+ * Kreissektoren der Winddrehung: je Stunde von jetzt bis zum gewählten Schritt ein Sektor zwischen der Richtung zu Beginn und
+ * am Ende der Stunde (kürzerer Weg), um den Mittelpunkt des Pfeils in Pfeilrichtung (wohin der Wind weht). Grau von hell
+ * (bald) bis schwarz (zuletzt); später gezeichnete liegen oben, so bleibt bei Hin- und Herdrehen der Verlauf erkennbar.
+ */
+function drehSektoren(werte: readonly (WindWert | null)[], bis: number, x: number, y: number, radius: number) {
+  const erg: { d: string; farbe: string }[] = [];
+  if (bis < 1) return erg;
+  const punkt = (a: number) => {
+    const r = (a * Math.PI) / 180;
+    return `${(x + Math.sin(r) * radius).toFixed(1)},${(y - Math.cos(r) * radius).toFixed(1)}`;
+  };
+  for (let i = 0; i < bis; i++) {
+    const a = werte[i];
+    const b = werte[i + 1];
+    if (!a || !b) continue;
+    const von = richtungNach(a.grad);
+    const delta = ((richtungNach(b.grad) - von + 540) % 360) - 180;
+    if (Math.abs(delta) < 1) continue;
+    const t = bis === 1 ? 1 : i / (bis - 1);
+    const grau = Math.round(225 * (1 - t));
+    erg.push({
+      d: `M${x.toFixed(1)},${y.toFixed(1)}L${punkt(von)}A${radius},${radius} 0 0 ${delta > 0 ? 1 : 0} ${punkt(von + delta)}Z`,
+      farbe: `rgb(${grau},${grau},${grau})`,
+    });
+  }
+  return erg;
+}
+
 const SPEICHER_MASSSTAB = 'verein.tiden.karte.massstab';
 const SPEICHER_EINHEIT = 'verein.tiden.karte.einheit';
 const zeigeMassstab = ref(localStorage.getItem(SPEICHER_MASSSTAB) !== '0');
@@ -690,7 +739,7 @@ interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSy
   farbe?: string; r?: number }
 const PUNKT: SzSymbol = { teile: [], oben: 0 };
 interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
-  boe: number | null; von: number | null; lx: number; ly: number; rang: number; w: WindWert | null }
+  boe: number | null; von: number | null; lx: number; ly: number; rang: number; w: WindWert | null; sektoren?: { d: string; farbe: string }[] }
 interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
 interface OrtMarke { x: number; y: number; o: OrtKurz; farbe: string; name: boolean }
 
@@ -811,7 +860,8 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
       // Beaufort am Ende des Pfeils (dort, wo der Wind herkommt).
       const abst = g.laenge / 2 + 8;
       kandidaten.push({ ...q, id: st.id, name: st.name, d: pfeilPfad(g.laenge, g.breite), grad: nach, bft: w.bft, kn: w.kn, boe: w.boeKn,
-        von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst, rang: -w.kn, w });
+        von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst, rang: -w.kn, w,
+        sektoren: zeigeDrehung.value ? drehSektoren(st.werte, schritt.value, q.x, q.y, Math.max(22, g.laenge / 2 + 4)) : undefined });
     }
     // Raster: so ausdünnen, dass sich die Pfeile nicht berühren (Stationen bleiben alle).
     windMarken.push(...(raster ? entflechten(kandidaten, 58, 300) : kandidaten));
@@ -1009,6 +1059,9 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
+        <label class="schalter" title="Schattierte Kreissektoren am Windpfeil: wie der Wind bis zum gewählten Zeitpunkt dreht (hell = bald, schwarz = später)">
+          <input type="checkbox" :checked="zeigeDrehung" @change="drehungUmschalten" /> Winddrehung</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigeUhr" @change="uhrUmschalten" /> Uhr (dargestellter Zeitpunkt)</label>
       </div>
       <span v-if="zeitAn" class="zeitwahl">
         <button type="button" class="btn secondary small" :disabled="schritt <= 0" title="Früher" aria-label="Früher" @click="schrittWechseln(-1)">◀</button>
@@ -1087,6 +1140,11 @@ function bildLaden(id: string) {
                   :opacity="t.opacity" :transform="t.drehen ? `rotate(${t.drehen})` : undefined" />
                 <text v-if="m.name && zeigeNamen" class="sz-name" x="8" :y="m.sym.oben / 2 + 1">{{ m.z.name }}</text>
                 <text v-if="m.kennung && zeigeNamen" class="sz-kennung" x="8" :y="m.sym.oben / 2 + (m.name ? 11 : 1)">{{ m.z.kennung }}</text>
+              </g>
+              <g v-if="zeigeDrehung" class="wind-drehung" aria-hidden="true">
+                <template v-for="m in a.wind" :key="`wd${m.id}`">
+                  <path v-for="(s, j) in m.sektoren ?? []" :key="j" :d="s.d" :fill="s.farbe" />
+                </template>
               </g>
               <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null, unsicher: unsicher(m.w) }">
                 <template v-if="m.bft != null">
@@ -1279,6 +1337,7 @@ function bildLaden(id: string) {
           </div>
         </template>
       </SeeKarte>
+      <AnalogUhr v-if="zeigeUhr" class="karten-uhr" :zeit="uhrZeit" :jetzt="(stunden[schritt] ?? 0) === 0" />
       <div v-if="!status.bereit" class="vorbereitung" role="status">
         <strong>Karte wird vorbereitet …</strong>
         <span v-if="status.fehler" class="small">{{ status.fehler }}</span>
@@ -1486,4 +1545,6 @@ function bildLaden(id: string) {
 .text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hinweis { margin-top: .4rem; }
 .laden progress { width: 5rem; height: 0.5rem; vertical-align: middle; margin-left: 0.3rem; }
+.wind-drehung path { fill-opacity: .55; stroke: rgba(0, 0, 0, .25); stroke-width: .5; }
+.karten-uhr { position: absolute; top: .5rem; right: 3.4rem; z-index: 3; }
 </style>
