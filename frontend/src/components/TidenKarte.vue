@@ -317,7 +317,7 @@ function fluesseZeichnen(projizieren: (b: number, l: number) => { x: number; y: 
   const linien: { d: string; w: number }[] = [];
   const min = mindestBreite(zoom);
   for (const f of fluesse.value) {
-    if ((f.klein && zoom < KLEINE_FLUESSE_AB) || f.meter < min) continue;
+    if ((f.klein && (!zeigeKlein.value || zoom < KLEINE_FLUESSE_AB)) || f.meter < min) continue;
     const lo = projizieren(f.b1, f.l0);
     const ru = projizieren(f.b0, f.l1);
     if (ru.x < -30 || lo.x > breite + 30 || lo.y > hoehe + 30 || ru.y < -30) continue;
@@ -430,6 +430,13 @@ function osmKacheln(projizieren: (b: number, l: number) => { x: number; y: numbe
 }
 
 // ---------- Namen in der Karte ----------
+/** Kleine Flüsse und Kanäle ohne Angaben zur Schifffahrt (Gräben, Stadtkanäle, Tiefs): nur auf Wunsch. */
+const SPEICHER_KLEIN = 'verein.tiden.karte.kleingewaesser';
+const zeigeKlein = ref(localStorage.getItem(SPEICHER_KLEIN) === '1');
+function kleinUmschalten() {
+  zeigeKlein.value = !zeigeKlein.value;
+  localStorage.setItem(SPEICHER_KLEIN, zeigeKlein.value ? '1' : '0');
+}
 const SPEICHER_NAMEN = 'verein.tiden.karte.namen';
 /** Namen aller Objekte (Häfen, Orte, Seezeichen, Schleusen, Marinas) an der Marke; aus: nur beim Zeigen bzw. im Fenster. */
 const zeigeNamen = ref(localStorage.getItem(SPEICHER_NAMEN) !== '0');
@@ -983,6 +990,8 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeOrte" @change="orteUmschalten" /> Markierte Orte</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeSchleusen" @change="schleusenUmschalten" /> Schleusen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMarinas" @change="marinasUmschalten" /> Marinas</label>
+        <label class="schalter" title="Flüsse und Kanäle ohne Angaben zur Schifffahrt (meist nicht schiffbar), ab Zoom 10">
+          <input type="checkbox" :checked="zeigeKlein" @change="kleinUmschalten" /> Kleine Gewässer</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
@@ -1299,7 +1308,7 @@ function bildLaden(id: string) {
         v-if="zeigeWind"> Windpfeile: je nach gewählter Quelle Vorhersage des DWD an seinen Stationen, ein Wettermodell als Raster über See oder die eigene Mischung aller Modelle; Pfeil in Zugrichtung, Länge und Zahl nach Beaufort.</template><template
         v-if="zeigeStrom && stromEingerichtet"> Strömungspfeile: wohin der Strom setzt, Länge nach Knoten – Modellvorhersage, nicht zur Navigation.</template><template
         v-if="zeigeOrte"> Rauten: markierte Orte (deine privaten und die für alle im Verein), Farbe nach der Bewertung im Schnitt.</template><template
-        v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; beim Herauszoomen nur die breiten, kleinere ohne Angaben zur Schifffahrt ab Zoom 10.</template><template
+        v-if="fluesse.length"> Flüsse und Kanäle aus OpenStreetMap als Linien, Breite geschätzt; beim Herauszoomen nur die breiten; kleine ohne Angaben zur Schifffahrt nur mit der Ebene „Kleine Gewässer“.</template><template
       v-if="zeigeMassstab"> Maßstab unten rechts: Kilometer und Seemeilen für die Breite der Kartenmitte.</template> Distanzkreise:
       Hafen, Seezeichen oder Ort antippen (bzw. Rechtsklick/langes Halten auf eine freie Stelle) und „◎ Distanzkreise“ wählen.
       <strong>Ort markieren:</strong> rechte Maustaste bzw. mit dem Finger lange auf die Stelle drücken.
