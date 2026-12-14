@@ -3856,6 +3856,42 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.TrainingEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("boolean")
+                        .HasColumnName("aktiv");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<string>("GeheimnisGeschuetzt")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("geheimnis_geschuetzt");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_einstellungen");
+
+                    b.ToTable("training_einstellungen", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Schluessel.Schliessmittel", b =>
                 {
                     b.Property<Guid>("Id")

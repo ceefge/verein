@@ -104,6 +104,7 @@ public static class PlattformEndpoints
 
         MailEinstellungen.Map(app.MapGroup("/api/verwaltung/mail-einstellungen").RequireRecht(Rechte.SystemMail));
         Ki.KiVerwaltung.Map(app.MapGroup("/api/verwaltung/ki").RequireRecht(Rechte.SystemKi));
+        Trainingsplattform.Map(app);
         Ki.AssistentEndpunkte.Map(app.MapGroup("/api/assistent").RequireRecht(Rechte.KiNutzen));
 
         var mails = app.MapGroup("/api/verwaltung/mails").RequireRecht(Rechte.SystemMail);

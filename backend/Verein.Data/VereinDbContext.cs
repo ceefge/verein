@@ -29,6 +29,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
     public DbSet<MailEinstellung> MailEinstellungen => Set<MailEinstellung>();
     public DbSet<KiEinstellung> KiEinstellungen => Set<KiEinstellung>();
+
+    public DbSet<TrainingEinstellung> TrainingEinstellungen => Set<TrainingEinstellung>();
     public DbSet<KiNutzung> KiNutzung => Set<KiNutzung>();
     public DbSet<Kommentar> Kommentare => Set<Kommentar>();
     public DbSet<ProtokollEintrag> Protokoll => Set<ProtokollEintrag>();
@@ -329,6 +331,13 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
         {
             e.ToTable("protokoll_einstellungen", "platform");
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+        b.Entity<TrainingEinstellung>(e =>
+        {
+            e.ToTable("training_einstellungen", "platform");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.GeheimnisGeschuetzt).HasMaxLength(4000);
         });
         b.Entity<KiEinstellung>(e =>
         {

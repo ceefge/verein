@@ -683,6 +683,27 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'training',
+    titel: 'Trainingsplattform',
+    artikel: [
+      {
+        id: 'training-absprung', titel: 'Zur Trainingsplattform wechseln', stichworte: ['training', 'trainingsplattform', 'onlinetraining', 'kurse', 'prüfung', 'sso', 'anmeldung', 'absprung'],
+        text: [
+          'Ist der Absprung eingerichtet, steht im Menü „Trainingsplattform ↗“. Ein Klick öffnet die Trainingsplattform in einem neuen Tab – du bist dort sofort angemeldet, ohne Kennwort.',
+          'Gibt es dich auf der Trainingsplattform noch nicht, wirst du dort mit deiner E-Mail-Adresse und deinem Namen als Teilnehmer angelegt. Beim ersten Mal bestätigst du dort noch die Nutzungsbedingungen der Plattform. Rechte als Ausbilder, Prüfer oder Admin vergibt nur die Administration der Trainingsplattform.',
+          'Mitgegeben werden nur E-Mail-Adresse, Name und die Kennung deines Kontos in einem signierten Token, das zwei Minuten gilt und nur einmal benutzt werden kann. Jeder Absprung steht im Protokoll.',
+        ],
+      },
+      {
+        id: 'training-einrichten', titel: 'Absprung einrichten (Verwaltung)', stichworte: ['training', 'trainingsplattform', 'geheimnis', 'adresse', 'url', 'sso', 'einrichten'],
+        text: [
+          'Unter Verwaltung → Trainingsplattform (Recht „Module verwalten“) trägst du die Adresse der Trainingsplattform ein, z. B. https://training.example.org, und das gemeinsame Geheimnis.',
+          'Das Geheimnis erzeugt die Trainingsplattform: dort als Admin unter Sicherheit → „Anmeldung aus der Vereinsverwaltung“ einschalten und „Neues Geheimnis erzeugen“ – es wird nur einmal angezeigt. Kopieren und hier einfügen. Es wird verschlüsselt gespeichert und nie wieder angezeigt; ein neues Geheimnis auf der Plattform macht das alte sofort ungültig.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'ki',
     titel: 'KI-Assistent',
     artikel: [

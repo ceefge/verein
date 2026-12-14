@@ -15,6 +15,9 @@ public sealed class GeheimnisSchutz(IDataProtectionProvider provider)
     public const string MailKennwort = "Verein.Mail.Kennwort.v1";
     public const string KiSchluessel = "Verein.Ki.Schluessel.v1";
 
+    /// <summary>Gemeinsames Geheimnis für den Absprung zur Trainingsplattform.</summary>
+    public const string TrainingGeheimnis = "Verein.Training.Geheimnis.v1";
+
     /// <summary>IBAN eines SEPA-Lastschriftmandats (Verein.Core.Finanzen.Lastschriftmandat.IbanGeschuetzt).</summary>
     public const string Iban = "Verein.Lastschrift.Iban.v1";
 

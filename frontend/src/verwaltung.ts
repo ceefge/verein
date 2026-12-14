@@ -53,6 +53,9 @@ export function useVerwaltung() {
     if (auth.hat('system.module')) {
       e.push({ pfad: '/verwaltung/rechtliches', titel: 'Rechtliches', text: 'Öffentliche Seiten Impressum, Datenschutzerklärung und Nutzungsbedingungen pflegen (mit Mustertexten und Vorschau).' });
     }
+    if (auth.hat('system.module')) {
+      e.push({ pfad: '/verwaltung/training', titel: 'Trainingsplattform', text: 'Absprung zur Trainingsplattform ohne zweite Anmeldung: Adresse und gemeinsames Geheimnis.' });
+    }
     if (auth.hat('system.ki')) {
       e.push({ pfad: '/verwaltung/ki', titel: 'KI-Assistent', text: 'KI-Anbieter (Mistral, OpenAI, Anthropic), API-Schlüssel, Modell, an/aus und Tageslimit je Benutzer; Verbindung testen.' });
     }

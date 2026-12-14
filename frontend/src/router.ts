@@ -71,6 +71,7 @@ export const router = createRouter({
     { path: '/verwaltung/chat', name: 'chatverwaltung', component: () => import('@/views/ChatVerwaltungView.vue'), meta: { seite: 'chatverwaltung', recht: 'chat.verwalten' } },
     { path: '/verwaltung/protokoll', name: 'protokoll', component: () => import('@/views/ProtokollView.vue'), meta: { seite: 'protokoll', recht: 'system.protokoll' } },
     { path: '/verwaltung/rechtliches', name: 'rechtliches', component: () => import('@/views/RechtlichesPflegeView.vue'), meta: { seite: 'rechtliches', recht: 'system.module' } },
+    { path: '/verwaltung/training', name: 'trainingverwaltung', component: () => import('@/views/TrainingEinstellungenView.vue'), meta: { seite: 'training', recht: 'system.module' } },
     { path: '/verwaltung/ki', name: 'kiverwaltung', component: () => import('@/views/KiEinstellungenView.vue'), meta: { seite: 'ki', recht: 'system.ki' } },
     { path: '/verwaltung/mail', name: 'mailversand', component: () => import('@/views/MailEinstellungenView.vue'), meta: { seite: 'mailversand', recht: 'system.mail' } },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },

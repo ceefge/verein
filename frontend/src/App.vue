@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import { useVerwaltung } from '@/verwaltung';
+import { api } from '@/api/client';
 import DatenschutzHinweis from '@/components/DatenschutzHinweis.vue';
 import KiAssistent from '@/components/KiAssistent.vue';
 
@@ -26,6 +27,30 @@ onMounted(() => document.addEventListener('click', draussen));
 onBeforeUnmount(() => document.removeEventListener('click', draussen));
 
 const chatAktiv = computed(() => auth.modulAktiv('chat'));
+
+// Trainingsplattform: Menüpunkt nur, wenn der Absprung eingerichtet ist; öffnet sie angemeldet in einem neuen Tab.
+const trainingAktiv = ref(false);
+watch(() => auth.konto?.id, async (id) => {
+  trainingAktiv.value = id ? (await api.trainingStatus().catch(() => ({ aktiv: false }))).aktiv : false;
+}, { immediate: true });
+const trainingFehler = ref('');
+async function zurTrainingsplattform() {
+  trainingFehler.value = '';
+  // Fenster sofort öffnen (sonst blockiert der Browser das Popup nach dem await), dann die Adresse mit Token setzen.
+  const fenster = window.open('', '_blank');
+  try {
+    const { url } = await api.trainingAbsprung();
+    if (fenster) {
+      fenster.opener = null;
+      fenster.location.href = url;
+    } else {
+      window.location.href = url;
+    }
+  } catch (e) {
+    fenster?.close();
+    trainingFehler.value = (e as Error).message;
+  }
+}
 
 // Chat-Verbindung, sobald angemeldet und das Modul aktiv ist.
 watch(
@@ -76,6 +101,8 @@ async function abmelden() {
         <RouterLink v-if="auth.modulAktiv('arbeitsstunden')" to="/arbeitsstunden">Arbeitsstunden</RouterLink>
         <RouterLink v-if="auth.modulAktiv('beitraege') && auth.hat('beitraege.lesen')" to="/beitraege">Beiträge</RouterLink>
         <RouterLink v-if="auth.modulAktiv('kassenbuch') && auth.hat('kassenbuch.lesen')" to="/kassenbuch">Kassenbuch</RouterLink>
+        <button v-if="trainingAktiv" type="button" class="link nav-extern" title="Trainingsplattform in neuem Tab öffnen, ohne erneute Anmeldung"
+          @click="zurTrainingsplattform">Trainingsplattform ↗</button>
         <div v-if="verwaltung.length" ref="menue" class="nav-menue" :class="{ aktiv: route.path.startsWith('/verwaltung') }">
           <button type="button" class="link" :aria-expanded="menueOffen" @click="menueOffen = !menueOffen">Verwaltung ▾</button>
           <div v-if="menueOffen" class="nav-dropdown">
@@ -89,6 +116,7 @@ async function abmelden() {
     </div>
   </header>
   <main>
+    <div v-if="trainingFehler" class="container"><div class="alert error">{{ trainingFehler }}</div></div>
     <RouterView />
   </main>
   <KiAssistent v-if="auth.isLoggedIn && auth.hat('ki.nutzen')" :key="auth.konto?.id" />

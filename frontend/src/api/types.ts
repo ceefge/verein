@@ -1122,6 +1122,22 @@ export interface KiAnbieterInfo {
 }
 
 /** KI-Zugang (Verwaltung → KI-Assistent). Der API-Schlüssel kommt nie zurück. */
+export interface TrainingEinstellungen {
+  aktiv: boolean;
+  url: string;
+  geheimnisGesetzt: boolean;
+  geheimnisUnlesbar: boolean;
+  geaendertVon: string | null;
+  geaendertAm: string | null;
+}
+
+export interface TrainingEinstellungenEingabe {
+  aktiv: boolean;
+  url: string;
+  geheimnis: string;
+  geheimnisLoeschen: boolean;
+}
+
 export interface KiEinstellungen {
   aktiv: boolean;
   anbieter: string;
