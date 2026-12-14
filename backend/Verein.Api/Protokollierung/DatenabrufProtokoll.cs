@@ -26,6 +26,7 @@ public sealed partial class DatenabrufProtokoll(IServiceScopeFactory scopes, ILo
         {
             _ when host.EndsWith("dwd.de", StringComparison.OrdinalIgnoreCase) => "DWD",
             _ when host.EndsWith("bsh.de", StringComparison.OrdinalIgnoreCase) => "BSH",
+            _ when host.EndsWith("pegelonline.wsv.de", StringComparison.OrdinalIgnoreCase) => "WSV (Pegelonline)",
             _ when host.EndsWith("open-meteo.com", StringComparison.OrdinalIgnoreCase) => "Open-Meteo",
             _ when host.EndsWith("openseamap.org", StringComparison.OrdinalIgnoreCase) => "OpenSeaMap",
             _ when host.Contains("overpass", StringComparison.OrdinalIgnoreCase)
@@ -65,7 +66,7 @@ public sealed partial class DatenabrufProtokoll(IServiceScopeFactory scopes, ILo
         {
             var antwort = await base.SendAsync(request, ct);
             var ms = sw.ElapsedMilliseconds;
-            var text = string.Create(De, $"{request.Method} {Adresse(request.RequestUri)} → {(int)antwort.StatusCode} {antwort.ReasonPhrase}, "
+            var text = string.Create(De, $"{request.Method} {Adresse(request.RequestUri)} → {(int)antwort.StatusCode} {antwort.StatusCode}, "
                 + $"{Groesse(antwort.Content.Headers.ContentLength)}, {ms} ms");
             await SchreibenAsync(Quelle(request.RequestUri), text);
             return antwort;

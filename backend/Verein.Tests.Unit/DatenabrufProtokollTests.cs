@@ -53,6 +53,7 @@ public class DatenabrufProtokollTests
         Assert.Equal("OpenStreetMap (Overpass)", DatenabrufProtokoll.Quelle(new Uri("https://maps.mail.ru/osm/tools/overpass/api/interpreter")));
         Assert.Equal("OpenSeaMap", DatenabrufProtokoll.Quelle(new Uri("https://tiles.openseamap.org/seamark/10/1/2.png")));
         Assert.Equal("BSH", DatenabrufProtokoll.Quelle(new Uri("https://wasserstand-nordsee.bsh.de/data/x.json")));
+        Assert.Equal("WSV (Pegelonline)", DatenabrufProtokoll.Quelle(new Uri("https://www.pegelonline.wsv.de/webservices/x")));
         var lang = new Uri("https://api.open-meteo.com/v1/forecast?latitude=" + string.Join(',', Enumerable.Repeat("54.123", 200)));
         Assert.True(DatenabrufProtokoll.Adresse(lang).Length < 410);
     }
