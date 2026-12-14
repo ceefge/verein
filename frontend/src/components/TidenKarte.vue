@@ -11,7 +11,7 @@ import {
   beschriftung, befeuert, entflechten, farbText, KACHELN_AB, kachelnImAusschnitt, kennungWorte, massstab, punktFarbe, rang as szRang, sichtbar, symbol,
   type Symbol as SzSymbol, titel, tooltip, toppText,
 } from '@/karte/seezeichen';
-import { knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windPfeil } from '@/karte/pfeile';
+import { bftStetig, knText, pfeilPfad, richtungNach, schrittText, STUNDEN, stromPfeil, wertZu, windFarbe, WINDFARBEN_VERLAUF, WINDPFEIL_FEST, windPfeil } from '@/karte/pfeile';
 import { kategorieText, OHNE_BEWERTUNG, RAUTEN_FARBEN, rautenFarbe, schnittText } from '@/karte/orte';
 import { type Einheit, kreis, meterProPixel, ringe, zahl } from '@/karte/distanz';
 import { telLink, zeitenZeilen } from '@/karte/schleusen';
@@ -454,6 +454,19 @@ function drehungUmschalten() {
   zeigeDrehung.value = !zeigeDrehung.value;
   localStorage.setItem(SPEICHER_DREHUNG, zeigeDrehung.value ? '1' : '0');
 }
+/** Windpfeile: Länge nach Windstärke (Vorgabe an) und Farbe nach Windstärke (Vorgabe aus). */
+const SPEICHER_WINDLAENGE = 'verein.tiden.karte.windlaenge';
+const SPEICHER_WINDFARBE = 'verein.tiden.karte.windfarbe';
+const windLaengeNachBft = ref(localStorage.getItem(SPEICHER_WINDLAENGE) !== '0');
+const windFarbeNachBft = ref(localStorage.getItem(SPEICHER_WINDFARBE) === '1');
+function windLaengeUmschalten() {
+  windLaengeNachBft.value = !windLaengeNachBft.value;
+  localStorage.setItem(SPEICHER_WINDLAENGE, windLaengeNachBft.value ? '1' : '0');
+}
+function windFarbeUmschalten() {
+  windFarbeNachBft.value = !windFarbeNachBft.value;
+  localStorage.setItem(SPEICHER_WINDFARBE, windFarbeNachBft.value ? '1' : '0');
+}
 /** Analoge Uhr oben rechts: dargestellter Zeitpunkt. */
 const SPEICHER_UHR = 'verein.tiden.karte.uhr';
 const zeigeUhr = ref(localStorage.getItem(SPEICHER_UHR) === '1');
@@ -739,7 +752,8 @@ interface SzMarke { x: number; y: number; rang: number; z: Seezeichen; sym: SzSy
   farbe?: string; r?: number }
 const PUNKT: SzSymbol = { teile: [], oben: 0 };
 interface WindMarke { x: number; y: number; id: string; name: string; d: string; grad: number; bft: number | null; kn: number | null;
-  boe: number | null; von: number | null; lx: number; ly: number; rang: number; w: WindWert | null; sektoren?: { d: string; farbe: string }[] }
+  boe: number | null; von: number | null; lx: number; ly: number; rang: number; w: WindWert | null; sektoren?: { d: string; farbe: string }[];
+  farbe?: string }
 interface StromMarke { x: number; y: number; rang: number; d: string; grad: number; kn: number; lx: number; ly: number }
 interface OrtMarke { x: number; y: number; o: OrtKurz; farbe: string; name: boolean }
 
@@ -854,14 +868,15 @@ function anordnen(p: Projektion, zoom: number, w: number, h: number) {
         if (!raster) kandidaten.push({ ...q, id: st.id, name: st.name, d: '', grad: 0, bft: null, kn: null, boe: null, von: null, lx: q.x, ly: q.y, rang: 0, w: null });
         continue;
       }
-      const g = windPfeil(w.bft);
+      const g = windLaengeNachBft.value ? windPfeil(w.bft) : WINDPFEIL_FEST;
       const nach = richtungNach(w.grad);
       const r = (nach * Math.PI) / 180;
       // Beaufort am Ende des Pfeils (dort, wo der Wind herkommt).
       const abst = g.laenge / 2 + 8;
       kandidaten.push({ ...q, id: st.id, name: st.name, d: pfeilPfad(g.laenge, g.breite), grad: nach, bft: w.bft, kn: w.kn, boe: w.boeKn,
         von: w.grad, lx: q.x - Math.sin(r) * abst, ly: q.y + Math.cos(r) * abst, rang: -w.kn, w,
-        sektoren: zeigeDrehung.value ? drehSektoren(st.werte, schritt.value, q.x, q.y, Math.max(22, g.laenge / 2 + 4)) : undefined });
+        sektoren: zeigeDrehung.value ? drehSektoren(st.werte, schritt.value, q.x, q.y, Math.max(22, g.laenge / 2 + 4)) : undefined,
+        farbe: windFarbeNachBft.value ? windFarbe(bftStetig(w.kn)) : undefined });
     }
     // Raster: so ausdünnen, dass sich die Pfeile nicht berühren (Stationen bleiben alle).
     windMarken.push(...(raster ? entflechten(kandidaten, 58, 300) : kandidaten));
@@ -1059,6 +1074,8 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
+        <label class="schalter"><input type="checkbox" :checked="windLaengeNachBft" @change="windLaengeUmschalten" /> Windpfeil: Länge nach Windstärke</label>
+        <label class="schalter"><input type="checkbox" :checked="windFarbeNachBft" @change="windFarbeUmschalten" /> Windpfeil: Farbe nach Windstärke</label>
         <label class="schalter" title="Schattierte Kreissektoren am Windpfeil: wie der Wind bis zum gewählten Zeitpunkt dreht (hell = bald, schwarz = später)">
           <input type="checkbox" :checked="zeigeDrehung" @change="drehungUmschalten" /> Winddrehung</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeUhr" @change="uhrUmschalten" /> Uhr (dargestellter Zeitpunkt)</label>
@@ -1148,7 +1165,7 @@ function bildLaden(id: string) {
               </g>
               <g v-for="m in a.wind" :key="`w${m.id}`" class="wind-pfeil" :class="{ fehlt: m.bft == null, unsicher: unsicher(m.w) }">
                 <template v-if="m.bft != null">
-                  <path :d="m.d" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.grad})`" />
+                  <path :d="m.d" :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.grad})`" :style="m.farbe ? { fill: m.farbe } : undefined" />
                   <circle :cx="m.lx.toFixed(1)" :cy="m.ly.toFixed(1)" r="7.5" class="wind-bft" />
                   <text :x="m.lx.toFixed(1)" :y="(m.ly + 3.5).toFixed(1)" class="wind-text" text-anchor="middle">{{ m.bft }}</text>
                   <title>Wind {{ windRaster ? (m.name ? `${m.name} (${windQuelleInfo?.name ?? ''})` : windQuelleInfo?.name ?? '') : m.name }}: aus {{ himmel(m.von!) }} ({{ m.von }}°), {{ m.bft }} Bft, {{ m.kn }} kn<template
@@ -1358,6 +1375,10 @@ function bildLaden(id: string) {
         Wind ({{ windQuelleInfo?.name ?? 'DWD' }}): wohin er weht, Zahl = Bft<template v-if="windQuelle === 'mischung'">; blass gestrichelt =
           Modelle uneinig (Streuung ab 5 kn oder 35°)</template>
       </div>
+      <div v-if="zeigeWind && wind && windFarbeNachBft" class="eintrag-l wind-farben">
+        <span class="farbskala" :style="{ background: WINDFARBEN_VERLAUF }" aria-hidden="true"></span>
+        <span class="skala-text">0</span><span class="skala-text">6 Bft gelb</span><span class="skala-text">12 Orkan rot</span>
+      </div>
       <div v-if="zeigeWind && windQuelleInfo" class="eintrag-l wind-info">
         {{ windQuelleInfo.name }} · {{ windQuelleInfo.anbieter }} · {{ windQuelleInfo.raster }} · neu {{ windQuelleInfo.takt }} ·
         {{ windQuelleInfo.prognose }}<template v-if="windQuelleInfo.vorhersageBis"> (bis {{ new Date(windQuelleInfo.vorhersageBis).toLocaleString('de-DE',
@@ -1547,4 +1568,6 @@ function bildLaden(id: string) {
 .laden progress { width: 5rem; height: 0.5rem; vertical-align: middle; margin-left: 0.3rem; }
 .wind-drehung path { fill-opacity: .55; stroke: rgba(0, 0, 0, .25); stroke-width: .5; }
 .karten-uhr { position: absolute; top: .5rem; right: 3.4rem; z-index: 3; }
+.farbskala { display: inline-block; width: 9rem; height: .6rem; border-radius: .3rem; border: 1px solid rgba(0, 0, 0, .2); }
+.wind-farben .skala-text { font-size: .75rem; color: var(--muted); }
 </style>

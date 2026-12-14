@@ -9,6 +9,35 @@ export function windPfeil(bft: number): { laenge: number; breite: number } {
   return { laenge: 16 + b * 3.4, breite: 1.6 + b * 0.38 };
 }
 
+/** Windpfeil gleicher Größe für alle Stärken (Option „Länge nach Windstärke“ aus): wie 4 Bft. */
+export const WINDPFEIL_FEST = windPfeil(4);
+
+/** Stützstellen des Farbverlaufs nach Beaufort: ruhig grau, blau, grün, ab 6 Gelb, orange, ab 10 Rot, Orkan dunkelrot. */
+const BFT_FARBEN: [number, [number, number, number]][] = [
+  [0, [158, 158, 158]], [2, [79, 163, 224]], [4, [67, 160, 71]], [6, [253, 216, 53]], [8, [251, 140, 0]], [10, [229, 57, 53]],
+  [12, [183, 28, 28]],
+];
+
+/** Beaufort als Kommazahl aus Knoten (für einen fließenden Verlauf): B = (v / 0,836)^(2/3), v in m/s. */
+export function bftStetig(kn: number): number {
+  return Math.min(12, Math.pow(Math.max(0, kn) * 0.514444 / 0.836, 2 / 3));
+}
+
+/** Farbe eines Windpfeils nach (stetiger) Windstärke in Beaufort, linear zwischen den Stützstellen. */
+export function windFarbe(bft: number): string {
+  const b = Math.max(0, Math.min(12, bft));
+  let i = 0;
+  while (i < BFT_FARBEN.length - 2 && b > BFT_FARBEN[i + 1]![0]) i++;
+  const [b0, c0] = BFT_FARBEN[i]!;
+  const [b1, c1] = BFT_FARBEN[i + 1]!;
+  const t = b1 > b0 ? Math.min(1, Math.max(0, (b - b0) / (b1 - b0))) : 0;
+  const c = c0.map((v, k) => Math.round(v + (c1[k]! - v) * t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+/** Verlauf für die Legende (CSS linear-gradient). */
+export const WINDFARBEN_VERLAUF = `linear-gradient(to right, ${BFT_FARBEN.map(([b, c]) => `rgb(${c.join(',')}) ${(b / 12 * 100).toFixed(0)}%`).join(', ')})`;
+
 /** Strömungspfeil nach Knoten (ab 4 kn gleich lang). */
 export function stromPfeil(kn: number): { laenge: number; breite: number } {
   const k = Math.max(0, Math.min(4, kn));
