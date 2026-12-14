@@ -577,16 +577,25 @@ function unsicher(w: WindWert | null | undefined) {
   return !!w && ((w.streuungKn ?? 0) >= 5 || (w.streuungGrad ?? 0) >= 35);
 }
 
+/** Fortschritt eines laufenden Abrufs auf dem Server (Prozent), solange noch keine Pfeile da sind. */
+const windFortschritt = ref<number | null>(null);
+const stromFortschritt = ref<number | null>(null);
+/** Solange der Server noch lädt, alle zwei Sekunden nachfragen. */
+const NACHFRAGEN_MS = 2000;
+
 let windTimer: ReturnType<typeof setTimeout> | undefined;
 async function windLaden() {
   if (!windQuellen.value.length) void windQuellenLaden();
+  let nochmal = false;
   try {
     if (windRaster.value) {
       windHinweis.value = wind.value ? '' : 'Wind wird geladen …';
       const w = await api.tidenWindModell(windQuelle.value);
-      wind.value = w;
-      windHinweis.value = w.stationen.length ? '' : 'Wind derzeit nicht verfügbar.';
-      void windQuellenLaden();
+      nochmal = !!w.laedt;
+      if (w.stationen.length || !wind.value?.stationen.length) wind.value = w;
+      windFortschritt.value = w.laedt && !w.stationen.length ? w.fortschritt ?? 0 : null;
+      windHinweis.value = wind.value?.stationen.length ? '' : w.laedt ? 'Wind wird geladen …' : 'Wind derzeit nicht verfügbar.';
+      if (!w.laedt) void windQuellenLaden();
     } else {
       const w = await api.tidenKarteWind();
       wind.value = w ?? null;
@@ -595,23 +604,28 @@ async function windLaden() {
     }
   } catch {
     windHinweis.value = 'Wind derzeit nicht verfügbar.';
+    windFortschritt.value = null;
   }
   clearTimeout(windTimer);
-  if (zeigeWind.value) windTimer = setTimeout(windLaden, 30 * 60_000);
+  if (zeigeWind.value) windTimer = setTimeout(windLaden, nochmal ? NACHFRAGEN_MS : 30 * 60_000);
 }
 
 let stromTimer: ReturnType<typeof setTimeout> | undefined;
 async function stromLaden() {
   stromHinweis.value = strom.value ? '' : 'Strömung wird geladen …';
+  let nochmal = false;
   try {
     const s = await api.tidenKarteStroemung();
-    strom.value = s;
-    stromHinweis.value = s.verfuegbar ? '' : s.hinweis ?? 'Strömung derzeit nicht verfügbar.';
+    nochmal = !!s.laedt;
+    if (s.verfuegbar || !strom.value?.verfuegbar) strom.value = s;
+    stromFortschritt.value = s.laedt && !s.verfuegbar ? s.fortschritt ?? 0 : null;
+    stromHinweis.value = strom.value?.verfuegbar ? '' : s.hinweis ?? 'Strömung derzeit nicht verfügbar.';
   } catch {
     stromHinweis.value = 'Strömung derzeit nicht verfügbar.';
+    stromFortschritt.value = null;
   }
   clearTimeout(stromTimer);
-  if (zeigeStrom.value) stromTimer = setTimeout(stromLaden, 30 * 60_000);
+  if (zeigeStrom.value) stromTimer = setTimeout(stromLaden, nochmal ? NACHFRAGEN_MS : 30 * 60_000);
 }
 
 function windUmschalten() {
@@ -1005,8 +1019,10 @@ function bildLaden(id: string) {
           @click="schrittWechseln(1)">▶</button>
       </span>
       <span v-if="zeigeSeezeichen && seezeichenHinweis" class="muted">{{ seezeichenHinweis }}</span>
-      <span v-if="zeigeWind && windHinweis" class="muted">{{ windHinweis }}</span>
-      <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted">{{ stromHinweis }}</span>
+      <span v-if="zeigeWind && windHinweis" class="muted laden">{{ windHinweis }}<template v-if="windFortschritt != null">
+        <progress max="100" :value="windFortschritt" aria-label="Fortschritt Wind" /> {{ windFortschritt }} %</template></span>
+      <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted laden">{{ stromHinweis }}<template v-if="stromFortschritt != null">
+        <progress max="100" :value="stromFortschritt" aria-label="Fortschritt Strömung" /> {{ stromFortschritt }} %</template></span>
     </div>
     <div v-if="kreisMitte" class="leiste small kreis-leiste">
       <span>◎ Distanzkreise um {{ lageText(kreisMitte.breite, kreisMitte.laenge) }}</span>
@@ -1469,4 +1485,5 @@ function bildLaden(id: string) {
 .vorschau { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; flex: none; }
 .text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hinweis { margin-top: .4rem; }
+.laden progress { width: 5rem; height: 0.5rem; vertical-align: middle; margin-left: 0.3rem; }
 </style>

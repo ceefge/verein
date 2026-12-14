@@ -99,6 +99,7 @@ public sealed class TidenModul : IVereinModul
         services.AddSingleton<Karte.Stroemung>();
         services.AddSingleton<Karte.TidenKarte.Speicher>();
         services.AddHostedService<Karte.RevierKarteDienst>();
+        services.AddHostedService<Karte.KartenVorlader>();
         services.AddHostedService<DwdWarnungenDienst>();
     }
 

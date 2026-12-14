@@ -67,7 +67,9 @@ public static class WindKarte
     /// <summary>Eine Station; <c>Werte</c> je Zeitschritt (<c>null</c> = kein Wert), leer, wenn die Station nicht abrufbar ist.</summary>
     public sealed record WindStationDto(string Id, string Name, double Breite, double Laenge, bool Verfuegbar, IReadOnlyList<WindWertDto?> Werte);
 
-    public sealed record WindDto(DateTimeOffset Start, IReadOnlyList<int> Stunden, DateTimeOffset? Ausgabe, IReadOnlyList<WindStationDto> Stationen);
+    /// <summary>Mit <c>Laedt</c> läuft gerade ein Abruf (<c>Fortschritt</c> in Prozent); die Karte fragt dann nach kurzer Zeit erneut.</summary>
+    public sealed record WindDto(DateTimeOffset Start, IReadOnlyList<int> Stunden, DateTimeOffset? Ausgabe, IReadOnlyList<WindStationDto> Stationen,
+        bool Laedt = false, int? Fortschritt = null);
 
     /// <summary>Werte einer Vorhersage zu den Zeitschritten ab <paramref name="start"/>.</summary>
     public static List<WindWertDto?> Werte(MosmixVorhersage v, DateTimeOffset start, IReadOnlyList<int> stunden)

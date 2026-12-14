@@ -64,6 +64,12 @@ public sealed class KarteOptionen
     public bool AutoLaden { get; set; } = true;
 
     /// <summary>
+    /// Strömung, Windmodelle und DWD-Wind der Karte im Hintergrund vorladen (alle zehn Minuten prüfen, kurz vor Ablauf neu
+    /// holen), damit beim Öffnen nichts geladen werden muss. Nur zusammen mit <see cref="AutoLaden"/>.
+    /// </summary>
+    public bool Vorladen { get; set; } = true;
+
+    /// <summary>
     /// <c>vereinfacht</c> (Vorgabe): „simplified-water-polygons-split-3857“ (rund 25–30 MB, Zoom 5–10);
     /// <c>voll</c>: „water-polygons-split-4326“ (rund 900 MB, bis Zoom 12, Aufbereitung dauert länger).
     /// </summary>

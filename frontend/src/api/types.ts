@@ -2061,6 +2061,9 @@ export interface KartenWind {
   stunden: number[];
   ausgabe: string | null;
   stationen: WindStation[];
+  /** Abruf läuft (Fortschritt in Prozent); nach kurzer Zeit erneut fragen. */
+  laedt?: boolean;
+  fortschritt?: number | null;
 }
 
 /** Strömung: Knoten und Richtung, wohin sie setzt. */
@@ -2084,6 +2087,9 @@ export interface KartenStroemung {
   stunden: number[];
   stand: string | null;
   punkte: StromPunkt[];
+  /** Abruf läuft (Fortschritt in Prozent); nach kurzer Zeit erneut fragen. */
+  laedt?: boolean;
+  fortschritt?: number | null;
 }
 
 /** Chat-Nachricht mit Ortsangabe (nur lesbare, höchstens 21 Tage alt). */

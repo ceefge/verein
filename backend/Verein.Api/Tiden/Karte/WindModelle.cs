@@ -141,10 +141,10 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
 
         var jetzt = uhr.GetUtcNow();
         var start = Zeitschritte.Start(jetzt);
-        var stand = await StandAsync(jetzt, ct);
+        var (stand, laedt) = await StandAsync(jetzt, ct);
         if (stand is null)
         {
-            return new WindKarte.WindDto(start, Zeitschritte.Stunden, null, []);
+            return new WindKarte.WindDto(start, Zeitschritte.Stunden, null, [], laedt, laedt ? Fortschritt : null);
         }
 
         var stationen = new List<WindKarte.WindStationDto>();
@@ -168,7 +168,8 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
             }
         }
 
-        return new WindKarte.WindDto(start, Zeitschritte.Stunden, stand.Zeit, stationen.Where(s => s.Werte.Any(w => w is not null)).ToList());
+        return new WindKarte.WindDto(start, Zeitschritte.Stunden, stand.Zeit, stationen.Where(s => s.Werte.Any(w => w is not null)).ToList(),
+            laedt, laedt ? Fortschritt : null);
     }
 
     private static WindKarte.WindStationDto Station(double b, double l, List<WindKarte.WindWertDto?> werte, string name) =>
@@ -219,67 +220,113 @@ public sealed partial class WindModelle(IOptions<AppOptions> options, IHttpClien
             boe is { } bo ? DwdWetter.Knoten(bo) : null, Math.Round(streuungMs * 3600 / 1852, 1), streuungGrad, da.Count);
     }
 
-    private async Task<Stand?> StandAsync(DateTimeOffset jetzt, CancellationToken ct)
+    /// <summary>Höchstens so lange wartet eine Anfrage auf einen laufenden Abruf, danach antwortet sie mit dem Fortschritt.</summary>
+    internal static TimeSpan Warten { get; set; } = TimeSpan.FromSeconds(2.5);
+
+    private readonly Lock schutz = new();
+    private Task laufend = Task.CompletedTask;
+    private int fertig;
+    private int gesamt;
+
+    /// <summary>Fortschritt des laufenden Abrufs in Prozent; <c>null</c>, wenn keiner läuft.</summary>
+    public int? Fortschritt => laufend.IsCompleted ? null : gesamt > 0 ? Math.Clamp(100 * Volatile.Read(ref fertig) / gesamt, 0, 99) : 0;
+
+    /// <summary>
+    /// Startet im Hintergrund einen Abruf aller Modelle, wenn die Daten fehlen oder älter als <see cref="Frisch"/> sind (mit
+    /// <paramref name="vorzeitig"/> schon ab drei Vierteln davon, für das Vorladen) und keine Fehlerpause läuft.
+    /// </summary>
+    public Task Aktualisieren(bool vorzeitig = false)
     {
+        lock (schutz)
+        {
+            if (!laufend.IsCompleted)
+            {
+                return laufend;
+            }
+
+            var jetzt = uhr.GetUtcNow();
+            var grenze = vorzeitig ? Frisch * 0.75 : Frisch;
+            if ((letzter is { } l && jetzt - l.Zeit < grenze && jetzt >= l.Zeit) || (fehlschlag is { } f && jetzt - f < PauseNachFehler))
+            {
+                return Task.CompletedTask;
+            }
+
+            (fertig, gesamt) = (0, 0);
+            laufend = Task.Run(() => HolenAsync(CancellationToken.None));
+            return laufend;
+        }
+    }
+
+    private async Task HolenAsync(CancellationToken ct)
+    {
+        var jetzt = uhr.GetUtcNow();
         await sperre.WaitAsync(ct);
         try
         {
-            if (!(letzter is { } l && jetzt - l.Zeit < Frisch && jetzt >= l.Zeit) && !(fehlschlag is { } f && jetzt - f < PauseNachFehler))
+            using var client = http.CreateClient(HttpName);
+            land ??= await LandAsync(client, ct);
+            var punkte = Raster().Where(p => !land.Contains(p)).ToList();
+            // Dazu die Flüsse (liegen „an Land“, sollen aber Wind haben); nicht doppelt neben einem Seepunkt.
+            var namen = new Dictionary<(double, double), string>();
+            foreach (var (fb, fl, name) in FlussPunkte(gewaesser.Fluesse()))
             {
-                try
+                if (punkte.Any(p => Math.Abs(p.Breite - fb) < 0.1 && Math.Abs(p.Laenge - fl) < 0.15))
                 {
-                    using var client = http.CreateClient(HttpName);
-                    land ??= await LandAsync(client, ct);
-                    var punkte = Raster().Where(p => !land.Contains(p)).ToList();
-                    // Dazu die Flüsse (liegen „an Land“, sollen aber Wind haben); nicht doppelt neben einem Seepunkt.
-                    var namen = new Dictionary<(double, double), string>();
-                    foreach (var (fb, fl, name) in FlussPunkte(gewaesser.Fluesse()))
-                    {
-                        if (punkte.Any(p => Math.Abs(p.Breite - fb) < 0.1 && Math.Abs(p.Laenge - fl) < 0.15))
-                        {
-                            continue;
-                        }
-
-                        punkte.Add((fb, fl));
-                        namen[(fb, fl)] = name;
-                    }
-                    var je = Modelle.ToDictionary(m => m.Id, _ => new List<Reihe>());
-                    foreach (var teil in punkte.Chunk(JeAbfrage))
-                    {
-                        var json = await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl(teil, 52)), OpenMeteoTakt.Gewicht(teil.Length, 3 * Modelle.Count), ct);
-                        foreach (var (id, reihen) in Lesen(json, teil))
-                        {
-                            je[id].AddRange(reihen);
-                        }
-                    }
-
-                    // Reichweite: ein Punkt, 16 Tage – bis wann jedes Modell Werte hat.
-                    var weit = Lesen(await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl([punkte.Count > 0 ? punkte[0] : (54.2, 7.8)], 384)),
-                        OpenMeteoTakt.Gewicht(1, 3 * Modelle.Count) * 4, ct));
-                    var reichweite = weit.Where(x => x.Reihen.Count > 0 && x.Reihen[0].Werte.Count > 0)
-                        .ToDictionary(x => x.Id, x => x.Reihen[0].Werte[^1].Zeit);
-                    if (je.Values.All(r => r.Count == 0))
-                    {
-                        throw new InvalidDataException("Windmodelle: keine Werte geliefert.");
-                    }
-
-                    letzter = new Stand(jetzt, je, reichweite, namen);
-                    fehlschlag = null;
+                    continue;
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException
-                                               && !ct.IsCancellationRequested)
+
+                punkte.Add((fb, fl));
+                namen[(fb, fl)] = name;
+            }
+            var je = Modelle.ToDictionary(m => m.Id, _ => new List<Reihe>());
+            Volatile.Write(ref gesamt, punkte.Count + 1);
+            var erledigt = 0;
+            foreach (var teil in punkte.Chunk(JeAbfrage))
+            {
+                var json = await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl(teil, 52)), OpenMeteoTakt.Gewicht(teil.Length, 3 * Modelle.Count), ct);
+                foreach (var (id, reihen) in Lesen(json, teil))
                 {
-                    fehlschlag = jetzt;
-                    LogFehler(log, ex);
+                    je[id].AddRange(reihen);
                 }
+
+                erledigt += teil.Length;
+                Volatile.Write(ref fertig, erledigt);
             }
 
-            return letzter is { } d && jetzt - d.Zeit <= Ersatz ? d : null;
+            // Reichweite: ein Punkt, 16 Tage – bis wann jedes Modell Werte hat.
+            var weit = Lesen(await OpenMeteoTakt.AbrufenAsync(client, new Uri(AbfrageUrl([punkte.Count > 0 ? punkte[0] : (54.2, 7.8)], 384)),
+                OpenMeteoTakt.Gewicht(1, 3 * Modelle.Count) * 4, ct));
+            var reichweite = weit.Where(x => x.Reihen.Count > 0 && x.Reihen[0].Werte.Count > 0)
+                .ToDictionary(x => x.Id, x => x.Reihen[0].Werte[^1].Zeit);
+            if (je.Values.All(r => r.Count == 0))
+            {
+                throw new InvalidDataException("Windmodelle: keine Werte geliefert.");
+            }
+
+            letzter = new Stand(jetzt, je, reichweite, namen);
+            fehlschlag = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException)
+        {
+            fehlschlag = jetzt;
+            LogFehler(log, ex);
         }
         finally
         {
             sperre.Release();
         }
+    }
+
+    /// <summary>Daten für eine Anfrage: startet nötigenfalls den Abruf und wartet höchstens <see cref="Warten"/>, wenn es keine gibt.</summary>
+    private async Task<(Stand? Stand, bool Laedt)> StandAsync(DateTimeOffset jetzt, CancellationToken ct)
+    {
+        var t = Aktualisieren();
+        if (!t.IsCompleted && !(letzter is { } alt && jetzt - alt.Zeit <= Ersatz))
+        {
+            await Task.WhenAny(t, Task.Delay(Warten, ct));
+        }
+
+        return (letzter is { } d && uhr.GetUtcNow() - d.Zeit <= Ersatz ? d : null, !t.IsCompleted);
     }
 
     internal static string AbfrageUrl(IReadOnlyList<(double Breite, double Laenge)> punkte, int stunden) =>

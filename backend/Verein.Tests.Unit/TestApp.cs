@@ -37,6 +37,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
         builder.UseSetting("Database:SkipMigrate", "true");
         builder.UseSetting("App:DemoDaten", "false");
         builder.UseSetting("App:Mail:Host", "");
+        builder.UseSetting("App:Karte:Vorladen", "false");
         builder.UseSetting("DataProtection:KeysPath", "");
         builder.ConfigureLogging(l => l.SetMinimumLevel(LogLevel.Warning));
         builder.ConfigureTestServices(services =>

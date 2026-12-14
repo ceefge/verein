@@ -82,6 +82,9 @@ public sealed class OpenMeteoStroemung(HttpClient http, StroemungOptionen o) : I
 
     public const string Quellenangabe = "Open-Meteo.com (Météo-France SMOC, Copernicus Marine), CC BY 4.0";
 
+    /// <summary>Meldet nach jeder Abfrage (fertige Punkte, alle Punkte).</summary>
+    public Action<int, int>? Fortschritt { get; set; }
+
     public string Angabe => Quellenangabe;
 
     public async Task<IReadOnlyList<StromReihe>> AbrufenAsync(IReadOnlyList<(double Breite, double Laenge)> punkte, DateTimeOffset von,
@@ -91,6 +94,8 @@ public sealed class OpenMeteoStroemung(HttpClient http, StroemungOptionen o) : I
         var basis = string.IsNullOrWhiteSpace(o.Url) ? Standard : o.Url.Trim();
         var tage = Math.Clamp((int)Math.Ceiling((bis - DateTimeOffset.UtcNow).TotalDays) + 1, 1, 7);
         var erg = new List<StromReihe>();
+        var fertig = 0;
+        Fortschritt?.Invoke(0, punkte.Count);
         foreach (var teil in punkte.Chunk(JeAbfrage))
         {
             var url = $"{basis}?latitude={string.Join(',', teil.Select(p => p.Breite.ToString("0.###", Inv)))}"
@@ -101,6 +106,8 @@ public sealed class OpenMeteoStroemung(HttpClient http, StroemungOptionen o) : I
                       + "&cell_selection=nearest";
             var json = await OpenMeteoTakt.AbrufenAsync(http, new Uri(url), OpenMeteoTakt.Gewicht(teil.Length, 2), ct);
             erg.AddRange(Lesen(json).Where(r => r.Werte.Count == 0 || r.Werte.Any(w => w.Zeit >= von && w.Zeit <= bis)));
+            fertig += teil.Length;
+            Fortschritt?.Invoke(fertig, punkte.Count);
         }
 
         return erg;
@@ -305,9 +312,12 @@ public sealed partial class Stroemung(IOptions<AppOptions> options, IHttpClientF
 
     public sealed record StromPunktDto(double Breite, double Laenge, IReadOnlyList<StromWertDto?> Werte);
 
+    /// <summary>Mit <c>Laedt</c> läuft gerade ein Abruf (<c>Fortschritt</c> in Prozent); die Karte fragt dann nach kurzer Zeit erneut.</summary>
     public sealed record StroemungDto(
         bool Aktiv, bool Verfuegbar, string? Quelle, string? Hinweis, DateTimeOffset Start, IReadOnlyList<int> Stunden, DateTimeOffset? Stand,
-        IReadOnlyList<StromPunktDto> Punkte);
+        IReadOnlyList<StromPunktDto> Punkte, bool Laedt = false, int? Fortschritt = null);
+
+    public const string WirdGeladen = "Strömung wird geladen …";
 
     private readonly SemaphoreSlim sperre = new(1, 1);
     private readonly HashSet<(double, double)> land = [];
@@ -371,7 +381,45 @@ public sealed partial class Stroemung(IOptions<AppOptions> options, IHttpClientF
             : new StroemungDto(true, false, O.Quellenangabe.Length > 0 ? O.Quellenangabe : angabe, null, start, Zeitschritte.Stunden, null, []);
     }
 
-    public async Task<StroemungDto> AbrufenAsync(CancellationToken ct)
+    /// <summary>Höchstens so lange wartet eine Anfrage auf einen laufenden Abruf, danach antwortet sie mit dem Fortschritt.</summary>
+    internal static TimeSpan Warten { get; set; } = TimeSpan.FromSeconds(2.5);
+
+    private readonly Lock schutz = new();
+    private Task laufend = Task.CompletedTask;
+    private int fertig;
+    private int gesamt;
+
+    /// <summary>Fortschritt des laufenden Abrufs in Prozent; <c>null</c>, wenn keiner läuft.</summary>
+    public int? Fortschritt => laufend.IsCompleted ? null : gesamt > 0 ? Math.Clamp(100 * Volatile.Read(ref fertig) / gesamt, 0, 99) : 0;
+
+    /// <summary>
+    /// Startet im Hintergrund einen Abruf, wenn die Daten fehlen oder älter als <see cref="Frisch"/> sind (mit
+    /// <paramref name="vorzeitig"/> schon ab drei Vierteln davon, für das Vorladen) und keine Fehlerpause läuft; sonst nichts.
+    /// Liefert den laufenden Abruf.
+    /// </summary>
+    public Task Aktualisieren(bool vorzeitig = false)
+    {
+        lock (schutz)
+        {
+            if (!laufend.IsCompleted)
+            {
+                return laufend;
+            }
+
+            var jetzt = uhr.GetUtcNow();
+            var grenze = vorzeitig ? Frisch * 0.75 : Frisch;
+            if ((letzter is { } l && jetzt - l.Zeit < grenze && jetzt >= l.Zeit) || (fehlschlag is { } f && jetzt - f < PauseNachFehler))
+            {
+                return Task.CompletedTask;
+            }
+
+            (fertig, gesamt) = (0, 0);
+            laufend = Task.Run(() => HolenAsync(CancellationToken.None));
+            return laufend;
+        }
+    }
+
+    private async Task HolenAsync(CancellationToken ct)
     {
         var jetzt = uhr.GetUtcNow();
         var start = Zeitschritte.Start(jetzt);
@@ -379,58 +427,83 @@ public sealed partial class Stroemung(IOptions<AppOptions> options, IHttpClientF
         var quelle = Quelle(client);
         if (quelle is null)
         {
-            return new StroemungDto(false, false, null, "Strömungsdaten sind nicht eingerichtet.", start, Zeitschritte.Stunden, null, []);
+            return;
+        }
+
+        if (quelle is OpenMeteoStroemung om)
+        {
+            om.Fortschritt = (a, b) => { Volatile.Write(ref gesamt, b); Volatile.Write(ref fertig, a); };
         }
 
         var angabe = O.Quellenangabe.Length > 0 ? O.Quellenangabe : quelle.Angabe;
         await sperre.WaitAsync(ct);
         try
         {
-            if (!(letzter is { } l && jetzt - l.Zeit < Frisch && jetzt >= l.Zeit) && !(fehlschlag is { } f && jetzt - f < PauseNachFehler))
+            var punkte = Raster(O).Where(p => !land.Contains(p)).ToList();
+            var reihen = await quelle.AbrufenAsync(punkte, start.AddHours(-1), start.AddHours(Zeitschritte.Stunden[^1] + 1), ct);
+            if (reihen.Any(r => r.Werte.Count > 0))
             {
-                try
+                // Punkte ohne Werte liegen an Land (nur merken, wenn die Quelle überhaupt Werte geliefert hat).
+                foreach (var r in reihen.Where(r => r.Werte.Count == 0))
                 {
-                    var punkte = Raster(O).Where(p => !land.Contains(p)).ToList();
-                    var reihen = await quelle.AbrufenAsync(punkte, start.AddHours(-1), start.AddHours(Zeitschritte.Stunden[^1] + 1), ct);
-                    if (reihen.Any(r => r.Werte.Count > 0))
-                    {
-                        // Punkte ohne Werte liegen an Land (nur merken, wenn die Quelle überhaupt Werte geliefert hat).
-                        foreach (var r in reihen.Where(r => r.Werte.Count == 0))
-                        {
-                            land.Add((Math.Round(r.Breite, 3), Math.Round(r.Laenge, 3)));
-                        }
+                    land.Add((Math.Round(r.Breite, 3), Math.Round(r.Laenge, 3)));
+                }
 
-                        letzter = (jetzt, Ausduennen(reihen.Where(r => r.Werte.Count > 0).ToList(), O), angabe);
-                        fehlschlag = null;
-                    }
-                    else
-                    {
-                        throw new InvalidDataException("Strömung: keine Werte geliefert.");
-                    }
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException
-                                               or FormatException or InvalidOperationException && !ct.IsCancellationRequested)
-                {
-                    fehlschlag = jetzt;
-                    LogFehler(log, ex);
-                }
+                letzter = (jetzt, Ausduennen(reihen.Where(r => r.Werte.Count > 0).ToList(), O), angabe);
+                fehlschlag = null;
             }
-
-            if (letzter is not { } d || jetzt - d.Zeit > Ersatz)
+            else
             {
-                return new StroemungDto(true, false, angabe, NichtVerfuegbar, start, Zeitschritte.Stunden, null, []);
+                throw new InvalidDataException("Strömung: keine Werte geliefert.");
             }
-
-            var liste = d.Reihen.Select(r => new StromPunktDto(r.Breite, r.Laenge, Werte(r, start, Zeitschritte.Stunden)))
-                .Where(p => p.Werte.Any(w => w is not null)).ToList();
-            return liste.Count == 0
-                ? new StroemungDto(true, false, d.Angabe, NichtVerfuegbar, start, Zeitschritte.Stunden, d.Zeit, [])
-                : new StroemungDto(true, true, d.Angabe, null, start, Zeitschritte.Stunden, d.Zeit, liste);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException
+                                       or FormatException or InvalidOperationException)
+        {
+            fehlschlag = jetzt;
+            LogFehler(log, ex);
         }
         finally
         {
             sperre.Release();
         }
+    }
+
+    /// <summary>
+    /// Strömung für die Karte: frische Daten sofort; sonst beginnt der Abruf im Hintergrund. Gibt es noch ältere Daten (bis
+    /// <see cref="Ersatz"/>), kommen diese; sonst wartet die Anfrage bis <see cref="Warten"/> und meldet danach „wird geladen“
+    /// mit dem Fortschritt (die Karte fragt dann erneut).
+    /// </summary>
+    public async Task<StroemungDto> AbrufenAsync(CancellationToken ct)
+    {
+        var start = Zeitschritte.Start(uhr.GetUtcNow());
+        using (var probe = http.CreateClient(HttpName))
+        {
+            if (Quelle(probe) is null)
+            {
+                return new StroemungDto(false, false, null, "Strömungsdaten sind nicht eingerichtet.", start, Zeitschritte.Stunden, null, []);
+            }
+        }
+
+        var t = Aktualisieren();
+        if (!t.IsCompleted && !(letzter is { } alt && uhr.GetUtcNow() - alt.Zeit <= Ersatz))
+        {
+            await Task.WhenAny(t, Task.Delay(Warten, ct));
+        }
+
+        var angabe = Status().Quelle;
+        if (letzter is not { } d || uhr.GetUtcNow() - d.Zeit > Ersatz)
+        {
+            return t.IsCompleted
+                ? new StroemungDto(true, false, angabe, NichtVerfuegbar, start, Zeitschritte.Stunden, null, [])
+                : new StroemungDto(true, false, angabe, WirdGeladen, start, Zeitschritte.Stunden, null, [], true, Fortschritt);
+        }
+
+        var liste = d.Reihen.Select(r => new StromPunktDto(r.Breite, r.Laenge, Werte(r, start, Zeitschritte.Stunden)))
+            .Where(p => p.Werte.Any(w => w is not null)).ToList();
+        return liste.Count == 0
+            ? new StroemungDto(true, false, d.Angabe, NichtVerfuegbar, start, Zeitschritte.Stunden, d.Zeit, [])
+            : new StroemungDto(true, true, d.Angabe, null, start, Zeitschritte.Stunden, d.Zeit, liste, !t.IsCompleted, Fortschritt);
     }
 
     /// <summary>Werte einer Reihe zu den Zeitschritten (nächster Wert, höchstens 90 Minuten entfernt).</summary>

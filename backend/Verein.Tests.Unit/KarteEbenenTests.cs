@@ -259,6 +259,38 @@ public class KarteEbenenTests
         new(Options.Create(new AppOptions { Karte = { Stroemung = so } }), new Fabrik(antwort), uhr ?? TimeProvider.System, NullLogger<Stroemung>.Instance);
 
     [Fact]
+    public async Task Stroemung_meldet_waehrend_des_Abrufs_wird_geladen_mit_Fortschritt()
+    {
+        var start = Zeitschritte.Start(DateTimeOffset.UtcNow);
+        string Zeit(int h) => start.AddHours(h).UtcDateTime.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        var json = $$$"""
+            [
+              {"latitude":54.1,"longitude":7.25,"utc_offset_seconds":0,"hourly_units":{"ocean_current_velocity":"km/h"},
+               "hourly":{"time":["{{{Zeit(0)}}}"],"ocean_current_velocity":[1.852],"ocean_current_direction":[90]}},
+              {"latitude":54.1,"longitude":7.75,"utc_offset_seconds":0,"hourly_units":{"ocean_current_velocity":"km/h"},
+               "hourly":{"time":["{{{Zeit(0)}}}"],"ocean_current_velocity":[1.852],"ocean_current_direction":[90]}}
+            ]
+            """;
+        using var tor = new ManualResetEventSlim(false);
+        using var s = Dienst(new StroemungOptionen { Quelle = "OpenMeteo", Gebiete = ["7,54,8,54.2"], RasterLaenge = 0.5, RasterBreite = 0.2 }, _ =>
+        {
+            tor.Wait(TimeSpan.FromSeconds(30));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        });
+        var d = await s.AbrufenAsync(CancellationToken.None);
+        Assert.True(d.Laedt);
+        Assert.False(d.Verfuegbar);
+        Assert.Equal(Stroemung.WirdGeladen, d.Hinweis);
+        Assert.Equal(0, d.Fortschritt);
+        tor.Set();
+        await s.Aktualisieren();
+        var fertig = await s.AbrufenAsync(CancellationToken.None);
+        Assert.False(fertig.Laedt);
+        Assert.True(fertig.Verfuegbar);
+        Assert.Null(fertig.Fortschritt);
+    }
+
+    [Fact]
     public async Task Stroemung_aus_ist_nicht_aktiv()
     {
         var aufrufe = 0;
