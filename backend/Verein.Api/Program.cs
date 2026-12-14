@@ -46,6 +46,8 @@ builder.Services.AddSingleton<GeheimnisSchutz>();
 builder.Services.AddSingleton<ISmtpPruefung, SmtpPruefung>();
 // KI-Assistent: Anbieter nur nach Einrichtung unter Verwaltung → KI-Assistent; Hilfe aus dem Frontend-Build (wwwroot/hilfe.json).
 builder.Services.AddHttpClient(Verein.Api.Ki.KiClientFabrik.HttpName, c => c.Timeout = TimeSpan.FromSeconds(120));
+// Jeder Abruf bei externen Diensten (DWD, BSH, Open-Meteo, OpenStreetMap, OpenSeaMap …) kommt ins Protokoll.
+builder.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter, Verein.Api.Protokollierung.DatenabrufProtokollFilter>();
 builder.Services.AddSingleton<Verein.Api.Ki.IKiClientFabrik, Verein.Api.Ki.KiClientFabrik>();
 builder.Services.AddSingleton<Verein.Api.Ki.HilfeInhalt>();
 builder.Services.AddScoped<SicherheitsHinweis>();

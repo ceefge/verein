@@ -1479,7 +1479,7 @@ export interface Aenderungshistorie {
 export type ProtokollArt =
   | 'Angelegt' | 'Geaendert' | 'Geloescht'
   | 'Anmeldung' | 'AnmeldungFehlgeschlagen' | 'AnmeldungAbgewiesen' | 'Abmeldung' | 'Sicherheit'
-  | 'Export' | 'System';
+  | 'Export' | 'System' | 'Datenabruf';
 
 export interface FeldAenderung {
   feld: string;

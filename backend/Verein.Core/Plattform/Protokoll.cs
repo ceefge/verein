@@ -29,6 +29,9 @@ public enum ProtokollArt
 
     /// <summary>Systemereignis, z. B. Aufräumen nach Aufbewahrungsfrist.</summary>
     System = 30,
+
+    /// <summary>Abruf von Daten bei einem externen Dienst (DWD, BSH, Open-Meteo, OpenStreetMap, OpenSeaMap …).</summary>
+    Datenabruf = 31,
 }
 
 /// <summary>Eine Feldänderung: alter und neuer Wert als Anzeigetext (<c>null</c> = nicht vorhanden).</summary>

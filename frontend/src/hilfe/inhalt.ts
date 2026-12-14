@@ -718,6 +718,7 @@ export const hilfe: HilfeAbschnitt[] = [
         text: [
           'Jede Änderung an Mitgliedern, Booten, Plätzen, Terminen, Arbeitsstunden, Rechnungen, Benutzern und Einstellungen wird automatisch protokolliert – mit Zeitpunkt, Benutzer, Feld, altem und neuem Wert. Dazu kommen Anmeldungen, Fehlversuche, Sperren und Exporte (PDF-Listen, CSV).',
           'Standardmäßig siehst du die letzten 24 Stunden. Filtern kannst du nach Zeitraum (auch von–bis), Objekt, Benutzer, Aktion und mit freiem Text (Name, Wert, E-Mail, IP). Die Filter stehen in der Adresse – du kannst eine Ansicht also als Link weitergeben.',
+          'Datenabrufe: Jeder Abruf bei externen Diensten steht mit der Aktion „Datenabruf“ im Protokoll – DWD (Wetter, Warnungen, MOSMIX), BSH (Wasserstände), Open-Meteo (Strömung, Windmodelle), OpenStreetMap (Overpass, Küstendaten) und OpenSeaMap (Kacheln) – mit Adresse (lange Abfragen gekürzt), Antwort, Größe und Dauer bzw. Fehler. Handelnder ist „System“. Über den Filter „Aktion → Datenabrufe“ siehst du nur diese.',
           'Ein Klick auf eine Zeile zeigt alle Felder mit alt und neu und einen Link zum Objekt. Viele gleichzeitige Änderungen (z. B. ein Mahnlauf oder eine Serienänderung) erscheinen zusammengefasst als „Vorgang“ und lassen sich aufklappen. „CSV“ lädt die gefilterte Liste herunter (wird selbst protokolliert).',
           'Kennwörter erscheinen nie im Protokoll (nur „neu gesetzt“), Bankverbindungen nur gekürzt. Das Protokoll lässt sich nicht ändern; alte Einträge löscht das System nach den eingestellten Fristen.',
         ],

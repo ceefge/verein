@@ -37,6 +37,7 @@ const ARTEN = [
   { wert: 'Sicherheit', text: 'Sicherheit (Sperren)' },
   { wert: 'Export', text: 'Exporte' },
   { wert: 'System', text: 'System' },
+  { wert: 'Datenabruf', text: 'Datenabrufe (DWD, BSH, Open-Meteo, OpenStreetMap …)' },
 ];
 
 const q1 = (k: string) => (typeof route.query[k] === 'string' ? (route.query[k] as string) : '');

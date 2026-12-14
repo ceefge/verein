@@ -174,6 +174,7 @@ export const PROTOKOLL_ART: Record<string, { text: string; farbe: string }> = {
   Sicherheit: { text: 'Sicherheit', farbe: '#8e24aa' },
   Export: { text: 'Export', farbe: '#00796b' },
   System: { text: 'System', farbe: '#5f6b7a' },
+  Datenabruf: { text: 'Datenabruf', farbe: '#2a6f9b' },
 };
 
 /** Detailseite zu einem protokollierten Objekt (falls es eine gibt). */
