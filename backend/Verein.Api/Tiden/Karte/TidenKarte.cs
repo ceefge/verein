@@ -26,7 +26,8 @@ public static class TidenKarte
 
     public const int SchrittMinuten = 30;
 
-    public const int Stunden = 24;
+    /// <summary>Länge der Kurve: 48 Stunden Zeitschritte plus ein 24-Stunden-Fenster dahinter.</summary>
+    public const int Stunden = 72;
 
     /// <summary>Zwischenspeicher der Karte (je App-Instanz).</summary>
     public sealed class Speicher : IDisposable
@@ -100,12 +101,12 @@ public static class TidenKarte
         return Results.Ok(new KarteDto(speicher.Tiden!.Value.Zeit, karte.Status(), speicher.Tiden!.Value.Liste));
     }
 
-    /// <summary>Wasserstand der nächsten 24 Stunden im 30-Minuten-Raster: BSH-Kurve, sonst zwischen den HW/NW interpoliert.</summary>
+    /// <summary>Wasserstand der nächsten 72 Stunden im 30-Minuten-Raster: BSH-Kurve, sonst zwischen den HW/NW interpoliert.</summary>
     internal static StationDto Station(TidePegel p, DateTimeOffset jetzt, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(p);
         var heute = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(jetzt, zone).DateTime);
-        var k = TidenModul.Kalender(p, heute.AddDays(-1), heute.AddDays(2), zone);
+        var k = TidenModul.Kalender(p, heute.AddDays(-1), heute.AddDays(4), zone);
         var skn = p.SknUeberPnpCm;
         int H(double cm) => (int)Math.Round(skn is { } s ? cm - s : cm);
         var kurve = TidenDienst.LeseKurve(p.Kurve).ToDictionary(x => x.Zeit.UtcTicks);

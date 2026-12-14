@@ -287,13 +287,13 @@ public class TidenKarteTests
     }
 
     [Fact]
-    public async Task Karte_liefert_Haefen_mit_Lage_und_Wasserstand_der_naechsten_24_Stunden()
+    public async Task Karte_liefert_Haefen_mit_Lage_und_Wasserstand_der_naechsten_72_Stunden()
     {
         var dir = TempDir();
         await using var app = App(dir);
         var c = app.Als(await app.KontoAsync());
         var jetzt = DateTimeOffset.UtcNow;
-        var ereignisse = Enumerable.Range(-2, 8)
+        var ereignisse = Enumerable.Range(-2, 16)
             .Select(i => new BshEreignis(i % 2 == 0 ? TideArt.HW : TideArt.NW, jetzt.AddHours(6.2 * i), i % 2 == 0 ? 800 : 450, null)).ToList();
         await app.MitDbAsync(async db =>
         {
@@ -314,7 +314,7 @@ public class TidenKarteTests
         Assert.Equal("SKN", s.Bezug);
         Assert.Equal(TidenKarte.Stunden * 60 / TidenKarte.SchrittMinuten + 1, s.Cm.Count);
         Assert.All(s.Cm, v => Assert.InRange(v!.Value, -51, 301)); // 450…800 über PNP = −50…300 über SKN
-        Assert.InRange(s.Ereignisse.Count, 3, 6);
+        Assert.InRange(s.Ereignisse.Count, 11, 13);
         Assert.True(s.Start <= jetzt && jetzt - s.Start < TimeSpan.FromMinutes(30));
         Assert.False(k.Karte.Bereit);
     }

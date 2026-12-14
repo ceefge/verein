@@ -832,15 +832,21 @@ function meter(cm: number | null | undefined) {
   return cm == null ? '–' : (cm / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Wasserstand jetzt (zwischen zwei Rasterwerten), steigend oder fallend, nächstes HW und NW. */
-function lage(s: KartenStation) {
+/** Gewählter Zeitpunkt der Pfeile (ms), wenn nicht „jetzt“ und Wind oder Strömung an: Tidenkurve und Wasserstand folgen ihm. */
+const gewaehltMs = computed(() => {
+  const h = stunden.value[schritt.value] ?? 0;
+  return zeitAn.value && h > 0 ? Date.parse(startZeit.value) + h * 3_600_000 : null;
+});
+
+/** Wasserstand zum Zeitpunkt (Standard jetzt; zwischen zwei Rasterwerten), steigend oder fallend, nächstes HW und NW danach. */
+function lage(s: KartenStation, zeitpunkt: number | null = null) {
   const schritt = s.schrittMinuten * 60_000;
-  const f = (Date.now() - Date.parse(s.start)) / schritt;
+  const jetzt = zeitpunkt ?? Date.now();
+  const f = (jetzt - Date.parse(s.start)) / schritt;
   const i = Math.max(0, Math.min(s.cm.length - 2, Math.floor(f)));
   const a = s.cm[i];
   const b = s.cm[i + 1];
   const cm = a != null && b != null ? a + (b - a) * Math.min(1, Math.max(0, f - i)) : a ?? null;
-  const jetzt = Date.now();
   const kommend = s.ereignisse.filter((e) => Date.parse(e.zeit) > jetzt);
   const hw = kommend.find((e) => e.art === 'HW') ?? null;
   const nw = kommend.find((e) => e.art === 'NW') ?? null;
@@ -1088,7 +1094,7 @@ function bildLaden(id: string) {
                       :style="{ transform: `rotate(${wetter.get(m.s.id)!.richtungGrad! + 180}deg)` }">↑</span>{{ wetter.get(m.s.id)!.windBft }}
                   </span>
                 </template>
-                <TidenMini :station="m.s" :breite="52" :hoehe="18" />
+                <TidenMini :station="m.s" :breite="52" :hoehe="18" :ab="gewaehltMs" />
               </span>
             </button>
 
@@ -1132,13 +1138,13 @@ function bildLaden(id: string) {
             <button type="button" class="link schliessen" aria-label="Schließen" @click="auswahl = null">×</button>
             <h3>{{ station.name }}</h3>
             <p class="small muted kopf">{{ station.revier }} · Höhen über {{ station.bezug }}</p>
-            <template v-for="l in [lage(station)]" :key="'l'">
+            <template v-for="l in [lage(station, gewaehltMs)]" :key="'l'">
               <p class="small zeile">
-                <strong>Jetzt {{ meter(l.cm) }} m</strong><template v-if="l.trend">, {{ l.trend }} {{ l.trend === 'steigend' ? '↗' : '↘' }}</template>
+                <strong>{{ gewaehltMs != null ? schrittText(startZeit, stunden[schritt] ?? 0) : 'Jetzt' }} {{ meter(l.cm) }} m</strong><template v-if="l.trend">, {{ l.trend }} {{ l.trend === 'steigend' ? '↗' : '↘' }}</template>
               </p>
               <p class="small zeile"><span class="art HW">HW</span> {{ ereignisText(l.hw) }} &nbsp; <span class="art NW">NW</span> {{ ereignisText(l.nw) }}</p>
             </template>
-            <TidenMini :station="station" :breite="240" :hoehe="70" achse />
+            <TidenMini :station="station" :breite="240" :hoehe="70" achse :ab="gewaehltMs" />
             <p v-if="wetter.get(station.id)" class="small zeile wetter">
               <WetterSymbol :symbol="wetter.get(station.id)!.symbol" :titel="wetter.get(station.id)!.beschreibung" groesse="22" />
               <span>{{ wetter.get(station.id)!.beschreibung }}<template v-if="wetter.get(station.id)!.temp != null">, {{ wetter.get(station.id)!.temp }} °C</template>

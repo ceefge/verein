@@ -2,10 +2,10 @@ using Microsoft.Extensions.Options;
 
 namespace Verein.Api.Tiden.Karte;
 
-/// <summary>Zeitschritte der Wind- und Strömungspfeile: jetzt, +3 h, +6 h … +48 h ab der laufenden vollen Stunde (UTC).</summary>
+/// <summary>Zeitschritte der Wind- und Strömungspfeile: jetzt, +1 h, +2 h … +48 h ab der laufenden vollen Stunde (UTC).</summary>
 public static class Zeitschritte
 {
-    public static readonly IReadOnlyList<int> Stunden = [.. Enumerable.Range(0, 17).Select(i => i * 3)];
+    public static readonly IReadOnlyList<int> Stunden = [.. Enumerable.Range(0, 49)];
 
     /// <summary>Beginn der laufenden Stunde.</summary>
     public static DateTimeOffset Start(DateTimeOffset jetzt)

@@ -1909,7 +1909,7 @@ export interface KartenStatus {
   quelle: string | null;
 }
 
-/** Hafen auf der Karte: Lage, Wasserstand der nächsten 24 h ab start im Abstand schrittMinuten, nächste HW/NW. */
+/** Hafen auf der Karte: Lage, Wasserstand der nächsten 72 h ab start im Abstand schrittMinuten, HW/NW. */
 export interface KartenStation {
   id: string;
   name: string;

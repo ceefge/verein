@@ -46,7 +46,7 @@ export function schrittText(start: string, stunde: number): string {
 }
 
 /** Standard-Zeitschritte, solange der Server keine geliefert hat. */
-export const STUNDEN = Array.from({ length: 17 }, (_, i) => i * 3);
+export const STUNDEN = Array.from({ length: 49 }, (_, i) => i);
 
 /** Knoten mit einer Nachkommastelle, deutsch. */
 export function knText(kn: number): string {

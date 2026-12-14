@@ -143,7 +143,7 @@ public class KarteEbenenTests
         var start = new DateTimeOffset(2026, 12, 13, 14, 0, 0, TimeSpan.Zero);
         // MOSMIX ab 12 Uhr: Wert i steht am Ende der Stunde (13:00 + i h); FF = Index in m/s (bei 8 fehlend), DD = 10 · Index (bei 11: 366°).
         var v = Mosmix(start.AddHours(-2), 40, i => i == 8 ? null : i, i => i == 11 ? 366 : i * 10);
-        var w = WindKarte.Werte(v, start, Zeitschritte.Stunden);
+        var w = WindKarte.Werte(v, start, [.. Enumerable.Range(0, 17).Select(i => i * 3)]);
         Assert.Equal(17, w.Count);
         Assert.Equal(new WindKarte.WindWertDto(DwdWetter.Knoten(2), DwdWetter.Beaufort(2), 20, DwdWetter.Knoten(3)), w[0]); // jetzt: 14–15 Uhr
         Assert.Equal((DwdWetter.Knoten(5), 50), (w[1]!.Kn, w[1]!.Grad)); // +3 h: 17–18 Uhr
@@ -327,10 +327,10 @@ public class KarteEbenenTests
         Assert.Contains("hourly=ocean_current_velocity,ocean_current_direction", urls[0], StringComparison.Ordinal);
         Assert.Contains("cell_selection=nearest", urls[0], StringComparison.Ordinal);
         var p = Assert.Single(d.Punkte);
-        Assert.Equal(17, p.Werte.Count);
+        Assert.Equal(49, p.Werte.Count);
         Assert.Equal(new Stroemung.StromWertDto(1.0, 90), p.Werte[0]);
-        Assert.Equal(new Stroemung.StromWertDto(2.0, 180), p.Werte[1]);
-        Assert.Null(p.Werte[2]);
+        Assert.Equal(new Stroemung.StromWertDto(2.0, 180), p.Werte[3]);
+        Assert.Null(p.Werte[6]);
         Assert.Contains("Open-Meteo", d.Quelle, StringComparison.Ordinal);
 
         // Innerhalb der Stunde aus dem Speicher.
