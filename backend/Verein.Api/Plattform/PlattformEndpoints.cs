@@ -11,16 +11,18 @@ public static class PlattformEndpoints
 {
     public sealed record EinstellungenDto(
         ChatMail ChatMail, string ChatMailUhrzeit, string Email, bool TermineMail, bool TidenStart, string TidenHafen, bool TidenWarnungen, bool LogbuchPrivat,
-        DateTimeOffset? DatenschutzGelesenAm = null, DateTimeOffset? NutzungsbedingungenAm = null);
+        DateTimeOffset? DatenschutzGelesenAm = null, DateTimeOffset? NutzungsbedingungenAm = null,
+        Benachrichtigungsweg ChatWeg = Benachrichtigungsweg.Mail, bool SignalVerfuegbar = false, string SignalNummer = "", bool SignalBestaetigt = false);
 
     public sealed record EinstellungenRequest(
-        ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen, bool? LogbuchPrivat);
+        ChatMail ChatMail, string? ChatMailUhrzeit, bool? TermineMail, bool? TidenStart, string? TidenHafen, bool? TidenWarnungen, bool? LogbuchPrivat,
+        Benachrichtigungsweg? ChatWeg = null);
 
     public sealed record MailZeile(Guid Id, string An, string AnName, string Betreff, string Anlass, MailStatus Status, int Versuche,
-        string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, int Anhaenge);
+        string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, int Anhaenge, AusgangKanal Kanal = AusgangKanal.Mail);
 
     public sealed record MailDetail(Guid Id, string An, string AnName, string Betreff, string Text, string Anlass, MailStatus Status,
-        string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, IReadOnlyList<AnhangDto> Anhaenge);
+        string Fehler, DateTimeOffset Erstellt, DateTimeOffset? Gesendet, IReadOnlyList<AnhangDto> Anhaenge, AusgangKanal Kanal = AusgangKanal.Mail);
 
     public sealed record AnhangDto(Guid Id, string Dateiname, int Groesse);
 
@@ -31,11 +33,12 @@ public static class PlattformEndpoints
         app.MapGet("/api/aenderungen", () => Results.Ok(historie.Value)).RequireAuthorization();
 
         var konto = app.MapGroup("/api/konto").RequireAuthorization();
-        konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
+        konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, ISignalClient signal, CancellationToken ct) =>
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
             return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email,
-                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat, k.DatenschutzGelesenAm, k.NutzungsbedingungenAm));
+                k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat, k.DatenschutzGelesenAm, k.NutzungsbedingungenAm,
+                k.ChatWeg, signal.Aktiv, k.SignalNummer, k.SignalBestaetigtAm is not null));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
@@ -59,6 +62,16 @@ public static class PlattformEndpoints
             }
 
             k.ChatMail = req.ChatMail;
+            if (req.ChatWeg is { } weg)
+            {
+                if (weg != Benachrichtigungsweg.Mail && k.SignalBestaetigtAm is null)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["chatWeg"] = ["Bitte zuerst eine Signal-Nummer bestätigen."] });
+                }
+
+                k.ChatWeg = weg;
+            }
+
             if (req.TermineMail is { } termine)
             {
                 k.TermineMail = termine;
@@ -96,6 +109,7 @@ public static class PlattformEndpoints
             return Results.NoContent();
         });
 
+        SignalEndpoints.Map(konto.MapGroup("/signal"));
         Speicher.Map(app);
         Benutzer.Map(app.MapGroup("/api/verwaltung/benutzer").RequireRecht(Rechte.SystemBenutzer));
         Berechtigungsgruppen.Map(app.MapGroup("/api/verwaltung/benutzer/rollen").RequireRecht(Rechte.SystemBenutzer));
@@ -108,9 +122,14 @@ public static class PlattformEndpoints
         Ki.AssistentEndpunkte.Map(app.MapGroup("/api/assistent").RequireRecht(Rechte.KiNutzen));
 
         var mails = app.MapGroup("/api/verwaltung/mails").RequireRecht(Rechte.SystemMail);
-        mails.MapGet("/", async (string? status, string? anlass, string? suche, int? seite, VereinDbContext db, CancellationToken ct) =>
+        mails.MapGet("/", async (string? status, string? anlass, string? kanal, string? suche, int? seite, VereinDbContext db, CancellationToken ct) =>
         {
             var q = db.MailAusgang.AsNoTracking();
+            if (Enum.TryParse<AusgangKanal>(kanal, true, out var weg))
+            {
+                q = q.Where(m => m.Kanal == weg);
+            }
+
             if (Enum.TryParse<MailStatus>(status, true, out var s))
             {
                 q = q.Where(m => m.Status == s);
@@ -131,7 +150,7 @@ public static class PlattformEndpoints
             var gesamt = await q.CountAsync(ct);
             var p = Math.Max(1, seite ?? 1);
             var liste = await q.OrderByDescending(m => m.Id).Skip((p - 1) * 50).Take(50)
-                .Select(m => new MailZeile(m.Id, m.An, m.AnName, m.Betreff, m.Anlass, m.Status, m.Versuche, m.Fehler, m.Erstellt, m.Gesendet, m.Anhaenge.Count))
+                .Select(m => new MailZeile(m.Id, m.An, m.AnName, m.Betreff, m.Anlass, m.Status, m.Versuche, m.Fehler, m.Erstellt, m.Gesendet, m.Anhaenge.Count, m.Kanal))
                 .ToListAsync(ct);
             return Results.Ok(new
             {
@@ -143,7 +162,7 @@ public static class PlattformEndpoints
         {
             var m = await db.MailAusgang.AsNoTracking().Where(x => x.Id == id)
                 .Select(x => new MailDetail(x.Id, x.An, x.AnName, x.Betreff, x.Text, x.Anlass, x.Status, x.Fehler, x.Erstellt, x.Gesendet,
-                    x.Anhaenge.Select(a => new AnhangDto(a.Id, a.Dateiname, a.Inhalt.Length)).ToList()))
+                    x.Anhaenge.Select(a => new AnhangDto(a.Id, a.Dateiname, a.Inhalt.Length)).ToList(), x.Kanal))
                 .FirstOrDefaultAsync(ct);
             // Startkennwort bzw. Reset-Link nie im Postausgang anzeigen.
             return m is null ? Results.NotFound() : Results.Ok(m with { Text = Postausgang.Maskieren(m.Text) });

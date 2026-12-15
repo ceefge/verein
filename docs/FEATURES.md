@@ -189,6 +189,7 @@ Modul *Boote*.
 | Ungelesen-Zähler, Erwähnungen (@Name) | P1 |
 | Echtzeit über SignalR, Fallback per Polling | P1 |
 | **Benachrichtigung per Mail**, im Profil einstellbar: aus · sofort · gesammelt (täglich), je Kanal; nur Erwähnungen | P1 |
+| **Benachrichtigung per Signal** (optional, `App:Signal`): Nummer im Profil per Code bestätigen, Weg Mail · Signal · beides; volltext mit Link; Versand über den Postausgang (signal-cli-rest-api) | P2 |
 | **Austausch mit OnlineTraining** (aktivierbar): Kommentare aus Trainings-Teams (`TeamComment`) erscheinen im Chat und umgekehrt | P3 |
 | Dateianhänge / Bilder | P3 |
 | **Reaktionen** auf Nachrichten: 👍 ❤️ 😂 😮 😢 👏 ⛵ ⚓ je Konto und Symbol einmal, erneut tippen nimmt sie zurück; Anzahl unter der Nachricht, eigene hervorgehoben, Namen im Tooltip; live per SignalR (`reaktion`); nicht bei gelöschten, ausgeblendeten Nachrichten und in inaktiven Kanälen. API `POST /api/chat/nachrichten/{id}/reaktion` | P2 | umgesetzt |

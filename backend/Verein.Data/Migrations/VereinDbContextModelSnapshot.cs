@@ -3303,6 +3303,12 @@ namespace Verein.Data.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("chat_mail_uhrzeit");
 
+                    b.Property<string>("ChatWeg")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("chat_weg");
+
                     b.Property<DateTimeOffset?>("DatenschutzGelesenAm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("datenschutz_gelesen_am");
@@ -3343,6 +3349,30 @@ namespace Verein.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
+
+                    b.Property<DateTimeOffset?>("SignalBestaetigtAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signal_bestaetigt_am");
+
+                    b.Property<DateTimeOffset?>("SignalCodeAblauf")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signal_code_ablauf");
+
+                    b.Property<string>("SignalCodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("signal_code_hash");
+
+                    b.Property<int>("SignalCodeVersuche")
+                        .HasColumnType("integer")
+                        .HasColumnName("signal_code_versuche");
+
+                    b.Property<string>("SignalNummer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("signal_nummer");
 
                     b.Property<int?>("SpeicherMaxMb")
                         .HasColumnType("integer")
@@ -3488,6 +3518,12 @@ namespace Verein.Data.Migrations
                     b.Property<DateTimeOffset?>("Gesendet")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("gesendet");
+
+                    b.Property<string>("Kanal")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kanal");
 
                     b.Property<DateTimeOffset>("NaechsterVersuch")
                         .HasColumnType("timestamp with time zone")

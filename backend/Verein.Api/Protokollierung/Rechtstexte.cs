@@ -280,6 +280,7 @@ public static class Rechtstexte
         - **Termine, Arbeitsstunden, Chat:** Zu- und Absagen, geleistete Arbeitsstunden, Nachrichten im Vereinschat einschließlich angehängter Bilder und Dokumente.
         - **Boote, Bordbuch und Logbuch:** Wer wann an und von Bord gegangen ist, Einweisungen, Logbucheinträge. Eine **Position** (Breiten- und Längengrad) wird nur gespeichert, wenn Sie sie selbst übermitteln – beim An- oder Vonbordgehen, in einem Logbucheintrag oder als Position im Chat – und Ihr Browser den Standort dafür freigibt. Eine laufende Ortung findet nicht statt.
         - **E-Mails:** Versand von Rechnungen, Terminen und Benachrichtigungen an die hinterlegte Adresse.
+        - **Signal (freiwillig):** Wenn Sie im Profil eine Handynummer für Signal hinterlegen und per Code bestätigen, schicken wir Ihnen Chat-Benachrichtigungen mit dem Text der Nachrichten per Signal. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); Sie können die Nummer jederzeit im Profil entfernen, noch nicht verschickte Signal-Nachrichten werden dann verworfen.
         - **Fotos (freiwillig):** Ein Portraitfoto lädt nur das Mitglied selbst hoch, Bootsfotos der Eigner bzw. bei Vereinsbooten die Bootsleute und der Vorstand. Sichtbar sind die Fotos nur für Berechtigte des Vereins (Mitgliederverwaltung bzw. Hafen), nicht öffentlich; das Portrait-Hauptbild zusätzlich für angemeldete Mitglieder in Mitgliederliste und Chat, sofern Sie das nicht in Ihrem Profil abschalten. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); Sie können Ihre Fotos jederzeit selbst löschen. Beim Hochladen werden Bildgröße reduziert und Metadaten (z. B. Aufnahmeort) entfernt.
 
         ## 3. Anmeldung, Änderungs- und Anmeldeprotokoll
@@ -306,8 +307,9 @@ public static class Rechtstexte
 
         - Hosting der Anwendung und Datenbank: Rechenzentrum in Deutschland (Auftragsverarbeitung nach Art. 28 DSGVO).
         - E-Mail-Versand über den Mailserver des Vereins bzw. eines beauftragten Anbieters.
+        - Nur bei hinterlegter Signal-Nummer: Signal Messenger LLC (USA) als Betreiber des Signal-Dienstes. Die Nachrichten sind Ende-zu-Ende-verschlüsselt; Signal erhält die Telefonnummern von Absender und Empfänger, nicht den Inhalt.
 
-        Eine Übermittlung in Drittländer findet nicht statt.
+        Eine Übermittlung in Drittländer findet nicht statt – außer an Signal (USA), wenn Sie Benachrichtigungen per Signal wählen; das geschieht auf Grundlage Ihrer Einwilligung (Art. 49 Abs. 1 lit. a DSGVO).
 
         ## 6. Cookies und lokaler Speicher
 

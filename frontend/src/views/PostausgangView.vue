@@ -9,6 +9,7 @@ import SeitenKnoepfe from '@/components/SeitenKnoepfe.vue';
 const seite = ref<MailSeite | null>(null);
 const status = ref('');
 const anlass = ref('');
+const kanal = ref('');
 const suche = ref('');
 const nr = ref(1);
 const offen = ref<MailDetail | null>(null);
@@ -23,13 +24,13 @@ const ANLASS: Record<string, string> = { chat: 'Chat', rechnung: 'Rechnung' };
 async function laden() {
   fehler.value = '';
   try {
-    seite.value = await api.mails({ status: status.value, anlass: anlass.value, suche: suche.value, seite: nr.value });
+    seite.value = await api.mails({ status: status.value, anlass: anlass.value, kanal: kanal.value, suche: suche.value, seite: nr.value });
   } catch (e) {
     fehler.value = (e as Error).message;
   }
 }
 
-watch([status, anlass], () => { nr.value = 1; void laden(); });
+watch([status, anlass, kanal], () => { nr.value = 1; void laden(); });
 watch(suche, () => { clearTimeout(timer); timer = setTimeout(() => { nr.value = 1; void laden(); }, 250); });
 watch(nr, laden);
 onMounted(laden);
@@ -56,6 +57,7 @@ async function wiederholen(id: string) {
       Jede Mail landet zuerst hier und wird dann mit Begrenzung (Mails je Minute) verschickt; Fehlversuche werden wiederholt.
       Ist kein SMTP-Server eingerichtet (<RouterLink to="/verwaltung/mail">Verwaltung → Mail-Versand</RouterLink>), wird nichts verschickt:
       der Server legt die Mails als .eml-Dateien ab bzw. sie bleiben hier wartend.
+      Chat-Benachrichtigungen per Signal stehen ebenfalls hier (Kanal „Signal“, an die bestätigte Nummer).
     </p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
     <div v-if="seite" class="kennzahlen">
@@ -66,6 +68,7 @@ async function wiederholen(id: string) {
     <div class="row" style="margin-bottom: .75rem">
       <select v-model="status" style="width: auto"><option value="">alle Status</option><option value="Wartend">wartend</option><option value="Gesendet">gesendet</option><option value="Fehler">Fehler</option></select>
       <select v-model="anlass" style="width: auto"><option value="">alle Anlässe</option><option value="rechnung">Rechnungen</option><option value="chat">Chat</option></select>
+      <select v-model="kanal" style="width: auto"><option value="">Mail und Signal</option><option value="Mail">nur Mail</option><option value="Signal">nur Signal</option></select>
       <input v-model="suche" placeholder="Empfänger oder Betreff" style="max-width: 18rem" />
       <button class="btn secondary small" type="button" @click="laden">Aktualisieren</button>
     </div>
@@ -76,7 +79,7 @@ async function wiederholen(id: string) {
           <template v-for="m in seite?.eintraege ?? []" :key="m.id">
             <tr class="klickbar" @click="oeffnen(m.id)">
               <td class="small" style="white-space: nowrap">{{ fmtDatum(m.erstellt) }}, {{ fmtZeit(m.erstellt) }}</td>
-              <td>{{ m.anName }}<div class="small muted">{{ m.an }}</div></td>
+              <td>{{ m.anName }}<div class="small muted"><span v-if="m.kanal === 'Signal'" class="tag">Signal</span> {{ m.an }}</div></td>
               <td>{{ m.betreff }}<span v-if="m.anhaenge" class="small muted"> · 📎 {{ m.anhaenge }}</span></td>
               <td class="small">{{ ANLASS[m.anlass] ?? m.anlass }}</td>
               <td><span class="tag" :class="STATUS[m.status]?.klasse">{{ STATUS[m.status]?.text }}</span><div v-if="m.versuche" class="small muted">{{ m.versuche }} Versuch(e)</div></td>

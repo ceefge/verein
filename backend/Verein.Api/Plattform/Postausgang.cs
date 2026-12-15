@@ -44,6 +44,20 @@ public static partial class Postausgang
         db.MailAusgang.Add(mail);
         return mail;
     }
+
+    /// <summary>Signal-Nachricht an eine bestätigte Nummer (E.164) einreihen; der Betreff erscheint nur in der Verwaltung.</summary>
+    public static MailAusgang EinreihenSignal(VereinDbContext db, string nummer, string anName, string betreff, string text, string anlass,
+        DateTimeOffset jetzt)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var eintrag = new MailAusgang
+        {
+            Kanal = AusgangKanal.Signal, An = nummer, AnName = anName, Betreff = betreff, Text = text, Anlass = anlass,
+            Erstellt = jetzt, NaechsterVersuch = jetzt, Status = MailStatus.Wartend,
+        };
+        db.MailAusgang.Add(eintrag);
+        return eintrag;
+    }
 }
 
 /// <summary>
@@ -80,7 +94,7 @@ public sealed partial class MailVersandDienst(IServiceScopeFactory scopes, IOpti
         var anzahl = Math.Max(1, o.JeMinute / 6);
         var jetzt = clock.GetUtcNow();
         var mails = await db.MailAusgang.Include(m => m.Anhaenge)
-            .Where(m => m.Status == MailStatus.Wartend && m.NaechsterVersuch <= jetzt)
+            .Where(m => m.Kanal == AusgangKanal.Mail && m.Status == MailStatus.Wartend && m.NaechsterVersuch <= jetzt)
             .OrderBy(m => m.NaechsterVersuch).Take(anzahl).ToListAsync(ct);
         if (mails.Count == 0)
         {

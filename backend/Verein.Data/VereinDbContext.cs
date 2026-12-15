@@ -232,6 +232,9 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Name).HasMaxLength(200);
             e.HasMany(x => x.Rollen).WithOne().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.ChatMail).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ChatWeg).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SignalNummer).HasMaxLength(20);
+            e.Property(x => x.SignalCodeHash).HasMaxLength(64);
             e.Property(x => x.TidenHafen).HasMaxLength(100);
         });
         b.Entity<MailAusgang>(e =>
@@ -245,6 +248,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Anlass).HasMaxLength(30);
             e.Property(x => x.Fehler).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Kanal).HasConversion<string>().HasMaxLength(10);
             e.HasMany(x => x.Anhaenge).WithOne().HasForeignKey(x => x.MailId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Kommentar>(e =>

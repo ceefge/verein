@@ -63,6 +63,9 @@ builder.Services.AddVereinModule(new MitgliederModul(), new EventsModul(), new C
     new BeitraegeModul(), new Verein.Api.Kassenbuch.KassenbuchModul(), new Verein.Api.Tiden.TidenModul());
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<Verein.Api.Plattform.MailVersandDienst>();
+// Benachrichtigungen per Signal über signal-cli-rest-api (App:Signal); ohne Einrichtung bleibt Signal aus.
+builder.Services.AddHttpClient<ISignalClient, SignalClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHostedService<SignalVersandDienst>();
 builder.Services.AddHostedService<ChatMailDienst>();
 builder.Services.AddHostedService<AufbewahrungsDienst>();
 builder.Services.AddHostedService<KanalInaktivDienst>();

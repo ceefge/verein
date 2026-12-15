@@ -1019,6 +1019,8 @@ export interface DienstEinladung {
 
 // ---------- Konto, Postausgang ----------
 export type ChatMailModus = 'Keine' | 'Sofort' | 'Taeglich';
+/** Wohin Chat-Benachrichtigungen gehen; Signal nur mit bestätigter Nummer. */
+export type Benachrichtigungsweg = 'Mail' | 'Signal' | 'Beide';
 
 export interface Einstellungen {
   chatMail: ChatMailModus;
@@ -1030,6 +1032,11 @@ export interface Einstellungen {
   tidenWarnungen: boolean;
   logbuchPrivat: boolean;
   datenschutzGelesenAm?: string | null;
+  chatWeg: Benachrichtigungsweg;
+  /** Signal ist in dieser Installation eingerichtet. */
+  signalVerfuegbar: boolean;
+  signalNummer: string;
+  signalBestaetigt: boolean;
 }
 
 export interface TerminAntwortInfo {
@@ -1060,6 +1067,7 @@ export interface MailZeile {
   erstellt: string;
   gesendet: string | null;
   anhaenge: number;
+  kanal: 'Mail' | 'Signal';
 }
 
 export interface MailDetail {
@@ -1074,6 +1082,7 @@ export interface MailDetail {
   erstellt: string;
   gesendet: string | null;
   anhaenge: { id: string; dateiname: string; groesse: number }[];
+  kanal: 'Mail' | 'Signal';
 }
 
 export interface MailWerte {

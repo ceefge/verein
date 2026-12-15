@@ -367,10 +367,14 @@ export const api = {
 
   // Konto, Postausgang
   einstellungen: () => json<Einstellungen>('GET', '/api/konto/einstellungen'),
-  einstellungenSpeichern: (e: Omit<Einstellungen, 'email'>) => json<void>('PUT', '/api/konto/einstellungen', e),
+  einstellungenSpeichern: (e: Pick<Einstellungen, 'chatMail' | 'chatMailUhrzeit' | 'termineMail' | 'tidenStart' | 'tidenHafen' | 'tidenWarnungen' | 'logbuchPrivat' | 'chatWeg'>) =>
+    json<void>('PUT', '/api/konto/einstellungen', e),
+  signalCode: (nummer: string) => json<{ nummer: string }>('POST', '/api/konto/signal/code', { nummer }),
+  signalBestaetigen: (code: string) => json<void>('POST', '/api/konto/signal/bestaetigen', { code }),
+  signalEntfernen: () => json<void>('DELETE', '/api/konto/signal'),
   terminAntwortInfo: (t: string) => json<TerminAntwortInfo>('GET', `/api/events/antwort${qs({ t })}`),
   terminAntworten: (token: string, zusage: boolean) => json<{ status: string }>('POST', '/api/events/antwort', { token, zusage }),
-  mails: (p: { status?: string; anlass?: string; suche?: string; seite?: number }) => json<MailSeite>('GET', `/api/verwaltung/mails${qs(p)}`),
+  mails: (p: { status?: string; anlass?: string; kanal?: string; suche?: string; seite?: number }) => json<MailSeite>('GET', `/api/verwaltung/mails${qs(p)}`),
   mail: (id: string) => json<MailDetail>('GET', `/api/verwaltung/mails/${id}`),
   mailAnhang: (id: string, anhangId: string) => blob(`/api/verwaltung/mails/${id}/anhaenge/${anhangId}`),
   mailWiederholen: (id: string) => json<void>('POST', `/api/verwaltung/mails/${id}/wiederholen`),

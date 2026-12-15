@@ -79,7 +79,7 @@ export const hilfe: HilfeAbschnitt[] = [
     titel: 'Chat',
     artikel: [
       {
-        id: 'chat-kanaele', titel: 'Kanäle und Nachrichten', stichworte: ['nachricht', 'kanal', 'gruppe', 'reaktion', 'like', 'daumen', 'emoji', 'ungelesen', 'benachrichtigung', 'mail', 'kommentar'],
+        id: 'chat-kanaele', titel: 'Kanäle und Nachrichten', stichworte: ['nachricht', 'kanal', 'gruppe', 'reaktion', 'like', 'daumen', 'emoji', 'ungelesen', 'benachrichtigung', 'mail', 'signal', 'handy', 'kommentar'],
         text: [
           'Jede Gruppe des Vereins hat einen eigenen Chat-Kanal, dazu gibt es Kanäle zu Terminen und Arbeitsdiensten. Du siehst die Kanäle, in denen du Mitglied bist; die Zahl am Menüpunkt „Chat“ zeigt ungelesene Nachrichten.',
           'Nachricht eingeben und mit „Senden“ (oder Enter) abschicken. Über „Mitglieder“ siehst du, wer im Kanal ist.',
@@ -90,7 +90,8 @@ export const hilfe: HilfeAbschnitt[] = [
           'In der Kanalliste stehen auch „Kommentare [K]“ (alle Kommentare aus den [K]-Symbolen der Menüpunkte) „Logbuch [L]“ (öffentliche Logbucheinträge der Boote) und „Orte [O]“ (Einträge zu markierten Orten der Karte: die öffentlichen und deine privaten) – wie Kanäle nach dem letzten Eintrag eingereiht, mit der Zahl neuer Einträge. Ein Klick auf einen Kommentar öffnet das Gespräch zum Antworten, ein Logbucheintrag führt zum Boot, ein Orts-Eintrag öffnet den Ort in der Karte des Tidenkalenders.',
           '„Kanäle wählen“ über der Liste: Häkchen weg blendet einen Kanal (auch [K], [L] oder [O]) aus – er verschwindet aus der Liste und zählt nicht mehr zu den ungelesenen Nachrichten. Die Auswahl gilt für dein Konto auf allen Geräten; „Fertig“ schließt sie.',
           '„Alle gewählten“ ganz oben ist die Mischsicht: alle eingeblendeten Kanäle samt [K], [L] und [O] in einer Liste, zeitlich geordnet; jeder Eintrag zeigt, woher er kommt. Ein Tipp darauf öffnet den Kanal bzw. das Gespräch zum Antworten. Was die Mischsicht zeigt, gilt als gelesen.',
-          'Ob du per Mail benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein.',
+          'Ob du benachrichtigt wirst – nie, einmal täglich zu einer Uhrzeit (Vorgabe 16:00) oder sofort bei jeder Nachricht – stellst du unter deinem Namen → „Einstellungen“ ein. Das gilt für alle deine Kanäle, auch die Chats zu Terminen.',
+          'Hat der Verein Signal eingerichtet, kannst du dort zusätzlich oder statt der Mail eine Signal-Nachricht bekommen: Handynummer eingeben, „Code senden“, den 6-stelligen Code aus Signal eingeben und „Bestätigen“. Danach wählst du „Nur per Mail“, „Nur per Signal“ oder „Mail und Signal“ und speicherst. Die Signal-Nachricht enthält den vollständigen Text und einen Link in den Chat. „Entfernen“ löscht die Nummer; Benachrichtigungen kommen dann wieder per Mail.',
           'Vor dem ersten Beitrag nimmst du die Nutzungsbedingungen an (Link unten auf jeder Seite): keine Hassrede, keine rechtswidrigen Inhalte in Text, Bild oder Ton, keine fremden Fotos, Texte oder Musik ohne Erlaubnis. Ändert der Verein die Bedingungen wesentlich, wirst du erneut gefragt.',
         ],
       },
@@ -659,7 +660,7 @@ export const hilfe: HilfeAbschnitt[] = [
       {
         id: 'postausgang-mails', titel: 'Versendete und wartende Mails', stichworte: ['mail', 'e-mail', 'fehler', 'erneut senden', 'versand'],
         text: [
-          'Der Postausgang zeigt alle Mails der Vereinsverwaltung (Rechnungen, Chat-Benachrichtigungen) mit Status „wartet“, „gesendet“ oder „Fehler“. Fehlgeschlagene Mails werden automatisch mehrfach erneut versucht.',
+          'Der Postausgang zeigt alle Mails der Vereinsverwaltung (Rechnungen, Chat-Benachrichtigungen) mit Status „wartet“, „gesendet“ oder „Fehler“. Fehlgeschlagene Mails werden automatisch mehrfach erneut versucht. Chat-Benachrichtigungen per Signal stehen ebenfalls hier, markiert mit „Signal“; der Filter „nur Signal“ zeigt nur sie.',
           'Ein Klick zeigt Text und Anhänge; „Erneut senden“ stößt den Versand sofort wieder an.',
           'Verschickt wird nur, wenn ein SMTP-Server eingerichtet ist (Verwaltung → Mail-Versand). Ohne Server bleiben die Mails im Postausgang bzw. werden als Datei abgelegt – niemand bekommt sie.',
         ],

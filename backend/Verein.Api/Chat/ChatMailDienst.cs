@@ -13,7 +13,8 @@ namespace Verein.Api.Chat;
 /// <summary>
 /// Mail-Benachrichtigung bei ungelesenen Chat-Nachrichten (Architektur 4.5) je Kontoeinstellung: „sofort“ wird um
 /// einige Minuten verzögert und gebündelt, „täglich“ kommt als Zusammenfassung zur gewählten Uhrzeit. Wer inzwischen
-/// gelesen hat, bekommt keine Mail; jede Nachricht wird höchstens einmal gemeldet.
+/// gelesen hat, bekommt keine Mail; jede Nachricht wird höchstens einmal gemeldet. Je nach <see cref="Konto.ChatWeg"/> geht die
+/// Benachrichtigung per Mail, per Signal (mit vollem Nachrichtentext) oder auf beiden Wegen raus.
 /// </summary>
 public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulStatus module, IOptions<AppOptions> options, TimeProvider clock,
     ILogger<ChatMailDienst> log) : BackgroundService
@@ -73,17 +74,75 @@ public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulSta
                 konto.ChatMailLetzterTag = heute;
             }
 
-            if (offen.Count > 0)
-            {
-                konto.ChatMailGemeldetBis = offen.Max(n => n.Id);
-                var betreff = konto.ChatMail == ChatMail.Taeglich
-                    ? $"Chat: Zusammenfassung vom {heute.ToString("dd.MM.yyyy", De)} ({offen.Count} ungelesen)"
-                    : offen.Count == 1 ? $"Chat: neue Nachricht von {offen[0].Autor}" : $"Chat: {offen.Count} neue Nachrichten";
-                Postausgang.Einreihen(db, konto.Email, konto.Name, betreff, Text(konto, offen, o), "chat", jetzt);
-            }
+            Melden(db, konto, offen, heute, o, o.Signal.Aktiv, jetzt);
 
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Ungemeldete Nachrichten eines Kontos in den Postausgang stellen – per Mail, Signal oder beides. Signal nur mit bestätigter
+    /// Nummer und eingerichtetem Dienst; sonst per Mail, damit niemand Nachrichten verpasst.
+    /// </summary>
+    public static void Melden(VereinDbContext db, Konto konto, IReadOnlyList<Offen> offen, DateOnly heute, AppOptions o, bool signalAktiv, DateTimeOffset jetzt)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(konto);
+        ArgumentNullException.ThrowIfNull(offen);
+        ArgumentNullException.ThrowIfNull(o);
+        if (offen.Count == 0)
+        {
+            return;
+        }
+
+        konto.ChatMailGemeldetBis = offen.Max(n => n.Id);
+        var betreff = konto.ChatMail == ChatMail.Taeglich
+            ? $"Chat: Zusammenfassung vom {heute.ToString("dd.MM.yyyy", De)} ({offen.Count} ungelesen)"
+            : offen.Count == 1 ? $"Chat: neue Nachricht von {offen[0].Autor}" : $"Chat: {offen.Count} neue Nachrichten";
+        var perSignal = konto.ChatWeg != Benachrichtigungsweg.Mail && signalAktiv && konto.SignalBestaetigtAm is not null && konto.SignalNummer.Length > 0;
+        if (perSignal)
+        {
+            Postausgang.EinreihenSignal(db, konto.SignalNummer, konto.Name, betreff, SignalText(offen, o), "chat", jetzt);
+        }
+
+        if (!perSignal || konto.ChatWeg == Benachrichtigungsweg.Beide)
+        {
+            Postausgang.Einreihen(db, konto.Email, konto.Name, betreff, Text(konto, offen, o), "chat", jetzt);
+        }
+    }
+
+    /// <summary>Signal-Text: kurz, ohne Anrede, mit vollem Nachrichtentext (höchstens 10 je Kanal, je 2000 Zeichen).</summary>
+    public static string SignalText(IReadOnlyList<Offen> offen, AppOptions o)
+    {
+        ArgumentNullException.ThrowIfNull(offen);
+        ArgumentNullException.ThrowIfNull(o);
+        var sb = new StringBuilder();
+        foreach (var kanal in offen.GroupBy(n => n.KanalId))
+        {
+            var erste = kanal.First();
+            var name = erste.Art == KanalArt.Direkt ? $"Direktnachricht von {erste.Autor}" : erste.Kanal;
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(CultureInfo.InvariantCulture, $"💬 {name}\n");
+            if (kanal.Count() > 10)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"… {kanal.Count() - 10} ältere\n");
+            }
+
+            foreach (var n in kanal.TakeLast(10))
+            {
+                var zeit = TimeZoneInfo.ConvertTime(n.Erstellt, o.Zone).ToString("HH:mm", De);
+                var text = n.Text.Length == 0 ? "(Foto, Dokument oder Position)" : n.Text.Trim();
+                sb.Append(CultureInfo.InvariantCulture, $"{n.Autor} ({zeit}): {(text.Length > 2000 ? text[..2000] + " …" : text)}\n");
+            }
+
+            sb.Append(CultureInfo.InvariantCulture, $"{o.BasisUrl.TrimEnd('/')}/chat/{erste.KanalId}\n");
+        }
+
+        return sb.ToString().TrimEnd();
     }
 
     /// <summary>Zeile der Abfrage ungelesener, noch nicht gemeldeter Nachrichten (Spalten in snake_case).</summary>
@@ -107,7 +166,7 @@ public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulSta
             """).ToListAsync(ct);
     }
 
-    private static string Text(Konto konto, List<Offen> offen, AppOptions o)
+    private static string Text(Konto konto, IReadOnlyList<Offen> offen, AppOptions o)
     {
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture, $"Hallo {konto.Name},\n\n");

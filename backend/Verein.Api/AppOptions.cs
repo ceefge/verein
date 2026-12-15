@@ -47,6 +47,8 @@ public sealed class AppOptions
 
     public MailOptions Mail { get; set; } = new();
 
+    public SignalOptions Signal { get; set; } = new();
+
     public MahnOptions Mahnwesen { get; set; } = new();
 
     public VereinsDaten Verein { get; set; } = new();
@@ -84,6 +86,24 @@ public sealed class KarteOptionen
     public Tiden.Karte.StroemungOptionen Stroemung { get; set; } = new();
 
     public bool Voll => string.Equals(Detail, "voll", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Benachrichtigungen per Signal über eine <c>signal-cli-rest-api</c> (Abschnitt <c>App:Signal</c>). Ohne <see cref="Url"/> oder
+/// <see cref="Absender"/> ist Signal aus und in der Oberfläche nicht zu sehen.
+/// </summary>
+public sealed class SignalOptions
+{
+    /// <summary>Adresse der REST-API, z. B. <c>http://signal:8080</c>.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>Bei Signal registrierte Nummer des Vereins (E.164, z. B. <c>+4942112345</c>).</summary>
+    public string Absender { get; set; } = string.Empty;
+
+    /// <summary>Höchstens so viele Nachrichten je Minute (Signal sperrt Nummern, die zu viel senden).</summary>
+    public int JeMinute { get; set; } = 20;
+
+    public bool Aktiv => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(Absender);
 }
 
 /// <summary>Regeln für den Mahnlauf.</summary>

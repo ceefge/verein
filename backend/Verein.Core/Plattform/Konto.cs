@@ -34,6 +34,24 @@ public sealed class Konto
     /// <summary>Uhrzeit (Vereinszeit) für die tägliche Zusammenfassung.</summary>
     public TimeOnly ChatMailUhrzeit { get; set; } = new(16, 0);
 
+    /// <summary>Wohin die Chat-Benachrichtigung geht: Mail, Signal oder beides (Signal nur mit bestätigter <see cref="SignalNummer"/>).</summary>
+    public Benachrichtigungsweg ChatWeg { get; set; } = Benachrichtigungsweg.Mail;
+
+    /// <summary>Signal-Nummer im Format E.164 (z. B. <c>+491701234567</c>); leer = keine.</summary>
+    public string SignalNummer { get; set; } = string.Empty;
+
+    /// <summary>Wann die <see cref="SignalNummer"/> per Code bestätigt wurde; <c>null</c> = unbestätigt, es geht nichts an sie.</summary>
+    public DateTimeOffset? SignalBestaetigtAm { get; set; }
+
+    /// <summary>SHA-256 des zuletzt per Signal verschickten Bestätigungscodes (hex); leer = keiner offen.</summary>
+    public string SignalCodeHash { get; set; } = string.Empty;
+
+    /// <summary>Bis wann der Bestätigungscode gilt; zugleich Grundlage der Sperre gegen zu häufiges Anfordern.</summary>
+    public DateTimeOffset? SignalCodeAblauf { get; set; }
+
+    /// <summary>Fehlversuche mit dem aktuellen Code (nach 5 ist er verbraucht).</summary>
+    public int SignalCodeVersuche { get; set; }
+
     /// <summary>Neue Termine per Mail (mit Kalenderdatei und Links zum Zu- und Absagen).</summary>
     public bool TermineMail { get; set; }
 
@@ -82,6 +100,14 @@ public enum ChatMail
     Keine,
     Sofort,
     Taeglich,
+}
+
+/// <summary>Versandweg einer Benachrichtigung; der Zeitpunkt (sofort, täglich) kommt aus <see cref="ChatMail"/>.</summary>
+public enum Benachrichtigungsweg
+{
+    Mail,
+    Signal,
+    Beide,
 }
 
 /// <summary>Rolle mit einer Menge von Rechten (<see cref="Rechte"/>), in der Verwaltung pflegbar.</summary>

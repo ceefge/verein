@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { api } from '@/api/client';
-import type { ChatMailModus, TidenRevier } from '@/api/types';
+import type { Benachrichtigungsweg, ChatMailModus, TidenRevier } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 import { fmtDatum } from '@/format';
 
 /**
- * Profil: Startseite (Hoch- und Niedrigwasser eines Hafens, Wetterwarnungen) und Mail-Benachrichtigungen – ungelesene
- * Chat-Nachrichten und neue Termine (mit Zu-/Absage per Link).
+ * Profil: Startseite (Hoch- und Niedrigwasser eines Hafens, Wetterwarnungen) und Benachrichtigungen – ungelesene
+ * Chat-Nachrichten per Mail und/oder Signal (Nummer per Code bestätigt), neue Termine per Mail (mit Zu-/Absage per Link).
  */
 const auth = useAuthStore();
 const f = reactive({
-  chatMail: 'Keine' as ChatMailModus, chatMailUhrzeit: '16:00', termineMail: false,
+  chatMail: 'Keine' as ChatMailModus, chatMailUhrzeit: '16:00', termineMail: false, chatWeg: 'Mail' as Benachrichtigungsweg,
   tidenStart: true, tidenHafen: 'bremen_weserwehr', tidenWarnungen: true, logbuchPrivat: true,
 });
 const reviere = ref<TidenRevier[]>([]);
@@ -20,19 +20,58 @@ const datenschutzGelesenAm = ref<string | null>(null);
 const fehler = ref('');
 const meldung = ref('');
 
+// Signal: Nummer eingeben → Code kommt per Signal → Code eingeben. Erst dann lässt sich Signal als Weg wählen.
+const signal = reactive({ verfuegbar: false, nummer: '', bestaetigt: false, eingabe: '', code: '', codeGesendet: false, fehler: '', laeuft: false });
+
+async function laden() {
+  const e = await api.einstellungen();
+  Object.assign(f, {
+    chatMail: e.chatMail, chatMailUhrzeit: e.chatMailUhrzeit, termineMail: e.termineMail, chatWeg: e.chatWeg,
+    tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen, logbuchPrivat: e.logbuchPrivat,
+  });
+  email.value = e.email;
+  datenschutzGelesenAm.value = e.datenschutzGelesenAm ?? null;
+  Object.assign(signal, { verfuegbar: e.signalVerfuegbar, nummer: e.signalNummer, bestaetigt: e.signalBestaetigt });
+  if (!signal.eingabe) signal.eingabe = e.signalNummer;
+}
+
 onMounted(async () => {
   try {
-    const e = await api.einstellungen();
-    Object.assign(f, {
-      chatMail: e.chatMail, chatMailUhrzeit: e.chatMailUhrzeit, termineMail: e.termineMail,
-      tidenStart: e.tidenStart, tidenHafen: e.tidenHafen, tidenWarnungen: e.tidenWarnungen, logbuchPrivat: e.logbuchPrivat,
-    });
-    email.value = e.email;
-    datenschutzGelesenAm.value = e.datenschutzGelesenAm ?? null;
+    await laden();
     if (auth.modulAktiv('tiden')) reviere.value = await api.tidenReviere();
   } catch (e) {
     fehler.value = (e as Error).message;
   }
+});
+
+async function signalSchritt(aktion: () => Promise<unknown>) {
+  signal.fehler = '';
+  signal.laeuft = true;
+  try {
+    await aktion();
+  } catch (e) {
+    signal.fehler = (e as Error).message;
+  } finally {
+    signal.laeuft = false;
+  }
+}
+
+const codeSenden = () => signalSchritt(async () => {
+  const r = await api.signalCode(signal.eingabe);
+  Object.assign(signal, { nummer: r.nummer, eingabe: r.nummer, bestaetigt: false, codeGesendet: true, code: '' });
+});
+
+const codeBestaetigen = () => signalSchritt(async () => {
+  await api.signalBestaetigen(signal.code);
+  signal.codeGesendet = false;
+  await laden();
+  meldung.value = 'Signal-Nummer bestätigt. Chat-Benachrichtigungen kommen jetzt per Mail und Signal – unten änderbar.';
+});
+
+const nummerEntfernen = () => signalSchritt(async () => {
+  await api.signalEntfernen();
+  Object.assign(signal, { nummer: '', eingabe: '', bestaetigt: false, codeGesendet: false, code: '' });
+  f.chatWeg = 'Mail';
 });
 
 async function speichern() {
@@ -83,12 +122,12 @@ async function speichern() {
       </label>
     </template>
 
-    <h3>Benachrichtigungen per E-Mail</h3>
+    <h3>Benachrichtigungen</h3>
     <p class="small muted" style="margin-top: 0">Mails gehen an <strong>{{ email }}</strong>.</p>
 
     <template v-if="auth.modulAktiv('chat')">
       <h4>Chat</h4>
-      <p class="small muted" style="margin-top: 0">Mail, wenn im Chat Nachrichten an dich ungelesen bleiben.</p>
+      <p class="small muted" style="margin-top: 0">Nachricht an dich, wenn im Chat etwas ungelesen bleibt – auch in den Chats zu Terminen.</p>
       <div class="optionen">
         <label class="check"><input v-model="f.chatMail" type="radio" value="Keine" /> <span><strong>Nie</strong> – nur in der App</span></label>
         <label class="check">
@@ -98,7 +137,36 @@ async function speichern() {
         </label>
         <label class="check"><input v-model="f.chatMail" type="radio" value="Sofort" /> <span><strong>Sofort</strong> – bei jeder neuen Nachricht (nach wenigen Minuten, falls noch ungelesen; kurz hintereinander kommende Nachrichten in einer Mail)</span></label>
       </div>
-      <p class="small muted">Was du inzwischen gelesen hast, kommt nicht mehr per Mail. Jede Nachricht wird höchstens einmal gemeldet.</p>
+      <p class="small muted">Was du inzwischen gelesen hast, wird nicht mehr gemeldet. Jede Nachricht wird höchstens einmal gemeldet.</p>
+
+      <template v-if="signal.verfuegbar">
+        <h4>Per Signal</h4>
+        <div v-if="signal.fehler" class="alert error small">{{ signal.fehler }}</div>
+        <div v-if="signal.bestaetigt" class="row signal-zeile">
+          <span>Signal-Nummer <strong>{{ signal.nummer }}</strong> <span class="tag ok">bestätigt</span></span>
+          <button class="btn secondary small" type="button" :disabled="signal.laeuft" @click="nummerEntfernen">Entfernen</button>
+        </div>
+        <template v-else>
+          <p class="small muted" style="margin-top: 0">Deine Handynummer, unter der du Signal nutzt. Du bekommst einen Code per Signal, den du hier eingibst.</p>
+          <div class="row signal-zeile">
+            <input v-model="signal.eingabe" type="tel" autocomplete="tel" placeholder="0170 1234567" style="max-width: 14rem" @keydown.enter.prevent="codeSenden" />
+            <button class="btn secondary small" type="button" :disabled="signal.laeuft || !signal.eingabe.trim()" @click="codeSenden">
+              {{ signal.codeGesendet ? 'Neuen Code senden' : 'Code senden' }}</button>
+          </div>
+          <div v-if="signal.codeGesendet" class="row signal-zeile">
+            <input v-model="signal.code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-stelliger Code" style="max-width: 10rem"
+              @keydown.enter.prevent="codeBestaetigen" />
+            <button class="btn small" type="button" :disabled="signal.laeuft || signal.code.trim().length < 6" @click="codeBestaetigen">Bestätigen</button>
+          </div>
+        </template>
+        <div class="optionen">
+          <label class="check"><input v-model="f.chatWeg" type="radio" value="Mail" /> <span><strong>Nur per Mail</strong></span></label>
+          <label class="check"><input v-model="f.chatWeg" type="radio" value="Signal" :disabled="!signal.bestaetigt" /> <span><strong>Nur per Signal</strong></span></label>
+          <label class="check"><input v-model="f.chatWeg" type="radio" value="Beide" :disabled="!signal.bestaetigt" /> <span><strong>Mail und Signal</strong></span></label>
+        </div>
+        <p class="small muted">Die Signal-Nachricht enthält den vollständigen Text der Chat-Nachrichten und einen Link in den Chat.
+          Zeitpunkt (sofort oder täglich) wie oben gewählt.</p>
+      </template>
     </template>
 
     <template v-if="auth.modulAktiv('events')">
@@ -126,4 +194,5 @@ async function speichern() {
 <style scoped>
 .hafen-wahl { max-width: 22rem; margin: .5rem 0 .6rem 1.6rem; }
 h4 { margin: .8rem 0 .3rem; }
+.signal-zeile { align-items: center; gap: .5rem; margin: .3rem 0; }
 </style>

@@ -1,5 +1,12 @@
 namespace Verein.Core.Plattform;
 
+/// <summary>Weg einer Nachricht im Postausgang. Bei <see cref="Signal"/> ist <see cref="MailAusgang.An"/> die Nummer (E.164) und der Betreff nur zur Anzeige.</summary>
+public enum AusgangKanal
+{
+    Mail,
+    Signal,
+}
+
 public enum MailStatus
 {
     Wartend,
@@ -14,6 +21,8 @@ public enum MailStatus
 public sealed class MailAusgang
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public AusgangKanal Kanal { get; set; } = AusgangKanal.Mail;
 
     public required string An { get; set; }
 
