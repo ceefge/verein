@@ -74,6 +74,7 @@ export const router = createRouter({
     { path: '/verwaltung/training', name: 'trainingverwaltung', component: () => import('@/views/TrainingEinstellungenView.vue'), meta: { seite: 'training', recht: 'system.module' } },
     { path: '/verwaltung/ki', name: 'kiverwaltung', component: () => import('@/views/KiEinstellungenView.vue'), meta: { seite: 'ki', recht: 'system.ki' } },
     { path: '/verwaltung/mail', name: 'mailversand', component: () => import('@/views/MailEinstellungenView.vue'), meta: { seite: 'mailversand', recht: 'system.mail' } },
+    { path: '/verwaltung/signal', name: 'signalversand', component: () => import('@/views/SignalEinstellungenView.vue'), meta: { seite: 'signalversand', recht: 'system.mail' } },
     { path: '/verwaltung/postausgang', name: 'postausgang', component: () => import('@/views/PostausgangView.vue'), meta: { seite: 'postausgang', recht: 'system.mail' } },
     { path: '/hilfe', name: 'hilfe', component: () => import('@/views/HilfeView.vue') },
     { path: '/kommentare', name: 'kommentare', component: () => import('@/views/KommentareView.vue') },

@@ -44,8 +44,8 @@ services:
       - App__Karte__Stroemung__Quelle=${KARTE_STROEMUNG:-OpenMeteo}
       # Küstenlinie in voller Genauigkeit (Kacheln bis Zoom 12, Ansicht bis 15); "vereinfacht" reicht nur bis Zoom 10.
       - App__Karte__Detail=${KARTE_DETAIL:-voll}
-      # Benachrichtigungen per Signal: nur mit SIGNAL_NUMMER (bei Signal registrierte Vereinsnummer) und gestartetem Profil „signal“.
-      - App__Signal__Url=${SIGNAL_URL:-}
+      # Signal: Einrichtung unter Verwaltung → Signal-Versand (gilt vor diesen Vorgaben). Der Dienst startet mit --profile signal.
+      - App__Signal__Url=${SIGNAL_URL:-http://signal:8080}
       - App__Signal__Absender=${SIGNAL_NUMMER:-}
     volumes:
       - dp_keys:/keys

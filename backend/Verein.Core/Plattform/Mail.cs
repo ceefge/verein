@@ -100,3 +100,26 @@ public sealed class MailEinstellung
 
     public DateTimeOffset? GeaendertAm { get; set; }
 }
+
+/// <summary>
+/// Signal-Anbindung aus der Verwaltung (genau eine Zeile, <see cref="EinzigeId"/>). Gibt es sie, gilt sie vollständig vor der
+/// Konfiguration (<c>App:Signal</c>); leere Adresse oder Absendernummer = Signal aus.
+/// </summary>
+public sealed class SignalEinstellung
+{
+    public const int EinzigeId = 1;
+
+    public int Id { get; set; } = EinzigeId;
+
+    /// <summary>Adresse der signal-cli-rest-api, z. B. <c>http://signal:8080</c>.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>Bei Signal registrierte Nummer des Vereins (E.164).</summary>
+    public string Absender { get; set; } = string.Empty;
+
+    public int JeMinute { get; set; } = 20;
+
+    public Guid? GeaendertVon { get; set; }
+
+    public DateTimeOffset? GeaendertAm { get; set; }
+}

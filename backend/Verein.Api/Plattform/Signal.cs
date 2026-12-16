@@ -11,15 +11,26 @@ using Verein.Data;
 
 namespace Verein.Api.Plattform;
 
-/// <summary>Versand an eine <c>signal-cli-rest-api</c> (<see cref="SignalOptions"/>). In Tests durch einen Fake ersetzt.</summary>
+/// <summary>
+/// Zugriff auf eine <c>signal-cli-rest-api</c>. Die Einstellungen kommen je Aufruf mit (<see cref="SignalEinstellungen.WirksamAsync"/>),
+/// damit Änderungen unter Verwaltung → Signal-Versand ohne Neustart gelten. In Tests durch einen Fake ersetzt.
+/// </summary>
 public interface ISignalClient
 {
-    /// <summary>Signal ist eingerichtet (Adresse und Absendernummer gesetzt).</summary>
-    bool Aktiv { get; }
-
     /// <summary>Eine Textnachricht an eine Nummer (E.164) schicken; wirft <see cref="SignalException"/>.</summary>
-    Task SendenAsync(string an, string text, CancellationToken ct);
+    Task SendenAsync(SignalOptions o, string an, string text, CancellationToken ct);
+
+    /// <summary>Version des Dienstes und die dort registrierten Nummern; wirft <see cref="SignalException"/>.</summary>
+    Task<SignalStatus> StatusAsync(SignalOptions o, CancellationToken ct);
+
+    /// <summary>Registrierung der Absendernummer anstoßen: Signal schickt einen Code per SMS bzw. Sprachanruf.</summary>
+    Task RegistrierenAsync(SignalOptions o, string captcha, bool sprachanruf, CancellationToken ct);
+
+    /// <summary>Registrierung mit dem Code aus SMS bzw. Anruf abschließen.</summary>
+    Task VerifizierenAsync(SignalOptions o, string code, CancellationToken ct);
 }
+
+public sealed record SignalStatus(string Version, string Modus, IReadOnlyList<string> Konten);
 
 public sealed class SignalException(string message, bool dauerhaft = false, Exception? inner = null) : Exception(message, inner)
 {
@@ -27,24 +38,65 @@ public sealed class SignalException(string message, bool dauerhaft = false, Exce
     public bool Dauerhaft { get; } = dauerhaft;
 }
 
-public sealed class SignalClient(HttpClient http, IOptions<AppOptions> options) : ISignalClient
+public sealed class SignalClient(HttpClient http) : ISignalClient
 {
-    private SignalOptions O => options.Value.Signal;
-
-    public bool Aktiv => O.Aktiv;
-
-    public async Task SendenAsync(string an, string text, CancellationToken ct)
+    public async Task SendenAsync(SignalOptions o, string an, string text, CancellationToken ct)
     {
-        if (!Aktiv)
+        ArgumentNullException.ThrowIfNull(o);
+        if (!o.Aktiv)
         {
             throw new SignalException("Signal ist nicht eingerichtet.");
         }
 
-        HttpResponseMessage antwort;
+        using var antwort = await AufrufAsync(o, HttpMethod.Post, "v2/send", new { message = text, number = o.Absender, recipients = new[] { an } }, ct);
+        await PruefenAsync(antwort, ct);
+    }
+
+    public async Task<SignalStatus> StatusAsync(SignalOptions o, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        using var about = await AufrufAsync(o, HttpMethod.Get, "v1/about", null, ct);
+        await PruefenAsync(about, ct);
+        var info = await about.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(ct);
+        string Feld(string name) => info.ValueKind == System.Text.Json.JsonValueKind.Object && info.TryGetProperty(name, out var v) ? v.ToString() : "";
+        using var konten = await AufrufAsync(o, HttpMethod.Get, "v1/accounts", null, ct);
+        await PruefenAsync(konten, ct);
+        var liste = await konten.Content.ReadFromJsonAsync<List<string>>(ct) ?? [];
+        return new SignalStatus(Feld("version"), Feld("mode"), liste);
+    }
+
+    public async Task RegistrierenAsync(SignalOptions o, string captcha, bool sprachanruf, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        using var antwort = await AufrufAsync(o, HttpMethod.Post, $"v1/register/{Uri.EscapeDataString(o.Absender)}",
+            new { captcha, use_voice = sprachanruf }, ct);
+        await PruefenAsync(antwort, ct);
+    }
+
+    public async Task VerifizierenAsync(SignalOptions o, string code, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        using var antwort = await AufrufAsync(o, HttpMethod.Post,
+            $"v1/register/{Uri.EscapeDataString(o.Absender)}/verify/{Uri.EscapeDataString(code)}", null, ct);
+        await PruefenAsync(antwort, ct);
+    }
+
+    private async Task<HttpResponseMessage> AufrufAsync(SignalOptions o, HttpMethod methode, string pfad, object? inhalt, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(o.Url.TrimEnd('/') + "/", UriKind.Absolute, out var basis))
+        {
+            throw new SignalException("Ungültige Adresse des Signal-Dienstes.");
+        }
+
+        using var anfrage = new HttpRequestMessage(methode, new Uri(basis, pfad));
+        if (inhalt is not null)
+        {
+            anfrage.Content = JsonContent.Create(inhalt);
+        }
+
         try
         {
-            antwort = await http.PostAsJsonAsync(new Uri(new Uri(O.Url.TrimEnd('/') + "/"), "v2/send"),
-                new { message = text, number = O.Absender, recipients = new[] { an } }, ct);
+            return await http.SendAsync(anfrage, ct);
         }
         catch (HttpRequestException ex)
         {
@@ -54,21 +106,21 @@ public sealed class SignalClient(HttpClient http, IOptions<AppOptions> options) 
         {
             throw new SignalException("Signal-Dienst antwortet nicht (Zeitüberschreitung).", inner: ex);
         }
+    }
 
-        using (antwort)
+    private static async Task PruefenAsync(HttpResponseMessage antwort, CancellationToken ct)
+    {
+        if (antwort.IsSuccessStatusCode)
         {
-            if (antwort.IsSuccessStatusCode)
-            {
-                return;
-            }
-
-            var inhalt = await antwort.Content.ReadAsStringAsync(ct);
-            var meldung = $"Signal-Dienst: {(int)antwort.StatusCode} {(inhalt.Length > 500 ? inhalt[..500] : inhalt)}".Trim();
-            // 400 mit „Unregistered user“ o. Ä.: die Nummer hat kein Signal – Wiederholen hilft nicht.
-            var dauerhaft = antwort.StatusCode == System.Net.HttpStatusCode.BadRequest
-                && inhalt.Contains("unregistered", StringComparison.OrdinalIgnoreCase);
-            throw new SignalException(meldung, dauerhaft);
+            return;
         }
+
+        var inhalt = await antwort.Content.ReadAsStringAsync(ct);
+        var meldung = $"Signal-Dienst: {(int)antwort.StatusCode} {(inhalt.Length > 500 ? inhalt[..500] : inhalt)}".Trim();
+        // 400 mit „Unregistered user“ o. Ä.: die Nummer hat kein Signal – Wiederholen hilft nicht.
+        var dauerhaft = antwort.StatusCode == System.Net.HttpStatusCode.BadRequest
+            && inhalt.Contains("unregistered", StringComparison.OrdinalIgnoreCase);
+        throw new SignalException(meldung, dauerhaft);
     }
 }
 
@@ -109,7 +161,7 @@ public static partial class SignalNummer
 /// <summary>
 /// Verschickt die Signal-Einträge des Postausgangs (<see cref="AusgangKanal.Signal"/>) mit Rate-Limit
 /// (<see cref="SignalOptions.JeMinute"/>) und Wiederholung mit Backoff – wie <see cref="MailVersandDienst"/> für Mails.
-/// Ist Signal nicht eingerichtet, bleiben die Einträge wartend.
+/// Ist Signal nicht eingerichtet, bleiben die Einträge wartend. Die Einstellungen liest er in jeder Runde neu.
 /// </summary>
 public sealed partial class SignalVersandDienst(IServiceScopeFactory scopes, IOptions<AppOptions> options, TimeProvider clock,
     ILogger<SignalVersandDienst> log) : BackgroundService
@@ -122,8 +174,9 @@ public sealed partial class SignalVersandDienst(IServiceScopeFactory scopes, IOp
             try
             {
                 using var scope = scopes.CreateScope();
-                await RundeAsync(scope.ServiceProvider.GetRequiredService<VereinDbContext>(),
-                    scope.ServiceProvider.GetRequiredService<ISignalClient>(), options.Value.Signal, clock, log, stoppingToken);
+                var db = scope.ServiceProvider.GetRequiredService<VereinDbContext>();
+                var o = (await SignalEinstellungen.WirksamAsync(db, options.Value.Signal, stoppingToken)).Optionen;
+                await RundeAsync(db, scope.ServiceProvider.GetRequiredService<ISignalClient>(), o, clock, log, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -139,7 +192,7 @@ public sealed partial class SignalVersandDienst(IServiceScopeFactory scopes, IOp
         ArgumentNullException.ThrowIfNull(signal);
         ArgumentNullException.ThrowIfNull(o);
         ArgumentNullException.ThrowIfNull(clock);
-        if (!signal.Aktiv)
+        if (!o.Aktiv)
         {
             return;
         }
@@ -154,7 +207,7 @@ public sealed partial class SignalVersandDienst(IServiceScopeFactory scopes, IOp
         {
             try
             {
-                await signal.SendenAsync(m.An, m.Text, ct);
+                await signal.SendenAsync(o, m.An, m.Text, ct);
                 m.Status = MailStatus.Gesendet;
                 m.Gesendet = clock.GetUtcNow();
                 m.Fehler = string.Empty;
@@ -206,7 +259,8 @@ public static class SignalEndpoints
         g.MapPost("/code", async (CodeRequest req, ClaimsPrincipal user, VereinDbContext db, ISignalClient signal, IOptions<AppOptions> options,
             TimeProvider clock, CancellationToken ct) =>
         {
-            if (!signal.Aktiv)
+            var o = (await SignalEinstellungen.WirksamAsync(db, options.Value.Signal, ct)).Optionen;
+            if (!o.Aktiv)
             {
                 return Results.Problem("Signal ist in dieser Installation nicht eingerichtet.", statusCode: StatusCodes.Status409Conflict);
             }
@@ -226,7 +280,7 @@ public static class SignalEndpoints
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
             try
             {
-                await signal.SendenAsync(nummer,
+                await signal.SendenAsync(o, nummer,
                     $"{options.Value.Verein.Name}: Dein Bestätigungscode für Benachrichtigungen per Signal lautet {code}. Er gilt {CodeGueltigMinuten} Minuten.\n"
                     + "Hast du ihn nicht angefordert, kannst du diese Nachricht ignorieren.", ct);
             }

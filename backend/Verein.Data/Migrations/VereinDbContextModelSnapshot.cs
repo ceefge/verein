@@ -3892,6 +3892,42 @@ namespace Verein.Data.Migrations
                     b.ToTable("rollen", "platform");
                 });
 
+            modelBuilder.Entity("Verein.Core.Plattform.SignalEinstellung", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Absender")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("absender");
+
+                    b.Property<DateTimeOffset?>("GeaendertAm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geaendert_am");
+
+                    b.Property<Guid?>("GeaendertVon")
+                        .HasColumnType("uuid")
+                        .HasColumnName("geaendert_von");
+
+                    b.Property<int>("JeMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("je_minute");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_signal_einstellungen");
+
+                    b.ToTable("signal_einstellungen", "platform");
+                });
+
             modelBuilder.Entity("Verein.Core.Plattform.TrainingEinstellung", b =>
                 {
                     b.Property<int>("Id")

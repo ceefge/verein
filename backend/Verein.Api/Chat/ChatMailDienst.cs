@@ -51,6 +51,8 @@ public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulSta
         var lokal = TimeZoneInfo.ConvertTime(jetzt, o.Zone);
         var heute = DateOnly.FromDateTime(lokal.DateTime);
         var konten = await db.Konten.Where(k => k.ChatMail != ChatMail.Keine).ToListAsync(ct);
+        var signalAktiv = konten.Any(k => k.ChatWeg != Benachrichtigungsweg.Mail)
+            && (await SignalEinstellungen.WirksamAsync(db, o.Signal, ct)).Optionen.Aktiv;
 
         foreach (var konto in konten)
         {
@@ -74,7 +76,7 @@ public sealed partial class ChatMailDienst(IServiceScopeFactory scopes, ModulSta
                 konto.ChatMailLetzterTag = heute;
             }
 
-            Melden(db, konto, offen, heute, o, o.Signal.Aktiv, jetzt);
+            Melden(db, konto, offen, heute, o, signalAktiv, jetzt);
 
             await db.SaveChangesAsync(ct);
         }

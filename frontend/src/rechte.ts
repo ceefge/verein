@@ -25,7 +25,7 @@ export const RECHT_TEXT: Record<string, string> = {
   'kassenbuch.lesen': 'Kassenbuch sehen und exportieren',
   'kassenbuch.bearbeiten': 'Im Kassenbuch buchen, stornieren, Belege anhängen und Kasse zählen',
   'system.module': 'Module verwalten (auch Rechtliches)',
-  'system.mail': 'Mail-Versand und Postausgang',
+  'system.mail': 'Mail- und Signal-Versand, Postausgang',
   'system.benutzer': 'Benutzer verwalten (auch Berechtigungsgruppen, Sicherheit, Speicherplatz)',
   'system.protokoll': 'Protokoll einsehen',
   'system.ki': 'KI-Assistent einrichten (Anbieter, API-Schlüssel, Tageslimit)',

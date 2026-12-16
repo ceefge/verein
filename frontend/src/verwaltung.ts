@@ -60,8 +60,9 @@ export function useVerwaltung() {
       e.push({ pfad: '/verwaltung/ki', titel: 'KI-Assistent', text: 'KI-Anbieter (Mistral, OpenAI, Anthropic), API-Schlüssel, Modell, an/aus und Tageslimit je Benutzer; Verbindung testen.' });
     }
     if (auth.hat('system.mail')) {
-      e.push({ pfad: '/verwaltung/postausgang', titel: 'Postausgang', text: 'Versendete und wartende Mails (Rechnungen, Chat-Benachrichtigungen), Fehler, erneut senden.' });
+      e.push({ pfad: '/verwaltung/postausgang', titel: 'Postausgang', text: 'Versendete und wartende Mails und Signal-Nachrichten (Rechnungen, Chat-Benachrichtigungen), Fehler, erneut senden.' });
       e.push({ pfad: '/verwaltung/mail', titel: 'Mail-Versand', text: 'SMTP-Server, Absender und Zugangsdaten für den Mailversand, Verbindung testen, Testmail an mich.' });
+      e.push({ pfad: '/verwaltung/signal', titel: 'Signal-Versand', text: 'Chat-Benachrichtigungen per Signal: Signal-Dienst, Absendernummer des Vereins registrieren, Verbindung prüfen, Testnachricht.' });
     }
     return e;
   });

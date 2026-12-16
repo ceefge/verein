@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Verein.Api.Auth;
 using Verein.Core.Plattform;
 using Verein.Data;
@@ -33,12 +34,13 @@ public static class PlattformEndpoints
         app.MapGet("/api/aenderungen", () => Results.Ok(historie.Value)).RequireAuthorization();
 
         var konto = app.MapGroup("/api/konto").RequireAuthorization();
-        konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, ISignalClient signal, CancellationToken ct) =>
+        konto.MapGet("/einstellungen", async (ClaimsPrincipal user, VereinDbContext db, IOptions<AppOptions> options, CancellationToken ct) =>
         {
             var k = await db.Konten.AsNoTracking().FirstAsync(x => x.Id == user.KontoId(), ct);
+            var signalAktiv = (await SignalEinstellungen.WirksamAsync(db, options.Value.Signal, ct)).Optionen.Aktiv;
             return Results.Ok(new EinstellungenDto(k.ChatMail, k.ChatMailUhrzeit.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), k.Email,
                 k.TermineMail, k.TidenStart, k.TidenHafen, k.TidenWarnungen, k.LogbuchPrivat, k.DatenschutzGelesenAm, k.NutzungsbedingungenAm,
-                k.ChatWeg, signal.Aktiv, k.SignalNummer, k.SignalBestaetigtAm is not null));
+                k.ChatWeg, signalAktiv, k.SignalNummer, k.SignalBestaetigtAm is not null));
         });
         konto.MapPut("/einstellungen", async (EinstellungenRequest req, ClaimsPrincipal user, VereinDbContext db, CancellationToken ct) =>
         {
@@ -117,6 +119,7 @@ public static class PlattformEndpoints
         Bilder.Map(app.MapGroup("/api/bilder").RequireAuthorization());
 
         MailEinstellungen.Map(app.MapGroup("/api/verwaltung/mail-einstellungen").RequireRecht(Rechte.SystemMail));
+        SignalEinstellungen.Map(app.MapGroup("/api/verwaltung/signal-einstellungen").RequireRecht(Rechte.SystemMail));
         Ki.KiVerwaltung.Map(app.MapGroup("/api/verwaltung/ki").RequireRecht(Rechte.SystemKi));
         Trainingsplattform.Map(app);
         Ki.AssistentEndpunkte.Map(app.MapGroup("/api/assistent").RequireRecht(Rechte.KiNutzen));

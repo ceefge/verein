@@ -138,7 +138,8 @@ public static class ProtokollRegistry
             p => (typeof(Mitglied), p.MitgliedId), p => (typeof(Lastschrifteinzug), p.EinzugId)),
 
         [typeof(Konto)] = Typ<Konto>((k, _, _) => k.Name == k.Email ? k.Email : $"{k.Name} <{k.Email}>", null, null,
-            nameof(Konto.ZuletztAktiv), nameof(Konto.ChatMailGemeldetBis), nameof(Konto.ChatMailLetzterTag), nameof(Konto.ErstelltAm)),
+            nameof(Konto.ZuletztAktiv), nameof(Konto.ChatMailGemeldetBis), nameof(Konto.ChatMailLetzterTag), nameof(Konto.ErstelltAm),
+            nameof(Konto.SignalCodeHash), nameof(Konto.SignalCodeAblauf), nameof(Konto.SignalCodeVersuche)),
         [typeof(KontoRolle)] = Typ<KontoRolle>((r, n, _) => $"{n(typeof(Konto), r.KontoId)}: {n(typeof(Rolle), r.RolleId)}",
             r => (typeof(Konto), r.KontoId), r => (typeof(Rolle), r.RolleId)),
         [typeof(Rolle)] = Typ<Rolle>((r, _, _) => r.Name),
@@ -147,6 +148,7 @@ public static class ProtokollRegistry
         [typeof(Kommentar)] = Typ<Kommentar>((k, _, _) => $"Kommentar zu {k.Thema}"),
         [typeof(ProtokollEinstellung)] = Typ<ProtokollEinstellung>((_, _, _) => "Protokoll-Einstellungen"),
         [typeof(MailEinstellung)] = Typ<MailEinstellung>((_, _, _) => "Mail-Versand (SMTP)"),
+        [typeof(SignalEinstellung)] = Typ<SignalEinstellung>((_, _, _) => "Signal-Versand"),
         [typeof(KiEinstellung)] = Typ<KiEinstellung>((_, _, _) => "KI-Assistent"),
         [typeof(Bild)] = Typ<Bild>((b, n, _) => $"Bild: {(b.ObjektTyp == Bild.Mitglied ? n(typeof(Mitglied), b.ObjektId) : n(typeof(Boot), b.ObjektId))}"
                 + (b.Unterschrift.Length > 0 ? $" – {b.Unterschrift}" : ""),
@@ -218,7 +220,9 @@ public static class ProtokollRegistry
         ["BuchungId"] = "Buchung", ["Sha256"] = "SHA-256", ["Groesse"] = "Größe (Bytes)", ["HochgeladenVon"] = "Hochgeladen von",
         ["HochgeladenAm"] = "Hochgeladen am", ["KategorieId"] = "Kategorie",
         ["KennwortGeschuetzt"] = "Kennwort", ["Host"] = "SMTP-Server", ["StartTls"] = "STARTTLS", ["Von"] = "Absender",
-        ["VonName"] = "Absendername", ["JeMinute"] = "Mails je Minute",
+        ["VonName"] = "Absendername", ["JeMinute"] = "Nachrichten je Minute",
+        ["Url"] = "Adresse", ["Absender"] = "Absendernummer", ["SignalNummer"] = "Signal-Nummer", ["SignalBestaetigtAm"] = "Signal-Nummer bestätigt am",
+        ["ChatWeg"] = "Chat-Benachrichtigung per",
         ["SchluesselGeschuetzt"] = "API-Schlüssel", ["Anbieter"] = "KI-Anbieter", ["Modell"] = "Modell", ["TagesLimit"] = "Tageslimit je Benutzer",
         ["Reihenfolge"] = "Reihenfolge",
         ["Mandatsreferenz"] = "Mandatsreferenz", ["Unterschrieben"] = "Unterschrieben am", ["Kontoinhaber"] = "Kontoinhaber",

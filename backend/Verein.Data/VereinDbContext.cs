@@ -28,6 +28,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<MailAusgang> MailAusgang => Set<MailAusgang>();
     public DbSet<MailAnhang> MailAnhaenge => Set<MailAnhang>();
     public DbSet<MailEinstellung> MailEinstellungen => Set<MailEinstellung>();
+
+    public DbSet<SignalEinstellung> SignalEinstellungen => Set<SignalEinstellung>();
     public DbSet<KiEinstellung> KiEinstellungen => Set<KiEinstellung>();
 
     public DbSet<TrainingEinstellung> TrainingEinstellungen => Set<TrainingEinstellung>();
@@ -366,6 +368,13 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.KennwortGeschuetzt).HasMaxLength(4000);
             e.Property(x => x.Von).HasMaxLength(320);
             e.Property(x => x.VonName).HasMaxLength(200);
+        });
+        b.Entity<SignalEinstellung>(e =>
+        {
+            e.ToTable("signal_einstellungen", "platform");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.Absender).HasMaxLength(20);
         });
         b.Entity<TidePegel>(e =>
         {

@@ -31,8 +31,11 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
   oder täglich zur gewählten Uhrzeit.
 - **Signal (optional):** Chat-Benachrichtigungen zusätzlich oder statt per Mail als Signal-Nachricht mit vollem Text. Die Nummer
   wird im Profil per 6-stelligem Code bestätigt; erst dann geht etwas an sie. Versand über den Postausgang (Kanal „Signal“,
-  eigener `SignalVersandDienst`) an eine `signal-cli-rest-api` (`App:Signal:Url`, `App:Signal:Absender`). Ohne beides ist
-  Signal aus und im Profil nicht zu sehen.
+  eigener `SignalVersandDienst`) an eine `signal-cli-rest-api`. Adresse, Absendernummer und Begrenzung pflegt ein Admin unter
+  **Verwaltung → Signal-Versand** (Recht `system.mail`); gespeicherte Werte gelten wie beim Mail-Versand vor der Konfiguration
+  (`App:Signal`, im Container `SIGNAL_URL`/`SIGNAL_NUMMER`) und werden ohne Neustart wirksam. Dort lässt sich auch die
+  Vereinsnummer registrieren (Captcha, SMS-/Anruf-Code), die Verbindung prüfen und eine Testnachricht schicken. Ohne Adresse
+  oder Absendernummer ist Signal aus und im Profil nicht zu sehen.
 - **KI-Assistent** (wie in Däsk, nur lesend): Chatfenster auf jeder Seite für Benutzer mit Recht `ki.nutzen` (Demo:
   Admin, Vorstand). Kennt die komplette Onlinehilfe (beim Frontend-Build aus `src/hilfe/inhalt.ts` als `wwwroot/hilfe.json`
   exportiert), die aktuelle Seite samt angezeigtem Datensatz und schlägt mit lesenden Werkzeugen nach (Termine, Boote,
@@ -104,16 +107,12 @@ Signal hat keine offizielle Bot-Schnittstelle; die Anbindung läuft über
 aktualisieren). Der Verein braucht eine **eigene Nummer** (Prepaid-SIM oder Festnetz mit Sprachanruf), die nicht schon in einer
 Signal-App registriert ist.
 
-1. Container starten: `docker compose -f docker-compose.production.yml --env-file .env --profile signal up -d signal`
-2. Captcha holen: <https://signalcaptchas.org/registration/generate.html> öffnen, lösen, den Link `signalcaptcha://…` kopieren.
-3. Registrieren (Port ist nicht veröffentlicht, daher über einen Hilfscontainer im internen Netz):
-   ```sh
-   docker run --rm --network verein_intern curlimages/curl -s -X POST -H 'Content-Type: application/json' \
-     -d '{"captcha":"signalcaptcha://…","use_voice":false}' http://signal:8080/v1/register/+49…
-   # Code per SMS (bzw. Anruf mit "use_voice":true) bestätigen:
-   docker run --rm --network verein_intern curlimages/curl -s -X POST http://signal:8080/v1/register/+49…/verify/123456
-   ```
-4. In `.env` `SIGNAL_URL=http://signal:8080` und `SIGNAL_NUMMER=+49…` setzen und die App neu starten (`up -d` mit `--profile signal`).
+1. Container starten: `docker compose -f docker-compose.production.yml --env-file .env --profile signal up -d`
+   (die App kennt die Adresse `http://signal:8080` bereits als Vorgabe).
+2. In der App unter **Verwaltung → Signal-Versand** die Absendernummer eintragen, „Verbindung prüfen“.
+3. Ist die Nummer noch nicht registriert: Captcha lösen, „Code anfordern“ (SMS oder Anruf), Code eingeben, „Registrierung
+   abschließen“ – dann „Speichern“.
+4. Eigene Nummer im Profil bestätigen, danach „Testnachricht an mich“.
 5. Volume `verein_signal_data` ins Backup aufnehmen – es enthält die Schlüssel der Nummer.
 
 Danach sehen Mitglieder im Profil unter „Benachrichtigungen“ den Abschnitt „Per Signal“.

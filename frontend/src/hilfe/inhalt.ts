@@ -684,6 +684,22 @@ export const hilfe: HilfeAbschnitt[] = [
     ],
   },
   {
+    id: 'signalversand',
+    titel: 'Signal-Versand',
+    artikel: [
+      {
+        id: 'signalversand-einstellungen', titel: 'Signal einrichten', stichworte: ['signal', 'messenger', 'handy', 'sms', 'captcha', 'registrieren', 'absendernummer', 'testnachricht', 'verbindung prüfen'],
+        text: [
+          'Unter Verwaltung → Signal-Versand richtest du ein, dass Mitglieder Chat-Benachrichtigungen per Signal bekommen können: Adresse des Signal-Dienstes auf dem Server (meist http://signal:8080), Absendernummer des Vereins und die Höchstzahl an Nachrichten je Minute. Dafür brauchst du das Recht „Mail- und Signal-Versand, Postausgang“.',
+          'Wie beim Mail-Versand gilt: Sobald du speicherst, gelten deine Werte vollständig vor der Server-Konfiguration – ohne Neustart. „Auf Server-Konfiguration zurücksetzen“ verwirft sie. Ist Adresse oder Absendernummer leer, ist Signal aus und im Profil der Mitglieder nicht zu sehen.',
+          'Der Verein braucht eine eigene Nummer (Prepaid-SIM oder Festnetz), die nicht schon in einer Signal-App registriert ist. Einmalig registrieren: „Verbindung prüfen“ zeigt, ob der Dienst läuft und die Nummer schon registriert ist. Wenn nicht: die Captcha-Seite öffnen, lösen, den Link hinter „Open Signal“ kopieren (beginnt mit signalcaptcha://) und einfügen, „Code anfordern“ – Signal schickt einen Code per SMS bzw. mit Haken „per Anruf“ als Sprachanruf. Den Code eingeben und „Registrierung abschließen“. Danach speichern.',
+          '„Testnachricht an mich“ schickt eine Nachricht an deine eigene Signal-Nummer. Die bestätigst du vorher in deinem Profil unter „Einstellungen“ → „Per Signal“ – das ist zugleich der erste echte Test.',
+          'Signal hat keine offizielle Schnittstelle für Vereine; der Dienst „signal-cli-rest-api“ ist inoffiziell. Nach Änderungen bei Signal kann ein Update des Dienstes nötig sein. Nachrichten, die nicht rausgehen, stehen mit Fehler im Postausgang.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'training',
     titel: 'Trainingsplattform',
     artikel: [

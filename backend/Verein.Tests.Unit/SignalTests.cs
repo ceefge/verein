@@ -22,13 +22,15 @@ public partial class SignalTests
     /// <summary>Fängt Nachrichten ab, statt sie an eine signal-cli-rest-api zu schicken.</summary>
     private sealed class FakeSignal : ISignalClient
     {
-        public bool Aktiv { get; init; } = true;
-
         public Exception? Fehler { get; set; }
 
         public List<(string An, string Text)> Gesendet { get; } = [];
 
-        public Task SendenAsync(string an, string text, CancellationToken ct)
+        public List<string> Konten { get; } = [];
+
+        public List<string> Aufrufe { get; } = [];
+
+        public Task SendenAsync(SignalOptions o, string an, string text, CancellationToken ct)
         {
             if (Fehler is not null)
             {
@@ -38,16 +40,48 @@ public partial class SignalTests
             Gesendet.Add((an, text));
             return Task.CompletedTask;
         }
+
+        public Task<SignalStatus> StatusAsync(SignalOptions o, CancellationToken ct) =>
+            Fehler is not null ? throw Fehler : Task.FromResult(new SignalStatus("0.97", "json-rpc", Konten));
+
+        public Task RegistrierenAsync(SignalOptions o, string captcha, bool sprachanruf, CancellationToken ct)
+        {
+            Aufrufe.Add($"register {o.Absender} {captcha} {sprachanruf}");
+            return Task.CompletedTask;
+        }
+
+        public Task VerifizierenAsync(SignalOptions o, string code, CancellationToken ct)
+        {
+            Aufrufe.Add($"verify {o.Absender} {code}");
+            Konten.Add(o.Absender);
+            return Task.CompletedTask;
+        }
     }
 
-    private static TestApp App(FakeSignal signal) => new()
+    private static readonly SignalOptions Eingerichtet = new() { Url = "http://signal:8080", Absender = "+4942112345" };
+
+    /// <summary>Testserver mit Fake-Signal; <paramref name="eingerichtet"/> speichert die Anbindung wie unter Verwaltung → Signal-Versand.</summary>
+    private static async Task<TestApp> AppAsync(FakeSignal signal, bool eingerichtet = true)
     {
-        Ersetzen = s =>
+        var app = new TestApp
         {
-            s.RemoveAll<ISignalClient>();
-            s.AddSingleton<ISignalClient>(signal);
-        },
-    };
+            Ersetzen = s =>
+            {
+                s.RemoveAll<ISignalClient>();
+                s.AddSingleton<ISignalClient>(signal);
+            },
+        };
+        if (eingerichtet)
+        {
+            await app.MitDbAsync(async db =>
+            {
+                db.SignalEinstellungen.Add(new SignalEinstellung { Url = Eingerichtet.Url, Absender = Eingerichtet.Absender });
+                await db.SaveChangesAsync();
+            });
+        }
+
+        return app;
+    }
 
     [Theory]
     [InlineData("0170 1234567", "+491701234567")]
@@ -122,7 +156,7 @@ public partial class SignalTests
             Postausgang.EinreihenSignal(db, "+491701234567", "Ada", "Signal", "Hallo per Signal", "chat", jetzt);
             await db.SaveChangesAsync();
 
-            await SignalVersandDienst.RundeAsync(db, signal, new SignalOptions(), TimeProvider.System, NullLogger.Instance, default);
+            await SignalVersandDienst.RundeAsync(db, signal, Eingerichtet, TimeProvider.System, NullLogger.Instance, default);
             Assert.Equal(("+491701234567", "Hallo per Signal"), Assert.Single(signal.Gesendet));
             Assert.Equal(MailStatus.Gesendet, (await db.MailAusgang.SingleAsync(m => m.Kanal == AusgangKanal.Signal)).Status);
             Assert.Equal(MailStatus.Wartend, (await db.MailAusgang.SingleAsync(m => m.Kanal == AusgangKanal.Mail)).Status);
@@ -132,7 +166,7 @@ public partial class SignalTests
             var dritte = Postausgang.EinreihenSignal(db, "+491708888888", "Cy", "Signal", "y", "chat", jetzt);
             await db.SaveChangesAsync();
             signal.Fehler = new SignalException("nicht erreichbar");
-            await SignalVersandDienst.RundeAsync(db, signal, new SignalOptions(), TimeProvider.System, NullLogger.Instance, default);
+            await SignalVersandDienst.RundeAsync(db, signal, Eingerichtet, TimeProvider.System, NullLogger.Instance, default);
             Assert.Equal(MailStatus.Wartend, zweite.Status);
             Assert.Equal(1, zweite.Versuche);
             Assert.True(zweite.NaechsterVersuch > DateTimeOffset.UtcNow);
@@ -141,7 +175,7 @@ public partial class SignalTests
             zweite.NaechsterVersuch = DateTimeOffset.UtcNow.AddHours(1);
             await db.SaveChangesAsync();
             signal.Fehler = new SignalException("Unregistered user", dauerhaft: true);
-            await SignalVersandDienst.RundeAsync(db, signal, new SignalOptions(), TimeProvider.System, NullLogger.Instance, default);
+            await SignalVersandDienst.RundeAsync(db, signal, Eingerichtet, TimeProvider.System, NullLogger.Instance, default);
             Assert.Equal(MailStatus.Fehler, dritte.Status);
         });
     }
@@ -149,7 +183,7 @@ public partial class SignalTests
     [Fact]
     public async Task Versanddienst_wartet_wenn_Signal_nicht_eingerichtet_ist()
     {
-        var signal = new FakeSignal { Aktiv = false };
+        var signal = new FakeSignal();
         await using var app = new TestApp();
         await app.MitDbAsync(async db =>
         {
@@ -168,7 +202,7 @@ public partial class SignalTests
     public async Task Nummer_wird_per_Code_bestaetigt_und_kann_entfernt_werden()
     {
         var signal = new FakeSignal();
-        await using var app = App(signal);
+        await using var app = await AppAsync(signal);
         var id = await app.KontoAsync();
         var c = app.Als(id);
 
@@ -216,7 +250,7 @@ public partial class SignalTests
     public async Task Nach_fuenf_Fehlversuchen_ist_der_Code_verbraucht()
     {
         var signal = new FakeSignal();
-        await using var app = App(signal);
+        await using var app = await AppAsync(signal);
         var c = app.Als(await app.KontoAsync());
         (await c.PostAsJsonAsync("/api/konto/signal/code", new { nummer = "+491701234567" })).EnsureSuccessStatusCode();
         var code = CodeMuster().Match(signal.Gesendet[0].Text).Groups[1].Value;
@@ -232,8 +266,8 @@ public partial class SignalTests
     [Fact]
     public async Task Ohne_Einrichtung_ist_Signal_aus()
     {
-        var signal = new FakeSignal { Aktiv = false };
-        await using var app = App(signal);
+        var signal = new FakeSignal();
+        await using var app = await AppAsync(signal, eingerichtet: false);
         var c = app.Als(await app.KontoAsync());
         var e = await c.GetFromJsonAsync<PlattformEndpoints.EinstellungenDto>("/api/konto/einstellungen", Json);
         Assert.False(e!.SignalVerfuegbar);
@@ -255,5 +289,99 @@ public partial class SignalTests
         // Mails ohne Angabe bleiben Mails (Altbestand per Migration ebenfalls „Mail“).
         Assert.Equal(AusgangKanal.Mail, new MailAusgang { An = "a@b.c", Betreff = "x", Text = "y" }.Kanal);
         Assert.Equal(Benachrichtigungsweg.Mail, new Konto { Email = "a@b.c", Name = "A", PasswordHash = "-" }.ChatWeg);
+    }
+
+    private const string Verwaltung = "/api/verwaltung/signal-einstellungen";
+
+    [Fact]
+    public async Task Verwaltung_braucht_das_Recht_system_mail()
+    {
+        await using var app = await AppAsync(new FakeSignal(), eingerichtet: false);
+        var ohne = app.Als(Guid.NewGuid(), Rechte.MitgliederLesen);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ohne.GetAsync(Verwaltung)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ohne.PutAsJsonAsync(Verwaltung, new { url = "http://signal:8080", absender = "", jeMinute = 20 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ohne.PostAsJsonAsync($"{Verwaltung}/registrieren", new { url = "http://signal:8080", absender = "+4942112345", jeMinute = 20 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Gespeicherte_Einstellungen_gelten_vor_der_Konfiguration_und_lassen_sich_zuruecksetzen()
+    {
+        await using var app = await AppAsync(new FakeSignal(), eingerichtet: false);
+        var id = await app.KontoAsync();
+        var c = app.Als(id, Rechte.SystemMail);
+
+        var vorher = await c.GetFromJsonAsync<SignalEinstellungen.EinstellungDto>(Verwaltung, Json);
+        Assert.Equal(MailEinstellungen.QuelleKonfiguration, vorher!.Quelle);
+        Assert.False(vorher.Wirksam.Aktiv);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync(Verwaltung, new { url = "signal:8080 x", absender = "", jeMinute = 20 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync(Verwaltung, new { url = "http://signal:8080", absender = "12", jeMinute = 20 })).StatusCode);
+
+        var antwort = await c.PutAsJsonAsync(Verwaltung, new { url = "http://signal:8080/", absender = "0421 12345", jeMinute = 10 });
+        antwort.EnsureSuccessStatusCode();
+        var dto = await antwort.Content.ReadFromJsonAsync<SignalEinstellungen.EinstellungDto>(Json);
+        Assert.Equal(MailEinstellungen.QuelleVerwaltung, dto!.Quelle);
+        Assert.Equal(new SignalEinstellungen.WerteDto("http://signal:8080", "+4942112345", 10, true), dto.Wirksam);
+        Assert.True((await c.GetFromJsonAsync<PlattformEndpoints.EinstellungenDto>("/api/konto/einstellungen", Json))!.SignalVerfuegbar);
+
+        (await c.DeleteAsync(Verwaltung)).EnsureSuccessStatusCode();
+        Assert.Equal(MailEinstellungen.QuelleKonfiguration, (await c.GetFromJsonAsync<SignalEinstellungen.EinstellungDto>(Verwaltung, Json))!.Quelle);
+        Assert.False((await c.GetFromJsonAsync<PlattformEndpoints.EinstellungenDto>("/api/konto/einstellungen", Json))!.SignalVerfuegbar);
+    }
+
+    [Fact]
+    public async Task Absendernummer_wird_aus_der_Verwaltung_registriert_und_bestaetigt()
+    {
+        var signal = new FakeSignal();
+        await using var app = await AppAsync(signal, eingerichtet: false);
+        var c = app.Als(await app.KontoAsync(), Rechte.SystemMail);
+        var form = new { url = "http://signal:8080", absender = "+49 421 12345", jeMinute = 20 };
+
+        var test = await (await c.PostAsJsonAsync($"{Verwaltung}/test", form)).Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.True(test!.Ok);
+        Assert.False(test.Registriert);
+
+        var reg = await (await c.PostAsJsonAsync($"{Verwaltung}/registrieren", new { form.url, form.absender, form.jeMinute, captcha = "abc.def", sprachanruf = false }))
+            .Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.True(reg!.Ok);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Verwaltung}/bestaetigen", new { form.url, form.absender, form.jeMinute, code = "12" })).StatusCode);
+        var best = await (await c.PostAsJsonAsync($"{Verwaltung}/bestaetigen", new { form.url, form.absender, form.jeMinute, code = "123-456" }))
+            .Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.True(best!.Ok);
+        Assert.Equal(["register +4942112345 signalcaptcha://abc.def False", "verify +4942112345 123456"], signal.Aufrufe);
+
+        test = await (await c.PostAsJsonAsync($"{Verwaltung}/test", form)).Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.True(test!.Registriert);
+
+        // Nicht erreichbar: verständliche Meldung statt Fehlerseite.
+        signal.Fehler = new SignalException("Signal-Dienst nicht erreichbar: Connection refused");
+        test = await (await c.PostAsJsonAsync($"{Verwaltung}/test", form)).Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.False(test!.Ok);
+        Assert.Contains("nicht erreichbar", test.Meldung, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Testnachricht_geht_nur_an_die_eigene_bestaetigte_Nummer()
+    {
+        var signal = new FakeSignal();
+        await using var app = await AppAsync(signal, eingerichtet: false);
+        var id = await app.KontoAsync();
+        var c = app.Als(id, Rechte.SystemMail);
+        var form = new { url = "http://signal:8080", absender = "+4942112345", jeMinute = 20 };
+
+        var ohne = await (await c.PostAsJsonAsync($"{Verwaltung}/testnachricht", form)).Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.False(ohne!.Ok);
+        Assert.Empty(signal.Gesendet);
+
+        await app.MitDbAsync(async db =>
+        {
+            var k = await db.Konten.SingleAsync(x => x.Id == id);
+            k.SignalNummer = "+491701234567";
+            k.SignalBestaetigtAm = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var mit = await (await c.PostAsJsonAsync($"{Verwaltung}/testnachricht", form)).Content.ReadFromJsonAsync<SignalEinstellungen.TestErgebnis>(Json);
+        Assert.True(mit!.Ok);
+        Assert.Equal("+491701234567", Assert.Single(signal.Gesendet).An);
     }
 }

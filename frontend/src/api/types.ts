@@ -2178,3 +2178,33 @@ export interface OrtFotoEingabe { daten: string; dateiname: string }
 export interface OrtEintragEingabe { text: string; sterne: number | null; bootId: string | null; fotos: OrtFotoEingabe[] }
 
 export interface OrtEingabe { name: string; kategorie: OrtKategorie; breite: number; laenge: number; oeffentlich: boolean }
+
+// ---------- Signal-Versand (Verwaltung) ----------
+export interface SignalWerte {
+  url: string;
+  absender: string;
+  jeMinute: number;
+  /** Adresse und Absendernummer gesetzt. */
+  aktiv: boolean;
+}
+
+/** Signal-Anbindung: „Verwaltung“ (gespeichert, gilt vor) oder „Konfiguration“ (Umgebung/appsettings). */
+export interface SignalEinstellungen {
+  quelle: 'Verwaltung' | 'Konfiguration';
+  wirksam: SignalWerte;
+  konfiguration: SignalWerte;
+  geaendertVon: string | null;
+  geaendertAm: string | null;
+}
+
+export interface SignalEinstellungenEingabe {
+  url: string;
+  absender: string;
+  jeMinute: number;
+}
+
+export interface SignalTestErgebnis {
+  ok: boolean;
+  meldung: string;
+  registriert?: boolean | null;
+}
