@@ -278,7 +278,7 @@ public static class Rechtstexte
         - **Beiträge und Rechnungen:** Beitragsgruppe, Rechnungen, Zahlungen, Mahnungen – zur Durchführung der Mitgliedschaft und zur Erfüllung steuer- und handelsrechtlicher Aufbewahrungspflichten (Art. 6 Abs. 1 lit. b und c DSGVO).
         - **Hafen und Liegeplätze:** Boote, Liegeplätze, Belegungen, Warteliste.
         - **Termine, Arbeitsstunden, Chat:** Zu- und Absagen, geleistete Arbeitsstunden, Nachrichten im Vereinschat einschließlich angehängter Bilder und Dokumente.
-        - **Boote, Bordbuch und Logbuch:** Wer wann an und von Bord gegangen ist, Einweisungen, Logbucheinträge. Eine **Position** (Breiten- und Längengrad) wird nur gespeichert, wenn Sie sie selbst übermitteln – beim An- oder Vonbordgehen, in einem Logbucheintrag oder als Position im Chat – und Ihr Browser den Standort dafür freigibt. Eine laufende Ortung findet nicht statt.
+        - **Boote, Bordbuch und Logbuch:** Wer wann an und von Bord gegangen ist, Einweisungen, Logbucheinträge. Eine **Position** (Breiten- und Längengrad) wird nur gespeichert, wenn Sie sie selbst übermitteln – beim An- oder Vonbordgehen, in einem Logbucheintrag oder als Position im Chat – und Ihr Browser den Standort dafür freigibt. Eine laufende Ortung findet nicht statt; die eigene Position auf der Karte („Zu mir“) wird nur auf Ihrem Gerät angezeigt und nicht übermittelt.
         - **E-Mails:** Versand von Rechnungen, Terminen und Benachrichtigungen an die hinterlegte Adresse.
         - **Signal (freiwillig):** Wenn Sie im Profil eine Handynummer für Signal hinterlegen und per Code bestätigen, schicken wir Ihnen Chat-Benachrichtigungen mit dem Text der Nachrichten per Signal. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); Sie können die Nummer jederzeit im Profil entfernen, noch nicht verschickte Signal-Nachrichten werden dann verworfen.
         - **Fotos (freiwillig):** Ein Portraitfoto lädt nur das Mitglied selbst hoch, Bootsfotos der Eigner bzw. bei Vereinsbooten die Bootsleute und der Vorstand. Sichtbar sind die Fotos nur für Berechtigte des Vereins (Mitgliederverwaltung bzw. Hafen), nicht öffentlich; das Portrait-Hauptbild zusätzlich für angemeldete Mitglieder in Mitgliederliste und Chat, sofern Sie das nicht in Ihrem Profil abschalten. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); Sie können Ihre Fotos jederzeit selbst löschen. Beim Hochladen werden Bildgröße reduziert und Metadaten (z. B. Aufnahmeort) entfernt.
@@ -313,7 +313,7 @@ public static class Rechtstexte
 
         ## 6. Cookies und lokaler Speicher
 
-        Wir setzen keine Tracking- oder Werbe-Cookies. Im Browser wird nur das technisch notwendige Anmeldetoken gespeichert.
+        Wir setzen keine Tracking- oder Werbe-Cookies. Im Browser wird das technisch notwendige Anmeldetoken gespeichert. Damit die App auch ohne Netz funktioniert, speichert sie außerdem die Programmdateien, die zuletzt abgerufenen Daten (z. B. Boote, Logbuch, Termine, Chat; nicht Verwaltung, Beiträge, Kassenbuch und Protokoll) und Kartenausschnitte auf Ihrem Gerät sowie ohne Netz erfasste Einträge, bis sie gesendet sind (§ 25 Abs. 2 Nr. 2 TDDDG, unbedingt erforderlich für den von Ihnen gewünschten Dienst). Beim Abmelden werden die gespeicherten Daten gelöscht; die Kartenausschnitte bleiben.
 
         ## 7. Ihre Rechte
 

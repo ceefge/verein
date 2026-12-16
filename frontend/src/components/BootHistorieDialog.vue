@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import type { BootHistorieZeile } from '@/api/types';
 import { dateiAlsBase64 } from '@/bild';
 import { fotoDatenLesen, kartenLink, positionText, type FotoDaten } from '@/exif';
 import { BOOT_EREIGNIS } from '@/format';
+import { nachgesendet, neueId, oderVormerken } from '@/offline/warteschlange';
 
 /**
  * [K] eines Bootes: die Historie (Änderungen, Plätze, Bootsleute, Schäden) mit freien Einträgen als Kommentare und
@@ -17,6 +18,8 @@ const emit = defineEmits<{ schliessen: []; anzahl: [n: number] }>();
 const MAX = 2000;
 const zeilen = ref<BootHistorieZeile[] | null>(null);
 const fehler = ref('');
+/** Ohne Netz auf dem Gerät vorgemerkter Logbucheintrag (Hinweis bis zum nächsten Eintrag). */
+const vorgemerktHinweis = ref('');
 const text = ref('');
 const laeuft = ref(false);
 const filter = ref<'alle' | 'kommentare' | 'logbuch'>('alle');
@@ -129,11 +132,16 @@ async function senden() {
       const f = logbuch.foto;
       // Position: aus dem Foto (wenn übernommen), sonst die abgefragte aktuelle Position.
       const pos = fotoPosition.value && f ? { breite: f.breite, laenge: f.laenge } : { breite: standort.breite, laenge: standort.laenge };
-      return api.bootLogbuch(props.bootId, {
-        text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null,
-        aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos.breite, laenge: pos.laenge,
-        zeit: alsIso(logbuch.zeit), schaden: logbuch.schaden, schadenTitel: logbuch.schaden ? logbuch.schadenTitel.trim() || null : null,
-      });
+      // Ohne Netz wartet der Eintrag auf dem Gerät (mit Zeitpunkt der Eingabe); die Id verhindert doppelte Einträge beim Nachsenden.
+      const kurz = t ? (t.length > 40 ? `${t.slice(0, 40)}…` : t) : '📷 Foto';
+      const antwort = await oderVormerken<BootHistorieZeile[]>(`${logbuch.schaden ? 'Schaden' : 'Logbuch'} „${props.titel}“: ${kurz}`, 'POST',
+        `/api/boote/${props.bootId}/logbuch`, {
+          id: neueId(), text: t, oeffentlich: logbuch.oeffentlich, daten: d?.daten ?? null, dateiname: d?.name ?? null,
+          aufnahmeZeit: f && logbuch.zeitUebernehmen ? f.aufnahme : null, breite: pos.breite, laenge: pos.laenge,
+          zeit: alsIso(logbuch.zeit), schaden: logbuch.schaden, schadenTitel: logbuch.schaden ? logbuch.schadenTitel.trim() || null : null,
+        });
+      vorgemerktHinweis.value = antwort ? '' : 'Keine Verbindung: Der Eintrag ist auf diesem Gerät gespeichert und wird gesendet, sobald wieder Netz da ist.';
+      return antwort ?? zeilen.value ?? [];
     });
   }
   if (ok) {
@@ -179,6 +187,9 @@ onMounted(async () => {
   eingabe.value?.focus();
 });
 
+// Nachgesendete Einträge (Warteschlange) erscheinen ohne Neuladen.
+watch(nachgesendet, () => void ausfuehren(() => api.bootHistorie(props.bootId)));
+
 onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
 </script>
 
@@ -195,6 +206,7 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
           das Logbuch ist für eigene Einträge mit Foto – privat oder öffentlich.
         </p>
         <div v-if="fehler" class="alert error">{{ fehler }}</div>
+        <div v-if="vorgemerktHinweis" class="alert">⏳ {{ vorgemerktHinweis }}</div>
         <div class="row bh-art" role="radiogroup" aria-label="Art des Eintrags">
           <label class="check small"><input v-model="art" type="radio" value="Notiz" /> Kommentar</label>
           <label class="check small"><input v-model="art" type="radio" value="Logbuch" /> Logbuch</label>

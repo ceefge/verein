@@ -29,6 +29,10 @@ Durchstich durch die [Architektur](docs/ARCHITEKTUR.md) mit diesen Modulen:
   EHLO/STARTTLS/AUTH) und „Testmail an mich“ sind ausdrückliche Admin-Aktionen. Ohne SMTP-Server landen Mails als
   .eml in `backend/Verein.Api/mail-ablage/` bzw. bleiben im Postausgang. Chat-Benachrichtigung je Profil: keine, sofort (gebündelt nach 5 Minuten)
   oder täglich zur gewählten Uhrzeit.
+- **Offline:** Ein Service Worker hält App, zuletzt geladene Daten und Kartenausschnitte auf dem Gerät; ohne Netz startet die App
+  mit dem gespeicherten Stand („Offline – Stand vom …“). Logbuch (auch Schäden, mit Foto/GPS) und Ein-/Aussteigen warten ohne
+  Netz in einer Warteschlange (IndexedDB) und gehen beim nächsten Kontakt raus – mit dem Zeitpunkt der Eingabe, ohne Dubletten.
+  Karte mit eigener GPS-Position („📍 Zu mir“).
 - **Signal (optional):** Chat-Benachrichtigungen zusätzlich oder statt per Mail als Signal-Nachricht mit vollem Text. Die Nummer
   wird im Profil per 6-stelligem Code bestätigt; erst dann geht etwas an sie. Versand über den Postausgang (Kanal „Signal“,
   eigener `SignalVersandDienst`) an eine `signal-cli-rest-api`. Adresse, Absendernummer und Begrenzung pflegt ein Admin unter

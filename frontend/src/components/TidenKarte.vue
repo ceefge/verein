@@ -731,8 +731,77 @@ function chatUmschalten() {
   if (auswahl.value?.art === 'chat') auswahl.value = null;
 }
 
+// ---------- Eigene Position (GPS des Geräts) ----------
+const SPEICHER_POSITION = 'verein.tiden.karte.position';
+const zeigePosition = ref(localStorage.getItem(SPEICHER_POSITION) === '1');
+const position = ref<{ breite: number; laenge: number; genauigkeit: number; kurs: number | null; zeit: number } | null>(null);
+const positionHinweis = ref('');
+/** Beim ersten Fix nach „Zu mir“ auf die Position springen. */
+let positionZentrieren = false;
+let positionWatch: number | null = null;
+
+function positionVerfolgen() {
+  if (positionWatch !== null) return;
+  if (!window.isSecureContext || !navigator.geolocation) {
+    positionHinweis.value = 'Die Position gibt es nur über eine sichere Verbindung (https).';
+    return;
+  }
+  positionHinweis.value = 'Suche GPS …';
+  positionWatch = navigator.geolocation.watchPosition((p) => {
+    const kurs = p.coords.heading;
+    position.value = { breite: p.coords.latitude, laenge: p.coords.longitude, genauigkeit: Math.round(p.coords.accuracy),
+      kurs: kurs !== null && !Number.isNaN(kurs) && (p.coords.speed ?? 0) > 0.5 ? kurs : null, zeit: p.timestamp };
+    positionHinweis.value = '';
+    if (positionZentrieren) {
+      positionZentrieren = false;
+      karte.value?.zentrieren(p.coords.latitude, p.coords.longitude, 11);
+    }
+  }, (e) => {
+    positionHinweis.value = e.code === e.PERMISSION_DENIED ? 'Standort nicht erlaubt – in den Einstellungen für diese Seite freigeben.'
+      : 'Keine Position (kein GPS-Empfang?).';
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+
+function positionBeenden() {
+  if (positionWatch !== null) navigator.geolocation.clearWatch(positionWatch);
+  positionWatch = null;
+  position.value = null;
+  positionHinweis.value = '';
+}
+
+function positionUmschalten() {
+  zeigePosition.value = !zeigePosition.value;
+  localStorage.setItem(SPEICHER_POSITION, zeigePosition.value ? '1' : '0');
+  if (zeigePosition.value) positionVerfolgen();
+  else positionBeenden();
+}
+
+/** „Zu mir“: Position einschalten und hinspringen. */
+function zuMir() {
+  if (!zeigePosition.value) {
+    zeigePosition.value = true;
+    localStorage.setItem(SPEICHER_POSITION, '1');
+  }
+  if (position.value) karte.value?.zentrieren(position.value.breite, position.value.laenge, 11);
+  else positionZentrieren = true;
+  positionVerfolgen();
+}
+
+/** Lage des Positionspunkts und Radius des Genauigkeitskreises in Bildpunkten. */
+function positionZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number) {
+  const p = position.value;
+  if (!p) return null;
+  const { x, y } = projizieren(p.breite, p.laenge);
+  return { x, y, r: Math.min(2000, p.genauigkeit / meterProPixel(p.breite, zoom)), kurs: p.kurs };
+}
+
+onMounted(() => {
+  if (zeigePosition.value) positionVerfolgen();
+});
+
 onMounted(laden);
 onUnmounted(() => {
+  positionBeenden();
   clearTimeout(timer);
   clearTimeout(szTimer);
   clearTimeout(gwTimer);
@@ -1073,6 +1142,7 @@ function bildLaden(id: string) {
           <input type="checkbox" :checked="zeigeKlein" @change="kleinUmschalten" /> Kleine Gewässer</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
+        <label class="schalter"><input type="checkbox" :checked="zeigePosition" @change="positionUmschalten" /> Eigene Position (GPS)</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
         <label class="schalter"><input type="checkbox" :checked="windLaengeNachBft" @change="windLaengeUmschalten" /> Windpfeil: Länge nach Windstärke</label>
         <label class="schalter"><input type="checkbox" :checked="windFarbeNachBft" @change="windFarbeUmschalten" /> Windpfeil: Farbe nach Windstärke</label>
@@ -1080,6 +1150,8 @@ function bildLaden(id: string) {
           <input type="checkbox" :checked="zeigeDrehung" @change="drehungUmschalten" /> Winddrehung</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeUhr" @change="uhrUmschalten" /> Uhr (dargestellter Zeitpunkt)</label>
       </div>
+      <button type="button" class="btn secondary small" title="Eigene Position (GPS) zeigen und dorthin springen" @click="zuMir">📍 Zu mir</button>
+      <span v-if="zeigePosition && positionHinweis" class="muted">{{ positionHinweis }}</span>
       <span v-if="zeitAn" class="zeitwahl">
         <button type="button" class="btn secondary small" :disabled="schritt <= 0" title="Früher" aria-label="Früher" @click="schrittWechseln(-1)">◀</button>
         <select v-model.number="schritt" aria-label="Zeitpunkt für Wind und Strömung">
@@ -1133,6 +1205,15 @@ function bildLaden(id: string) {
                 <path v-for="(r, i) in k.ringe" :key="`r${i}`" :d="r.d" />
                 <path :d="`M${k.mitte.x - 6},${k.mitte.y}h12M${k.mitte.x},${k.mitte.y - 6}v12`" class="kreuz" />
                 <text v-for="(r, i) in k.ringe" :key="`t${i}`" :x="r.lx.toFixed(1)" :y="(r.ly - 3).toFixed(1)" text-anchor="middle">{{ r.text }}</text>
+              </g>
+            </svg>
+          </template>
+          <template v-for="pz in [zeigePosition ? positionZeichnen(projizieren, zoom) : null]" :key="'pos'">
+            <svg v-if="pz" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+              <g class="meine-position" :transform="`translate(${pz.x.toFixed(1)} ${pz.y.toFixed(1)})`">
+                <circle v-if="pz.r > 8" :r="pz.r.toFixed(1)" class="genauigkeit" />
+                <path v-if="pz.kurs !== null" d="M0,-17 L5,-8 L-5,-8 Z" class="kurs" :transform="`rotate(${pz.kurs.toFixed(0)})`" />
+                <circle r="7" class="punkt" />
               </g>
             </svg>
           </template>
@@ -1463,6 +1544,9 @@ function bildLaden(id: string) {
   line-height: 18px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
 .ebene { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.meine-position .genauigkeit { fill: rgba(26, 115, 232, .12); stroke: rgba(26, 115, 232, .45); stroke-width: 1; }
+.meine-position .punkt { fill: #1a73e8; stroke: #fff; stroke-width: 2.5; }
+.meine-position .kurs { fill: #1a73e8; stroke: #fff; stroke-width: 1; }
 .ebene.osm { width: 100%; height: 100%; overflow: hidden; }
 .ebene.osm img { position: absolute; max-width: none; image-rendering: auto; }
 .ort-marke {

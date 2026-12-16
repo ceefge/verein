@@ -49,7 +49,7 @@ public static class BootAkte
 
     /// <summary>Zeit: Zeitpunkt des Eintrags (leer = jetzt). Schaden: zugleich als Schaden melden (Titel optional, sonst erste Zeile).</summary>
     public sealed record LogbuchRequest(string? Text, bool? Oeffentlich, string? Daten, string? Dateiname, DateTimeOffset? AufnahmeZeit = null,
-        double? Breite = null, double? Laenge = null, DateTimeOffset? Zeit = null, bool Schaden = false, string? SchadenTitel = null);
+        double? Breite = null, double? Laenge = null, DateTimeOffset? Zeit = null, bool Schaden = false, string? SchadenTitel = null, Guid? Id = null);
 
     public sealed record LogbuchAendernRequest(string? Text, DateTimeOffset? Zeit);
 
@@ -540,6 +540,13 @@ public static class BootAkte
             return Results.NotFound();
         }
 
+        // Id vom Gerät (Warteschlange ohne Netz): ein nachgesendeter Eintrag, der schon angekommen ist, wird nicht doppelt angelegt.
+        if (req.Id is { } eid && eid != Guid.Empty && await db.BootEreignisse.AnyAsync(x => x.Id == eid, ct))
+        {
+            var meiner = await db.BootEreignisse.AnyAsync(x => x.Id == eid && x.BootId == id && x.KontoId == user.KontoId(), ct);
+            return meiner ? Results.Ok(await HistorieAsync(db, user, z, ct)) : Results.Conflict();
+        }
+
         var text = req.Text?.Trim() ?? "";
         byte[]? daten = null;
         if (!string.IsNullOrEmpty(req.Daten))
@@ -616,7 +623,7 @@ public static class BootAkte
             oeffentlich = SchadenOeffentlich(z.Boot);
         }
 
-        var e = new BootEreignis { BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = req.Zeit ?? zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
+        var e = new BootEreignis { Id = req.Id is { } neu && neu != Guid.Empty ? neu : Guid.CreateVersion7(), BootId = id, Art = BootEreignisArt.Logbuch, KontoId = ich, Zeit = req.Zeit ?? zeit.Jetzt, Text = text, Oeffentlich = oeffentlich,
             AufnahmeZeit = req.AufnahmeZeit, Breite = req.Breite is { } br ? Math.Round(br, 6) : null, Laenge = req.Laenge is { } la ? Math.Round(la, 6) : null,
             SchadenId = schadenId, Eingetragen = req.Zeit is null ? null : zeit.Jetzt };
         db.BootEreignisse.Add(e);

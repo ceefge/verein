@@ -5,6 +5,7 @@ import type { BordStand, Mitfahrer, ZugeordnetesBoot } from '@/api/types';
 import { fmtZeitstempel } from '@/format';
 import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
 import { useAuthStore } from '@/stores/auth';
+import { oderVormerken } from '@/offline/warteschlange';
 
 /**
  * Übersicht ganz oben: Bin ich noch an Bord gemeldet, stehen Boot und Einstiegszeit hier, mit „Aussteigen“ – Zeitpunkt vorbelegt mit
@@ -75,10 +76,13 @@ async function aussteigen(f: MeineFahrt, alle = false) {
   fehler.value = '';
   laeuft.value = true;
   try {
-    if (alle) await api.fahrtEnde(f.boot.id, s);
-    else await api.aussteigen(f.boot.id, s);
+    // Ohne Netz: auf dem Gerät vormerken (Zeitpunkt jetzt), gesendet wird, sobald die Verbindung wieder da ist.
+    const titel = alle ? `Fahrt Ende „${f.boot.name}“` : `Aussteigen „${f.boot.name}“`;
+    const antwort = await oderVormerken<BordStand>(titel, 'POST', `/api/boote/${f.boot.id}/bord/${alle ? 'ende' : 'aussteigen'}`, s);
     form.bootId = null;
-    meldung.value = alle ? `Fahrt der „${f.boot.name}“ beendet – alle von Bord.` : `Von Bord der „${f.boot.name}“ gegangen.`;
+    meldung.value = !antwort ? `Keine Verbindung: ${titel} ist auf diesem Gerät gespeichert und wird gesendet, sobald wieder Netz da ist.`
+      : alle ? `Fahrt der „${f.boot.name}“ beendet – alle von Bord.` : `Von Bord der „${f.boot.name}“ gegangen.`;
+    if (!antwort) return;
     await laden();
   } catch (e) {
     fehler.value = (e as Error).message;

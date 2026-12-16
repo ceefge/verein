@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import type { BordStand, Person } from '@/api/types';
 import { fmtZeitstempel } from '@/format';
 import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
+import { nachgesendet, oderVormerken } from '@/offline/warteschlange';
 
 /**
  * An Bord: wer gerade auf dem Boot ist. Jedes Mitglied steigt selbst ein und aus (Zeitpunkt änderbar, [P] Position) –
@@ -16,6 +17,7 @@ const emit = defineEmits<{ geaendert: [] }>();
 const stand = ref<BordStand | null>(null);
 const fehler = ref('');
 const laeuft = ref(false);
+const vorgemerktHinweis = ref('');
 
 /** Offene Aktion: selbst ein-/aussteigen, Mitfahrer von Bord bringen oder Mitfahrer eintragen. */
 const aktion = reactive({
@@ -45,6 +47,10 @@ async function laden() {
   }
 }
 onMounted(laden);
+watch(nachgesendet, () => {
+  vorgemerktHinweis.value = '';
+  void laden();
+});
 
 function oeffnen(art: 'ein' | 'aus' | 'mitfahrer' | 'ende', mitfahrtId: string | null = null, name = '') {
   fehler.value = '';
@@ -83,12 +89,20 @@ async function ausfuehren(alle = false) {
   fehler.value = '';
   laeuft.value = true;
   try {
-    if (aktion.art === 'ein') stand.value = await api.einsteigen(props.bootId, s);
-    else if (aktion.art === 'ende') stand.value = await api.fahrtEnde(props.bootId, s);
-    else if (aktion.art === 'aus' && aktion.mitfahrtId) stand.value = await api.mitfahrerAussteigen(props.bootId, aktion.mitfahrtId, s);
-    else if (aktion.art === 'mitfahrer') {
-      stand.value = await api.mitfahrerEintragen(props.bootId, { ...s, kontoId: aktion.person?.kontoId ?? null, gast: aktion.person ? null : aktion.gast.trim() });
+    // Ohne Netz wartet die Meldung auf dem Gerät (mit dem Zeitpunkt jetzt) und geht raus, sobald die Verbindung wieder da ist.
+    const bord = (titel: string, pfad: string, d: Record<string, unknown>) =>
+      oderVormerken<BordStand>(`An Bord: ${titel}`, 'POST', `/api/boote/${props.bootId}/bord${pfad}`, d);
+    let neu: BordStand | null = null;
+    if (aktion.art === 'ein') neu = await bord('Einsteigen', '/einsteigen', s);
+    else if (aktion.art === 'ende') neu = await bord('Fahrt Ende', '/ende', s);
+    else if (aktion.art === 'aus' && aktion.mitfahrtId) {
+      neu = await bord(aktion.name === 'dich' ? 'Aussteigen' : `${aktion.name} von Bord`, `/${aktion.mitfahrtId}/aussteigen`, s);
+    } else if (aktion.art === 'mitfahrer') {
+      const name = aktion.person?.name ?? aktion.gast.trim();
+      neu = await bord(`${name} eingetragen`, '', { ...s, kontoId: aktion.person?.kontoId ?? null, gast: aktion.person ? null : aktion.gast.trim() });
     }
+    if (neu) stand.value = neu;
+    vorgemerktHinweis.value = neu ? '' : 'Keine Verbindung: auf diesem Gerät gespeichert – wird gesendet, sobald wieder Netz da ist.';
     aktion.art = null;
     emit('geaendert');
   } catch (e) {
@@ -159,6 +173,7 @@ async function ausfuehren(alle = false) {
       </div>
     </form>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
+    <div v-if="vorgemerktHinweis" class="alert small">⏳ {{ vorgemerktHinweis }}</div>
 
     <p v-if="!stand.anBord.length" class="muted" style="margin-bottom: 0">Niemand an Bord.</p>
     <ul v-else class="liste">

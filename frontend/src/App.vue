@@ -7,6 +7,7 @@ import { useVerwaltung } from '@/verwaltung';
 import { api } from '@/api/client';
 import DatenschutzHinweis from '@/components/DatenschutzHinweis.vue';
 import KiAssistent from '@/components/KiAssistent.vue';
+import OfflineHinweis from '@/components/OfflineHinweis.vue';
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -115,6 +116,7 @@ async function abmelden() {
       </nav>
     </div>
   </header>
+  <OfflineHinweis v-if="auth.isLoggedIn" />
   <main>
     <div v-if="trainingFehler" class="container"><div class="alert error">{{ trainingFehler }}</div></div>
     <RouterView />

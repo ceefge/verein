@@ -26,12 +26,32 @@ import type {
   LastschriftUebersicht, MandatArt, MandatEingabe, Zahlweg,
   OrtKurz, OrtDetail, OrtEingabe, OrtEintragEingabe,
 } from './types';
+import { antwortGesehen, datenspeicherLeeren } from '@/offline/netz';
 
 /** Fehler der API mit Meldung für den Nutzer (ProblemDetails: detail bzw. erste Validierungsmeldung). */
 export class ApiError extends Error {
   constructor(public status: number, message: string, public daten?: Record<string, unknown>) {
     super(message);
   }
+}
+
+/** Server nicht erreichbar (kein Netz, Zeitüberschreitung): Schreibendes kann in die Warteschlange (offline/warteschlange.ts). */
+export class NetzFehler extends ApiError {
+  constructor() {
+    super(0, 'Keine Verbindung zum Server – bitte später noch einmal versuchen.');
+  }
+}
+
+/** fetch, das bei fehlendem Netz NetzFehler wirft und Antworten aus dem Offline-Speicher meldet. */
+async function holen(adresse: string, init: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(adresse, init);
+  } catch {
+    throw new NetzFehler();
+  }
+  antwortGesehen(res);
+  return res;
 }
 
 const STORAGE_KEY = 'verein.session';
@@ -56,6 +76,8 @@ export function getSession(): Session | null {
 }
 
 export function setSession(s: Session | null) {
+  // Abgemeldet oder anderes Konto: gespeicherte Daten des bisherigen nicht mehr zeigen.
+  if (!s || (session && session.konto.id !== s.konto.id)) datenspeicherLeeren();
   session = s;
   if (s) localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   else localStorage.removeItem(STORAGE_KEY);
@@ -79,11 +101,13 @@ async function refresh(): Promise<boolean> {
   if (!session) return false;
   refreshing ??= (async () => {
     try {
-      const res = await fetch(url('/api/auth/refresh'), {
+      const res = await holen(url('/api/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: session?.refreshToken }),
       });
+      // Server gestört (z. B. 502 beim Neustart): angemeldet bleiben, später erneut versuchen.
+      if (res.status >= 500) return false;
       if (!res.ok) {
         setSession(null);
         return false;
@@ -101,7 +125,7 @@ async function raw(method: string, path: string, body?: unknown, retry = true): 
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
-  const res = await fetch(url(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await holen(url(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (res.status === 401 && retry && session) {
     if (await refresh()) return raw(method, path, body, false);
   }
@@ -135,7 +159,7 @@ export async function blob(path: string, body?: unknown): Promise<Blob> {
 async function formular<T>(path: string, form: FormData, retry = true): Promise<T> {
   const headers: Record<string, string> = {};
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
-  const res = await fetch(url(path), { method: 'POST', headers, body: form });
+  const res = await holen(url(path), { method: 'POST', headers, body: form });
   if (res.status === 401 && retry && session && await refresh()) return formular<T>(path, form, false);
   if (!res.ok) {
     let message = res.status === 413 ? 'Die Datei ist zu groß.' : res.status === 403 ? 'Dafür fehlt die Berechtigung.' : `Fehler ${res.status}`;
