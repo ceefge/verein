@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { hilfe } from '@/hilfe/inhalt';
 import { hilfeSuchen, markieren } from '@/hilfe/suche';
 import HandyQr from '@/components/HandyQr.vue';
+import AndroidApp from '@/components/AndroidApp.vue';
 
 /** Gesamte Onlinehilfe mit Suche; Abschnitte je Menüpunkt (Anker = Seitenschlüssel). */
 const route = useRoute();
@@ -26,6 +27,7 @@ onMounted(async () => {
       <RouterLink to="/kommentare" class="btn secondary small">Alle Kommentare</RouterLink>
     </div>
     <HandyQr />
+    <AndroidApp />
     <p class="muted">Antworten zu jedem Menüpunkt. Auf jeder Seite öffnet [?] neben der Überschrift die passende Hilfe, [K] die Kommentare.</p>
     <div class="card" style="position: sticky; top: .5rem; z-index: 1; margin-bottom: 1rem">
       <label for="h-suche">Hilfe durchsuchen</label>

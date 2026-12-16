@@ -201,6 +201,15 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version = typeof(Program).Assembly.GetName().Version?.ToString(3) }));
+// Android-App zum Herunterladen: {DatenVerzeichnis}/app/verein.apk, beim Deployment abgelegt (README „Android-App“).
+// Ohne Anmeldung, damit sie sich direkt im Browser des Handys laden lässt; die APK enthält nur die Hülle, keine Daten.
+app.MapGet("/api/app/verein.apk", (IOptions<AppOptions> options) =>
+{
+    var datei = Path.Combine(options.Value.DatenPfad("app"), "verein.apk");
+    return File.Exists(datei)
+        ? Results.File(datei, "application/vnd.android.package-archive", "verein.apk", enableRangeProcessing: true)
+        : Results.NotFound();
+}).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapProtokoll();
 app.MapRechtstexte();

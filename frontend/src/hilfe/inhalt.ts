@@ -48,6 +48,15 @@ export const hilfe: HilfeAbschnitt[] = [
           'Beim Abmelden löscht die App die gespeicherten Daten auf dem Gerät; die Karte bleibt. Wartende Einträge bleiben erhalten und werden nach der nächsten Anmeldung mit demselben Konto gesendet.',
         ],
       },
+      {
+        id: 'app', titel: 'App auf dem Handy (Android, iPhone)', stichworte: ['app', 'android', 'apk', 'installieren', 'herunterladen', 'download', 'handy', 'smartphone', 'iphone', 'home-bildschirm', 'unbekannte quellen', 'aktualisieren', 'update'],
+        text: [
+          'Für Android-Handys gibt es die Vereinsverwaltung als App. Oben auf dieser Hilfeseite unter „Android-App“ auf „App herunterladen (APK)“ tippen – am PC zeigt die Karte einen QR-Code, den du mit dem Handy scannst. Die App kommt direkt vom Vereinsserver, nicht aus dem Play Store.',
+          'Installieren: die heruntergeladene Datei „verein.apk“ öffnen. Beim ersten Mal fragt Android, ob der Browser (bzw. die Dateien-App) Apps installieren darf – „Zulassen“ bzw. „Installation aus dieser Quelle erlauben“, dann „Installieren“. Play Protect kann warnen, weil die App nicht aus dem Play Store stammt; „Trotzdem installieren“ wählen.',
+          'Die App zeigt dieselben Seiten wie im Browser und ist immer auf dem aktuellen Stand – Neuerungen kommen ohne neue Installation. Beim ersten Öffnen der Karte bzw. des Logbuchs fragt sie nach dem Standort, bei Fotos nach Kamera und Ortsangaben. Ohne Netz gilt alles aus „Ohne Netz“. Nur wenn sich die App selbst ändert, steht hier eine neue Datei bereit; sie wird einfach über die alte installiert, die Anmeldung bleibt.',
+          'iPhone: Eine App gibt es noch nicht. In Safari die Vereinsverwaltung öffnen, Teilen-Symbol → „Zum Home-Bildschirm“ – dann startet sie wie eine App mit eigenem Symbol.',
+        ],
+      },
     ],
   },
   {

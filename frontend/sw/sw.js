@@ -47,7 +47,7 @@ function istKarte(p) {
 /** Nie speichern: Anmeldung, Echtzeit, Verwaltung, Finanzen, Protokoll, KI, Dateien zum Herunterladen. */
 function nieSpeichern(p) {
   return /\/api\/(auth|verwaltung|protokoll|beitraege|kassenbuch|lastschrift|ki|assistent|training)(\/|$)/.test(p)
-    || /\.(pdf|csv|zip)$/i.test(p) || p.startsWith(BASIS + 'hubs/');
+    || /\.(pdf|csv|zip|apk)$/i.test(p) || p.startsWith(BASIS + 'hubs/');
 }
 
 self.addEventListener('fetch', (e) => {

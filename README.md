@@ -87,7 +87,18 @@ npm run apk     # braucht JDK 21 (JAVA_HOME) und das Android-SDK; Ergebnis: andr
 
 Signiert wird mit dem Schlüssel aus `app/android/signing.properties` (nicht im Repository; Schlüssel und Kennwort liegen
 unter `%USERPROFILE%\.verein-app`). **Diesen Schlüssel sichern:** Ohne ihn lassen sich installierte Apps nicht mehr
-aktualisieren. Push-Benachrichtigungen brauchen `app/android/app/google-services.json` aus dem Firebase-Projekt.
+aktualisieren.
+
+Zum Download liegt die APK im Datenverzeichnis des Servers (`/data/app/verein.apk`, Volume `verein_data`); die API liefert
+sie ohne Anmeldung unter `/api/app/verein.apk`, verlinkt in der Hilfe („Android-App“ mit QR-Code):
+
+```bash
+docker exec verein-app mkdir -p /data/app
+docker cp app-release.apk verein-app:/data/app/verein.apk
+```
+
+Eine neue APK ist nur nötig, wenn sich die Hülle ändert (Berechtigungen, Symbol, Plugins) – dann `versionCode` in
+`app/android/app/build.gradle` erhöhen. Push-Benachrichtigungen brauchen `app/android/app/google-services.json` aus dem Firebase-Projekt.
 
 ## Tests
 
