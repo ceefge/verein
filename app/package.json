@@ -1,0 +1,17 @@
+{
+  "name": "verein-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Android-App (Capacitor) der Vereinsverwaltung: lädt die Web-App vom Server, Offline über deren Service Worker",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "node apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.0",
+    "@capacitor/core": "^8.3.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.0"
+  }
+}

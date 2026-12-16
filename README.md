@@ -74,6 +74,21 @@ Oder alles als Container: `docker compose up -d --build` → http://localhost:51
 enthält; Historie, Beitragsgruppen, Boote, Plätze, Arbeitsstunden und Beiträge, solange es noch keine Beitragsgruppen
 gibt (läuft also auch auf einer bestehenden PoC-Datenbank nach).
 
+## Android-App (APK)
+
+`app/` ist eine Capacitor-Hülle: Sie öffnet die Web-App vom Server (`server.url` in `app/capacitor.config.json`), Offline
+übernimmt deren Service Worker; ohne Netz beim allerersten Start zeigt sie `www/offline.html`. Die App erlaubt Standort
+(Karte, Logbuch, An Bord), Kamera und Ortsangaben in Fotos (`ACCESS_MEDIA_LOCATION`).
+
+```bash
+cd app && npm install
+npm run apk     # braucht JDK 21 (JAVA_HOME) und das Android-SDK; Ergebnis: android/app/build/outputs/apk/release/
+```
+
+Signiert wird mit dem Schlüssel aus `app/android/signing.properties` (nicht im Repository; Schlüssel und Kennwort liegen
+unter `%USERPROFILE%\.verein-app`). **Diesen Schlüssel sichern:** Ohne ihn lassen sich installierte Apps nicht mehr
+aktualisieren. Push-Benachrichtigungen brauchen `app/android/app/google-services.json` aus dem Firebase-Projekt.
+
 ## Tests
 
 ```bash

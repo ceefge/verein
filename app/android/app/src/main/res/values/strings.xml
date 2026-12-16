@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Verein</string>
+    <string name="title_activity_main">Verein</string>
+    <string name="package_name">de.svweser.verein</string>
+    <string name="custom_url_scheme">de.svweser.verein</string>
+</resources>

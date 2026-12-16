@@ -1,0 +1,13 @@
+{
+  "appId": "de.svweser.verein",
+  "appName": "Verein",
+  "webDir": "www",
+  "server": {
+    "url": "https://quescall.csbg.de/verein/",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
