@@ -45,7 +45,7 @@ public static class Positionen
 
     public sealed record LetzteDto(DateTimeOffset Zeit, double Breite, double Laenge, float? Kurs, float? Fahrt, float? Genauigkeit, PositionsQuelle Quelle);
 
-    /// <summary><c>Linie</c>: Abschnitte aus [Breite, Länge]-Paaren (getrennt bei Lücken), vereinfacht.</summary>
+    /// <summary><c>Linie</c>: Abschnitte aus [Breite, Länge, Zeit in Unix-Sekunden] (getrennt bei Lücken), vereinfacht.</summary>
     public sealed record BootPositionDto(Guid BootId, string Name, bool Eigen, AisTracking Freigabe, LetzteDto? Letzte, double HeuteMeter,
         double GesamtMeter, IReadOnlyList<IReadOnlyList<double[]>> Linie, IReadOnlyList<string> AnBord, double StreckeMeter = 0);
 
@@ -239,7 +239,7 @@ public static class Positionen
         {
             if (i == punkte.Count || punkte[i].Zeit - punkte[i - 1].Zeit >= Luecke)
             {
-                var teil = punkte.Skip(start).Take(i - start).Select(p => new[] { p.Breite, p.Laenge }).ToList();
+                var teil = punkte.Skip(start).Take(i - start).Select(p => new[] { p.Breite, p.Laenge, p.Zeit.ToUnixTimeSeconds() }).ToList();
                 if (teil.Count > 1)
                 {
                     ergebnis.Add(Geo.Vereinfachen(teil, toleranz));

@@ -77,6 +77,8 @@ public class BootPositionenTests
         Assert.InRange(b.GesamtMeter, 105, 118);
         Assert.Equal(53.501, b.Letzte!.Breite);
         Assert.Equal(2, Assert.Single(b.Linie).Count);
+        // Jeder Punkt der Linie trägt seine Zeit (Unix-Sekunden) für die Anzeige beim Antippen.
+        Assert.Equal(t.AddSeconds(10).ToUnixTimeSeconds(), b.Linie[0][1][2]);
         Assert.Equal(["Ada Admin"], b.AnBord);
 
         // Privat: ein anderes Mitglied sieht das Boot nicht.

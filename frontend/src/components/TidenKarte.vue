@@ -805,7 +805,7 @@ onMounted(() => {
 interface BootPosition {
   bootId: string; name: string; eigen: boolean; freigabe: string;
   letzte: { zeit: string; breite: number; laenge: number; kurs: number | null; fahrt: number | null; genauigkeit: number | null; quelle: string } | null;
-  heuteMeter: number; gesamtMeter: number; linie: [number, number][][]; anBord: string[]; streckeMeter: number;
+  heuteMeter: number; gesamtMeter: number; /** Abschnitte aus [Breite, Länge, Unix-Sekunden]. */ linie: [number, number, number][][]; anBord: string[]; streckeMeter: number;
 }
 type StreckeArt = 'keine' | 'heute' | 'gesamt' | 'zeitraum';
 const SPEICHER_BOOTE = 'verein.tiden.karte.boote';
@@ -911,13 +911,25 @@ async function ankerLaden() {
   anker.value = s?.anker && s.ankerBreite != null ? s : null;
 }
 
+/** Angetippter Punkt der Strecke: Uhrzeit und Datum darüber (ca. = zwischen zwei Datenpunkten geschätzt). */
+const streckenPunkt = ref<{ breite: number; laenge: number; zeit: number; ca: boolean } | null>(null);
+const punktUhr = (s: number) => new Date(s * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const punktTag = (s: number) => new Date(s * 1000).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Datenpunkte nur zeichnen, solange es nicht zu viele sind. */
+const MAX_PUNKTE = 800;
+
 function booteZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number) {
   const linien: string[] = [];
+  const punkte: { x: number; y: number }[] = [];
+  zuletzt.strecken = [];
   const marken: { x: number; y: number; kurs: number | null; name: string; text: string; alt: boolean; eigen: boolean }[] = [];
   if (bootAnzeige.value !== 'aus' || fahrtAnzeige.value) {
     for (const b of sichtbareBoote.value) {
       for (const teil of b.linie) {
-        linien.push(teil.map(([br, la], i) => { const p = projizieren(br, la); return `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(''));
+        const pr = teil.map(([br, la, t]) => ({ ...projizieren(br, la), breite: br, laenge: la, zeit: t }));
+        zuletzt.strecken.push(pr);
+        linien.push(pr.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(''));
+        punkte.push(...pr);
       }
       if (!b.letzte) continue;
       const p = projizieren(b.letzte.breite, b.letzte.laenge);
@@ -931,7 +943,8 @@ function booteZeichnen(projizieren: (b: number, l: number) => { x: number; y: nu
     const p = projizieren(anker.value.ankerBreite, anker.value.ankerLaenge);
     ank = { ...p, r: anker.value.radius / meterProPixel(anker.value.ankerBreite, zoom) };
   }
-  return { linien, marken, anker: ank };
+  const sp = streckenPunkt.value ? { ...streckenPunkt.value, ...projizieren(streckenPunkt.value.breite, streckenPunkt.value.laenge) } : null;
+  return { linien, punkte: punkte.length <= MAX_PUNKTE ? punkte : [], marken, anker: ank, sp };
 }
 
 onMounted(() => {
@@ -1166,7 +1179,8 @@ const zuletzt: {
   a: ReturnType<typeof anordnen> | null;
   schleusen: { s: KartenSchleuse; x: number; y: number; name: boolean }[];
   marinas: { m: KartenMarina; x: number; y: number; name: boolean }[];
-} = { a: null, schleusen: [], marinas: [] };
+  strecken: { x: number; y: number; breite: number; laenge: number; zeit: number }[][];
+} = { a: null, schleusen: [], marinas: [], strecken: [] };
 /** Toleranz in Bildpunkten: Maus und Finger. */
 const TOLERANZ_MAUS = 18;
 const TOLERANZ_FINGER = 32;
@@ -1175,8 +1189,8 @@ interface Treffer { schluessel: string; x: number; y: number; text: string; waeh
 function naechster(x: number, y: number, toleranz: number): Treffer | null {
   let best: Treffer | null = null;
   let bestD = toleranz;
-  const pruefen = (tx: number, ty: number, t: () => Treffer) => {
-    const d = Math.hypot(tx - x, ty - y);
+  const pruefen = (tx: number, ty: number, t: () => Treffer, abschlag = 0) => {
+    const d = Math.hypot(tx - x, ty - y) + abschlag;
     if (d <= bestD) { bestD = d; best = t(); }
   };
   const a = zuletzt.a;
@@ -1191,6 +1205,24 @@ function naechster(x: number, y: number, toleranz: number): Treffer | null {
   for (const m of zuletzt.schleusen) pruefen(m.x, m.y, () => ({ schluessel: `l${m.s.schluessel}`, x: m.x, y: m.y,
     text: `${m.s.name}${(m.s.verein?.ukw ?? m.s.ukw) ? ` · UKW ${m.s.verein?.ukw ?? m.s.ukw}` : ''}`, waehlen: () => schleuseWaehlen(m.s) }));
   for (const m of zuletzt.marinas) pruefen(m.x, m.y, () => ({ schluessel: `m${m.m.breite},${m.m.laenge}`, x: m.x, y: m.y, text: m.m.name, waehlen: () => marinaWaehlen(m.m) }));
+  // Strecke der Boote: Datenpunkte genau, dazwischen auf der Linie geschätzt (etwas nachrangig, damit nahe Punkte gewinnen).
+  const streckenTreffer = (q: { x: number; y: number; breite: number; laenge: number; zeit: number }, ca: boolean) => (): Treffer => ({
+    schluessel: `p${q.breite},${q.laenge}`, x: q.x, y: q.y, text: `${ca ? 'ca. ' : ''}${punktUhr(q.zeit)} · ${punktTag(q.zeit)}`,
+    waehlen: () => { streckenPunkt.value = { breite: q.breite, laenge: q.laenge, zeit: q.zeit, ca }; },
+  });
+  for (const teil of zuletzt.strecken) {
+    teil.forEach((q, i) => {
+      pruefen(q.x, q.y, streckenTreffer(q, false));
+      const n = teil[i + 1];
+      if (!n) return;
+      const dx = n.x - q.x, dy = n.y - q.y, l2 = dx * dx + dy * dy;
+      if (!l2) return;
+      const t = Math.min(1, Math.max(0, ((x - q.x) * dx + (y - q.y) * dy) / l2));
+      const z = (a: number, b: number) => a + (b - a) * t;
+      pruefen(z(q.x, n.x), z(q.y, n.y), streckenTreffer({ x: z(q.x, n.x), y: z(q.y, n.y), breite: z(q.breite, n.breite),
+        laenge: z(q.laenge, n.laenge), zeit: Math.round(z(q.zeit, n.zeit)) }, true), 8);
+    });
+  }
   return best;
 }
 
@@ -1204,6 +1236,7 @@ function beiZeiger(p: { x: number; y: number } | null) {
 function leerklick(p: { x: number; y: number; finger: boolean }) {
   const t = naechster(p.x, p.y, p.finger ? TOLERANZ_FINGER : TOLERANZ_MAUS);
   if (p.finger) nahe.value = null;
+  streckenPunkt.value = null;
   if (t) t.waehlen();
   else auswahl.value = null;
 }
@@ -1401,6 +1434,7 @@ function bildLaden(id: string) {
                 <text y="5" text-anchor="middle">⚓</text>
               </g>
               <path v-for="(d, i) in bz.linien" :key="`bl${i}`" :d="d" class="boot-strecke" />
+              <circle v-for="(q, i) in bz.punkte" :key="`bp${i}`" :cx="q.x.toFixed(1)" :cy="q.y.toFixed(1)" r="2.2" class="boot-punkt" />
               <g v-for="(m, i) in bz.marken" :key="`bm${i}`" class="boot-marke" :class="{ alt: m.alt, eigen: m.eigen }"
                 :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`">
                 <path v-if="m.kurs !== null" d="M0,-12 L7,9 L0,5 L-7,9 Z" :transform="`rotate(${m.kurs.toFixed(0)})`" />
@@ -1409,6 +1443,12 @@ function bildLaden(id: string) {
                 <text x="11" y="11" class="klein">{{ m.text }}</text>
               </g>
             </svg>
+            <template v-if="bz.sp">
+              <span class="strecken-ring" :style="{ left: `${bz.sp.x}px`, top: `${bz.sp.y}px` }" aria-hidden="true"></span>
+              <span class="strecken-zeit" :style="{ left: `${bz.sp.x}px`, top: `${bz.sp.y}px` }" role="status">
+                <strong>{{ bz.sp.ca ? 'ca. ' : '' }}{{ punktUhr(bz.sp.zeit) }}</strong><br />{{ punktTag(bz.sp.zeit) }}
+              </span>
+            </template>
           </template>
           <template v-for="a in [anordnen(projizieren, zoom, breite, hoehe)]" :key="'a'">
             <svg class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
@@ -1741,6 +1781,16 @@ function bildLaden(id: string) {
 .meine-position .punkt { fill: #1a73e8; stroke: #fff; stroke-width: 2.5; }
 .meine-position .kurs { fill: #1a73e8; stroke: #fff; stroke-width: 1; }
 .boot-strecke { fill: none; stroke: #c2185b; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
+.boot-punkt { fill: #fff; stroke: #c2185b; stroke-width: 1.3; }
+.strecken-ring {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; z-index: 4;
+  background: #c2185b; border: 2px solid #fff; box-shadow: 0 0 0 1px #c2185b;
+}
+.strecken-zeit {
+  position: absolute; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; z-index: 4; white-space: nowrap; text-align: center;
+  background: #263238; color: #fff; font-size: .75rem; line-height: 1.25; padding: .2rem .5rem; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.strecken-zeit strong { font-size: .95rem; }
 .boot-marke path, .boot-marke circle { fill: #c2185b; stroke: #fff; stroke-width: 1.5; }
 .boot-marke.eigen path, .boot-marke.eigen circle { fill: #6a1b9a; }
 .boot-marke.alt path, .boot-marke.alt circle { fill: #9e9e9e; }
