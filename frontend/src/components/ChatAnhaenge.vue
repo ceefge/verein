@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onUnmounted, reactive, watch } from 'vue';
+import { onUnmounted, reactive, ref, watch } from 'vue';
 import { api, herunterladen } from '@/api/client';
 import type { AusblendGrund, ChatAnhang } from '@/api/types';
 import { AUSBLEND_GRUENDE } from '@/format';
+import FotoAnsicht from './FotoAnsicht.vue';
 
 /**
- * Anhänge einer Chatnachricht: Fotos als Vorschaubild (Klick öffnet groß), PDF zum Ansehen, alle anderen Dokumente zum
+ * Anhänge einer Chatnachricht: Fotos als Vorschaubild (Klick öffnet groß mit Zoom), PDF zum Ansehen, alle anderen Dokumente zum
  * Herunterladen. Inhalte werden mit Anmeldung geladen und als Objekt-URL gezeigt.
  */
 const props = defineProps<{ anhaenge: ChatAnhang[]; moderator?: boolean }>();
@@ -23,6 +24,7 @@ async function ausblenden(a: ChatAnhang, grund: AusblendGrund | null) {
   }
 }
 const fotos = reactive(new Map<string, string>());
+const gross = ref<ChatAnhang | null>(null);
 const fehler = reactive(new Set<string>());
 
 const istFoto = (a: ChatAnhang) => a.mimeTyp.startsWith('image/');
@@ -41,7 +43,7 @@ onUnmounted(() => fotos.forEach((u) => u && URL.revokeObjectURL(u)));
 
 async function oeffnen(a: ChatAnhang) {
   if (istFoto(a) && fotos.get(a.id)) {
-    window.open(fotos.get(a.id), '_blank');
+    gross.value = a;
     return;
   }
   if (a.mimeTyp === 'application/pdf') {
@@ -89,6 +91,9 @@ async function oeffnen(a: ChatAnhang) {
         </template>
       </span>
     </template>
+    <FotoAnsicht v-if="gross && fotos.get(gross.id)" :url="fotos.get(gross.id)!" :alt="gross.dateiname" @schliessen="gross = null">
+      <span class="small">{{ gross.dateiname }}</span>
+    </FotoAnsicht>
   </div>
 </template>
 

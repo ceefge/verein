@@ -6,6 +6,7 @@ import type { BootHistorieZeile } from '@/api/types';
 import { dateiAlsBase64 } from '@/bild';
 import { fotoDatenLesen, kartenLink, positionText, type FotoDaten } from '@/exif';
 import { BOOT_EREIGNIS } from '@/format';
+import FotoAnsicht from './FotoAnsicht.vue';
 import { nachgesendet, neueId, oderVormerken } from '@/offline/warteschlange';
 
 /**
@@ -176,9 +177,10 @@ async function pdfAnsehen(z: BootHistorieZeile) {
   }
 }
 
+/** Foto groß (Zoom, Schließen auch per Zurück-Taste) – in der App würde ein neues Fenster die Seite ersetzen. */
+const grossFoto = ref<string | null>(null);
 function fotoOeffnen(id: string) {
-  const url = fotos.get(id);
-  if (url) window.open(url, '_blank');
+  if (fotos.get(id)) grossFoto.value = id;
 }
 
 onMounted(async () => {
@@ -318,6 +320,7 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
       </div>
     </div>
   </Teleport>
+  <FotoAnsicht v-if="grossFoto && fotos.get(grossFoto)" :url="fotos.get(grossFoto)!" alt="Foto zum Logbucheintrag" @schliessen="grossFoto = null" />
 </template>
 
 <style scoped>

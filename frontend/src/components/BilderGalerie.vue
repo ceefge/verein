@@ -5,6 +5,7 @@ import type { BildInfo, BildListe, BildObjekt } from '@/api/types';
 import { bildVerkleinern } from '@/bild';
 import { fmtDatum } from '@/format';
 import { portraitsLaden } from '@/portraits';
+import FotoAnsicht from './FotoAnsicht.vue';
 
 /**
  * Bilder zu einem Mitglied (Portrait) oder Boot: Vorschauen, großes Bild per Klick, Hochladen (im Browser verkleinert,
@@ -60,8 +61,7 @@ onBeforeUnmount(() => {
 });
 
 function taste(e: KeyboardEvent) {
-  if (e.key === 'Escape') schliessen();
-  else if (e.key === 'ArrowLeft') blaettern(-1);
+  if (e.key === 'ArrowLeft') blaettern(-1);
   else if (e.key === 'ArrowRight') blaettern(1);
 }
 watch(() => gross.value !== null, (offen) => {
@@ -189,22 +189,14 @@ function unterschriftSpeichern(b: BildInfo) {
     </ul>
   </section>
 
-  <Teleport v-if="gross" to="body">
-    <div class="lb-hinten" @click.self="schliessen">
-      <figure class="lb" role="dialog" aria-modal="true">
-        <img :src="gross.url" :alt="gross.bild.unterschrift || titel || 'Bild'" />
-        <figcaption class="small">
-          <span>{{ gross.bild.unterschrift }}</span>
-          <span class="muted">{{ gross.bild.von ? `${gross.bild.von}, ` : '' }}{{ fmtDatum(gross.bild.am) }}</span>
-        </figcaption>
-        <div class="lb-knoepfe">
-          <button v-if="(liste?.bilder.length ?? 0) > 1" type="button" class="btn secondary small" aria-label="Vorheriges Bild" @click="blaettern(-1)">‹</button>
-          <button v-if="(liste?.bilder.length ?? 0) > 1" type="button" class="btn secondary small" aria-label="Nächstes Bild" @click="blaettern(1)">›</button>
-          <button type="button" class="btn secondary small" aria-label="Schließen" @click="schliessen">✕</button>
-        </div>
-      </figure>
-    </div>
-  </Teleport>
+  <FotoAnsicht v-if="gross" :url="gross.url" :alt="gross.bild.unterschrift || titel || 'Bild'" @schliessen="schliessen">
+    <span v-if="gross.bild.unterschrift" class="small">{{ gross.bild.unterschrift }}</span>
+    <span class="small lb-von">{{ gross.bild.von ? `${gross.bild.von}, ` : '' }}{{ fmtDatum(gross.bild.am) }}</span>
+    <template #knoepfe>
+      <button v-if="(liste?.bilder.length ?? 0) > 1" type="button" class="btn secondary small" aria-label="Vorheriges Bild" @click="blaettern(-1)">‹</button>
+      <button v-if="(liste?.bilder.length ?? 0) > 1" type="button" class="btn secondary small" aria-label="Nächstes Bild" @click="blaettern(1)">›</button>
+    </template>
+  </FotoAnsicht>
 </template>
 
 <style scoped>
@@ -220,10 +212,5 @@ function unterschriftSpeichern(b: BildInfo) {
 .unterschrift-text { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .aktionen { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .2rem; }
 .aktionen .link { font-size: .8rem; }
-.lb-hinten { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .8); }
-.lb { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
-.lb img { max-width: min(1600px, 100%); max-height: calc(100vh - 110px); object-fit: contain; border-radius: 6px; background: #fff; }
-.lb figcaption { color: #fff; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
-.lb figcaption .muted { color: #cfd6df; }
-.lb-knoepfe { display: flex; gap: .5rem; }
+.lb-von { color: #cfd6df; }
 </style>
