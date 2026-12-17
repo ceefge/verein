@@ -24,6 +24,12 @@
 
         </activity>
 
+        <!-- Strecke aufzeichnen und Ankerwache bei ausgeschaltetem Bildschirm (Mitteilung „An Bord“ solange aktiv). -->
+        <service
+            android:name=".BordDienst"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -43,6 +49,16 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Ortsangaben im Foto behalten: ohne diese Erlaubnis entfernt Android die GPS-Position aus ausgewählten Bildern. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- Fotos im Original lesen (mit Ortsangaben), siehe FotoAuswahl. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Aufzeichnung und Ankerwache im Hintergrund (BordDienst): Vordergrund-Dienst mit Standort, Mitteilung, Alarm. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Foto direkt mit der Kamera aufnehmen (Schaden melden, Logbuch). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, url } from '@/api/client';
+import { api, json, url } from '@/api/client';
 import type {
   ChatOrt, KartenDaten, KartenFlaeche, WindQuelle, WindWert, KartenFluss, KartenGewaesser, KartenMarina, KartenSchleuse, OrtKategorie, KartenStation, SchleuseVereinEingabe, KartenStatus, KartenStroemung, KartenWetter, KartenWind, OrtKurz, Seezeichen, TidenEreignis,
 } from '@/api/types';
@@ -20,6 +20,7 @@ import SeeKarte from '@/components/SeeKarte.vue';
 import TidenMini from '@/components/TidenMini.vue';
 import AnalogUhr from '@/components/AnalogUhr.vue';
 import WetterSymbol from '@/components/WetterSymbol.vue';
+import { dienstStand, inApp, type BordDienstStand } from '@/app/bord';
 
 /**
  * Karte im Tidenkalender: Seekarte „Revier Nordsee/Ostsee“ mit allen Häfen (Punkt und Name; wenn Platz ist, dazu Wetter jetzt,
@@ -799,9 +800,105 @@ onMounted(() => {
   if (zeigePosition.value) positionVerfolgen();
 });
 
+// ---------- Boote: Position und Strecke (Handy-GPS an Bord, später AIS) ----------
+interface BootPosition {
+  bootId: string; name: string; eigen: boolean; freigabe: string;
+  letzte: { zeit: string; breite: number; laenge: number; kurs: number | null; fahrt: number | null; genauigkeit: number | null; quelle: string } | null;
+  heuteMeter: number; gesamtMeter: number; linie: [number, number][][]; anBord: string[];
+}
+const SPEICHER_BOOTE = 'verein.tiden.karte.boote';
+const SPEICHER_STRECKE = 'verein.tiden.karte.strecke';
+/** aus | eigen (Boote, die ich verwalte oder auf denen ich bin) | alle (dazu die öffentlich freigegebenen) | Id eines Bootes. */
+const bootAnzeige = ref(localStorage.getItem(SPEICHER_BOOTE) ?? 'aus');
+const streckeAnzeige = ref<'keine' | 'heute' | 'gesamt'>((localStorage.getItem(SPEICHER_STRECKE) as 'heute' | 'gesamt' | null) ?? 'heute');
+const bootPositionen = ref<BootPosition[]>([]);
+const booteHinweis = ref('');
+const booteAn = computed(() => auth.modulAktiv('boote'));
+let booteTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function booteLaden() {
+  clearTimeout(booteTimer);
+  if (!booteAn.value || bootAnzeige.value === 'aus') return;
+  try {
+    const q = streckeAnzeige.value === 'keine' ? '' : `?strecke=${streckeAnzeige.value}`;
+    bootPositionen.value = await json<BootPosition[]>('GET', `/api/boote/positionen${q}`);
+    booteHinweis.value = bootPositionen.value.length ? '' : 'Noch keine Bootspositionen (an Bord in der App „Aufzeichnen“).';
+  } catch {
+    booteHinweis.value = 'Bootspositionen nicht geladen.';
+  }
+  booteTimer = setTimeout(booteLaden, 30_000);
+}
+function booteWaehlen(w: string) {
+  bootAnzeige.value = w;
+  localStorage.setItem(SPEICHER_BOOTE, w);
+  if (w === 'aus') bootPositionen.value = [];
+  void booteLaden();
+}
+function streckeWaehlen(w: 'keine' | 'heute' | 'gesamt') {
+  streckeAnzeige.value = w;
+  localStorage.setItem(SPEICHER_STRECKE, w);
+  void booteLaden();
+}
+const sichtbareBoote = computed(() => bootPositionen.value.filter((b) =>
+  bootAnzeige.value === 'alle' || (bootAnzeige.value === 'eigen' ? b.eigen : b.bootId === bootAnzeige.value)));
+const sm = (m: number) => (m / 1852).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+function vorWann(iso: string) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return 'gerade eben';
+  if (min < 60) return `vor ${min} min`;
+  if (min < 48 * 60) return `vor ${Math.round(min / 60)} h`;
+  return `vor ${Math.round(min / 1440)} Tagen`;
+}
+const kn = (ms: number | null) => (ms == null ? '' : `${(ms * 1.94384).toLocaleString('de-DE', { maximumFractionDigits: 1 })} kn`);
+function zuBoot(b: BootPosition) {
+  if (b.letzte) karte.value?.zentrieren(b.letzte.breite, b.letzte.laenge, 12);
+}
+
+// Ankerwache der App: Kreis um den Ankerplatz.
+const anker = ref<BordDienstStand | null>(null);
+let ankerTimer: ReturnType<typeof setInterval> | undefined;
+async function ankerLaden() {
+  const s = await dienstStand().catch(() => null);
+  anker.value = s?.anker && s.ankerBreite != null ? s : null;
+}
+
+function booteZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number) {
+  const linien: string[] = [];
+  const marken: { x: number; y: number; kurs: number | null; name: string; text: string; alt: boolean; eigen: boolean }[] = [];
+  if (bootAnzeige.value !== 'aus') {
+    for (const b of sichtbareBoote.value) {
+      for (const teil of b.linie) {
+        linien.push(teil.map(([br, la], i) => { const p = projizieren(br, la); return `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(''));
+      }
+      if (!b.letzte) continue;
+      const p = projizieren(b.letzte.breite, b.letzte.laenge);
+      const alt = Date.now() - new Date(b.letzte.zeit).getTime() > 30 * 60_000;
+      const kurs = !alt && b.letzte.kurs != null && (b.letzte.fahrt ?? 0) > 0.5 ? b.letzte.kurs : null;
+      marken.push({ x: p.x, y: p.y, kurs, name: b.name, text: [kn(alt ? null : b.letzte.fahrt), vorWann(b.letzte.zeit)].filter(Boolean).join(' · '), alt, eigen: b.eigen });
+    }
+  }
+  let ank: { x: number; y: number; r: number } | null = null;
+  if (anker.value?.ankerBreite != null && anker.value.ankerLaenge != null) {
+    const p = projizieren(anker.value.ankerBreite, anker.value.ankerLaenge);
+    ank = { ...p, r: anker.value.radius / meterProPixel(anker.value.ankerBreite, zoom) };
+  }
+  return { linien, marken, anker: ank };
+}
+
+onMounted(() => {
+  void booteLaden();
+  if (inApp) {
+    void ankerLaden();
+    ankerTimer = setInterval(ankerLaden, 5000);
+  }
+});
+
+
 onMounted(laden);
 onUnmounted(() => {
   positionBeenden();
+  clearTimeout(booteTimer);
+  clearInterval(ankerTimer);
   clearTimeout(timer);
   clearTimeout(szTimer);
   clearTimeout(gwTimer);
@@ -1143,6 +1240,20 @@ function bildLaden(id: string) {
         <label class="schalter"><input type="checkbox" :checked="zeigeNamen" @change="namenUmschalten" /> Namen</label>
         <label class="schalter"><input type="checkbox" :checked="zeigeOsm" @change="osmUmschalten" /> OpenSeaMap komplett</label>
         <label class="schalter"><input type="checkbox" :checked="zeigePosition" @change="positionUmschalten" /> Eigene Position (GPS)</label>
+        <label v-if="booteAn" class="schalter">Boote
+          <select :value="bootAnzeige" aria-label="Welche Boote" @change="booteWaehlen(($event.target as HTMLSelectElement).value)">
+            <option value="aus">aus</option>
+            <option value="eigen">eigenes Boot</option>
+            <option v-for="b in bootPositionen.filter((x) => !x.eigen)" :key="b.bootId" :value="b.bootId">{{ b.name }}</option>
+            <option v-if="bootAnzeige.length > 10 && !bootPositionen.some((x) => x.bootId === bootAnzeige)" :value="bootAnzeige">(gewähltes Boot)</option>
+            <option value="alle">alle Boote</option>
+          </select></label>
+        <label v-if="booteAn && bootAnzeige !== 'aus'" class="schalter">Strecke
+          <select :value="streckeAnzeige" aria-label="Zurückgelegte Strecke" @change="streckeWaehlen(($event.target as HTMLSelectElement).value as 'keine' | 'heute' | 'gesamt')">
+            <option value="keine">keine</option>
+            <option value="heute">heute</option>
+            <option value="gesamt">gesamt</option>
+          </select></label>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
         <label class="schalter"><input type="checkbox" :checked="windLaengeNachBft" @change="windLaengeUmschalten" /> Windpfeil: Länge nach Windstärke</label>
         <label class="schalter"><input type="checkbox" :checked="windFarbeNachBft" @change="windFarbeUmschalten" /> Windpfeil: Farbe nach Windstärke</label>
@@ -1165,6 +1276,15 @@ function bildLaden(id: string) {
         <progress max="100" :value="windFortschritt" aria-label="Fortschritt Wind" /> {{ windFortschritt }} %</template></span>
       <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted laden">{{ stromHinweis }}<template v-if="stromFortschritt != null">
         <progress max="100" :value="stromFortschritt" aria-label="Fortschritt Strömung" /> {{ stromFortschritt }} %</template></span>
+    </div>
+    <div v-if="booteAn && bootAnzeige !== 'aus' && (sichtbareBoote.length || booteHinweis)" class="leiste small boote-leiste">
+      <span v-if="booteHinweis" class="muted">{{ booteHinweis }}</span>
+      <span v-else-if="!sichtbareBoote.length" class="muted">Keine Position für diese Auswahl.</span>
+      <button v-for="b in sichtbareBoote" :key="b.bootId" type="button" class="link boot-eintrag" title="Auf der Karte zeigen" @click="zuBoot(b)">
+        ⛵ <strong>{{ b.name }}</strong>
+        <template v-if="b.letzte"> · {{ vorWann(b.letzte.zeit) }}</template>
+        · heute {{ sm(b.heuteMeter) }} sm · gesamt {{ sm(b.gesamtMeter) }} sm<template v-if="b.anBord.length"> · an Bord: {{ b.anBord.join(', ') }}</template>
+      </button>
     </div>
     <div v-if="kreisMitte" class="leiste small kreis-leiste">
       <span>◎ Distanzkreise um {{ lageText(kreisMitte.breite, kreisMitte.laenge) }}</span>
@@ -1214,6 +1334,22 @@ function bildLaden(id: string) {
                 <circle v-if="pz.r > 8" :r="pz.r.toFixed(1)" class="genauigkeit" />
                 <path v-if="pz.kurs !== null" d="M0,-17 L5,-8 L-5,-8 Z" class="kurs" :transform="`rotate(${pz.kurs.toFixed(0)})`" />
                 <circle r="7" class="punkt" />
+              </g>
+            </svg>
+          </template>
+          <template v-for="bz in [booteZeichnen(projizieren, zoom)]" :key="'boote'">
+            <svg v-if="bz.linien.length || bz.marken.length || bz.anker" class="ebene" :width="breite" :height="hoehe" aria-hidden="true">
+              <g v-if="bz.anker" class="anker-kreis" :transform="`translate(${bz.anker.x.toFixed(1)} ${bz.anker.y.toFixed(1)})`">
+                <circle :r="Math.max(4, bz.anker.r).toFixed(1)" />
+                <text y="5" text-anchor="middle">⚓</text>
+              </g>
+              <path v-for="(d, i) in bz.linien" :key="`bl${i}`" :d="d" class="boot-strecke" />
+              <g v-for="(m, i) in bz.marken" :key="`bm${i}`" class="boot-marke" :class="{ alt: m.alt, eigen: m.eigen }"
+                :transform="`translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`">
+                <path v-if="m.kurs !== null" d="M0,-12 L7,9 L0,5 L-7,9 Z" :transform="`rotate(${m.kurs.toFixed(0)})`" />
+                <circle v-else r="6" />
+                <text x="11" y="-2">{{ m.name }}</text>
+                <text x="11" y="11" class="klein">{{ m.text }}</text>
               </g>
             </svg>
           </template>
@@ -1547,6 +1683,16 @@ function bildLaden(id: string) {
 .meine-position .genauigkeit { fill: rgba(26, 115, 232, .12); stroke: rgba(26, 115, 232, .45); stroke-width: 1; }
 .meine-position .punkt { fill: #1a73e8; stroke: #fff; stroke-width: 2.5; }
 .meine-position .kurs { fill: #1a73e8; stroke: #fff; stroke-width: 1; }
+.boot-strecke { fill: none; stroke: #c2185b; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
+.boot-marke path, .boot-marke circle { fill: #c2185b; stroke: #fff; stroke-width: 1.5; }
+.boot-marke.eigen path, .boot-marke.eigen circle { fill: #6a1b9a; }
+.boot-marke.alt path, .boot-marke.alt circle { fill: #9e9e9e; }
+.boot-marke text { font-size: 12px; font-weight: 600; fill: #1b1b1b; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.boot-marke text.klein { font-size: 10.5px; font-weight: 400; }
+.anker-kreis circle { fill: rgba(255, 152, 0, .12); stroke: #ef6c00; stroke-width: 2; stroke-dasharray: 6 4; }
+.anker-kreis text { font-size: 14px; }
+.boote-leiste { flex-wrap: wrap; gap: .3rem .8rem; }
+.boot-eintrag { text-align: left; }
 .ebene.osm { width: 100%; height: 100%; overflow: hidden; }
 .ebene.osm img { position: absolute; max-width: none; image-rendering: auto; }
 .ort-marke {

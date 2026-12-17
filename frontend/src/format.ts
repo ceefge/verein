@@ -217,9 +217,9 @@ export const BOOTSART: Record<string, { text: string; trocken: boolean }> = {
 };
 
 export const AIS_TRACKING: Record<string, { text: string; hinweis: string }> = {
-  Aus: { text: 'aus', hinweis: 'Position wird im Verein nicht gezeigt' },
-  Privat: { text: 'privat', hinweis: 'nur Eigner und Bootsleute' },
-  Oeffentlich: { text: 'öffentlich', hinweis: 'alle Mitglieder' },
+  Aus: { text: 'aus', hinweis: 'keine Aufzeichnung, Position wird im Verein nicht gezeigt' },
+  Privat: { text: 'privat', hinweis: 'sehen nur Eigner, Bootsverwalter, Bootsleute und wer an Bord ist' },
+  Oeffentlich: { text: 'öffentlich', hinweis: 'sehen alle Mitglieder auf der Karte' },
 };
 
 export function schliessmittelName(s: { art: string; nummer: string }): string {

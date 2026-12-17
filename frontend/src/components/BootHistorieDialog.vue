@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inApp } from '@/app/bord';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import type { BootHistorieZeile } from '@/api/types';
@@ -232,7 +233,7 @@ onUnmounted(() => fotos.forEach((url) => url && URL.revokeObjectURL(url)));
             Im Foto stehen keine Aufnahmezeit und Position (oder das Handy hat sie beim Auswählen entfernt).</p>
           <p v-if="logbuch.foto?.ortEntfernt" class="small muted" style="margin: 0">
             📍 Die Position hat das Handy beim Auswählen aus dem Foto entfernt – im Original ist sie noch. Es kann helfen, das Foto über
-            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst den aktuellen Standort übernehmen.</p>
+            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst den aktuellen Standort übernehmen.<template v-if="inApp"> In der App: unter Einstellungen → Apps → Verein → Berechtigungen „Fotos“ auf „Alle zulassen“ stellen.</template></p>
           <div v-if="kannStandort && !fotoPosition" class="bh-standort small">
             <template v-if="standort.breite !== null && standort.laenge !== null">
               <span>📍 Position {{ positionText(standort.breite, standort.laenge) }}

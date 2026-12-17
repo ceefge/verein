@@ -70,6 +70,7 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
     public DbSet<Bootsmann> Bootsleute => Set<Bootsmann>();
     public DbSet<BootEreignis> BootEreignisse => Set<BootEreignis>();
     public DbSet<Mitfahrt> Mitfahrten => Set<Mitfahrt>();
+    public DbSet<BootPosition> BootPositionen => Set<BootPosition>();
 
     public DbSet<Reservierung> Reservierungen => Set<Reservierung>();
 
@@ -830,6 +831,15 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.Property(x => x.Gast).HasMaxLength(Mitfahrt.MaxGast);
             e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Mitglied>().WithMany().HasForeignKey(x => x.MitgliedId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<BootPosition>(e =>
+        {
+            e.ToTable("positionen", "hafen");
+            e.HasIndex(x => new { x.BootId, x.Zeit });
+            e.HasIndex(x => new { x.MitfahrtId, x.Zeit });
+            e.Property(x => x.Quelle).HasConversion<string>().HasMaxLength(10);
+            e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Mitfahrt>().WithMany().HasForeignKey(x => x.MitfahrtId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<Reservierung>(e =>
         {

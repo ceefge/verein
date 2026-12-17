@@ -177,7 +177,7 @@ public static class BootAkte
         Feld("Kennzeichen", vorher.Kennzeichen, nachher.Kennzeichen);
         Feld("Liegeort", vorher.Liegeort, nachher.Liegeort);
         Feld("AIS", vorher.Ais ? "ja" : "nein", nachher.Ais ? "ja" : "nein");
-        Feld("AIS-Tracking", TrackingText(vorher.AisTracking), TrackingText(nachher.AisTracking));
+        Feld("Position im Verein", TrackingText(vorher.AisTracking), TrackingText(nachher.AisTracking));
         Feld("ENI", vorher.Eni, nachher.Eni);
         Feld("MMSI", vorher.Mmsi, nachher.Mmsi);
         Feld("Rufzeichen", vorher.Rufzeichen, nachher.Rufzeichen);
@@ -417,7 +417,8 @@ public static class BootAkte
                 stammdaten.Add(new("Liegeort", b.Liegeort));
             }
 
-            stammdaten.Add(new("AIS", b.Ais ? $"vorhanden, Tracking {TrackingText(b.AisTracking)}" : "nicht vorhanden"));
+            stammdaten.Add(new("AIS", b.Ais ? "vorhanden" : "nicht vorhanden"));
+            stammdaten.Add(new("Position im Verein", TrackingText(b.AisTracking)));
             if (k is not null)
             {
                 void Wenn(string name, string? wert)

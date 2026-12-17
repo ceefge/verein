@@ -142,7 +142,7 @@ public sealed class Boot
     /// <summary>Boot hat einen AIS-Transponder.</summary>
     public bool Ais { get; set; }
 
-    /// <summary>Freigabe der AIS-Position im Verein; ohne AIS immer <see cref="AisTracking.Aus"/>.</summary>
+    /// <summary>„Position im Verein“ (Handy-GPS an Bord und AIS): Aus = keine Aufzeichnung, Privat = Eigner/Verwalter/an Bord, Öffentlich = alle Mitglieder.</summary>
     public AisTracking AisTracking { get; set; }
 
     /// <summary>Europäische Schiffsnummer (8 Ziffern, Binnenschifffahrt).</summary>
@@ -204,7 +204,7 @@ public enum BordModus
     Aus,
 }
 
-/// <summary>Wer die AIS-Position eines Bootes sehen darf: niemand, nur Eigner und Bootsleute, alle Mitglieder.</summary>
+/// <summary>Position eines Bootes (Handy-GPS, AIS): nicht aufzeichnen; sehen nur Eigner, Bootsleute und wer an Bord ist; sehen alle Mitglieder.</summary>
 public enum AisTracking
 {
     Aus,

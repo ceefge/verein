@@ -445,7 +445,8 @@ public sealed class HafenModul : IVereinModul
             b.Reservierbar = reservierbar;
         }
 
-        b.AisTracking = req.Ais ? req.AisTracking ?? b.AisTracking : AisTracking.Aus;
+        // „Position im Verein“ gilt für Handy-GPS und AIS – unabhängig davon, ob das Boot AIS hat.
+        b.AisTracking = req.AisTracking ?? b.AisTracking;
         static string Kurz(string? s, int max) => (s ?? "").Trim() is var t && t.Length > max ? t[..max] : (s ?? "").Trim();
         b.Eni = eni;
         b.Mmsi = mmsi;

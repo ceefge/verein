@@ -6,6 +6,8 @@ import { fmtZeitstempel } from '@/format';
 import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
 import { useAuthStore } from '@/stores/auth';
 import { oderVormerken } from '@/offline/warteschlange';
+import { nachAussteigen } from '@/app/bord';
+import BordWache from '@/components/BordWache.vue';
 
 /**
  * Übersicht ganz oben: Bin ich noch an Bord gemeldet, stehen Boot und Einstiegszeit hier, mit „Aussteigen“ – Zeitpunkt vorbelegt mit
@@ -83,6 +85,7 @@ async function aussteigen(f: MeineFahrt, alle = false) {
     meldung.value = !antwort ? `Keine Verbindung: ${titel} ist auf diesem Gerät gespeichert und wird gesendet, sobald wieder Netz da ist.`
       : alle ? `Fahrt der „${f.boot.name}“ beendet – alle von Bord.` : `Von Bord der „${f.boot.name}“ gegangen.`;
     if (!antwort) return;
+    void nachAussteigen(f.boot.id);
     await laden();
   } catch (e) {
     fehler.value = (e as Error).message;
@@ -125,6 +128,7 @@ async function aussteigen(f: MeineFahrt, alle = false) {
           <button class="btn secondary small" type="button" @click="form.bootId = null">Abbrechen</button>
         </div>
       </form>
+      <BordWache :boot-id="f.boot.id" :boot-name="f.boot.name" />
     </div>
     <p v-if="meldung" class="small ok-text">{{ meldung }}</p>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>

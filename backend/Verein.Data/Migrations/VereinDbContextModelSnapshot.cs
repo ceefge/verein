@@ -1949,6 +1949,69 @@ namespace Verein.Data.Migrations
                     b.ToTable("boot_historie", "hafen");
                 });
 
+            modelBuilder.Entity("Verein.Core.Hafen.BootPosition", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("BootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boot_id");
+
+                    b.Property<double>("Breite")
+                        .HasColumnType("double precision")
+                        .HasColumnName("breite");
+
+                    b.Property<float?>("Fahrt")
+                        .HasColumnType("real")
+                        .HasColumnName("fahrt");
+
+                    b.Property<float?>("Genauigkeit")
+                        .HasColumnType("real")
+                        .HasColumnName("genauigkeit");
+
+                    b.Property<float?>("Kurs")
+                        .HasColumnType("real")
+                        .HasColumnName("kurs");
+
+                    b.Property<double>("Laenge")
+                        .HasColumnType("double precision")
+                        .HasColumnName("laenge");
+
+                    b.Property<Guid?>("MitfahrtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitfahrt_id");
+
+                    b.Property<string>("Quelle")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("quelle");
+
+                    b.Property<float>("Strecke")
+                        .HasColumnType("real")
+                        .HasColumnName("strecke");
+
+                    b.Property<DateTimeOffset>("Zeit")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("zeit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_positionen");
+
+                    b.HasIndex("BootId", "Zeit")
+                        .HasDatabaseName("ix_positionen_boot_id_zeit");
+
+                    b.HasIndex("MitfahrtId", "Zeit")
+                        .HasDatabaseName("ix_positionen_mitfahrt_id_zeit");
+
+                    b.ToTable("positionen", "hafen");
+                });
+
             modelBuilder.Entity("Verein.Core.Hafen.BootVersicherung", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4815,6 +4878,22 @@ namespace Verein.Data.Migrations
                         .HasForeignKey("SchadenId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_boot_historie_schaeden_schaden_id");
+                });
+
+            modelBuilder.Entity("Verein.Core.Hafen.BootPosition", b =>
+                {
+                    b.HasOne("Verein.Core.Hafen.Boot", null)
+                        .WithMany()
+                        .HasForeignKey("BootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_positionen_boote_boot_id");
+
+                    b.HasOne("Verein.Core.Hafen.Mitfahrt", null)
+                        .WithMany()
+                        .HasForeignKey("MitfahrtId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_positionen_mitfahrten_mitfahrt_id");
                 });
 
             modelBuilder.Entity("Verein.Core.Hafen.BootVersicherung", b =>

@@ -239,8 +239,9 @@ async function statusSpeichern(s: Schaden) {
           <dd v-if="!boot.fremdboot"><span v-for="p in boot.plaetze" :key="p" class="tag">{{ p }}</span><span v-if="!boot.plaetze.length" class="muted">kein Vereinsplatz</span></dd>
           <template v-if="boot.liegeort"><dt>Liegeort</dt><dd>{{ boot.liegeort }}</dd></template>
           <dt>AIS</dt>
-          <dd><template v-if="boot.ais">vorhanden · Tracking {{ AIS_TRACKING[boot.aisTracking]?.text }}
-            <span class="small muted">({{ AIS_TRACKING[boot.aisTracking]?.hinweis }})</span></template><template v-else>nicht vorhanden</template></dd>
+          <dd>{{ boot.ais ? 'vorhanden' : 'nicht vorhanden' }}</dd>
+          <dt>Position im Verein</dt>
+          <dd>{{ AIS_TRACKING[boot.aisTracking]?.text }} <span class="small muted">({{ AIS_TRACKING[boot.aisTracking]?.hinweis }})</span></dd>
           <template v-if="k.segelnummer"><dt>Segelnummer</dt><dd>{{ k.segelnummer }}</dd></template>
           <template v-if="k.eni || k.mmsi || k.rufzeichen || k.atis"><dt>Kennung</dt>
             <dd><span v-if="k.eni">ENI {{ k.eni }}</span><span v-if="k.mmsi"><template v-if="k.eni"> · </template>MMSI {{ k.mmsi }}</span>
@@ -269,7 +270,7 @@ async function statusSpeichern(s: Schaden) {
       <BilderGalerie typ="Boot" :objekt-id="boot.id" :titel="`Bilder von ${boot.name}`"
         :hinweis="boot.vereinsboot ? 'Bilder pflegen die Bootsleute, Vorstand und Geschäftsstelle.' : boot.fremdboot ? 'Bilder laden die Verwalter und wer an Bord ist hoch. Ortsdaten im Foto werden beim Hochladen entfernt.' : 'Bilder laden der Eigner und die Bootsverwalter hoch. Ortsdaten im Foto werden beim Hochladen entfernt.'" />
 
-      <BordKarte :boot-id="boot.id" @geaendert="laden" />
+      <BordKarte :boot-id="boot.id" :boot-name="boot.name" @geaendert="laden" />
       <BootReservierungen v-if="boot.reservierbar" :boot-id="boot.id" :vereinsboot="boot.vereinsboot" />
       <BootPolare :boot-id="boot.id" />
 
@@ -514,7 +515,7 @@ async function statusSpeichern(s: Schaden) {
         </dl>
       </section>
       <BootBeschreibung :boot-id="kurz.id" />
-      <BordKarte :boot-id="kurz.id" @geaendert="laden" />
+      <BordKarte :boot-id="kurz.id" :boot-name="kurz.name" @geaendert="laden" />
       <BootReservierungen v-if="kurz.reservierbar" :boot-id="kurz.id" :vereinsboot="kurz.vereinsboot" />
       <BootPolare :boot-id="kurz.id" />
       <!-- Vereinsboot: jedes Mitglied kann einen Schaden melden -->

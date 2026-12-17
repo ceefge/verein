@@ -79,6 +79,10 @@ gibt (läuft also auch auf einer bestehenden PoC-Datenbank nach).
 `app/` ist eine Capacitor-Hülle: Sie öffnet die Web-App vom Server (`server.url` in `app/capacitor.config.json`), Offline
 übernimmt deren Service Worker; ohne Netz beim allerersten Start zeigt sie `www/offline.html`. Die App erlaubt Standort
 (Karte, Logbuch, An Bord), Kamera und Ortsangaben in Fotos (`ACCESS_MEDIA_LOCATION`).
+Nativ dazu: `BordDienst` (Vordergrund-Dienst: Strecke aufzeichnen – Punkte an `/api/boote/position/punkte` mit an die Mitfahrt
+gebundenem Schlüssel, ohne Netz in einer Datei gepuffert – und Ankerwache mit Alarm), gesteuert über das Plugin `Bord`
+(`frontend/src/app/bord.ts`); `FotoAuswahl` liest ausgewählte Fotos im Original (`MediaStore.setRequireOriginal`), damit die
+GPS-Position erhalten bleibt.
 
 ```bash
 cd app && npm install

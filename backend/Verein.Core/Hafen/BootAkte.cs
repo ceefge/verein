@@ -223,3 +223,46 @@ public sealed class Schaden
 
     public uint Version { get; set; }
 }
+
+/// <summary>Woher eine Bootsposition stammt.</summary>
+public enum PositionsQuelle
+{
+    /// <summary>GPS eines Handys an Bord (Aufzeichnung in der App).</summary>
+    Handy,
+
+    /// <summary>AIS-Empfang (folgt).</summary>
+    Ais,
+}
+
+/// <summary>
+/// Ein Punkt der Strecke eines Bootes. Beim Speichern ausgedünnt (erst ab einigen Metern oder Minuten zum vorigen Punkt);
+/// <see cref="Strecke"/> = Meter seit dem vorigen gespeicherten Punkt desselben Bootes (Summe = zurückgelegte Strecke).
+/// </summary>
+public sealed class BootPosition
+{
+    public long Id { get; set; }
+
+    public Guid BootId { get; set; }
+
+    /// <summary>Mitfahrt, aus der das Handy aufgezeichnet hat; bei AIS <c>null</c>.</summary>
+    public Guid? MitfahrtId { get; set; }
+
+    public DateTimeOffset Zeit { get; set; }
+
+    public double Breite { get; set; }
+
+    public double Laenge { get; set; }
+
+    /// <summary>Genauigkeit in Metern.</summary>
+    public float? Genauigkeit { get; set; }
+
+    /// <summary>Fahrt über Grund in m/s.</summary>
+    public float? Fahrt { get; set; }
+
+    /// <summary>Kurs über Grund in Grad (0 = Nord).</summary>
+    public float? Kurs { get; set; }
+
+    public float Strecke { get; set; }
+
+    public PositionsQuelle Quelle { get; set; }
+}

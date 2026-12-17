@@ -5,13 +5,15 @@ import type { BordStand, Person } from '@/api/types';
 import { fmtZeitstempel } from '@/format';
 import { kartenLink, positionText, standortBestimmen, type Standort } from '@/exif';
 import { nachgesendet, oderVormerken } from '@/offline/warteschlange';
+import { nachAussteigen } from '@/app/bord';
+import BordWache from '@/components/BordWache.vue';
 
 /**
  * An Bord: wer gerade auf dem Boot ist. Jedes Mitglied steigt selbst ein und aus (Zeitpunkt änderbar, [P] Position) –
  * außer der Verwalter hat es beschränkt; Verwalter tragen Mitfahrer ein (Mitglied oder Gast) und beenden die Fahrt
  * („Fahrt Ende“: alle von Bord). Steigt ein Fahrer aus, während noch andere an Bord sind, wird gefragt, ob die Fahrt endet.
  */
-const props = defineProps<{ bootId: string }>();
+const props = defineProps<{ bootId: string; bootName?: string }>();
 const emit = defineEmits<{ geaendert: [] }>();
 
 const stand = ref<BordStand | null>(null);
@@ -102,6 +104,7 @@ async function ausfuehren(alle = false) {
       neu = await bord(`${name} eingetragen`, '', { ...s, kontoId: aktion.person?.kontoId ?? null, gast: aktion.person ? null : aktion.gast.trim() });
     }
     if (neu) stand.value = neu;
+    if (neu && !neu.ich) void nachAussteigen(props.bootId);
     vorgemerktHinweis.value = neu ? '' : 'Keine Verbindung: auf diesem Gerät gespeichert – wird gesendet, sobald wieder Netz da ist.';
     aktion.art = null;
     emit('geaendert');
@@ -186,6 +189,7 @@ async function ausfuehren(alle = false) {
       </li>
     </ul>
     <p class="small muted" style="margin-bottom: 0">Ein- und Aussteigen steht im Logbuch des Bootes.</p>
+    <BordWache v-if="stand.ich" :boot-id="bootId" :boot-name="bootName ?? ''" />
   </section>
 </template>
 

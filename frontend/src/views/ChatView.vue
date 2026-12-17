@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inApp } from '@/app/bord';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api/client';
@@ -918,7 +919,7 @@ watch(() => props.kanalId, oeffnen, { immediate: true });
           </p>
           <p v-if="ortEntfernt" class="small muted foto-daten">
             📍 Die Position hat das Handy beim Auswählen aus dem Foto entfernt – im Original ist sie noch. Es kann helfen, das Foto über
-            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst [P] für den aktuellen Standort.
+            „Dateien“ bzw. „Eigene Dateien“ statt über die Galerie zu wählen; sonst [P] für den aktuellen Standort.<template v-if="inApp"> In der App: unter Einstellungen → Apps → Verein → Berechtigungen „Fotos“ auf „Alle zulassen“ stellen.</template>
           </p>
           <form class="eingabe" @submit.prevent="senden">
             <textarea v-model="text" rows="2" maxlength="4000" placeholder="Nachricht … (Enter sendet, Umschalt+Enter neue Zeile)" @keydown="tastatur"></textarea>

@@ -106,9 +106,9 @@ async function speichern() {
       </select>
       <p class="small muted" style="margin: .2rem 0 0">* sollte nicht trockenfallen</p>
     </div>
-    <label class="check" style="margin-bottom: .5rem"><input v-model="form.ais" type="checkbox" @change="!form.ais && (form.aisTracking = 'Aus')" /> AIS vorhanden</label>
-    <fieldset v-if="form.ais" class="field ais">
-      <legend>AIS-Tracking</legend>
+    <label class="check" style="margin-bottom: .5rem"><input v-model="form.ais" type="checkbox" /> AIS vorhanden</label>
+    <fieldset class="field ais">
+      <legend>Position im Verein (Handy-GPS an Bord{{ form.ais ? ', AIS' : '' }})</legend>
       <label v-for="(v, k) in AIS_TRACKING" :key="k" class="check">
         <input v-model="form.aisTracking" type="radio" name="ais-tracking" :value="k" /> {{ v.text }} <span class="small muted">– {{ v.hinweis }}</span>
       </label>
