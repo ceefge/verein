@@ -5,7 +5,7 @@ import { ApiError, json } from '@/api/client';
 
 /**
  * Fahrten eines Bootes (in der App aufgezeichnet, Einsteigen bis Aussteigen) für einen Zeitraum: Strecke, Fahrzeit, Schnitt,
- * Höchstfahrt, wer an Bord war, und die Summe. „Karte“ zeigt die Strecke einer Fahrt. Wer was sieht, sagt der Server
+ * Höchstfahrt, wer an Bord war, und die Summe. Tippen auf eine Fahrt zeigt ihre Strecke auf der Karte. Wer was sieht, sagt der Server
  * (Position im Verein: privat → Eigner, Verwalter und wer dabei war; öffentlich → alle).
  */
 const props = defineProps<{ bootId: string }>();
@@ -99,22 +99,22 @@ function karte(f: Fahrt) {
         <div class="tabelle-rahmen">
           <table class="small">
             <thead>
-              <tr><th>Tag</th><th>Zeit</th><th class="zahl">sm</th><th class="zahl">Fahrzeit</th><th class="zahl">Ø kn</th><th class="zahl">max kn</th><th>An Bord</th><th></th></tr>
+              <tr><th>Tag</th><th>Zeit</th><th class="zahl">sm</th><th class="zahl">Fahrzeit</th><th class="zahl">Ø kn</th><th class="zahl">max kn</th><th>An Bord</th></tr>
             </thead>
             <tbody>
-              <tr v-for="f in daten.fahrten" :key="f.id">
-                <td>{{ tag(f.ein) }}</td>
+              <tr v-for="f in daten.fahrten" :key="f.id" class="fahrt" title="Strecke auf der Karte zeigen" @click="karte(f)">
+                <td><button type="button" class="link" @click.stop="karte(f)">🗺 {{ tag(f.ein) }}</button></td>
                 <td>{{ uhr(f.ein) }}–{{ f.aus ? uhr(f.aus) : 'läuft' }}</td>
                 <td class="zahl"><strong>{{ sm(f.meter) }}</strong></td>
                 <td class="zahl">{{ dauer(f.sekunden) }}</td>
                 <td class="zahl">{{ knText(f.schnittKn) }}</td>
                 <td class="zahl">{{ knText(f.maxKn) }}</td>
                 <td :title="`aufgezeichnet von ${f.aufgezeichnet}`">{{ f.anBord.join(', ') }}</td>
-                <td><button type="button" class="link" title="Strecke auf der Karte zeigen" @click="karte(f)">🗺 Karte</button></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p class="small muted" style="margin: .3rem 0 0">Tippe auf eine Fahrt, um ihre Strecke auf der Karte zu sehen.</p>
         <p v-if="!daten.alle" class="small muted" style="margin-bottom: 0">Du siehst die Fahrten, bei denen du an Bord warst.</p>
       </template>
     </template>
@@ -132,4 +132,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: .25rem .4rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td:nth-child(7) { white-space: normal; min-width: 8rem; }
 .zahl { text-align: right; }
+tr.fahrt { cursor: pointer; }
+tr.fahrt:hover td { background: var(--bg-soft, rgba(0, 0, 0, .04)); }
+td .link { white-space: nowrap; padding: 0; }
 </style>
