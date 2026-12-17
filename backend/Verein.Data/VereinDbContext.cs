@@ -879,6 +879,8 @@ public sealed class VereinDbContext(DbContextOptions<VereinDbContext> options) :
             e.HasOne<Boot>().WithMany().HasForeignKey(x => x.BootId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Konto>().WithMany().HasForeignKey(x => x.KontoId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<Schaden>().WithMany().HasForeignKey(x => x.SchadenId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Mitfahrt>().WithMany().HasForeignKey(x => x.MitfahrtId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.MitfahrtId);
         });
         b.Entity<BootAnhang>(e =>
         {

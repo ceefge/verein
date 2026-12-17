@@ -1916,6 +1916,10 @@ namespace Verein.Data.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("laenge");
 
+                    b.Property<Guid?>("MitfahrtId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mitfahrt_id");
+
                     b.Property<bool>("Oeffentlich")
                         .HasColumnType("boolean")
                         .HasColumnName("oeffentlich");
@@ -1939,6 +1943,9 @@ namespace Verein.Data.Migrations
 
                     b.HasIndex("KontoId")
                         .HasDatabaseName("ix_boot_historie_konto_id");
+
+                    b.HasIndex("MitfahrtId")
+                        .HasDatabaseName("ix_boot_historie_mitfahrt_id");
 
                     b.HasIndex("SchadenId")
                         .HasDatabaseName("ix_boot_historie_schaden_id");
@@ -4872,6 +4879,12 @@ namespace Verein.Data.Migrations
                         .HasForeignKey("KontoId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_boot_historie_konten_konto_id");
+
+                    b.HasOne("Verein.Core.Hafen.Mitfahrt", null)
+                        .WithMany()
+                        .HasForeignKey("MitfahrtId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_boot_historie_mitfahrten_mitfahrt_id");
 
                     b.HasOne("Verein.Core.Hafen.Schaden", null)
                         .WithMany()

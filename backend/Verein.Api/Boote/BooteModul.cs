@@ -38,6 +38,7 @@ public sealed class BooteModul : IVereinModul
         Beschreibung.Map(group);
         Bord.Map(group);
         Positionen.Map(group);
+        Fahrten.Map(group);
         Polare.Map(group);
         Reservierungen.Map(group);
     }

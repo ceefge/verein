@@ -47,7 +47,7 @@ public static class Positionen
 
     /// <summary><c>Linie</c>: Abschnitte aus [Breite, Länge]-Paaren (getrennt bei Lücken), vereinfacht.</summary>
     public sealed record BootPositionDto(Guid BootId, string Name, bool Eigen, AisTracking Freigabe, LetzteDto? Letzte, double HeuteMeter,
-        double GesamtMeter, IReadOnlyList<IReadOnlyList<double[]>> Linie, IReadOnlyList<string> AnBord);
+        double GesamtMeter, IReadOnlyList<IReadOnlyList<double[]>> Linie, IReadOnlyList<string> AnBord, double StreckeMeter = 0);
 
     public static void Map(RouteGroupBuilder g)
     {
@@ -140,6 +140,13 @@ public static class Positionen
         }
 
         await db.SaveChangesAsync(ct);
+        if (fahrt.Aus is not null && angenommen > 0)
+        {
+            // Nach dem Aussteigen nachgesendet: Logbucheintrag „Fahrt“ nachziehen.
+            await Fahrten.LogbuchAsync(db, fahrt, zeit, ct);
+            await db.SaveChangesAsync(ct);
+        }
+
         return fahrt.Aus is null
             ? Results.Ok(new PunkteDto(angenommen, true))
             : Results.Json(new PunkteDto(angenommen, false), statusCode: StatusCodes.Status410Gone);
@@ -147,25 +154,40 @@ public static class Positionen
 
     /// <summary>
     /// Boote mit Position, die der Benutzer sehen darf: eigene (Eigner, Verwalter, Bootsleute, an Bord) und öffentlich freigegebene.
-    /// <paramref name="strecke"/>: <c>heute</c> oder <c>gesamt</c> liefert die Linie dazu; <paramref name="boot"/> nur dieses Boot.
+    /// <paramref name="strecke"/>: <c>heute</c>, <c>gesamt</c> oder <c>zeitraum</c> (<paramref name="von"/>–<paramref name="bis"/>, Tage
+    /// in Vereinszeit) liefert die Linie dazu, <c>StreckeMeter</c> ist deren Länge; <paramref name="boot"/> nur dieses Boot.
+    /// <paramref name="fahrt"/>: nur die Linie dieser Fahrt (Mitfahrt) – auch für Mitfahrer eines privat freigegebenen Bootes.
     /// </summary>
-    private static async Task<IResult> PositionenAsync(string? strecke, Guid? boot, ClaimsPrincipal user, VereinDbContext db, Vereinszeit zeit,
-        CancellationToken ct)
+    private static async Task<IResult> PositionenAsync(string? strecke, Guid? boot, DateOnly? von, DateOnly? bis, Guid? fahrt, ClaimsPrincipal user,
+        VereinDbContext db, Vereinszeit zeit, CancellationToken ct)
     {
-        var q = db.Boote.AsNoTracking().Where(b => b.AisTracking != AisTracking.Aus && db.BootPositionen.Any(p => p.BootId == b.Id));
+        Mitfahrt? nurFahrt = null;
+        if (fahrt is { } fid)
+        {
+            nurFahrt = await db.Mitfahrten.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fid, ct);
+            if (nurFahrt is null || !await Fahrten.DarfSehenAsync(db, user, nurFahrt, zeit, ct))
+            {
+                return Results.NotFound();
+            }
+
+            boot = nurFahrt.BootId;
+        }
+
+        var q = db.Boote.AsNoTracking().Where(b => db.BootPositionen.Any(p => p.BootId == b.Id));
+        q = nurFahrt is null ? q.Where(b => b.AisTracking != AisTracking.Aus) : q;
         if (boot is { } bid)
         {
             q = q.Where(b => b.Id == bid);
         }
 
         var boote = await q.OrderBy(b => b.Name).Select(b => new { b.Id, b.Name, b.AisTracking }).ToListAsync(ct);
-        var heuteAb = new DateTimeOffset(zeit.Heute.ToDateTime(TimeOnly.MinValue), zeit.Zone.GetUtcOffset(zeit.Heute.ToDateTime(TimeOnly.MinValue)));
+        var heuteAb = Fahrten.Tagesbeginn(zeit, zeit.Heute);
         var liste = new List<BootPositionDto>();
         foreach (var b in boote)
         {
             var z = await BootAkte.ZugriffAsync(db, user, b.Id, zeit.Heute, ct);
             var eigen = z is { } x && (x.Bearbeiten || x.AnBord);
-            if (!eigen && b.AisTracking != AisTracking.Oeffentlich)
+            if (!eigen && b.AisTracking != AisTracking.Oeffentlich && nurFahrt is null)
             {
                 continue;
             }
@@ -176,11 +198,22 @@ public static class Positionen
             var heute = await punkte.Where(p => p.Zeit >= heuteAb).SumAsync(p => (double?)p.Strecke, ct) ?? 0;
             var gesamt = await punkte.SumAsync(p => (double?)p.Strecke, ct) ?? 0;
             IReadOnlyList<IReadOnlyList<double[]>> linie = [];
-            if (strecke is "heute" or "gesamt")
+            double streckeMeter = 0;
+            IQueryable<BootPosition>? auswahl = nurFahrt is { } nf ? punkte.Where(p => p.MitfahrtId == nf.Id) : strecke switch
             {
-                var ab = strecke == "heute" ? heuteAb : DateTimeOffset.MinValue;
-                var roh = await punkte.Where(p => p.Zeit >= ab).OrderBy(p => p.Zeit).Select(p => new { p.Zeit, p.Breite, p.Laenge }).ToListAsync(ct);
-                linie = Abschnitte(roh.Select(p => (p.Zeit, p.Breite, p.Laenge)).ToList(), strecke == "heute" ? 3 : 15);
+                "heute" => punkte.Where(p => p.Zeit >= heuteAb),
+                "gesamt" => punkte,
+                "zeitraum" => punkte.Where(p => p.Zeit >= Fahrten.Tagesbeginn(zeit, von ?? zeit.Heute)
+                    && p.Zeit < Fahrten.Tagesbeginn(zeit, (bis ?? zeit.Heute).AddDays(1))),
+                _ => null,
+            };
+            if (auswahl is not null)
+            {
+                var roh = await auswahl.OrderBy(p => p.Zeit).Select(p => new { p.Zeit, p.Breite, p.Laenge, p.Strecke }).ToListAsync(ct);
+                // Erster Punkt eines Ausschnitts: seine Strecke führt von außerhalb heran und zählt nicht.
+                streckeMeter = Math.Round(roh.Skip(1).Sum(p => (double)p.Strecke));
+                var lang = roh.Count > 1 && roh[^1].Zeit - roh[0].Zeit > TimeSpan.FromDays(1);
+                linie = Abschnitte(roh.Select(p => (p.Zeit, p.Breite, p.Laenge)).ToList(), lang ? 15 : 3);
             }
 
             var anBord = await (from f in db.Mitfahrten
@@ -190,7 +223,7 @@ public static class Positionen
                                 orderby f.Ein
                                 select m != null ? m.Vorname + " " + m.Nachname : f.Gast).ToListAsync(ct);
             liste.Add(new BootPositionDto(b.Id, b.Name, eigen, b.AisTracking, letzte, Math.Round(heute), Math.Round(gesamt), linie,
-                eigen ? anBord : []));
+                eigen ? anBord : [], streckeMeter));
         }
 
         return Results.Ok(liste);

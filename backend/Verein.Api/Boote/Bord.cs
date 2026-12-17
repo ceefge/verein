@@ -10,7 +10,8 @@ namespace Verein.Api.Boote;
 /// <summary>
 /// An Bord: Jedes Mitglied steigt bei jedem Boot ein und aus (Zeitpunkt änderbar, optional Position) – außer der Verwalter
 /// hat das in den Bootsdaten auf Verwalter beschränkt. Verwalter (Eigner, Bootsverwalter, Bootsleute, Crew) tragen
-/// Mitfahrer ein und beenden die Fahrt („Fahrt Ende“: alle von Bord). Jeder Wechsel steht im Logbuch des Bootes (Art „An Bord“).
+/// Mitfahrer ein und beenden die Fahrt („Fahrt Ende“: alle von Bord). Jeder Wechsel steht im Logbuch des Bootes (Art „An Bord“);
+/// war die Fahrt aufgezeichnet, kommt beim Aussteigen ein Logbucheintrag „Fahrt“ dazu (<see cref="Fahrten"/>).
 /// </summary>
 public static class Bord
 {
@@ -286,6 +287,7 @@ public static class Bord
             x.f.Aus = t;
             x.f.AusBreite = Runden(req.Breite);
             x.f.AusLaenge = Runden(req.Laenge);
+            await Fahrten.LogbuchAsync(db, x.f, zeit, ct);
         }
 
         Eintragen(db, id, $"⛵ Fahrt Ende – von Bord: {string.Join(", ", liste.Select(x => x.Name))}", user.KontoId(), t, req.Breite, req.Laenge,
@@ -315,6 +317,7 @@ public static class Bord
         f.AusBreite = Runden(req.Breite);
         f.AusLaenge = Runden(req.Laenge);
         Eintragen(db, f.BootId, $"⛵ von Bord: {name}", user.KontoId(), t, req.Breite, req.Laenge, zeit.Jetzt);
+        await Fahrten.LogbuchAsync(db, f, zeit, ct);
         await db.SaveChangesAsync(ct);
         return await StandAsync(f.BootId, user, db, zeit, ct);
     }

@@ -64,6 +64,17 @@ function zentrieren(breite: number, laenge: number, zmin = 0) {
   begrenzen();
 }
 
+/** Einen Bereich (Grad) ganz zeigen, mit etwas Rand; höchstens Zoom zmax. */
+function bereichZeigen(sued: number, west: number, nord: number, ost: number, zmax = 15): boolean {
+  if (!groesse.w || !groesse.h) return false;
+  const x0 = mx(west), x1 = mx(ost), y0 = my(nord), y1 = my(sued);
+  ansicht.x = (x0 + x1) / 2;
+  ansicht.y = (y0 + y1) / 2;
+  ansicht.z = Math.min(zmax, Math.log2(Math.min(groesse.w * 0.85 / Math.max(x1 - x0, 1e-9), groesse.h * 0.85 / Math.max(y1 - y0, 1e-9))));
+  begrenzen();
+  return true;
+}
+
 const skala = computed(() => 2 ** ansicht.z);
 
 /** Maßstabsbalken für die Breite der Kartenmitte. */
@@ -315,7 +326,7 @@ function beimLoslassen(e: PointerEvent) {
 function warGezogen() {
   return gezogen;
 }
-defineExpose({ einpassen, zentrieren, warGezogen });
+defineExpose({ einpassen, zentrieren, bereichZeigen, warGezogen });
 
 function zoomKnopf(d: number) {
   zoomUm(d, groesse.w / 2, groesse.h / 2);

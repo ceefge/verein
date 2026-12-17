@@ -114,6 +114,54 @@ public class BootPositionenTests
     }
 
     [Fact]
+    public async Task Fahrt_mit_Logbucheintrag_und_Sicht_fuer_Mitfahrer()
+    {
+        var w = await WeltAsync(AisTracking.Privat);
+        await using var _ = w.App;
+        var dritter = await w.App.KontoAsync("g@verein.test", "Gustav");
+        var c = w.App.Als(w.Konto);
+        var schluessel = await StartAsync(c, w.Boot);
+        (await w.App.Als(w.Fremd).PostAsJsonAsync($"/api/boote/{w.Boot}/bord/einsteigen", new { })).EnsureSuccessStatusCode();
+        var t = DateTimeOffset.UtcNow.AddMinutes(-3);
+        (await SendenAsync(w.App, schluessel,
+            new { zeit = t, breite = 53.5, laenge = 8.1, genauigkeit = 5 },
+            new { zeit = t.AddSeconds(60), breite = 53.501, laenge = 8.1, genauigkeit = 5, fahrt = 1.9 })).EnsureSuccessStatusCode();
+
+        (await c.PostAsJsonAsync($"/api/boote/{w.Boot}/bord/aussteigen", new { })).EnsureSuccessStatusCode();
+        (await w.App.Als(w.Fremd).PostAsJsonAsync($"/api/boote/{w.Boot}/bord/aussteigen", new { })).EnsureSuccessStatusCode();
+        var eintrag = await w.App.MitDbAsync(db => db.BootEreignisse.SingleAsync(e => e.MitfahrtId != null));
+        Assert.Equal(BootEreignisArt.Logbuch, eintrag.Art);
+        Assert.Equal(w.Konto, eintrag.KontoId);
+        Assert.StartsWith("📡 Fahrt ", eintrag.Text);
+        Assert.Contains("0,1 sm", eintrag.Text);
+        Assert.Contains("mit Fritz Fremd", eintrag.Text);
+
+        // Nach dem Aussteigen nachgesendet: Eintrag wird aktualisiert (Fahrzeit jetzt 2 min).
+        Assert.Equal(HttpStatusCode.Gone, (await SendenAsync(w.App, schluessel,
+            new { zeit = t.AddSeconds(120), breite = 53.502, laenge = 8.1, genauigkeit = 5 })).StatusCode);
+        eintrag = await w.App.MitDbAsync(db => db.BootEreignisse.SingleAsync(e => e.MitfahrtId != null));
+        Assert.Contains("Fahrzeit 0:02 h", eintrag.Text);
+
+        // Fritz war dabei (nicht Verwalter, Boot nur privat freigegeben): sieht die Fahrt und ihre Linie; Gustav nicht.
+        var f = await w.App.Als(w.Fremd).GetFromJsonAsync<Fahrten.FahrtenDto>($"/api/boote/{w.Boot}/fahrten", Json);
+        var fahrt = Assert.Single(f!.Fahrten);
+        Assert.False(f.Alle);
+        Assert.InRange(fahrt.Meter, 215, 230);
+        Assert.Equal(120, fahrt.Sekunden);
+        Assert.Equal(3.7, fahrt.MaxKn);
+        Assert.Equal(["Ada Admin", "Fritz Fremd"], fahrt.AnBord);
+        Assert.Equal("Ada Admin", fahrt.Aufgezeichnet);
+        var linie = await w.App.Als(w.Fremd).GetFromJsonAsync<List<Positionen.BootPositionDto>>($"/api/boote/positionen?fahrt={fahrt.Id}", Json);
+        Assert.InRange(Assert.Single(linie!).StreckeMeter, 215, 230);
+        Assert.Empty((await w.App.Als(dritter).GetFromJsonAsync<Fahrten.FahrtenDto>($"/api/boote/{w.Boot}/fahrten", Json))!.Fahrten);
+        Assert.Equal(HttpStatusCode.NotFound, (await w.App.Als(dritter).GetAsync($"/api/boote/positionen?fahrt={fahrt.Id}")).StatusCode);
+
+        // Zeitraum ohne diese Fahrt: leer.
+        var gestern = DateOnly.FromDateTime(DateTime.Now.AddDays(-2)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Empty((await c.GetFromJsonAsync<Fahrten.FahrtenDto>($"/api/boote/{w.Boot}/fahrten?von={gestern}&bis={gestern}", Json))!.Fahrten);
+    }
+
+    [Fact]
     public void Vereinfachen_behaelt_Ecken()
     {
         var p = new List<double[]> { new[] { 53.0, 8.0 }, new[] { 53.0005, 8.0 }, new[] { 53.001, 8.0 }, new[] { 53.001, 8.002 } };

@@ -139,6 +139,9 @@ public sealed class BootEreignis
 
     /// <summary>Nur Logbuch: letzte nachträgliche Änderung durch den Verfasser.</summary>
     public DateTimeOffset? Bearbeitet { get; set; }
+
+    /// <summary>Nur Logbuch: automatischer Eintrag „Fahrt“ zu dieser aufgezeichneten Mitfahrt (wird bei nachgesendeten Punkten aktualisiert).</summary>
+    public Guid? MitfahrtId { get; set; }
 }
 
 /// <summary>Anhang eines Logbucheintrags (Foto oder PDF), getrennt gespeichert, damit die Historie ohne Dateiinhalt lädt.</summary>

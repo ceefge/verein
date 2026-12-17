@@ -19,6 +19,8 @@ const route = useRoute();
 const router = useRouter();
 /** Markierter Ort, den die Karte beim Öffnen zeigt (aus Chat [O] bzw. „Meine Daten“). */
 const zielOrt = typeof route.query.ort === 'string' ? route.query.ort : null;
+/** Fahrt eines Bootes (aus der Fahrtenliste am Boot), die die Karte zeigt. */
+const zielFahrt = typeof route.query.fahrt === 'string' ? route.query.fahrt : null;
 const reviere = ref<TidenRevier[]>([]);
 const hafen = ref('');
 const fehler = ref('');
@@ -46,7 +48,7 @@ onMounted(async () => {
   const alle = reviere.value.flatMap((r) => r.haefen);
   const wunsch = (route.query.hafen as string) || localStorage.getItem(SPEICHER) || '';
   hafen.value = (alle.find((h) => h.id === wunsch) ?? alle[0])?.id ?? '';
-  if (zielOrt) void router.replace({ path: '/karte' });
+  if (zielOrt || zielFahrt) void router.replace({ path: '/karte' });
 });
 </script>
 
@@ -54,7 +56,7 @@ onMounted(async () => {
   <div class="container wide">
     <h1>Karte<SeitenKnoepfe /></h1>
     <div v-if="fehler" class="alert error">{{ fehler }}</div>
-    <TidenKarte v-if="hafen" :hafen="hafen" :ort="zielOrt" @waehlen="ausKarte" @hafen="hafenAusKarte" />
+    <TidenKarte v-if="hafen" :hafen="hafen" :ort="zielOrt" :fahrt="zielFahrt" @waehlen="ausKarte" @hafen="hafenAusKarte" />
     <p v-else-if="geladen" class="muted">Die Häfen mit Tidenauskunft werden gerade vorbereitet – bitte gleich noch einmal laden.</p>
     <p v-else-if="!fehler" class="muted">Lade …</p>
   </div>

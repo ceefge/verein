@@ -31,7 +31,8 @@ import { dienstStand, inApp, type BordDienstStand } from '@/app/bord';
  * Farbe ihrer Bewertung; Rechtsklick bzw. langes Halten auf die Karte legt einen neuen Ort an.
  */
 /** ort: markierten Ort beim Öffnen zeigen (Id). */
-const props = defineProps<{ hafen: string; ort?: string | null }>();
+/** <c>fahrt</c>: diese Fahrt (Mitfahrt-Id, aus der Fahrtenliste am Boot) zeigen und dorthin zoomen. */
+const props = defineProps<{ hafen: string; ort?: string | null; fahrt?: string | null }>();
 const emit = defineEmits<{ waehlen: [id: string, ansicht: 'tabelle' | 'verlauf']; hafen: [id: string] }>();
 const router = useRouter();
 /** Ort, der beim Öffnen gezeigt werden soll (aus dem Chat [O] oder „Meine Daten“: ?ort=…, von TidenView durchgereicht). */
@@ -804,44 +805,91 @@ onMounted(() => {
 interface BootPosition {
   bootId: string; name: string; eigen: boolean; freigabe: string;
   letzte: { zeit: string; breite: number; laenge: number; kurs: number | null; fahrt: number | null; genauigkeit: number | null; quelle: string } | null;
-  heuteMeter: number; gesamtMeter: number; linie: [number, number][][]; anBord: string[];
+  heuteMeter: number; gesamtMeter: number; linie: [number, number][][]; anBord: string[]; streckeMeter: number;
 }
+type StreckeArt = 'keine' | 'heute' | 'gesamt' | 'zeitraum';
 const SPEICHER_BOOTE = 'verein.tiden.karte.boote';
 const SPEICHER_STRECKE = 'verein.tiden.karte.strecke';
+const SPEICHER_ZEITRAUM = 'verein.tiden.karte.zeitraum';
 /** aus | eigen (Boote, die ich verwalte oder auf denen ich bin) | alle (dazu die öffentlich freigegebenen) | Id eines Bootes. */
 const bootAnzeige = ref(localStorage.getItem(SPEICHER_BOOTE) ?? 'aus');
-const streckeAnzeige = ref<'keine' | 'heute' | 'gesamt'>((localStorage.getItem(SPEICHER_STRECKE) as 'heute' | 'gesamt' | null) ?? 'heute');
+const streckeAnzeige = ref<StreckeArt>((localStorage.getItem(SPEICHER_STRECKE) as StreckeArt | null) ?? 'heute');
+const tagIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const zeitraum = reactive((() => {
+  const gespeichert = JSON.parse(localStorage.getItem(SPEICHER_ZEITRAUM) ?? 'null') as { von: string; bis: string } | null;
+  return gespeichert ?? { von: tagIso(new Date(Date.now() - 6 * 86_400_000)), bis: tagIso(new Date()) };
+})());
+/** Gerade gezeigte einzelne Fahrt (aus der Fahrtenliste am Boot); hat Vorrang vor „Strecke“. */
+const fahrtAnzeige = ref<string | null>(props.fahrt ?? null);
 const bootPositionen = ref<BootPosition[]>([]);
 const booteHinweis = ref('');
 const booteAn = computed(() => auth.modulAktiv('boote'));
 let booteTimer: ReturnType<typeof setTimeout> | undefined;
+let fahrtEinpassen = !!props.fahrt;
 
 async function booteLaden() {
   clearTimeout(booteTimer);
-  if (!booteAn.value || bootAnzeige.value === 'aus') return;
+  if (!booteAn.value || (bootAnzeige.value === 'aus' && !fahrtAnzeige.value)) return;
   try {
-    const q = streckeAnzeige.value === 'keine' ? '' : `?strecke=${streckeAnzeige.value}`;
+    const q = fahrtAnzeige.value ? `?fahrt=${fahrtAnzeige.value}`
+      : streckeAnzeige.value === 'keine' ? ''
+      : streckeAnzeige.value === 'zeitraum' ? `?strecke=zeitraum&von=${zeitraum.von}&bis=${zeitraum.bis}`
+      : `?strecke=${streckeAnzeige.value}`;
     bootPositionen.value = await json<BootPosition[]>('GET', `/api/boote/positionen${q}`);
     booteHinweis.value = bootPositionen.value.length ? '' : 'Noch keine Bootspositionen (an Bord in der App „Aufzeichnen“).';
+    if (fahrtAnzeige.value && bootPositionen.value[0]) {
+      bootAnzeige.value = bootPositionen.value[0].bootId;
+      if (fahrtEinpassen) einpassenAufLinie(bootPositionen.value[0]);
+    }
   } catch {
-    booteHinweis.value = 'Bootspositionen nicht geladen.';
+    booteHinweis.value = fahrtAnzeige.value ? 'Diese Fahrt ist nicht (mehr) sichtbar.' : 'Bootspositionen nicht geladen.';
   }
   booteTimer = setTimeout(booteLaden, 30_000);
 }
+/** Karte auf die Linie zoomen; wartet, bis die Karte steht. */
+function einpassenAufLinie(b: BootPosition, versuch = 0) {
+  const punkte = b.linie.flat();
+  if (!punkte.length) {
+    fahrtEinpassen = false;
+    return;
+  }
+  const br = punkte.map((p) => p[0]);
+  const la = punkte.map((p) => p[1]);
+  if (karte.value?.bereichZeigen(Math.min(...br), Math.min(...la), Math.max(...br), Math.max(...la))) fahrtEinpassen = false;
+  else if (versuch < 50) setTimeout(() => einpassenAufLinie(b, versuch + 1), 200);
+}
+function fahrtSchliessen() {
+  fahrtAnzeige.value = null;
+  bootAnzeige.value = localStorage.getItem(SPEICHER_BOOTE) ?? 'aus';
+  if (bootAnzeige.value === 'aus') bootPositionen.value = [];
+  void booteLaden();
+}
 function booteWaehlen(w: string) {
+  fahrtAnzeige.value = null;
   bootAnzeige.value = w;
   localStorage.setItem(SPEICHER_BOOTE, w);
   if (w === 'aus') bootPositionen.value = [];
   void booteLaden();
 }
-function streckeWaehlen(w: 'keine' | 'heute' | 'gesamt') {
+function streckeWaehlen(w: StreckeArt) {
+  fahrtAnzeige.value = null;
   streckeAnzeige.value = w;
   localStorage.setItem(SPEICHER_STRECKE, w);
   void booteLaden();
 }
-const sichtbareBoote = computed(() => bootPositionen.value.filter((b) =>
-  bootAnzeige.value === 'alle' || (bootAnzeige.value === 'eigen' ? b.eigen : b.bootId === bootAnzeige.value)));
+function zeitraumGeaendert() {
+  if (!zeitraum.von || !zeitraum.bis) return;
+  if (zeitraum.von > zeitraum.bis) [zeitraum.von, zeitraum.bis] = [zeitraum.bis, zeitraum.von];
+  localStorage.setItem(SPEICHER_ZEITRAUM, JSON.stringify(zeitraum));
+  void booteLaden();
+}
+const sichtbareBoote = computed(() => bootPositionen.value.filter((b) => fahrtAnzeige.value
+  || bootAnzeige.value === 'alle' || (bootAnzeige.value === 'eigen' ? b.eigen : b.bootId === bootAnzeige.value)));
 const sm = (m: number) => (m / 1852).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const fmtTagKurz = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+/** Text zur gezeigten Strecke in der Liste unter der Karte. */
+const streckeText = computed(() => fahrtAnzeige.value ? 'diese Fahrt'
+  : streckeAnzeige.value === 'zeitraum' ? `${fmtTagKurz(zeitraum.von)}–${fmtTagKurz(zeitraum.bis)}` : null);
 function vorWann(iso: string) {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (min < 1) return 'gerade eben';
@@ -851,7 +899,8 @@ function vorWann(iso: string) {
 }
 const kn = (ms: number | null) => (ms == null ? '' : `${(ms * 1.94384).toLocaleString('de-DE', { maximumFractionDigits: 1 })} kn`);
 function zuBoot(b: BootPosition) {
-  if (b.letzte) karte.value?.zentrieren(b.letzte.breite, b.letzte.laenge, 12);
+  if (b.linie.length && (fahrtAnzeige.value || streckeAnzeige.value === 'zeitraum')) einpassenAufLinie(b);
+  else if (b.letzte) karte.value?.zentrieren(b.letzte.breite, b.letzte.laenge, 12);
 }
 
 // Ankerwache der App: Kreis um den Ankerplatz.
@@ -865,7 +914,7 @@ async function ankerLaden() {
 function booteZeichnen(projizieren: (b: number, l: number) => { x: number; y: number }, zoom: number) {
   const linien: string[] = [];
   const marken: { x: number; y: number; kurs: number | null; name: string; text: string; alt: boolean; eigen: boolean }[] = [];
-  if (bootAnzeige.value !== 'aus') {
+  if (bootAnzeige.value !== 'aus' || fahrtAnzeige.value) {
     for (const b of sichtbareBoote.value) {
       for (const teil of b.linie) {
         linien.push(teil.map(([br, la], i) => { const p = projizieren(br, la); return `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(''));
@@ -1249,11 +1298,17 @@ function bildLaden(id: string) {
             <option value="alle">alle Boote</option>
           </select></label>
         <label v-if="booteAn && bootAnzeige !== 'aus'" class="schalter">Strecke
-          <select :value="streckeAnzeige" aria-label="Zurückgelegte Strecke" @change="streckeWaehlen(($event.target as HTMLSelectElement).value as 'keine' | 'heute' | 'gesamt')">
+          <select :value="fahrtAnzeige ? '' : streckeAnzeige" aria-label="Zurückgelegte Strecke" @change="streckeWaehlen(($event.target as HTMLSelectElement).value as StreckeArt)">
+            <option v-if="fahrtAnzeige" value="" disabled>einzelne Fahrt</option>
             <option value="keine">keine</option>
             <option value="heute">heute</option>
+            <option value="zeitraum">Zeitraum …</option>
             <option value="gesamt">gesamt</option>
           </select></label>
+        <span v-if="booteAn && bootAnzeige !== 'aus' && streckeAnzeige === 'zeitraum' && !fahrtAnzeige" class="schalter zeitraum">
+          <input v-model="zeitraum.von" type="date" aria-label="Strecke von" @change="zeitraumGeaendert" />
+          <span>bis</span>
+          <input v-model="zeitraum.bis" type="date" aria-label="Strecke bis" @change="zeitraumGeaendert" /></span>
         <label class="schalter"><input type="checkbox" :checked="zeigeMassstab" @change="massstabUmschalten" /> Maßstab (km und sm)</label>
         <label class="schalter"><input type="checkbox" :checked="windLaengeNachBft" @change="windLaengeUmschalten" /> Windpfeil: Länge nach Windstärke</label>
         <label class="schalter"><input type="checkbox" :checked="windFarbeNachBft" @change="windFarbeUmschalten" /> Windpfeil: Farbe nach Windstärke</label>
@@ -1277,14 +1332,16 @@ function bildLaden(id: string) {
       <span v-if="zeigeStrom && stromEingerichtet && stromHinweis" class="muted laden">{{ stromHinweis }}<template v-if="stromFortschritt != null">
         <progress max="100" :value="stromFortschritt" aria-label="Fortschritt Strömung" /> {{ stromFortschritt }} %</template></span>
     </div>
-    <div v-if="booteAn && bootAnzeige !== 'aus' && (sichtbareBoote.length || booteHinweis)" class="leiste small boote-leiste">
+    <div v-if="booteAn && (bootAnzeige !== 'aus' || fahrtAnzeige) && (sichtbareBoote.length || booteHinweis)" class="leiste small boote-leiste">
       <span v-if="booteHinweis" class="muted">{{ booteHinweis }}</span>
       <span v-else-if="!sichtbareBoote.length" class="muted">Keine Position für diese Auswahl.</span>
       <button v-for="b in sichtbareBoote" :key="b.bootId" type="button" class="link boot-eintrag" title="Auf der Karte zeigen" @click="zuBoot(b)">
         ⛵ <strong>{{ b.name }}</strong>
         <template v-if="b.letzte"> · {{ vorWann(b.letzte.zeit) }}</template>
+        <template v-if="streckeText"> · {{ streckeText }} <strong>{{ sm(b.streckeMeter) }} sm</strong></template>
         · heute {{ sm(b.heuteMeter) }} sm · gesamt {{ sm(b.gesamtMeter) }} sm<template v-if="b.anBord.length"> · an Bord: {{ b.anBord.join(', ') }}</template>
       </button>
+      <button v-if="fahrtAnzeige" type="button" class="btn secondary small" @click="fahrtSchliessen">Fahrt ausblenden</button>
     </div>
     <div v-if="kreisMitte" class="leiste small kreis-leiste">
       <span>◎ Distanzkreise um {{ lageText(kreisMitte.breite, kreisMitte.laenge) }}</span>
@@ -1692,6 +1749,8 @@ function bildLaden(id: string) {
 .anker-kreis circle { fill: rgba(255, 152, 0, .12); stroke: #ef6c00; stroke-width: 2; stroke-dasharray: 6 4; }
 .anker-kreis text { font-size: 14px; }
 .boote-leiste { flex-wrap: wrap; gap: .3rem .8rem; }
+.zeitraum { display: inline-flex; gap: .3rem; align-items: center; }
+.zeitraum input { width: auto; padding: .1rem .3rem; }
 .boot-eintrag { text-align: left; }
 .ebene.osm { width: 100%; height: 100%; overflow: hidden; }
 .ebene.osm img { position: absolute; max-width: none; image-rendering: auto; }
