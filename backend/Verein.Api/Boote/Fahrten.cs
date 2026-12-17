@@ -72,19 +72,19 @@ public static class Fahrten
             && (m.Aus == null || m.Aus >= f.Ein), ct);
     }
 
-    private sealed record Punkt(Guid MitfahrtId, DateTimeOffset Zeit, float Strecke, float? Fahrt, float? Genauigkeit);
+    private sealed record Punkt(Guid MitfahrtId, DateTimeOffset Zeit, DateTimeOffset? Bis, float Strecke, float? Fahrt, float? Genauigkeit);
 
     private sealed record Werte(DateTimeOffset Start, DateTimeOffset Ende, double Meter, int Sekunden, double? SchnittKn, double? MaxKn);
 
     private const double Kn = 1.943844;
 
-    /// <summary>Strecke, Fahrzeit (ohne Lücken), Schnitt und Höchstfahrt aus den Punkten einer Fahrt (zeitlich sortiert).</summary>
+    /// <summary>Strecke, Fahrzeit (ohne Lücken und Liegezeiten), Schnitt und Höchstfahrt aus den Punkten einer Fahrt (zeitlich sortiert).</summary>
     private static Werte Rechnen(IReadOnlyList<Punkt> p)
     {
         double meter = 0, sek = 0;
         for (var i = 1; i < p.Count; i++)
         {
-            var d = (p[i].Zeit - p[i - 1].Zeit).TotalSeconds;
+            var d = (p[i].Zeit - (p[i - 1].Bis ?? p[i - 1].Zeit)).TotalSeconds;
             if (d < Positionen.Luecke.TotalSeconds)
             {
                 sek += d;
@@ -95,7 +95,7 @@ public static class Fahrten
 
         // Höchstfahrt aus der GPS-Geschwindigkeit genauer Punkte (Ausreißer ungenauer Punkte nicht mitnehmen).
         var max = p.Where(x => x.Fahrt is not null && (x.Genauigkeit ?? 0) <= 25).Select(x => (double)x.Fahrt!.Value).DefaultIfEmpty().Max();
-        return new Werte(p[0].Zeit, p[^1].Zeit, Math.Round(meter), (int)sek, sek >= 60 ? Math.Round(meter / sek * Kn, 1) : null,
+        return new Werte(p[0].Zeit, p[^1].Bis ?? p[^1].Zeit, Math.Round(meter), (int)sek, sek >= 60 ? Math.Round(meter / sek * Kn, 1) : null,
             max > 0 ? Math.Round(max * Kn, 1) : null);
     }
 
@@ -130,7 +130,7 @@ public static class Fahrten
             .ToListAsync(ct);
         var ids = fahrten.Select(f => f.Id).ToList();
         var punkte = (await db.BootPositionen.AsNoTracking().Where(p => p.MitfahrtId != null && ids.Contains(p.MitfahrtId.Value)).OrderBy(p => p.Zeit)
-                .Select(p => new Punkt(p.MitfahrtId!.Value, p.Zeit, p.Strecke, p.Fahrt, p.Genauigkeit)).ToListAsync(ct))
+                .Select(p => new Punkt(p.MitfahrtId!.Value, p.Zeit, p.Bis, p.Strecke, p.Fahrt, p.Genauigkeit)).ToListAsync(ct))
             .GroupBy(p => p.MitfahrtId).ToDictionary(g => g.Key, g => (IReadOnlyList<Punkt>)g.ToList());
 
         var liste = new List<FahrtDto>();
@@ -170,7 +170,7 @@ public static class Fahrten
         }
 
         var p = await db.BootPositionen.AsNoTracking().Where(x => x.MitfahrtId == f.Id).OrderBy(x => x.Zeit)
-            .Select(x => new Punkt(f.Id, x.Zeit, x.Strecke, x.Fahrt, x.Genauigkeit)).ToListAsync(ct);
+            .Select(x => new Punkt(f.Id, x.Zeit, x.Bis, x.Strecke, x.Fahrt, x.Genauigkeit)).ToListAsync(ct);
         if (p.Count < 2)
         {
             return;

@@ -24,11 +24,12 @@ public static class Positionen
     /// <summary>Punkte ungenauer als das werden verworfen (Meter).</summary>
     public const double MaxGenauigkeit = 50;
 
-    /// <summary>Gespeichert wird ein Punkt erst ab dieser Entfernung zum vorigen …</summary>
+    /// <summary>
+    /// Ein neuer Punkt entsteht erst ab dieser Entfernung zum vorigen (bzw. dessen GPS-Genauigkeit, wenn größer); näher dran
+    /// verlängert er die Liegezeit des vorigen (<see cref="BootPosition.Bis"/>) – so bleibt „zuletzt gesehen“ aktuell, ohne
+    /// dass GPS-Zittern im Liegen Punkte, Strecke und Fahrzeit erzeugt.
+    /// </summary>
     public const double MinAbstand = 15;
-
-    /// <summary>… oder nach dieser Zeit (Lebenszeichen, auch vor Anker).</summary>
-    public static readonly TimeSpan MaxPause = TimeSpan.FromMinutes(2);
 
     /// <summary>Längere Lücken zählen nicht zur Strecke und trennen die Linie (Handy aus, neue Fahrt).</summary>
     public static readonly TimeSpan Luecke = TimeSpan.FromMinutes(30);
@@ -108,10 +109,11 @@ public static class Positionen
 
         var jetzt = zeit.Jetzt;
         var bis = fahrt.Aus ?? jetzt.AddMinutes(5);
-        var letzte = await db.BootPositionen.AsNoTracking().Where(p => p.BootId == boot.Id).OrderByDescending(p => p.Zeit)
-            .Select(p => new { p.Zeit, p.Breite, p.Laenge }).FirstOrDefaultAsync(ct);
-        var (lZeit, lBreite, lLaenge) = letzte is null ? (DateTimeOffset.MinValue, 0d, 0d) : (letzte.Zeit, letzte.Breite, letzte.Laenge);
+        // Letzter Punkt des Bootes (verfolgt: seine Liegezeit wird ggf. verlängert).
+        var vorige = await db.BootPositionen.Where(p => p.BootId == boot.Id).OrderByDescending(p => p.Zeit).FirstOrDefaultAsync(ct);
+        var lZeit = vorige is null ? DateTimeOffset.MinValue : vorige.Bis ?? vorige.Zeit;
         var angenommen = 0;
+        var verlaengert = false;
         foreach (var p in punkte.OrderBy(p => p.Zeit))
         {
             // Ungültig, ungenau, vor dem Einsteigen, nach dem Aussteigen oder älter als der letzte Punkt des Bootes
@@ -122,25 +124,33 @@ public static class Positionen
                 continue;
             }
 
-            var abstand = letzte is null && angenommen == 0 ? 0 : Geo.Meter(lBreite, lLaenge, p.Breite, p.Laenge);
+            var abstand = vorige is null ? 0 : Geo.Meter(vorige.Breite, vorige.Laenge, p.Breite, p.Laenge);
             var pause = p.Zeit - lZeit;
-            if (lZeit != DateTimeOffset.MinValue && abstand < Math.Max(MinAbstand, p.Genauigkeit ?? 0) && pause < MaxPause)
+            var liegt = vorige is not null && abstand < Math.Max(MinAbstand, p.Genauigkeit ?? 0);
+            if (liegt && vorige!.MitfahrtId == fahrt.Id)
             {
+                // Liegt noch da: Liegezeit des vorigen Punktes verlängern.
+                vorige.Bis = p.Zeit;
+                lZeit = p.Zeit;
+                verlaengert = true;
                 continue;
             }
 
-            db.BootPositionen.Add(new BootPosition
+            var neu = new BootPosition
             {
                 BootId = boot.Id, MitfahrtId = fahrt.Id, Zeit = p.Zeit, Breite = Math.Round(p.Breite, 6), Laenge = Math.Round(p.Laenge, 6),
                 Genauigkeit = p.Genauigkeit, Fahrt = p.Fahrt is >= 0 and < 100 ? p.Fahrt : null, Kurs = p.Kurs is >= 0 and <= 360 ? p.Kurs : null,
-                Strecke = lZeit != DateTimeOffset.MinValue && pause < Luecke ? (float)abstand : 0, Quelle = PositionsQuelle.Handy,
-            });
-            (lZeit, lBreite, lLaenge) = (p.Zeit, p.Breite, p.Laenge);
+                // Erster Punkt einer neuen Fahrt an derselben Stelle: keine Strecke (nur GPS-Zittern).
+                Strecke = vorige is not null && !liegt && pause < Luecke ? (float)abstand : 0, Quelle = PositionsQuelle.Handy,
+            };
+            db.BootPositionen.Add(neu);
+            vorige = neu;
+            lZeit = p.Zeit;
             angenommen++;
         }
 
         await db.SaveChangesAsync(ct);
-        if (fahrt.Aus is not null && angenommen > 0)
+        if (fahrt.Aus is not null && (angenommen > 0 || verlaengert))
         {
             // Nach dem Aussteigen nachgesendet: Logbucheintrag „Fahrt“ nachziehen.
             await Fahrten.LogbuchAsync(db, fahrt, zeit, ct);
@@ -194,26 +204,26 @@ public static class Positionen
 
             var punkte = db.BootPositionen.AsNoTracking().Where(p => p.BootId == b.Id);
             var letzte = await punkte.OrderByDescending(p => p.Zeit)
-                .Select(p => new LetzteDto(p.Zeit, p.Breite, p.Laenge, p.Kurs, p.Fahrt, p.Genauigkeit, p.Quelle)).FirstAsync(ct);
+                .Select(p => new LetzteDto(p.Bis ?? p.Zeit, p.Breite, p.Laenge, p.Kurs, p.Fahrt, p.Genauigkeit, p.Quelle)).FirstAsync(ct);
             var heute = await punkte.Where(p => p.Zeit >= heuteAb).SumAsync(p => (double?)p.Strecke, ct) ?? 0;
             var gesamt = await punkte.SumAsync(p => (double?)p.Strecke, ct) ?? 0;
             IReadOnlyList<IReadOnlyList<double[]>> linie = [];
             double streckeMeter = 0;
             IQueryable<BootPosition>? auswahl = nurFahrt is { } nf ? punkte.Where(p => p.MitfahrtId == nf.Id) : strecke switch
             {
-                "heute" => punkte.Where(p => p.Zeit >= heuteAb),
+                "heute" => punkte.Where(p => p.Zeit >= heuteAb || p.Bis >= heuteAb),
                 "gesamt" => punkte,
-                "zeitraum" => punkte.Where(p => p.Zeit >= Fahrten.Tagesbeginn(zeit, von ?? zeit.Heute)
+                "zeitraum" => punkte.Where(p => (p.Bis ?? p.Zeit) >= Fahrten.Tagesbeginn(zeit, von ?? zeit.Heute)
                     && p.Zeit < Fahrten.Tagesbeginn(zeit, (bis ?? zeit.Heute).AddDays(1))),
                 _ => null,
             };
             if (auswahl is not null)
             {
-                var roh = await auswahl.OrderBy(p => p.Zeit).Select(p => new { p.Zeit, p.Breite, p.Laenge, p.Strecke }).ToListAsync(ct);
+                var roh = await auswahl.OrderBy(p => p.Zeit).Select(p => new { p.Zeit, p.Bis, p.Breite, p.Laenge, p.Strecke }).ToListAsync(ct);
                 // Erster Punkt eines Ausschnitts: seine Strecke führt von außerhalb heran und zählt nicht.
                 streckeMeter = Math.Round(roh.Skip(1).Sum(p => (double)p.Strecke));
-                var lang = roh.Count > 1 && roh[^1].Zeit - roh[0].Zeit > TimeSpan.FromDays(1);
-                linie = Abschnitte(roh.Select(p => (p.Zeit, p.Breite, p.Laenge)).ToList(), lang ? 15 : 3);
+                var lang = roh.Count > 1 && (roh[^1].Bis ?? roh[^1].Zeit) - roh[0].Zeit > TimeSpan.FromDays(1);
+                linie = Abschnitte(roh.Select(p => (p.Zeit, p.Bis, p.Breite, p.Laenge)).ToList(), lang ? 15 : 3);
             }
 
             var anBord = await (from f in db.Mitfahrten
@@ -229,18 +239,23 @@ public static class Positionen
         return Results.Ok(liste);
     }
 
-    /// <summary>Teilt bei Lücken und vereinfacht jeden Abschnitt (Douglas-Peucker, Toleranz in Metern).</summary>
-    internal static IReadOnlyList<IReadOnlyList<double[]>> Abschnitte(IReadOnlyList<(DateTimeOffset Zeit, double Breite, double Laenge)> punkte,
-        double toleranz)
+    /// <summary>
+    /// Teilt bei Lücken und vereinfacht jeden Abschnitt (Douglas-Peucker, Toleranz in Metern). Punkte als
+    /// [Breite, Länge, Zeit] bzw. mit Liegezeit [Breite, Länge, Zeit, Bis] (Unix-Sekunden); Liegepunkte bleiben immer erhalten.
+    /// </summary>
+    internal static IReadOnlyList<IReadOnlyList<double[]>> Abschnitte(
+        IReadOnlyList<(DateTimeOffset Zeit, DateTimeOffset? Bis, double Breite, double Laenge)> punkte, double toleranz)
     {
         var ergebnis = new List<IReadOnlyList<double[]>>();
         var start = 0;
         for (var i = 1; i <= punkte.Count; i++)
         {
-            if (i == punkte.Count || punkte[i].Zeit - punkte[i - 1].Zeit >= Luecke)
+            if (i == punkte.Count || punkte[i].Zeit - (punkte[i - 1].Bis ?? punkte[i - 1].Zeit) >= Luecke)
             {
-                var teil = punkte.Skip(start).Take(i - start).Select(p => new[] { p.Breite, p.Laenge, p.Zeit.ToUnixTimeSeconds() }).ToList();
-                if (teil.Count > 1)
+                var teil = punkte.Skip(start).Take(i - start).Select(p => p.Bis is { } b
+                    ? new[] { p.Breite, p.Laenge, p.Zeit.ToUnixTimeSeconds(), b.ToUnixTimeSeconds() }
+                    : new[] { p.Breite, p.Laenge, p.Zeit.ToUnixTimeSeconds() }).ToList();
+                if (teil.Count > 1 || teil is [{ Length: 4 }])
                 {
                     ergebnis.Add(Geo.Vereinfachen(teil, toleranz));
                 }
@@ -267,7 +282,7 @@ public static class Geo
         return 2 * Erdradius * Math.Asin(Math.Min(1, Math.Sqrt(a)));
     }
 
-    /// <summary>Douglas-Peucker in lokaler ebener Näherung; Punkte als [Breite, Länge].</summary>
+    /// <summary>Douglas-Peucker in lokaler ebener Näherung; Punkte als [Breite, Länge, …]; Punkte mit mehr als drei Werten (Liegezeit) bleiben.</summary>
     public static IReadOnlyList<double[]> Vereinfachen(IReadOnlyList<double[]> p, double toleranz)
     {
         if (p.Count < 3)
@@ -280,7 +295,17 @@ public static class Geo
         var behalten = new bool[p.Count];
         behalten[0] = behalten[^1] = true;
         var stapel = new Stack<(int A, int B)>();
-        stapel.Push((0, p.Count - 1));
+        var von = 0;
+        for (var i = 1; i < p.Count; i++)
+        {
+            if (i == p.Count - 1 || p[i].Length > 3)
+            {
+                behalten[i] = true;
+                stapel.Push((von, i));
+                von = i;
+            }
+        }
+
         while (stapel.Count > 0)
         {
             var (a, b) = stapel.Pop();

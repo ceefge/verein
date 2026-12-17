@@ -1965,6 +1965,10 @@ namespace Verein.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTimeOffset?>("Bis")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bis");
+
                     b.Property<Guid>("BootId")
                         .HasColumnType("uuid")
                         .HasColumnName("boot_id");

@@ -91,6 +91,50 @@ public class BootPositionenTests
     }
 
     [Fact]
+    public async Task Liegen_verlaengert_den_Punkt_statt_neue_anzulegen()
+    {
+        var w = await WeltAsync(AisTracking.Privat);
+        await using var _ = w.App;
+        var c = w.App.Als(w.Konto);
+        var schluessel = await StartAsync(c, w.Boot);
+        var t = DateTimeOffset.UtcNow.AddMinutes(-4);
+
+        // 90 s im Hafen (GPS-Zittern bis 8 m), dann 2 Minuten Fahrt über 222 m, dann wieder liegen.
+        var r = await SendenAsync(w.App, schluessel,
+            new { zeit = t, breite = 53.5, laenge = 8.1, genauigkeit = 8 },
+            new { zeit = t.AddSeconds(30), breite = 53.50005, laenge = 8.1, genauigkeit = 8 },
+            new { zeit = t.AddSeconds(60), breite = 53.49995, laenge = 8.1001, genauigkeit = 8 },
+            new { zeit = t.AddSeconds(90), breite = 53.50007, laenge = 8.1, genauigkeit = 8 },
+            new { zeit = t.AddSeconds(150), breite = 53.501, laenge = 8.1, genauigkeit = 5, fahrt = 1.9 },
+            new { zeit = t.AddSeconds(210), breite = 53.502, laenge = 8.1, genauigkeit = 5, fahrt = 1.9 },
+            new { zeit = t.AddSeconds(230), breite = 53.50201, laenge = 8.1, genauigkeit = 5 });
+        r.EnsureSuccessStatusCode();
+        Assert.Equal(3, (await r.Content.ReadFromJsonAsync<Positionen.PunkteDto>())!.Angenommen);
+        var punkte = await w.App.MitDbAsync(db => db.BootPositionen.OrderBy(p => p.Zeit).ToListAsync());
+        Assert.Equal(3, punkte.Count);
+        Assert.Equal(t.AddSeconds(90), punkte[0].Bis);
+        Assert.Null(punkte[1].Bis);
+        Assert.Equal(t.AddSeconds(230), punkte[2].Bis);
+        Assert.InRange(punkte.Sum(p => p.Strecke), 215, 230);
+
+        // Nochmal derselbe letzte Punkt (Antwort verloren): ändert nichts.
+        await SendenAsync(w.App, schluessel, new { zeit = t.AddSeconds(230), breite = 53.50201, laenge = 8.1, genauigkeit = 5 });
+        Assert.Equal(3, await w.App.MitDbAsync(db => db.BootPositionen.CountAsync()));
+
+        // Fahrzeit nur die 2 Minuten unterwegs; „zuletzt gesehen“ ist das Ende der Liegezeit; die Linie behält die Liegepunkte.
+        var liste = await c.GetFromJsonAsync<Fahrten.FahrtenDto>($"/api/boote/{w.Boot}/fahrten", Json);
+        var f = Assert.Single(liste!.Fahrten);
+        Assert.Equal(120, f.Sekunden);
+        Assert.Equal(t.AddSeconds(230), f.Ende);
+        var b = Assert.Single((await c.GetFromJsonAsync<List<Positionen.BootPositionDto>>("/api/boote/positionen?strecke=heute", Json))!);
+        Assert.Equal(t.AddSeconds(230), b.Letzte!.Zeit);
+        var linie = Assert.Single(b.Linie);
+        Assert.Equal(2, linie.Count); // der Punkt dazwischen liegt auf der Geraden und fällt beim Vereinfachen weg
+        Assert.Equal(t.AddSeconds(90).ToUnixTimeSeconds(), linie[0][3]);
+        Assert.Equal(t.AddSeconds(230).ToUnixTimeSeconds(), linie[1][3]);
+    }
+
+    [Fact]
     public async Task Oeffentlich_sehen_alle_Mitglieder()
     {
         var w = await WeltAsync(AisTracking.Oeffentlich);

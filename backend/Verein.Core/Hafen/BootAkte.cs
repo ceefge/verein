@@ -252,6 +252,12 @@ public sealed class BootPosition
 
     public DateTimeOffset Zeit { get; set; }
 
+    /// <summary>
+    /// Liegezeit: bis dahin lag das Boot an dieser Stelle (spätere Punkte derselben Fahrt näher als der Mindestabstand verlängern
+    /// diesen Punkt, statt neue anzulegen); sonst <c>null</c>. Zählt weder zur Strecke noch zur Fahrzeit.
+    /// </summary>
+    public DateTimeOffset? Bis { get; set; }
+
     public double Breite { get; set; }
 
     public double Laenge { get; set; }
